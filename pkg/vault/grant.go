@@ -110,7 +110,7 @@ func (s *Store) IssueGrant(
 //  5. scope validity (via VerifyGrant)
 //  6. DB revocation (scoped to tenant for isolation)
 //
-// Per pr-a-jwt-implementation.md §4 step 6: the DB query MUST filter on the
+// Per docs/archive/specs/pr-a-jwt-implementation.md §4 step 6: the DB query MUST filter on the
 // tenant discriminator
 // to prevent cross-tenant token reuse.
 //

@@ -1,6 +1,6 @@
 # PR-A review checklist
 
-**Use with:** `docs/specs/pr-a-jwt-implementation.md` and `docs/specs/vault-interaction-end-state.md`.
+**Use with:** `docs/archive/specs/pr-a-jwt-implementation.md` and `docs/specs/vault-interaction-end-state.md`.
 
 Reviewers: `@adversary-1`, `@adversary-2`. Walk every item. If any item fails, block the PR with a specific comment — do not approve conditionally.
 

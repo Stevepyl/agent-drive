@@ -88,7 +88,7 @@ CREATE TABLE vault_grants (
 );
 ```
 
-**No migration from `vault_tokens`** (§20). PR-A is additive: `vault_tokens` and its CapToken code path stay intact and keep serving existing bearer tokens until PR-E performs the one-shot DROP per the explicit deletion list in [`pr-e-removal-contract.md`](pr-e-removal-contract.md). Do not drop `vault_tokens` in this PR or any PR-B/C/D fast-follow — the only permitted drop point is PR-E.
+**No migration from `vault_tokens`** (§20). PR-A is additive: `vault_tokens` and its CapToken code path stay intact and keep serving existing bearer tokens until PR-E performs the one-shot DROP per the explicit deletion list in [`pr-e-removal-contract.md`](../../specs/pr-e-removal-contract.md). Do not drop `vault_tokens` in this PR or any PR-B/C/D fast-follow — the only permitted drop point is PR-E.
 
 ---
 
@@ -230,7 +230,7 @@ If a reviewer says "but PR-A doesn't implement X" and X is in the right-hand col
 
 ## 9. Cross-reference to review checklist
 
-See `docs/specs/pr-a-review-checklist.md` (drafted alongside this doc). Reviewers (adv-1, adv-2) should go through every item there before approving.
+See `docs/archive/specs/pr-a-review-checklist.md` (drafted alongside this doc). Reviewers (adv-1, adv-2) should go through every item there before approving.
 
 ---
 

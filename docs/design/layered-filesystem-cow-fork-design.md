@@ -10,8 +10,8 @@ Minimize break: without `--layer` (and without a layer binding), `/v1/fs` and cl
 Builds on:
 
 - [Layered Filesystem V1 Design](./layered-filesystem-v1-design.md)
-- [Layered Filesystem Research](./layered-filesystem-research.md)
-- [Layered Filesystem Feature Matrix](./layered-filesystem-feature-matrix.md)
+- [Layered Filesystem Research](../archive/design/layered-filesystem-research.md)
+- [Layered Filesystem Feature Matrix](../archive/design/layered-filesystem-feature-matrix.md)
 
 ---
 

@@ -496,7 +496,7 @@ Phase 1-2 is the MVP: ops can store secrets, agents can read them via API. Phase
 
 ## 10. References
 
-- drive9 design overview: `docs/design-overview.md`
+- drive9 design overview: `docs/archive/design-overview.md`
 - drive9 SSE change notification: Issue #150
 - drive9 revision guard: Issue #151
 - drive9 FUSE conflict handling: Issue #152

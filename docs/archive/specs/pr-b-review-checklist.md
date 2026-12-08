@@ -1,6 +1,6 @@
 # PR-B review checklist
 
-**Use with:** `docs/specs/pr-b-ctx-implementation.md` and `docs/specs/vault-interaction-end-state.md`.
+**Use with:** `docs/archive/specs/pr-b-ctx-implementation.md` and `docs/specs/vault-interaction-end-state.md`.
 
 **Reviewers:** `@adversary-1`, `@adversary-2`. Walk every item. Sign-off is SHA-bound: `APPROVE SHA=<git-sha>` or `REQUEST CHANGES SHA=<git-sha>`. Partial approvals are rejected in favor of REQUEST CHANGES — name the specific items that failed.
 

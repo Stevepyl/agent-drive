@@ -34,7 +34,7 @@ func InitSchemaStatements() []string {
 		`CREATE INDEX IF NOT EXISTS idx_parent ON file_nodes(parent_path_hash, name)`,
 		`CREATE INDEX IF NOT EXISTS idx_file_id ON file_nodes(file_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_inode_id ON file_nodes(inode_id)`,
-		// See docs/async-embedding/async-embedding-generation-proposal.md,
+		// See docs/archive/async-embedding/async-embedding-generation-proposal.md,
 		// section "2) File schema: embedding must become mutable and revision-aware".
 
 		`CREATE TABLE IF NOT EXISTS inodes (

@@ -373,7 +373,7 @@ Design notes:
   application may explicitly perform a non-atomic copy/delete, but that is not
   local-to-remote persistence promotion; cross-layer promotion must use the
   atomic protocol in
-  [Local-to-Remote Persistence Promotion](./local-to-remote-promotion.md).
+  [Local-to-Remote Persistence Promotion](../../design/local-to-remote-promotion.md).
 - Later versions can add atomic recursive rename or `op=rename`.
 
 `Commit(layer_id)`:
@@ -426,7 +426,7 @@ FUSE:
 - Add `LayerID` to `MountOptions`.
 - `Stat`, `ReadDir`, `Read`, `Write`, `Mkdir`, `Rename`, `Unlink`, `Symlink`, `Chmod`, and `Flush` all use the layer-aware client.
 - Keep the coding-agent local-only overlay for `.git`, `node_modules`, build output, and cache.
-- Local-only state must be clearly marked as rebuildable and must not automatically enter the durable layer. An explicit/opt-in transition must use the atomic, recoverable protocol in [Local-to-Remote Persistence Promotion](./local-to-remote-promotion.md), never visible recursive copy/delete.
+- Local-only state must be clearly marked as rebuildable and must not automatically enter the durable layer. An explicit/opt-in transition must use the atomic, recoverable protocol in [Local-to-Remote Persistence Promotion](../../design/local-to-remote-promotion.md), never visible recursive copy/delete.
 
 ## Search / Semantic Semantics
 

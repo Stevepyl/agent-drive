@@ -560,6 +560,6 @@ drive9 doctor fuse --mountpoint /mnt/drive9
 
 ## 9. Related documents
 
-- `docs/design/fuse-clean-state-reexec-audit.md` — live reexec / fd handoff (orthogonal; not this work)
+- `docs/archive/design/fuse-clean-state-reexec-audit.md` — live reexec / fd handoff (orthogonal; not this work)
 - `docs/design/fuse-durability-policy.md` — write/fsync durability profiles (orthogonal; restarts are cold remount + existing recovery)
 - `docs/openclaw-drive9-fuse.md` — operational FUSE guidance (update for supervised recipes)

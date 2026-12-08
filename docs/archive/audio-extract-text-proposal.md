@@ -32,8 +32,8 @@ Verified current behavior includes:
 - small-file create / overwrite already try synchronous text extraction and write the result into `content_text`, see `pkg/backend/dat9.go`
 - large-file upload completion already updates `files` rows and inode bindings, see `pkg/backend/upload.go`
 - async image extraction already has a complete handler structure: read current file, apply revision gate, load raw bytes, extract text, sanitize, and write back to `content_text` with a revision-gated update, see `pkg/backend/image_extract.go`
-- TiDB auto-embedding mode already defines `content_text` as the canonical semantic source and lets the database generate `embedding` from it automatically, see `docs/auto-embedding-mode.md` and `pkg/tenant/schema/tidb_auto.go`
-- the image durable-task design already established an important pattern: async text-production tasks must be registered in the same transaction that makes the file revision visible, see `docs/img-extract-text-proposal.md`
+- TiDB auto-embedding mode already defines `content_text` as the canonical semantic source and lets the database generate `embedding` from it automatically, see `docs/archive/auto-embedding-mode.md` and `pkg/tenant/schema/tidb_auto.go`
+- the image durable-task design already established an important pattern: async text-production tasks must be registered in the same transaction that makes the file revision visible, see `docs/archive/img-extract-text-proposal.md`
 
 ### What the Current System Is Missing for Audio
 
@@ -91,7 +91,7 @@ The implementation focus here is not schema expansion. It is to make the actual 
 
 ### 2. Converge the Searchable Representation of Audio into `files.content_text`
 
-This design follows the principle from `docs/auto-embedding-mode.md`: `content_text` is the canonical semantic source, not a complete and lossless copy of raw content.
+This design follows the principle from `docs/archive/auto-embedding-mode.md`: `content_text` is the canonical semantic source, not a complete and lossless copy of raw content.
 
 For audio, this definition must be made more explicit:
 

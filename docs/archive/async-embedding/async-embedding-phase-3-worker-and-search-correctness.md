@@ -293,9 +293,9 @@ Phase 3 should therefore define its support boundary honestly: worker and search
 
 ## References
 
-- `drive9-2/docs/async-embedding/async-embedding-generation-proposal.md`
-- `drive9-2/docs/async-embedding/async-embedding-phase-1-foundation.md`
-- `drive9-2/docs/async-embedding/async-embedding-phase-2-write-path.md`
+- `docs/archive/async-embedding/async-embedding-generation-proposal.md`
+- `docs/archive/async-embedding/async-embedding-phase-1-foundation.md`
+- `docs/archive/async-embedding/async-embedding-phase-2-write-path.md`
 - `drive9-2/cmd/drive9-server/main.go`
 - `drive9-2/pkg/embedding/client.go`
 - `drive9-2/pkg/embedding/openai.go`

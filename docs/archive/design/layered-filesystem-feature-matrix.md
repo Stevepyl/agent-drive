@@ -6,7 +6,7 @@ Current baseline: PR #507 / `feat/layer`, as of `61ee9e4 refactor: rename layer 
 
 Related design documents:
 
-- [Layered Filesystem V1 Design](./layered-filesystem-v1-design.md)
+- [Layered Filesystem V1 Design](../../design/layered-filesystem-v1-design.md)
 - [Layered Filesystem Research](./layered-filesystem-research.md)
 
 ## 1. How To Read This Matrix

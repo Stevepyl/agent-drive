@@ -3,7 +3,7 @@ package schema
 // JournalTiDBSchemaStatements returns the tenant journal DDL used by TiDB and
 // MySQL-compatible tenants. The first implementation intentionally creates
 // the Phase 1 tables only: artifacts, filesystem projection, and seals are
-// separate rollout phases in docs/design/agent-journal-design.md.
+// separate rollout phases in docs/archive/design/agent-journal-design.md.
 func JournalTiDBSchemaStatements() []string {
 	return []string{
 		`CREATE TABLE IF NOT EXISTS journals (

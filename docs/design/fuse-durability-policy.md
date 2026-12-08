@@ -229,7 +229,7 @@ so forgetting an old incarnation cannot remove a replacement's mapping.
 
 
 The next lifecycle refactor is tracked in
-[Shadow claim encapsulation](fuse-shadow-claim-lifecycle.md).
+[Shadow claim encapsulation](../archive/design/fuse-shadow-claim-lifecycle.md).
 
 For a new nonempty inline file with deferred permissions, close-sync can publish
 content and mode together using a single-item batch write with create-only CAS.
@@ -275,7 +275,7 @@ clients on backends supporting inline batch storage; existing mounts may need
 remounting because status is cached. A failed or malformed initial status fetch
 also leaves the optimization disabled until successful negotiation, normally
 by remounting. The
-[release note](../release-notes/2026-09-23-close-sync-create-mode.md) records this
+[release note](../archive/release-notes/2026-09-23-close-sync-create-mode.md) records this
 compatibility boundary. The background commit queue requires the same capability
 before attaching batch mode fields. Otherwise it batches content only, then
 applies pending mode through the ordinary chmod endpoint. Chmod denial preserves

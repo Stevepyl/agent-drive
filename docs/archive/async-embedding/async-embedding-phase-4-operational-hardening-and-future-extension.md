@@ -342,8 +342,8 @@ No open questions are currently required for Phase 4 scope. Handler routing and 
 
 ## References
 
-- `drive9-2/docs/async-embedding/async-embedding-generation-proposal.md`
-- `drive9-2/docs/async-embedding/async-embedding-phase-3-worker-and-search-correctness.md`
+- `docs/archive/async-embedding/async-embedding-generation-proposal.md`
+- `docs/archive/async-embedding/async-embedding-phase-3-worker-and-search-correctness.md`
 - `drive9-2/pkg/server/semantic_worker.go`
 - `drive9-2/pkg/semantic/task.go`
 - `drive9-2/pkg/datastore/semantic_tasks.go`

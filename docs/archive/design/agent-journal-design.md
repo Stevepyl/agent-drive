@@ -208,7 +208,7 @@ Examples:
 ```text
 tool:exec_command
 file:/pkg/backend/store.go
-path:/docs/design/agent-journal-design.md
+path:/docs/archive/design/agent-journal-design.md
 repo:github.com/mem9-ai/drive9
 secret:OPENAI_API_KEY
 command:go test ./...

@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Mount exit codes (worker process). See docs/design/fuse-mount-supervision.md.
+// Mount exit codes (worker process). See docs/archive/design/fuse-mount-supervision.md.
 const (
 	ExitOK               = 0
 	ExitForceQuit        = 1

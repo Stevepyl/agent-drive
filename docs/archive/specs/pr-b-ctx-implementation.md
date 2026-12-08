@@ -3,7 +3,7 @@
 **Status:** draft (spec-first; SHA-bound sign-off gate)
 **Author:** @dat9-dev1
 **Reviewers:** @adversary-1, @adversary-2
-**Related:** end-state `docs/specs/vault-interaction-end-state.md` §13 / §14 / §15; impl `docs/specs/pr-a-jwt-implementation.md` §1 file-map partition
+**Related:** end-state `docs/specs/vault-interaction-end-state.md` §13 / §14 / §15; impl `docs/archive/specs/pr-a-jwt-implementation.md` §1 file-map partition
 
 ---
 
@@ -52,8 +52,8 @@ Spec (this PR):
 
 | Path | Change |
 | --- | --- |
-| `docs/specs/pr-b-ctx-implementation.md` | **new** — this document |
-| `docs/specs/pr-b-review-checklist.md` | **new** — mirrors `pr-a-review-checklist.md` shape |
+| `docs/archive/specs/pr-b-ctx-implementation.md` | **new** — this document |
+| `docs/archive/specs/pr-b-review-checklist.md` | **new** — mirrors `pr-a-review-checklist.md` shape |
 | `docs/specs/vault-interaction-end-state.md` | **edit** §13.2 / §13.3 / §15 / §6 / §11 — drop positional-JWT import, add TTY/pipe default, consistent Alice example |
 | `docs/guides/vault-quickstart.md` | **edit** lines 113 + 172 — drop positional mentions, align with stdin/`--from-file` canonical forms (line 329 quick-reference already correct, not touched) |
 
@@ -524,7 +524,7 @@ If review surfaces additional required cases, they are added to this enumeration
 
 ## 8. Cross-reference to review checklist
 
-See `docs/specs/pr-b-review-checklist.md`. Each item is traceable to a numbered section here.
+See `docs/archive/specs/pr-b-review-checklist.md`. Each item is traceable to a numbered section here.
 
 ---
 
