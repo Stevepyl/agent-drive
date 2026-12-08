@@ -142,7 +142,7 @@ test-minio-bootstrap: test-object-store-bootstrap
 
 fmt:
 	$(MAKE) install-lint
-	$(GOLANGCI_LINT_BIN) run --build-tags "$(GO_TAGS)" --fix
+	$(GOLANGCI_LINT_BIN) fmt ./...
 
 lint:
 	$(MAKE) install-lint
