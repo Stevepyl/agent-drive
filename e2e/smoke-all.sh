@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Run the local-e2e.yml PR-gate suites against a live drive9-server.
+# Run the local smoke suites against a live drive9-server.
 #
 # Tenant mode:
 #  - Fresh (default): each suite provisions its own tenant.
 #  - Existing (DRIVE9_API_KEY set): suites that honor the key skip provision
 #    and reuse that tenant. The key is re-exported so run_case cannot drop it.
 #
-# Default set matches `.github/workflows/local-e2e.yml` PR steps:
+# Default suites:
 #  api, cli, object-store, layer-fs, fuse-release-gate, fuse-patch-storage-class,
 #  git-ops, git-workspace-ondemand, pack, fuse-crash-recovery, fuse-supervision,
 #  fuse-write-perf-budget.
@@ -17,9 +17,9 @@
 #    crash-recovery, supervision, write-perf, git-ops, git-ondemand) and
 #    layer-fs FUSE restore. macOS WebDAV cannot satisfy those asserts.
 #  - RUN_JOURNAL_SMOKE=1 / RUN_POSIX_SMOKE=1 / RUN_GIT_WORKSPACE_SMOKE=1 —
-#    extras used by post-merge local-e2e, not part of the PR default.
+#    enable optional local suites.
 #  - RUN_TOKENS_SMOKE=1 / RUN_SSE_SMOKE=1 — HTTP tokens + SSE retention
-#    extras; off by default (not even post-merge). Enable from an integrator
+#    extras are off by default. Enable from an integrator
 #    that points DRIVE9_SERVER_BIN at a server with those surfaces.
 #  - RUN_EXTENT_E2E=1 — content_layout=extent rename/mixed-directory suite;
 #    off by default because it needs a live extent data plane.

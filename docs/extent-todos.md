@@ -11,7 +11,7 @@ audience: engineer or agent picking up the remaining work
 - What is left here is what is still **open**. Fixed issues are deleted, not archived: `git log -- docs/extent-todos.md` has the history.
 - Every `file:line` is a **hint, not a contract**: locate by function name / constant name / SQL fragment first.
 - Read **§1 Architecture** and **§3 Do not "fix" these** first, so you do not turn intentional design into a bug.
-- **Scope**: the extent implementation in this repo (`pkg/datastore/jfs*.go`, `pkg/server/extent_meta.go`, `pkg/fuse/extent*.go`, `pkg/extent/*`, `pkg/s3client/aws.go`). The `[append-log]` server half lives in `tidbcloud/fs`; `[append-log]` being inert under a local `provider=local` deployment is **not** a defect.
+- **Scope**: the extent implementation in this repo (`pkg/datastore/jfs*.go`, `pkg/server/extent_meta.go`, `pkg/extensions/extent/*.go`, `pkg/extent/*`, `pkg/s3client/aws.go`). The `[append-log]` server half lives in `tidbcloud/fs`; `[append-log]` being inert under a local `provider=local` deployment is **not** a defect.
 
 ---
 
@@ -139,7 +139,7 @@ Deployment notes: STS deployments can run extent anywhere; a static-key MinIO de
 | Search/stat readers | `pkg/server/server.go` `handleStat` (layout from the stat row) |
 | Server worker | `pkg/server/tenant_worker.go` `drainExtentMaintenance`, `reportExtentQuotaUsage`; `pkg/server/safety_net_scan.go` (periodic `WorkExtent` kick via `Store.HasPendingExtentWork`); `pkg/server/extent_meta.go` `runExtentFileGC`/`runExtentBlockGC`/`runExtentSessionSweep`/`runExtentCompactFallback`; `pkg/server/extent_runtime_pool.go` |
 | Credentials | `pkg/server/extent_meta.go` `mintDataCredential`, `staticDataCredentialsAllowed`, `requiresObjectSSE`; `pkg/s3client/aws.go` `tenantPrefixSessionPolicy`; `pkg/extent/storage.go` `refreshingStore`, `endpointWithBucket` |
-| FUSE dispatch | `pkg/fuse/dat9fs.go` `Rename` (flags), `Lookup`, `Open`; `pkg/fuse/extent_ops.go` `extentOpenIno`, `extentStatIno`, `extentCompactLoop` (joined by `FlushAll`), `resolveJuiceIno`, `extentGetLk`/`extentSetLk` |
-| FUSE extent implementation | `pkg/fuse/extent_jfs.go` (runtime/ensureParent/rmdir/unlink/create/write/fsync) |
+| FUSE dispatch | `pkg/extensions/extent/extent.go` (`Do`, `statIno`, `resolveIno`), `ops.go` (stat/create), `mutations.go` (rename/unlink), `runtime.go` (`compactLoop` and shutdown) |
+| FUSE extent implementation | `pkg/extensions/extent/jfs.go` (file handle reads, writes, flush, fsync and locks) |
 | Data-plane runtime | `pkg/extent/runtime.go`, `storage.go`, `compact.go`, `s3wrap.go`, `read.go` (context-aware reads) |
 | JuiceFS fork | `github.com/juicedata/juicefs` replaced in `go.mod` (fork `mornyx/juicefs`), `pkg/meta/{drive9.go,drive9_engine.go}`, `pkg/vfs/{vfs.go,writer.go}` |

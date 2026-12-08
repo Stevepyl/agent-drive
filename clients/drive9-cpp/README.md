@@ -132,8 +132,7 @@ Standalone tests exercise HTTP deadline and pool behavior, redirect rejection,
 mutation acknowledgement loss without replay, sparse dirty-buffer reads,
 overlapping slice/hole decoding, exact large session IDs, shared open references,
 failed uploads, stale-session publication, credential renewal/binding rejection,
-parallel cache misses and close/read ordering. The SDK CI runs these tests on
-Linux with address/undefined-behavior sanitizers and on macOS. Full native
+parallel cache misses and close/read ordering. Full native
 database, process-crash and RustFS interoperability results are tracked by the
 consumer integration PR; these unit fixtures are not a production object-store
 fault certification.

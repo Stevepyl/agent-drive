@@ -22,31 +22,23 @@ process may use up to N times the configured per-Job bandwidth and worker count.
 
 ## Public container image
 
-The manually triggered `publish-migration-image.yml` workflow builds Linux
-AMD64 and ARM64 images from the selected repository branch and publishes one
-multi-architecture manifest to:
+From the trusted source checkout, publish the Linux AMD64 and ARM64 images with
+an explicit commit tag:
 
-```text
-ghcr.io/drive9-ai/drive9-migration:<source-sha7>
+```bash
+make docker-push-migration-multi MIGRATION_IMAGE="ghcr.io/drive9-ai/drive9-migration:$(git rev-parse --short=7 HEAD)"
 ```
 
-The workflow does not publish `latest`. It reports the source ref and commit;
-use the published commit tag directly. Non-main publication is intended for
-explicitly selected development and E2E refs.
-
-Dispatch only a trusted repository ref: the workflow executes that ref's
-workflow and Dockerfile while using a GHCR write credential.
+Use that same tag for deployment.
 
 The Kubernetes example uses `REPLACE_WITH_V4_SOURCE_TAG`. Replace both image
 fields with the same published source tag containing the strict v4 subpath
 contract. A v3 binary rejects the v4 example, and a failed rollout is never
 evidence that T2 completed.
 
-The `mem9-ai/drive9` repository must provide the Actions secrets
-`DRIVE9_AI_GHCR_USERNAME` and `DRIVE9_AI_GHCR_TOKEN`. The token must belong to an
-account authorized to publish packages in `drive9-ai` and needs only the GitHub
-Packages `write:packages` scope. Never put this token in configuration, source,
-workflow output, or the container image.
+Authenticate Docker to GHCR with an account authorized to publish packages in
+`drive9-ai`. Keep the `write:packages` credential out of configuration, source,
+logs, and the container image.
 
 GitHub creates the package as private on its first publication. A `drive9-ai`
 owner must then open the `drive9-migration` package settings and change its

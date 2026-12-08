@@ -1,7 +1,6 @@
 name: Blackbox
 
-# The blackbox job. Manual trigger, plus reusable entry for daily/weekly
-# wrappers. No push, no schedule, no PR on this file itself.
+# Run manually or call this workflow from another workflow.
 on:
   workflow_call:
     inputs:
@@ -31,9 +30,7 @@ on:
 permissions:
   contents: read
 
-# Serializes the same module group across manual / daily / weekly callers.
-# Caller workflows keep their own groups (blackbox-daily, blackbox-weekly)
-# so a manual run does not share the scheduled-workflow concurrency key.
+# Serialize runs of the same module group.
 concurrency:
   group: blackbox-${{ inputs.group || 'community' }}
   cancel-in-progress: false

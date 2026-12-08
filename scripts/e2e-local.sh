@@ -21,7 +21,7 @@
 #   DRIVE9_S3_BACKEND=s3 make e2e-local
 #
 # Defaults:
-#   RUN_API_ONLY=0              full local-e2e.yml PR set (api/cli + pack + FUSE)
+#   RUN_API_ONLY=0              full local smoke set (api/cli + pack + FUSE)
 #   RUN_FUSE_SMOKE=1            FUSE suites on (needs macFUSE on macOS; mount uses --mode=fuse)
 #   RUN_SEMANTIC_CHECKS=0       api embedding/recall (set 1 to enable)
 #   RUN_CLI_SEMANTIC_CHECKS=0   cli embedding/recall (set 1 to enable)

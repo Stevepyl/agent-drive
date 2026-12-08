@@ -195,9 +195,7 @@ gitleaks: install-gitleaks
 	fi; \
 	$(GITLEAKS_BIN) git . --no-banner --redact -v --log-opts="$(GITLEAKS_RANGE) $(GITLEAKS_DIFF_OPTS)"
 
-# Regression for the fail-closed behaviour of the target above. Runs in
-# code-ci.yml; it must not run inside the trusted Secret Scan workflow, which
-# never executes code from the pull request.
+# Local regression for the fail-closed behaviour of the target above.
 test-gitleaks-fail-closed: install-gitleaks
 	./scripts/test-gitleaks-fail-closed.sh
 
@@ -239,7 +237,7 @@ run-server-local: build-server
 	exec "./$(SERVER_BIN)"
 
 # One-shot local e2e: start TiDB if needed, start drive9-server (provider=local),
-# run e2e/smoke-all.sh (local-e2e.yml PR set, including FUSE). Extra flags:
+# run e2e/smoke-all.sh (including FUSE). Extra flags:
 #   make e2e-local
 #   make e2e-local E2E_LOCAL_ARGS="--keep-server"
 #   RUN_API_ONLY=1 make e2e-local

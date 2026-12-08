@@ -26,12 +26,12 @@ including local validation via `drive9-server` with `DRIVE9_TENANT_PROVIDER=loca
 | `fuse-concurrency-stress.sh` | Real writable FUSE concurrency workload with parallel writers/readers, atomic rename, unlink churn, open-handle rename reads, and deterministic final manifest checks |
 | `fuse-posix-fsx-gate.sh` | Opt-in JuiceFS-style POSIX/fsx subset over real writable FUSE: deterministic random write/read/truncate, atomic rename replacement, unlink-open reads, directory fsync, final model hash, unmount, and remote snapshot parity |
 | `fuse-performance-baseline.sh` | Opt-in real writable FUSE baseline that records small-file, large-file, repeated large-read, and SQLite transaction/read metrics as JSON artifacts without hardcoded throughput thresholds; SQLite reads verify stored row payload bytes against row checksums |
-| `fuse-release-gate.sh` | Strict FUSE release/CI gate with hard prereq failures, small-repo git clone/status/log, durable umount/remount, mount-log audit, manifest-based FUSE correctness workload, and SQLite rollback-journal correctness; set `RUN_FUSE_ALL_WORKLOADS=1` to add all optional release-gate workloads, `RUN_FUSE_SQLITE_CORRECTNESS=0` to skip SQLite temporarily, `RUN_FUSE_CONCURRENCY_STRESS=1` to add bounded concurrency stress, `RUN_FUSE_POSIX_FSX=1` to add the POSIX/fsx subset, and `RUN_FUSE_PERFORMANCE_BASELINE=1` to add performance metrics |
+| `fuse-release-gate.sh` | Strict FUSE release gate with hard prereq failures, small-repo git clone/status/log, durable umount/remount, mount-log audit, manifest-based FUSE correctness workload, and SQLite rollback-journal correctness; set `RUN_FUSE_ALL_WORKLOADS=1` to add all optional release-gate workloads, `RUN_FUSE_SQLITE_CORRECTNESS=0` to skip SQLite temporarily, `RUN_FUSE_CONCURRENCY_STRESS=1` to add bounded concurrency stress, `RUN_FUSE_POSIX_FSX=1` to add the POSIX/fsx subset, and `RUN_FUSE_PERFORMANCE_BASELINE=1` to add performance metrics |
 | `git-feature-smoke-test.sh` | Broader Git feature smoke on a coding-agent FUSE mount: clone modes (fast/blobless), readiness, ops, merge/rebase/stash, remount restore |
 | `git-ops-smoke-test.sh` | Lightweight local Git gate using a local bare fixture: native clone, `drive9 git clone --fast`, and `drive9 git clone --fast --blobless` across `coding-agent` and `portable` profiles, followed by edit/add/commit/stash, remount into a fresh local root, and Git state/content verification |
 | `git-workspace-ondemand-smoke-test.sh` | On-demand git-workspace discovery (G0–G4/AC5): never-`--fast` mount asserts zero `ListGitWorkspaces` (perf `refresh=0`, incl. `.git` path activity), live `--fast` arms with bounded refresh + wall-clock armed idle, fresh LocalRoot remount via `/.drive9/git-workspaces/index.json`, second `--fast` forces list (`forced_refresh≥2`), cleanup + remount stays dormant |
 | `fuse-crash-recovery-test.sh` | FUSE crash-recovery gate: fsync'd small files plus a large mid-upload ShadowSpill survive `kill -9` of the mount daemon, recovered commits converge remotely, unlinked files do not resurrect, and the journal WAL compacts after a clean remount |
-| `fuse-supervision-test.sh` | FUSE supervision PR gate: supervised mount ready + status/health; worker `kill -9` auto-heal; `umount` no-restart; remount after umount; `mount ensure` after whole-tree death; `--supervise-foreground` smoke; root/non-root `pseudoroot` projection and fast authorization failure when `/v1/tokens` is available (404 capability absence skips only the cross-repo pseudoroot block) |
+| `fuse-supervision-test.sh` | FUSE supervision smoke: supervised mount ready + status/health; worker `kill -9` auto-heal; `umount` no-restart; remount after umount; `mount ensure` after whole-tree death; `--supervise-foreground` smoke; root/non-root `pseudoroot` projection and fast authorization failure when `/v1/tokens` is available (404 capability absence skips only the cross-repo pseudoroot block) |
 | `fuse-write-perf-budget-test.sh` | FUSE write-path perf budgets: fsync-heavy workload with deterministic op-count budgets (remote writes/stats/lists/mutations, commit retries/failures) plus an fsync latency ceiling, asserted from mount perf counters |
 | `fuse-patch-storage-class.sh` | PATCH-vs-storage-class mismatch (`patch_unsupported_target`) regression: seeds a db9-stored file above the restarted server's inline threshold, then partially overwrites it through a FUSE mount. Default `fixed` scenario asserts zero PATCH attempts, correct committed bytes, and storage heal to S3; `SCENARIO=repro`/`fallback` with `DRIVE9_SERVER_BIN`/`DRIVE9_CLI_BIN` overrides replay the pre-fix EINVAL loop and the old-server fallback locally |
 | `git-workspace-smoke-test.sh` | Git workspace fast-blobless clone with coding-agent local overlay, batched tracked-file edits, ignored local-only paths, `git add`/`commit`, `git apply`, and remount restore |
@@ -49,31 +49,20 @@ including local validation via `drive9-server` with `DRIVE9_TENANT_PROVIDER=loca
 | `object-auth-cos-hosted-test.sh` | Same 44-check hosted coverage as S3, against Tencent COS (`tccli`). Needs a dedicated test bucket + CAM user; never point at prod COS. Set `DRIVE9_E2E_OBJECT_REGION` and `DRIVE9_E2E_OBJECT_ACCOUNT_ID` (APPID) |
 | `object-auth-tos-hosted-test.sh` | Same hosted coverage against Volcengine TOS (`tosutil`). AssumeRole only: `DRIVE9_E2E_OBJECT_ROLE_ARN` is required, plus region |
 | `native-smoke-test.sh` | TiDB Cloud Native tenant lifecycle: CLI provision with credentials, status poll, basic fs ops (mkdir/cp/cat/ls/rm), delete + verification, trap cleanup on failure |
-| `smoke-all.sh` | PR-gate aggregator aligned with `local-e2e.yml`: api, cli, layer-fs, fuse-release-gate, fuse-patch-storage-class, git-ops, git-workspace-ondemand, pack, fuse-crash-recovery, fuse-supervision, fuse-write-perf-budget. Re-exports `DRIVE9_API_KEY` for existing-tenant mode. `RUN_FUSE_SMOKE=0` skips FUSE-related suites; `RUN_API_ONLY=1` keeps only api + cli; `RUN_JOURNAL_SMOKE=1` / `RUN_POSIX_SMOKE=1` / `RUN_GIT_WORKSPACE_SMOKE=1` add post-merge extras; `RUN_TOKENS_SMOKE=1` / `RUN_SSE_SMOKE=1` add HTTP tokens and SSE retention (off even on post-merge); `RUN_TASKS_SMOKE=1` adds the `fs tasks` wire-contract smoke (off even on post-merge) |
+| `smoke-all.sh` | Local smoke runner: api, cli, object-store, layer-fs, fuse-release-gate, fuse-patch-storage-class, git-ops, git-workspace-ondemand, pack, fuse-crash-recovery, fuse-supervision, fuse-write-perf-budget. Re-exports `DRIVE9_API_KEY` for existing-tenant mode. `RUN_FUSE_SMOKE=0` skips FUSE-related suites; `RUN_API_ONLY=1` keeps only api + cli; `RUN_JOURNAL_SMOKE=1` / `RUN_POSIX_SMOKE=1` / `RUN_GIT_WORKSPACE_SMOKE=1` add optional suites; `RUN_TOKENS_SMOKE=1` / `RUN_SSE_SMOKE=1` add HTTP tokens and SSE retention; `RUN_TASKS_SMOKE=1` adds the `fs tasks` wire-contract smoke |
 
-## CI automation tiers
+## Script coverage
 
-Every script in this directory must be wired into one of these tiers (or be
-explicitly listed as manual-only with a reason). Do not merge a new e2e script
-without adding it to `.github/workflows/local-e2e.yml`.
-
-| Tier | Trigger | What runs |
-|------|---------|-----------|
-| PR gate | `pull_request` to `main` (local-e2e) | api, cli, object-store, layer-fs, fuse-release-gate (smoke + correctness + sqlite rollback + node fs), fuse-patch-storage-class, git-ops, git-workspace-ondemand, portable pack/unpack, fuse-crash-recovery, fuse-supervision, fuse-write-perf-budget |
-| Post-merge | `push` to `main` (local-e2e, coalesced via concurrency group) | PR gate + concurrency stress, POSIX/fsx, sqlite WAL/churn/concurrency, sqlite 1000-commit WAL FULL sequence, `smoke-all.sh` extras (journal, posix-permission, git-workspace), git feature smoke |
-| Nightly | cron 20:17 UTC (local-e2e) | Post-merge set + FUSE performance baseline/archive/compare (compare is report-only; hosted-runner noise) |
-| Manual all | Local E2E `workflow_dispatch` with `run_all_e2e=1` | Everything above |
-| Manual only | not wired, run by hand | `description-smoke-test.sh` (Docker + Ollama/stub embedder), `native-smoke-test.sh` (TiDB Cloud Native — requires credentials), `image-extract-config-smoke-test.sh` / `video-extract-config-smoke-test.sh` (hosted control-plane + billable vision provider), `embedding-config-smoke-test.sh` (hosted control-plane + billable embedding provider), `object-auth-smoke-test.sh` (tidbcloud-native + real object-store STS mint; `--auth=server` cannot run in local-e2e), `object-auth-s3-hosted-test.sh` / `object-auth-cos-hosted-test.sh` / `object-auth-tos-hosted-test.sh` (hosted S3/COS/TOS isolation/mount/refresh; same reason), `s3-express-append-log-smoke-test.sh` (hosted Directory Bucket HTTP smoke), `fuse-s3-express-append-log.sh` (hosted Directory Bucket + real FUSE; macOS/local provider cannot exercise S3 Express), `tokens-smoke-test.sh` (opt-in HTTP; needs `provider=local` mock IAM), `sse-retention-smoke-test.sh` (opt-in HTTP; needs `/v1/events` and a short retention), `tasks-smoke-test.sh` (opt-in HTTP; the handler lives in the external server repository, so the local CI build cannot exercise it), and `extent-rename-mixed-dir.sh` (`content_layout=extent` rename/directory semantics; needs a server whose extent data plane is live and is opt-in via `RUN_EXTENT_E2E=1`, not part of the PR gate) |
-
-Scheduled and post-merge failures auto-file/append to a `ci-e2e-failure`
-GitHub issue, since GitHub only notifies the workflow author otherwise.
+`smoke-all.sh` runs the local suites and delegates FUSE checks to
+`fuse-release-gate.sh`. The `manualOnly` table in `scripts_test.go` lists
+standalone scripts and their prerequisites.
 
 ## Product-quality report & Feishu notifications
 
-After the suites run, `cmd/e2e-aggregate` turns the per-suite outcomes into one
+When invoked, `cmd/e2e-aggregate` turns the per-suite outcomes into one
 product-quality report (`internal/e2ereport`). It is driven by
-`e2e/suite-manifest.json`, which maps each `local-e2e.yml` step id to its product
-area, product promise, owner hint, and default failure class. The aggregator:
+`e2e/suite-manifest.json`, which maps each suite id to its product
+area, product promise, owner hint, and default failure class. When supplied with outcomes and a run tier, the aggregator:
 
 - appends a richer summary (grouped by product promise, with failed suites and
   any performance regressions) to the workflow step summary;
@@ -82,7 +71,7 @@ area, product promise, owner hint, and default failure class. The aggregator:
   structured, signature-led issue body;
 - decides whether to notify Feishu/Lark: PR-tier failures stay in GitHub;
   post-merge/nightly/manual failures and explicit performance regressions are
-  pushed.
+  flagged for notification.
 
 `cmd/feishu-notify` sends the notification card. It auto-detects the transport
 from repo secrets and **no-ops (never fails the run) when none is configured**:
@@ -93,13 +82,11 @@ from repo secrets and **no-ops (never fails the run) when none is configured**:
 A suite can opt into richer reporting (durations, metrics with budgets/baselines
 for soft performance regressions, artifact links) by writing a
 `SuiteSummary` JSON to `e2e/reports/summary/<suite>.json`; the aggregator uses it
-in place of the synthesized-from-outcome summary. When adding a suite to
-`.github/workflows/local-e2e.yml`, also add its entry to `e2e/suite-manifest.json`.
+in place of the synthesized-from-outcome summary.
 
 ## Run
 
-Use a hosted deployment by default. For local development on this machine, use
-`drive9-server` with `DRIVE9_TENANT_PROVIDER=local` instead.
+Use `make e2e-local` by default. Set `DRIVE9_BASE` when testing a specific hosted deployment.
 
 ### Hosted endpoints
 
@@ -191,7 +178,7 @@ bash e2e/git-feature-smoke-test.sh
 # for requested/actual evidence matching.
 DRIVE9_E2E_DURABILITY=write-sync bash e2e/fuse-concurrency-stress.sh
 
-# Strict FUSE release gate used by CI
+# Strict FUSE release gate
 bash e2e/fuse-release-gate.sh
 
 # Strict FUSE release gate plus all optional FUSE workloads.
@@ -324,8 +311,7 @@ Useful knobs for existing-tenant runs:
 
 `make e2e-local` (`scripts/e2e-local.sh`) starts TiDB if needed, then in-tree
 `drive9-server` with `DRIVE9_TENANT_PROVIDER=local`, then `e2e/smoke-all.sh`.
-`local-e2e.yml` and `make run-server-local` also use `provider=local` unless
-`DRIVE9_SERVER_BIN` points at a pre-built executable. Blackbox
+`make run-server-local` also defaults to `provider=local`. Blackbox
 `--server-mode local` uses `--local-server`, which defaults to
 `DRIVE9_SERVER_BIN`.
 
@@ -408,15 +394,12 @@ FUSE_PROFILE=coding-agent-extent RUN_FUSE_ALL_WORKLOADS=1 \
 - FUSE SQLite correctness workload knobs are `FUSE_SQLITE_ROWS`, `FUSE_SQLITE_CHURN_ROUNDS`, `FUSE_SQLITE_CONCURRENCY_READERS`, `FUSE_SQLITE_CONCURRENCY_WRITES`, `FUSE_SQLITE_WORKLOAD_TIMEOUT_S`, `FUSE_SQLITE_KEEP_ARTIFACTS`, `RUN_FUSE_SQLITE_WAL`, `RUN_FUSE_SQLITE_CHURN`, and `RUN_FUSE_SQLITE_CONCURRENCY`.
 - FUSE SQLite commit-sequence knobs are `FUSE_SQLITE_COMMITS` (default 1000), `FUSE_SQLITE_WAL_AUTOCHECKPOINT` (default 100), `FUSE_SQLITE_COMMIT_TIMEOUT_S`, `FUSE_SQLITE_COMMIT_DURABILITY` (default `fsync`), `FUSE_SQLITE_COMMIT_KEEP_ARTIFACTS`, and `FUSE_PROFILE`. This is the generic (non-S3-Express) 1000-commit WAL FULL detector.
 - FUSE concurrency workload knobs are `FUSE_CONCURRENCY_WORKERS`, `FUSE_CONCURRENCY_FILES_PER_WORKER`, `FUSE_CONCURRENCY_READER_WORKERS`, `FUSE_CONCURRENCY_PAYLOAD_KB`, `FUSE_CONCURRENCY_TIMEOUT_S`, and `FUSE_CONCURRENCY_KEEP_ARTIFACTS`.
-- FUSE POSIX/fsx workload knobs are `FUSE_POSIX_FSX_OPS`, `FUSE_POSIX_FSX_MAX_BYTES`, `FUSE_POSIX_FSX_SEED`, `FUSE_POSIX_FSX_TIMEOUT_S`, and `FUSE_POSIX_FSX_KEEP_ARTIFACTS`. When enabled in CI, failures are hard failures.
+- FUSE POSIX/fsx workload knobs are `FUSE_POSIX_FSX_OPS`, `FUSE_POSIX_FSX_MAX_BYTES`, `FUSE_POSIX_FSX_SEED`, `FUSE_POSIX_FSX_TIMEOUT_S`, and `FUSE_POSIX_FSX_KEEP_ARTIFACTS`.
 - FUSE performance baseline knobs are `FUSE_PERF_SMALL_FILES`, `FUSE_PERF_SMALL_BYTES`, `FUSE_PERF_LARGE_MB`, `FUSE_PERF_READ_PASSES`, `FUSE_PERF_SQLITE_ROWS`, `FUSE_PERF_KEEP_ARTIFACTS`, `FUSE_PERF_ARTIFACT_DIR`, `FUSE_PERF_COMPARE_WARN_RATIO`, and `FUSE_PERF_COMPARE_FAIL_ON_REGRESSION`. The baseline records small-file, large-file, rollback-journal SQLite, WAL SQLite, and WAL checkpoint metrics; SQLite rows are read back as payload bytes and SHA-256 verified before metrics are accepted.
-- Layer filesystem knobs are `RUN_LAYER_FUSE_SMOKE`, `LAYER_FUSE_STRICT_PREREQS`, `LAYER_DIFF_TIMEOUT_S`, and `LAYER_DIFF_INTERVAL_S`. Ordinary PR `local-e2e.yml` runs `layer-fs-smoke-test.sh` with `RUN_LAYER_FUSE_SMOKE=1` against local `drive9-server`, so layer schema/API/FUSE restore coverage does not depend on a dedicated dev backend. Point at any deployment with `DRIVE9_BASE`. `smoke-all.sh` defaults `RUN_LAYER_FUSE_SMOKE` from `RUN_FUSE_SMOKE`. FUSE mounts in these suites pass `--mode=fuse` (required on macOS, where `auto` is WebDAV).
-- Full daily local-e2e knobs are `RUN_E2E_SMOKE_ALL` and `RUN_GIT_FEATURE_SMOKE`; the scheduled run sets both to `1`, and manual `workflow_dispatch` runs can enable them with `run_e2e_smoke_all=1` and `run_git_feature_smoke=1`.
-- `local-e2e.yml` runs the lightweight pack smoke on ordinary PR triggers. It does not run the performance baseline or heavy FUSE/Git detectors on ordinary PR triggers. Use manual `workflow_dispatch` inputs `run_fuse_concurrency_stress=1`, `run_fuse_posix_fsx=1`, `run_fuse_sqlite_wal=1`, `run_fuse_sqlite_churn=1`, `run_fuse_sqlite_concurrency=1`, `run_fuse_sqlite_commit_sequence=1`, `run_fuse_performance_baseline=1`, `compare_fuse_performance_metrics=1`, `run_e2e_smoke_all=1`, and `run_git_feature_smoke=1` to enable them on demand. The scheduled daily run enables all of these flags; concurrency stress, POSIX/fsx, full smoke-all, and Git feature smoke run as separate hard-fail steps after the release gate and metrics archive, and all are attempted so one failure does not hide another workload's result. `run_e2e_smoke_all=1` also enables journal, posix-permission, and Git workspace smoke coverage. `run_fuse_concurrency_stress_write_sync=1` runs the concurrency workload under `--durability write-sync` (issue #936 acceptance); it stays opt-in-only — excluded from the scheduled run, `run_all_e2e`, and the required checks.
-- Set `archive_fuse_performance_metrics=1` on manual `local-e2e` runs, or use the daily scheduled run, to copy `performance-metrics-*.json`, `performance-compare-*.json`, `performance-compare-*.md`, mount logs, and an archive manifest to the Drive9 CI workspace under `/benchmarks/fuse-performance/<YYYY>/<MM>/<DD>/<branch>/<sha>/<run_id>-<attempt>/`. The same files are still uploaded as the GitHub artifact `fuse-performance-baseline`.
-- Set `compare_fuse_performance_metrics=1` on manual `local-e2e` runs, or use the daily scheduled run, to compare current metrics against the latest Drive9 archive before archiving the current run. By default, `FUSE_PERF_COMPARE_FAIL_ON_REGRESSION=1` makes any metric below `1 - FUSE_PERF_COMPARE_WARN_RATIO` fail the compare step after writing JSON/Markdown reports. Missing historical baselines, parameter mismatches, and legacy baselines missing newly added workloads still produce non-failing warnings; invalid current metrics, broken Drive9 compare configuration, malformed archived manifests, and structurally invalid baseline metrics fail closed.
-- The daily local-e2e gate intentionally covers the local CI-safe SQLite/Git/FUSE scripts. `description-smoke-test.sh` remains a manual environment-specific run (Docker + Ollama or stub embedder). Full pjdfstest lives under `blackbox` (`community.pjdfstest`).
-- FUSE release-gate knobs are `FUSE_STRICT_PREREQS`, `RUN_FUSE_GIT_CLONE`, `FUSE_GIT_CLONE_URL`, `FUSE_GIT_CLONE_TIMEOUT_S`, `RUN_FUSE_UMOUNT_DURABLE`, `FUSE_UMOUNT_TIMEOUT`, `RUN_FUSE_LOG_AUDIT`, `RUN_FUSE_ALL_WORKLOADS`, `RUN_FUSE_SQLITE_CORRECTNESS`, `RUN_FUSE_SQLITE_COMMIT_SEQUENCE`, `RUN_FUSE_CONCURRENCY_STRESS`, `RUN_FUSE_POSIX_FSX`, `RUN_FUSE_PERFORMANCE_BASELINE`, and the FUSE correctness/SQLite/concurrency/POSIX/fsx/performance workload knobs. Set `RUN_FUSE_ALL_WORKLOADS=1` to default concurrency stress, POSIX/fsx, and performance baseline to enabled in one release-gate command; explicit per-workload env vars still take precedence. `local-e2e.yml` intentionally overrides `RUN_FUSE_CONCURRENCY_STRESS=0` and `RUN_FUSE_POSIX_FSX=0` for its release-gate step, then runs `fuse-concurrency-stress.sh`, `fuse-posix-fsx-gate.sh`, and `fuse-sqlite-commit-sequence.sh` separately after metrics artifact/archive steps.
+- Layer filesystem knobs are `RUN_LAYER_FUSE_SMOKE`, `LAYER_FUSE_STRICT_PREREQS`, `LAYER_DIFF_TIMEOUT_S`, and `LAYER_DIFF_INTERVAL_S`. Point at any deployment with `DRIVE9_BASE`. `smoke-all.sh` defaults `RUN_LAYER_FUSE_SMOKE` from `RUN_FUSE_SMOKE`. FUSE mounts in these suites pass `--mode=fuse` (required on macOS, where `auto` is WebDAV).
+- When running `scripts/compare-fuse-performance-metrics.sh`, `FUSE_PERF_COMPARE_FAIL_ON_REGRESSION=1` makes any metric below `1 - FUSE_PERF_COMPARE_WARN_RATIO` fail the compare step after writing JSON/Markdown reports. Missing historical baselines, parameter mismatches, and legacy baselines missing newly added workloads still produce non-failing warnings; invalid current metrics, broken Drive9 compare configuration, malformed archived manifests, and structurally invalid baseline metrics fail closed.
+- `description-smoke-test.sh` remains a manual environment-specific run (Docker + Ollama or stub embedder). Full pjdfstest lives under `blackbox` (`community.pjdfstest`).
+- FUSE release-gate knobs are `FUSE_STRICT_PREREQS`, `RUN_FUSE_GIT_CLONE`, `FUSE_GIT_CLONE_URL`, `FUSE_GIT_CLONE_TIMEOUT_S`, `RUN_FUSE_UMOUNT_DURABLE`, `FUSE_UMOUNT_TIMEOUT`, `RUN_FUSE_LOG_AUDIT`, `RUN_FUSE_ALL_WORKLOADS`, `RUN_FUSE_SQLITE_CORRECTNESS`, `RUN_FUSE_SQLITE_COMMIT_SEQUENCE`, `RUN_FUSE_CONCURRENCY_STRESS`, `RUN_FUSE_POSIX_FSX`, `RUN_FUSE_PERFORMANCE_BASELINE`, and the FUSE correctness/SQLite/concurrency/POSIX/fsx/performance workload knobs. Set `RUN_FUSE_ALL_WORKLOADS=1` to default concurrency stress, POSIX/fsx, and performance baseline to enabled in one release-gate command; explicit per-workload env vars still take precedence.
 - `extent-rename-mixed-dir.sh` knobs are `EXTENT_E2E_PROFILE`, `EXTENT_E2E_PATTERNS`, `EXTENT_E2E_PAYLOAD_KB`, `EXTENT_E2E_DURABILITY`, `EXTENT_E2E_SQL_ORPHAN_CHECK`, and `EXTENT_E2E_KEEP_ARTIFACTS`. It is opt-in via `RUN_EXTENT_E2E=1` in `smoke-all.sh`.
 - Git workspace smoke defaults to `drive9`, `kimi-cli`, and `kimi-code`. Override with `GIT_WORKSPACE_REPOS='slug=https://example/repo.git,...'`.
 - Git workspace scenarios default to `agent_edit_add_commit,agent_patch_apply,sandbox_restore`; tune with `GIT_WORKSPACE_SCENARIOS`.
@@ -440,4 +423,4 @@ FUSE_PROFILE=coding-agent-extent RUN_FUSE_ALL_WORKLOADS=1 \
 - CLI upload-limit boundary check is enabled by default via `RUN_CLI_UPLOAD_LIMIT_BOUNDARY=1`. It defaults to `0` when `DRIVE9_API_KEY` is set (existing-tenant mode), for the same reason as the API check.
 - `CLI_UPLOAD_LIMIT_BYTES` controls the boundary value checked by CLI e2e (default `10737418240`).
 - `fuse-smoke-test.sh` will `SKIP` when host prerequisites are missing (for example no `/dev/fuse`) unless `FUSE_STRICT_PREREQS=1`.
-- `fuse-release-gate.sh` is the strict CI/release entry point and enables git clone/status/log, durable `umount --timeout` remount checks, mount-log audit, manifest read correctness, and SQLite rollback-journal correctness. Set `RUN_FUSE_ALL_WORKLOADS=1` to add concurrency stress, fsx-style POSIX coverage, and threshold-free performance metrics in one command. Set `RUN_FUSE_SQLITE_CORRECTNESS=0` to skip SQLite temporarily while diagnosing host-specific FUSE failures, `RUN_FUSE_CONCURRENCY_STRESS=1` to add bounded concurrency stress, `RUN_FUSE_POSIX_FSX=1` to add fsx-style POSIX coverage, or `RUN_FUSE_PERFORMANCE_BASELINE=1` to add threshold-free performance metrics.
+- `fuse-release-gate.sh` is the strict FUSE release entry point and enables git clone/status/log, durable `umount --timeout` remount checks, mount-log audit, manifest read correctness, and SQLite rollback-journal correctness. Set `RUN_FUSE_ALL_WORKLOADS=1` to add concurrency stress, fsx-style POSIX coverage, and threshold-free performance metrics in one command. Set `RUN_FUSE_SQLITE_CORRECTNESS=0` to skip SQLite temporarily while diagnosing host-specific FUSE failures, `RUN_FUSE_CONCURRENCY_STRESS=1` to add bounded concurrency stress, `RUN_FUSE_POSIX_FSX=1` to add fsx-style POSIX coverage, or `RUN_FUSE_PERFORMANCE_BASELINE=1` to add threshold-free performance metrics.

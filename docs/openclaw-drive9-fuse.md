@@ -26,7 +26,7 @@ drive9 --version
 
 ```bash
 drive9 create --name openclaw
-drive9 ctx openclaw
+drive9 ctx use openclaw
 ```
 
 ## 2) Mount drive9
@@ -36,7 +36,7 @@ mkdir -p "$HOME/drive9-openclaw"
 drive9 mount "$HOME/drive9-openclaw"
 ```
 
-Keep this process running in a tmux/screen session or as a service.
+The mount supervisor runs in the background by default.
 
 ## 3) Run OpenClaw in an isolated shell rooted on the mount
 

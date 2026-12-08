@@ -21,11 +21,11 @@ This spec describes the **target architecture** for P1 cache implementation. The
 
 | Component | Current State | Proposed (this spec) |
 |---|---|---|
-| File read cache | In-memory LRU, whole-file, path-keyed, revision-aware (`pkg/fuse/read.go`) | Add disk-backed layer (#486) with byte-range blocks; in-memory layer unchanged |
-| Directory cache | TTL-based with positive/negative entries, `CachedFileInfo` has `Revision` field (`pkg/fuse/dir.go`) | Add SSE-driven invalidation on top of existing TTL |
+| File read cache | In-memory LRU, whole-file, path-keyed, revision-aware (`pkg/extensions/cache/read.go`) | Add disk-backed layer (#486) with byte-range blocks; in-memory layer unchanged |
+| Directory cache | TTL-based with positive/negative entries, `CachedFileInfo` has `Revision` field (`pkg/fusecomp/dircache/dircache.go`) | Add SSE-driven invalidation on top of existing TTL |
 | Stat/attr cache | Embedded in directory cache | Same, with revision-bound validity |
 | Negative cache | Embedded in directory cache (`NegativeTimeout` = 1s) | Same semantics, formalized rules |
-| SSE invalidation | `pkg/fuse/sse.go` — handles `ChangeEvent` and `ResetEvent`, self-filters by actor | Extend to cover new disk cache layer |
+| SSE invalidation | `pkg/extensions/sse/sse.go` — handles `ChangeEvent` and `ResetEvent`, self-filters by actor | Extend to cover new disk cache layer |
 | Disk read cache | Does not exist | New (#486) |
 | Singleflight | Does not exist | New (#488) |
 
@@ -54,7 +54,7 @@ Key = (path)
 Value = { data: []byte, revision, expires }
 ```
 
-- `path`: Absolute path within the mount. This is the key used by the existing `ReadCache` in `pkg/fuse/read.go`.
+- `path`: Absolute path within the mount. This is the key used by the existing `ReadCache` in `pkg/extensions/cache/read.go`.
 - `revision`: The file revision at the time of fetch.
 - Whole-file cache (no byte-range splitting). Maximum file size: `read-cache-max-file` (default 1MB).
 - A cache hit is valid ONLY if the entry's revision matches the current known revision for that file.
@@ -142,7 +142,7 @@ When SSE delivers a `ChangeEvent` for path P:
 4. **Negative cache**: Remove negative entry for `(parent(P), basename(P))` (path may now exist).
 5. **Kernel cache**: Notify kernel via `NotifyInvalInode` and `NotifyInvalEntry`.
 
-This is already implemented in `pkg/fuse/sse.go:handleChange()` for the in-memory read cache and kernel notifications. Disk cache invalidation (#486) will extend this.
+This is already implemented in `pkg/extensions/sse/sse.go:handleChange()` for the in-memory read cache and kernel notifications. Disk cache invalidation (#486) will extend this.
 
 ### 4.2 SSE ResetEvent
 
@@ -158,7 +158,7 @@ When SSE delivers a `ResetEvent`:
 1. Invalidate ALL entries in ALL caches (read, dir, stat, negative).
 2. Notify kernel for all known inodes.
 
-This is already implemented in `pkg/fuse/sse.go:handleReset()`.
+This is already implemented in `pkg/extensions/sse/sse.go:handleReset()`.
 
 **Note**: Structural-op resets carry `path`, `op`, and `actor` fields in the payload. Future optimization MAY use these for targeted invalidation instead of full reset, but the current spec requires full invalidation for safety.
 
@@ -313,13 +313,13 @@ Each scenario MUST have a corresponding test before the cache implementation is 
 
 | Parameter | Default | Description |
 |---|---|---|
-| `cache-dir` | `~/.cache/drive9/<mount-hash>/` | Disk cache root |
-| `cache-size` | `1GB` | Maximum disk cache size |
-| `cache-free-ratio` | `0.1` | Minimum free disk ratio before cache stops writing |
-| `dir-cache-ttl` | `10s` | Directory cache TTL (secondary to SSE invalidation) |
-| `attr-cache-ttl` | `10s` | Attribute cache TTL |
-| `negative-timeout` | `1s` | Negative lookup cache TTL |
-| `read-cache-max-file` | `1MB` | Maximum file size for in-memory read cache |
+| `--cache-dir` | `~/.cache/drive9` | Root for mount-specific disk caches |
+| `--cache-size` | 128 MiB | In-memory read cache size |
+| `--disk-read-cache-size-mb` | 1024 MiB | Disk-backed read cache size |
+| `--disk-read-cache-free-ratio` | 0.10 | Minimum filesystem free-space ratio before disk read cache eviction |
+| `--dir-ttl` | 10s (interactive: 2s) | Directory cache TTL |
+| `--attr-ttl` | 60s (coding-agent: 30s, interactive: 1s) | Kernel attribute cache TTL |
+| `--read-cache-max-file-mb` | 4 MiB | Maximum whole-file size for in-memory read caching |
 
 ## 11. Non-goals
 

@@ -13,8 +13,7 @@ bash scripts/local-object-store.sh stop
 ```
 
 `DRIVE9_S3_BACKEND=auto` remains the local development default: try the real
-object store, then allow the mock. CI uses `s3`, so a startup failure fails
-its checks. An existing `DRIVE9_S3_BUCKET` keeps the caller's S3 configuration.
+object store, then allow the mock. Set `DRIVE9_S3_BACKEND=s3` to fail on an object-store startup error. An existing `DRIVE9_S3_BUCKET` keeps the caller's S3 configuration.
 Production `DRIVE9_S3_*` settings are unchanged.
 
 | Setting | Default / purpose |
