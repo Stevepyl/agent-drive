@@ -35,14 +35,14 @@ drive9 create --server https://aws-ap-southeast-1.drive9.ai/ \
 
 Do not stop to ask for confirmation between install and create once both keys are available.
 
-`drive9 create` provisions a workspace and saves credentials to `~/.drive9/config`. The first context becomes active automatically. If another is active, select the new one with `drive9 ctx use <CTX_ID>` before mounting:
+`drive9 create` provisions a workspace and saves credentials to `~/.drive9/config`. The first context becomes active automatically. If another is active, select the new one with `drive9 ctx use <CTX_ID>`. The Git example below uses FUSE. Install macFUSE first on macOS.
 
 ```bash
 drive9 fs mkdir :/my-project
-drive9 mount :/my-project ./workspace
+drive9 mount --mode=fuse :/my-project ./workspace
 ```
 
-Use ordinary file tools in `./workspace`. For Git on macOS, install macFUSE and pass `--mode=fuse` when mounting:
+Use ordinary file tools in `./workspace`:
 
 ```bash
 echo "hello drive9" > ./workspace/hello.txt

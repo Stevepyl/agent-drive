@@ -208,10 +208,10 @@ stdout. Cancellation stops outstanding child processes.
 
 ## 10. Build, release, and documentation
 
-Add dedicated local and four-platform release targets beside the existing CLI
-targets at `Makefile:142`. Extend `.github/workflows/release-cli.yml` to build
-and copy plugin artifacts through the existing release directory. Actual release
-execution remains a separately authorized external action.
+The plan called for dedicated local and four-platform build targets alongside
+the CLI targets and for distributing plugin artifacts through the CLI release
+directory. Actual release execution remains a separately authorized external
+action.
 
 Update `docs/guides/drive9-migration-v1-runbook.md` with the label contract,
 installation name, commands, output scope, and the rule that this display does

@@ -509,7 +509,7 @@ Reconciles PR #274's test coverage (14 ports — three prototype tests in PR #27
 
 If review surfaces additional required cases, they are added to this enumeration and the count is updated in the same delta — the header number and the enumeration are kept in lock-step.
 
-**CI matrix:** linux-amd64, darwin-amd64, darwin-arm64 (already covered by main matrix). No Windows (FUSE dep elsewhere already excludes Windows).
+**Planned PR-B CI matrix:** linux-amd64, darwin-amd64, darwin-arm64. No Windows (FUSE dep elsewhere already excludes Windows).
 
 ---
 
@@ -517,7 +517,7 @@ If review surfaces additional required cases, they are added to this enumeration
 
 - **Branch:** `dev1/vault-impl-pr-b` (code), `dev1/vault-impl-pr-b-spec` (this spec).
 - **Commit identity:** `qiffang <qiffang33@gmail.com>` per memory `feedback_git_commit_email.md`.
-- **CI gates (mandatory green):** `go test ./...`, `go vet`, `staticcheck`, gofmt.
+- **Planned PR-B checks:** `go test ./...`, `go vet`, `staticcheck`, gofmt.
 - **Review protocol:** SHA-bound sign-off per `678e76a9` / `ccb1755d`. adversaries run the checklist against a specific SHA and `APPROVE SHA=<...>` or `REQUEST CHANGES SHA=<...>`. Any post-approval edit above-trivial (>5 lines, behavioral) triggers delta-review against the new SHA.
 
 ---
