@@ -22,6 +22,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/c4pt0r/agfs/agfs-server/pkg/filesystem"
+	"github.com/oklog/ulid/v2"
+	"go.uber.org/zap"
+
 	"github.com/mem9-ai/drive9/pkg/datastore"
 	"github.com/mem9-ai/drive9/pkg/embedding"
 	"github.com/mem9-ai/drive9/pkg/logger"
@@ -30,8 +33,6 @@ import (
 	"github.com/mem9-ai/drive9/pkg/pathutil"
 	"github.com/mem9-ai/drive9/pkg/s3client"
 	"github.com/mem9-ai/drive9/pkg/traceid"
-	"github.com/oklog/ulid/v2"
-	"go.uber.org/zap"
 )
 
 const (
@@ -65,12 +66,12 @@ const (
 	// payload instead of allowing generic upload-sized blobs.
 	MaxSymlinkTargetBytes = 4 << 10
 
-	symlinkMode        uint32 = 0o120000 | 0o777
+	symlinkMode uint32 = 0o120000 | 0o777
 	// SymlinkPermissionBits is the permission part of symlinkMode: what a symlink inode
 	// reports from a stat. Kept next to symlinkMode so the two cannot drift, and read by the
 	// server when it models a creation the apply step performs with the symlink mode.
 	SymlinkPermissionBits uint32 = symlinkMode & 0o777
-	symlinkContentType        = "application/x-symlink"
+	symlinkContentType           = "application/x-symlink"
 )
 
 // Work mask aliases for the unified tenant notify outbox. The persisted bit

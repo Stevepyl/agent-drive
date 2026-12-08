@@ -24,6 +24,8 @@ import (
 
 	"github.com/c4pt0r/agfs/agfs-server/pkg/filesystem"
 	mysql "github.com/go-sql-driver/mysql"
+	"go.uber.org/zap"
+
 	"github.com/mem9-ai/drive9/pkg/backend"
 	"github.com/mem9-ai/drive9/pkg/datastore"
 	"github.com/mem9-ai/drive9/pkg/embedding"
@@ -40,7 +42,6 @@ import (
 	"github.com/mem9-ai/drive9/pkg/tenant/token"
 	"github.com/mem9-ai/drive9/pkg/traceid"
 	"github.com/mem9-ai/drive9/pkg/vault"
-	"go.uber.org/zap"
 )
 
 type Config struct {

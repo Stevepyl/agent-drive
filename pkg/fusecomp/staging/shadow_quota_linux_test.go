@@ -3,14 +3,14 @@
 package staging
 
 import (
-	"github.com/mem9-ai/drive9/pkg/fusecomp/writebuffer"
-
 	"errors"
 	"os"
 	"os/exec"
 	"os/signal"
 	"syscall"
 	"testing"
+
+	"github.com/mem9-ai/drive9/pkg/fusecomp/writebuffer"
 )
 
 // A file-size limit produces a real partial pwrite followed by EFBIG. Isolate

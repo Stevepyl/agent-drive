@@ -5,8 +5,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/traceid"
 	"go.uber.org/zap"
+
+	"github.com/mem9-ai/drive9/pkg/traceid"
 )
 
 type contextKeyType int

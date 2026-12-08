@@ -10,10 +10,10 @@ import (
 	"time"
 
 	mysql "github.com/go-sql-driver/mysql"
-
-	"github.com/mem9-ai/drive9/pkg/logger"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
+
+	"github.com/mem9-ai/drive9/pkg/logger"
 )
 
 func TestObserveDBOperationLogsSQLTraceWithoutArgs(t *testing.T) {

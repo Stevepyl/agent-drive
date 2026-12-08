@@ -10,9 +10,10 @@ import (
 	"time"
 
 	mysql "github.com/go-sql-driver/mysql"
+	"go.uber.org/zap"
+
 	"github.com/mem9-ai/drive9/internal/schemaspec"
 	"github.com/mem9-ai/drive9/pkg/logger"
-	"go.uber.org/zap"
 )
 
 const maxParallelSchemaStatementGroups = 8

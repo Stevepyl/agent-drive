@@ -10,13 +10,14 @@ import (
 	"time"
 
 	mysql "github.com/go-sql-driver/mysql"
+	"go.uber.org/zap"
+
 	"github.com/mem9-ai/drive9/pkg/backend"
 	"github.com/mem9-ai/drive9/pkg/encrypt"
 	"github.com/mem9-ai/drive9/pkg/leader"
 	"github.com/mem9-ai/drive9/pkg/meta"
 	"github.com/mem9-ai/drive9/pkg/tenant"
 	"github.com/mem9-ai/drive9/pkg/tenant/token"
-	"go.uber.org/zap"
 )
 
 // newLeaderLifecycleServer builds a fully-wired server with a disabled leader

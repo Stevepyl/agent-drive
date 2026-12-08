@@ -13,8 +13,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/mem9-ai/drive9/pkg/pathutil"
 	"golang.org/x/sys/unix"
+
+	"github.com/mem9-ai/drive9/pkg/pathutil"
 )
 
 const MaxSourceReadBufferBytes = 256 << 10

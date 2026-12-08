@@ -7,9 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"go.uber.org/zap"
+
 	"github.com/mem9-ai/drive9/pkg/logger"
 	"github.com/mem9-ai/drive9/pkg/semantic"
-	"go.uber.org/zap"
 )
 
 // The enqueue helpers report whether a task row was actually created (the

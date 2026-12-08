@@ -10,9 +10,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
-
 	"github.com/mem9-ai/drive9/pkg/client"
+	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
 )
 
 const (

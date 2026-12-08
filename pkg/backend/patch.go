@@ -7,12 +7,13 @@ import (
 	"fmt"
 	"time"
 
+	"go.uber.org/zap"
+
 	"github.com/mem9-ai/drive9/pkg/backend/internal/patchcopy"
 	"github.com/mem9-ai/drive9/pkg/datastore"
 	"github.com/mem9-ai/drive9/pkg/logger"
 	"github.com/mem9-ai/drive9/pkg/pathutil"
 	"github.com/mem9-ai/drive9/pkg/s3client"
-	"go.uber.org/zap"
 )
 
 // PatchPlan is returned by InitiatePatchUpload. It tells the client which parts

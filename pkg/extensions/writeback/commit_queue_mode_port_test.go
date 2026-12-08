@@ -1,8 +1,6 @@
 package writeback
 
 import (
-	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
-
 	"context"
 	"encoding/json"
 	"net/http"
@@ -12,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mem9-ai/drive9/pkg/client"
+	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
 )
 
 func TestCommitQueueBatchModeRequiresCapability(t *testing.T) {

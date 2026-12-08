@@ -10,10 +10,11 @@ import (
 	_ "image/png"
 	"strings"
 
+	"go.uber.org/zap"
+
 	"github.com/mem9-ai/drive9/pkg/logger"
 	"github.com/mem9-ai/drive9/pkg/metrics"
 	"github.com/mem9-ai/drive9/pkg/pathutil"
-	"go.uber.org/zap"
 )
 
 // BasicImageTextExtractor is a deterministic fallback extractor used when no

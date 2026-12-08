@@ -8,12 +8,13 @@ import (
 	"time"
 
 	"github.com/go-sql-driver/mysql"
+	"go.uber.org/zap"
+
 	"github.com/mem9-ai/drive9/pkg/logger"
 	"github.com/mem9-ai/drive9/pkg/meta"
 	"github.com/mem9-ai/drive9/pkg/metrics"
 	"github.com/mem9-ai/drive9/pkg/tenant"
 	"github.com/mem9-ai/drive9/pkg/tenant/tidbcloudnative"
-	"go.uber.org/zap"
 )
 
 // nativePrivilegeRetireBatchSize bounds one page of the tenant scan. A variable so a

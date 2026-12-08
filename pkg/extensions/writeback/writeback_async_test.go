@@ -2,7 +2,6 @@ package writeback
 
 import (
 	"context"
-	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
 	"net/http/httptest"
 	"sync"
 	"syscall"
@@ -13,6 +12,7 @@ import (
 	"github.com/mem9-ai/drive9/pkg/client"
 	"github.com/mem9-ai/drive9/pkg/extensions/core"
 	"github.com/mem9-ai/drive9/pkg/fs"
+	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
 )
 
 // asyncStack builds [writeback(writeback policy + staging/queue) → core]

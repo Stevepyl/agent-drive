@@ -14,10 +14,10 @@ import (
 	"time"
 
 	mysql "github.com/go-sql-driver/mysql"
+	"go.uber.org/zap"
 
 	"github.com/mem9-ai/drive9/pkg/logger"
 	"github.com/mem9-ai/drive9/pkg/metrics"
-	"go.uber.org/zap"
 )
 
 var errMutationAlreadyApplied = errors.New("mutation already applied")

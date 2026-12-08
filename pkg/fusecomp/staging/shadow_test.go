@@ -1,8 +1,6 @@
 package staging
 
 import (
-	"github.com/mem9-ai/drive9/pkg/fusecomp/writebuffer"
-
 	"bytes"
 	"errors"
 	"os"
@@ -12,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/mem9-ai/drive9/pkg/fusecomp/writebuffer"
 )
 
 func TestShadowStoreWriteExtentsReadAt(t *testing.T) {

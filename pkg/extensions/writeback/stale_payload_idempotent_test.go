@@ -1,15 +1,15 @@
 package writeback
 
 import (
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
-
 	"bytes"
 	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/mem9-ai/drive9/pkg/client"
+	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
 )
 
 // A queued entry can be superseded by a sibling upload of the SAME bytes: the

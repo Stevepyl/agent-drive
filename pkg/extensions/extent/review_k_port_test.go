@@ -6,10 +6,10 @@ package extent
 
 import (
 	"context"
-
-	jfsmeta "github.com/juicedata/juicefs/pkg/meta"
 	"syscall"
 	"testing"
+
+	jfsmeta "github.com/juicedata/juicefs/pkg/meta"
 
 	"github.com/mem9-ai/drive9/pkg/fs"
 )

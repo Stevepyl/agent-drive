@@ -12,12 +12,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"go.uber.org/zap"
+
 	"github.com/mem9-ai/drive9/pkg/backend"
 	"github.com/mem9-ai/drive9/pkg/client"
 	"github.com/mem9-ai/drive9/pkg/logger"
 	"github.com/mem9-ai/drive9/pkg/objectfs"
 	"github.com/mem9-ai/drive9/pkg/tagutil"
-	"go.uber.org/zap"
 )
 
 // recursiveCopyConcurrency caps the per-leaf transfer parallelism for

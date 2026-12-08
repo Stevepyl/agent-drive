@@ -5,8 +5,6 @@ package extent
 // supplementary-group resolution that feeds jfsMetaCtx.
 
 import (
-	gofuse "github.com/hanwen/go-fuse/v2/fuse"
-
 	"context"
 	"fmt"
 	"os"
@@ -16,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	gofuse "github.com/hanwen/go-fuse/v2/fuse"
 	jfsmeta "github.com/juicedata/juicefs/pkg/meta"
 	"github.com/juicedata/juicefs/pkg/vfs"
 

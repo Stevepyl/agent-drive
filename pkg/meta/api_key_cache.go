@@ -6,9 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/metrics"
-
 	"golang.org/x/sync/singleflight"
+
+	"github.com/mem9-ai/drive9/pkg/metrics"
 )
 
 // defaultAPIKeyResolveCacheTTL bounds how long a resolved API key entry may be

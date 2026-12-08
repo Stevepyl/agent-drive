@@ -13,9 +13,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/mem9-ai/drive9/pkg/client"
 	"golang.org/x/sys/unix"
 	"gopkg.in/yaml.v3"
+
+	"github.com/mem9-ai/drive9/pkg/client"
 )
 
 func mappingConfig(t *testing.T, jobs string) *Config {

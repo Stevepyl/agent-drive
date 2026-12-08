@@ -15,9 +15,10 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/net/webdav"
+
 	"github.com/mem9-ai/drive9/pkg/client"
 	"github.com/mem9-ai/drive9/pkg/mountpath"
-	"golang.org/x/net/webdav"
 )
 
 // fileSystem implements webdav.FileSystem over a drive9 client.

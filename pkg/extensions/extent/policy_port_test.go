@@ -5,8 +5,6 @@ package extent
 // interrupt semantics.
 
 import (
-	gofuse "github.com/hanwen/go-fuse/v2/fuse"
-
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	gofuse "github.com/hanwen/go-fuse/v2/fuse"
 	jfsmeta "github.com/juicedata/juicefs/pkg/meta"
 
 	"github.com/mem9-ai/drive9/pkg/client"

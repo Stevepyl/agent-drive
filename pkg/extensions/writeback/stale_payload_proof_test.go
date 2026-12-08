@@ -1,9 +1,6 @@
 package writeback
 
 import (
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
-
 	"bytes"
 	"context"
 	"fmt"
@@ -11,6 +8,9 @@ import (
 	"net/http/httptest"
 	"sync"
 	"testing"
+
+	"github.com/mem9-ai/drive9/pkg/client"
+	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
 )
 
 // modeAwareServer serves one path with a revision, a body, and a permission

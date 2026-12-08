@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/juicedata/juicefs/pkg/object"
+
 	"github.com/mem9-ai/drive9/pkg/s3client"
 )
 

@@ -9,9 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pingcap/failpoint"
-
 	"github.com/c4pt0r/agfs/agfs-server/pkg/filesystem"
+	"github.com/pingcap/failpoint"
 
 	"github.com/mem9-ai/drive9/pkg/datastore"
 )

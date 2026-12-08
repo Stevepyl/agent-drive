@@ -2,11 +2,10 @@ package fs
 
 import (
 	"context"
-	"io"
-	"net"
-
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"os"
 	"syscall"
 	"time"

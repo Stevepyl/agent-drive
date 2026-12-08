@@ -3,12 +3,11 @@
 package fuse_test
 
 import (
+	"net/http/httptest"
 	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
-
-	"net/http/httptest"
 
 	"github.com/mem9-ai/drive9/internal/testbackend"
 	"github.com/mem9-ai/drive9/pkg/fuse"

@@ -1,8 +1,7 @@
 package fs
 
-import "context"
-
 import (
+	"context"
 	"time"
 )
 
