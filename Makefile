@@ -248,8 +248,8 @@ run-server-local: build-server
 e2e-local:
 	bash scripts/e2e-local.sh $(E2E_LOCAL_ARGS)
 
-# Run the cross-SDK live-server integration suites for all drive9 SDKs
-# (Go, TypeScript, Rust, Python, Kotlin, Swift). Expects TiDB on
+# Run the cross-SDK live-server integration suites for the Go, TypeScript,
+# Rust, and Python SDKs. Expects TiDB on
 # DRIVE9_LOCAL_DSN (default 127.0.0.1:4000), starts drive9-server (provider=local),
 # points each SDK at it via
 # DRIVE9_SERVER/DRIVE9_API_KEY, runs every suite, and tears it all down.
