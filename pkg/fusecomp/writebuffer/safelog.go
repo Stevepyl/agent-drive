@@ -2,8 +2,9 @@ package writebuffer
 
 import (
 	"fmt"
-	"log"
 	"strings"
+
+	"github.com/mem9-ai/drive9/pkg/logger"
 )
 
 // safeLogPrintf escapes control whitespace in strings and errors before
@@ -18,7 +19,7 @@ func safeLogPrintf(format string, args ...any) {
 			args[i] = safeLogValue{value: arg}
 		}
 	}
-	log.Printf(format, args...)
+	logger.L().Sugar().Infof(format, args...)
 }
 
 type safeLogValue struct{ value any }

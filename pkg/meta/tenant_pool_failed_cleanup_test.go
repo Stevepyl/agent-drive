@@ -55,6 +55,7 @@ func TestFailedTenantCleanupCooldownRestartsAfterTenantUpdate(t *testing.T) {
 		{
 			name: "native",
 			seed: func(t *testing.T, s *Store, tenantID string, updatedAt time.Time) {
+				t.Helper()
 				seedNativeCleanupBinding(t, s, tenantID, "org-cooldown", tidbCloudNativeProvider,
 					TenantFailed, "", TenantPoolBindingUsed, updatedAt)
 			},
@@ -96,6 +97,7 @@ func TestMarkFailedTenantDeletingHasOneConcurrentWinnerForPoolAndDirectCandidate
 		{
 			name: "native-free",
 			seed: func(t *testing.T, s *Store, tenantID string, updatedAt time.Time) {
+				t.Helper()
 				seedNativeCleanupBinding(t, s, tenantID, "org-race", tidbCloudNativeProvider,
 					TenantFailed, "pool-race", TenantPoolBindingFree, updatedAt)
 			},
@@ -106,6 +108,7 @@ func TestMarkFailedTenantDeletingHasOneConcurrentWinnerForPoolAndDirectCandidate
 		{
 			name: "native-direct",
 			seed: func(t *testing.T, s *Store, tenantID string, updatedAt time.Time) {
+				t.Helper()
 				seedNativeCleanupBinding(t, s, tenantID, "org-race", tidbCloudNativeProvider,
 					TenantFailed, "", TenantPoolBindingUsed, updatedAt)
 			},
@@ -174,6 +177,7 @@ func TestMarkFailedTenantDeletingRefusesClaimedWrongOrganizationAndRecent(t *tes
 		{
 			name: "native-claimed",
 			seed: func(t *testing.T, s *Store, tenantID, _ string, updatedAt time.Time) {
+				t.Helper()
 				seedNativeCleanupBinding(t, s, tenantID, "org-refuse", tidbCloudNativeProvider,
 					TenantFailed, "pool-refuse", TenantPoolBindingUsed, updatedAt)
 			},
@@ -182,6 +186,7 @@ func TestMarkFailedTenantDeletingRefusesClaimedWrongOrganizationAndRecent(t *tes
 		{
 			name: "native-wrong-org",
 			seed: func(t *testing.T, s *Store, tenantID, _ string, updatedAt time.Time) {
+				t.Helper()
 				seedNativeCleanupBinding(t, s, tenantID, "org-other", tidbCloudNativeProvider,
 					TenantFailed, "", TenantPoolBindingUsed, updatedAt)
 			},
@@ -190,6 +195,7 @@ func TestMarkFailedTenantDeletingRefusesClaimedWrongOrganizationAndRecent(t *tes
 		{
 			name: "native-recent",
 			seed: func(t *testing.T, s *Store, tenantID, _ string, updatedAt time.Time) {
+				t.Helper()
 				seedNativeCleanupBinding(t, s, tenantID, "org-refuse", tidbCloudNativeProvider,
 					TenantFailed, "", TenantPoolBindingUsed, updatedAt)
 			},

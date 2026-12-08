@@ -839,6 +839,7 @@ type adminTenantPoolSchemaInitRecorder struct {
 }
 
 func newAdminTenantPoolRuntime(t *testing.T) (*quotaRuntime, *adminTenantPoolSchemaInitRecorder) {
+	t.Helper()
 	return newAdminTenantPoolRuntimeWithProvisioner(t, nil)
 }
 

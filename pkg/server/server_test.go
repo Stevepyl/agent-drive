@@ -53,6 +53,7 @@ func TestVaultMetricsDistinguishDisabledInvalidAndAvailable(t *testing.T) {
 }
 
 func newTestServer(t *testing.T) *Server {
+	t.Helper()
 	return newTestServerWithLogger(t, nil)
 }
 

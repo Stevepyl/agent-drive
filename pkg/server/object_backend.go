@@ -144,7 +144,7 @@ func (s *Server) handleAdminObjectBackendList(w http.ResponseWriter, r *http.Req
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_object_backend_list")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "list object backends")
+		writeAdminTiDBCloudError(r.Context(), w, err, "list object backends")
 		return
 	}
 	rows, err := s.meta.ListOrgObjectBackends(r.Context(), access.OrganizationID)
@@ -172,7 +172,7 @@ func (s *Server) handleAdminObjectBackendCreate(w http.ResponseWriter, r *http.R
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_object_backend_create")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "create object backend")
+		writeAdminTiDBCloudError(r.Context(), w, err, "create object backend")
 		return
 	}
 	kind := strings.TrimSpace(req.CredentialKind)
@@ -243,7 +243,7 @@ func (s *Server) handleAdminObjectBackendGet(w http.ResponseWriter, r *http.Requ
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_object_backend_get")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "get object backend")
+		writeAdminTiDBCloudError(r.Context(), w, err, "get object backend")
 		return
 	}
 	row, ok := s.orgObjectBackendForOrg(w, r, id, access.OrganizationID)
@@ -266,7 +266,7 @@ func (s *Server) handleAdminObjectBackendUpdate(w http.ResponseWriter, r *http.R
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_object_backend_update")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "update object backend")
+		writeAdminTiDBCloudError(r.Context(), w, err, "update object backend")
 		return
 	}
 	row, ok := s.orgObjectBackendForOrg(w, r, id, access.OrganizationID)
@@ -385,7 +385,7 @@ func (s *Server) handleAdminObjectBackendDelete(w http.ResponseWriter, r *http.R
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_object_backend_delete")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "delete object backend")
+		writeAdminTiDBCloudError(r.Context(), w, err, "delete object backend")
 		return
 	}
 	row, err := s.meta.GetOrgObjectBackend(r.Context(), id)
@@ -418,7 +418,7 @@ func (s *Server) handleAdminTenantObjectNamespace(w http.ResponseWriter, r *http
 		}
 		access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_object_namespace_get")
 		if err != nil {
-			writeAdminTiDBCloudError(w, r.Context(), err, "get object namespace")
+			writeAdminTiDBCloudError(r.Context(), w, err, "get object namespace")
 			return
 		}
 		_, binding, ok := s.authorizedAdminTenant(w, r, tenantID, access.OrganizationID, false, false)
@@ -444,7 +444,7 @@ func (s *Server) handleAdminTenantObjectNamespace(w http.ResponseWriter, r *http
 		}
 		access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_object_namespace_set")
 		if err != nil {
-			writeAdminTiDBCloudError(w, r.Context(), err, "set object namespace")
+			writeAdminTiDBCloudError(r.Context(), w, err, "set object namespace")
 			return
 		}
 		_, _, ok := s.authorizedAdminTenant(w, r, tenantID, access.OrganizationID, false, false)

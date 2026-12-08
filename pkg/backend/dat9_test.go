@@ -19,6 +19,7 @@ import (
 )
 
 func newTestBackend(t *testing.T) *Dat9Backend {
+	t.Helper()
 	return newTestBackendWithOptions(t, Options{})
 }
 

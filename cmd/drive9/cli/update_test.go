@@ -442,6 +442,7 @@ func TestParseChecksumsRejectsDuplicateArtifactNames(t *testing.T) {
 }
 
 func updateTestReleaseHandler(t *testing.T, payload []byte, checksum string) http.HandlerFunc {
+	t.Helper()
 	return updateTestReleaseHandlerWithVersion(t, "v0.2.0", payload, checksum)
 }
 

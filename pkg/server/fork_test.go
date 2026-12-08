@@ -223,6 +223,7 @@ type forkCleanupTestRuntime struct {
 }
 
 func newForkCleanupTestRuntime(t *testing.T) *forkCleanupTestRuntime {
+	t.Helper()
 	return newForkCleanupTestRuntimeWithProvisioner(t, nil)
 }
 

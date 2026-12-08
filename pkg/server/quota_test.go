@@ -398,6 +398,7 @@ type quotaRuntimeOptions struct {
 }
 
 func newQuotaRuntime(t *testing.T, provider string) *quotaRuntime {
+	t.Helper()
 	return newQuotaRuntimeWithOptions(t, provider, quotaRuntimeOptions{})
 }
 
@@ -1337,6 +1338,7 @@ func TestQuotaGetMapsTiDBCloudCredentialErrors(t *testing.T) {
 			rt.prov.iamErr = tenant.ErrQuotaPermissionDenied
 		}},
 		{name: "not_found", wantStatus: http.StatusNotFound, setup: func(t *testing.T, rt *quotaRuntime) {
+			t.Helper()
 			if _, err := rt.meta.DB().Exec("DELETE FROM tenant_tidbcloud_org_bindings WHERE tenant_id = ?", rt.tenantID); err != nil {
 				t.Fatal(err)
 			}

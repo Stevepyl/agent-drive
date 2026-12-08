@@ -147,7 +147,7 @@ func (s *Server) handleAdminTenantPoolCreate(w http.ResponseWriter, r *http.Requ
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_tenant_pool_create")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "create tenant pool")
+		writeAdminTiDBCloudError(r.Context(), w, err, "create tenant pool")
 		return
 	}
 	createStarted := time.Now()
@@ -311,7 +311,7 @@ func (s *Server) handleAdminTenantPoolGet(w http.ResponseWriter, r *http.Request
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_tenant_pool_get")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "get tenant pool")
+		writeAdminTiDBCloudError(r.Context(), w, err, "get tenant pool")
 		return
 	}
 	pool, ok := s.authorizedTenantPool(w, r, access.OrganizationID)
@@ -358,7 +358,7 @@ func (s *Server) handleAdminTenantPoolUpdate(w http.ResponseWriter, r *http.Requ
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_tenant_pool_update")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "update tenant pool")
+		writeAdminTiDBCloudError(r.Context(), w, err, "update tenant pool")
 		return
 	}
 	pool, ok := s.authorizedTenantPool(w, r, access.OrganizationID)
@@ -580,7 +580,7 @@ func (s *Server) handleAdminTenantPoolDelete(w http.ResponseWriter, r *http.Requ
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_tenant_pool_delete")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "delete tenant pool")
+		writeAdminTiDBCloudError(r.Context(), w, err, "delete tenant pool")
 		return
 	}
 	pool, ok := s.authorizedTenantPool(w, r, access.OrganizationID)

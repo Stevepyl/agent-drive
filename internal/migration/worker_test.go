@@ -891,6 +891,7 @@ func TestRoundRevalidatesSourceAndCheckpointImmediatelyBeforeApply(t *testing.T)
 		{
 			name: "source mount",
 			change: func(t *testing.T, root string, _ *checkpointFake) {
+				t.Helper()
 				replaceSourceRootWithEmptyDirectory(t, root)
 			},
 			want: ErrSourceMountChanged,
@@ -898,6 +899,7 @@ func TestRoundRevalidatesSourceAndCheckpointImmediatelyBeforeApply(t *testing.T)
 		{
 			name: "remote checkpoint",
 			change: func(t *testing.T, _ string, checkpoint *checkpointFake) {
+				t.Helper()
 				checkpoint.mu.Lock()
 				defer checkpoint.mu.Unlock()
 				var remote Checkpoint
@@ -960,6 +962,7 @@ func TestRoundRejectsSourceMutationDuringTargetInventory(t *testing.T) {
 		{
 			name: "existing file changes",
 			change: func(t *testing.T, root string) {
+				t.Helper()
 				if err := os.WriteFile(filepath.Join(root, "a"), []byte("changed-content"), 0o644); err != nil {
 					t.Error(err)
 				}
@@ -968,6 +971,7 @@ func TestRoundRejectsSourceMutationDuringTargetInventory(t *testing.T) {
 		{
 			name: "new path appears",
 			change: func(t *testing.T, root string) {
+				t.Helper()
 				if err := os.WriteFile(filepath.Join(root, "new"), []byte("new-content"), 0o644); err != nil {
 					t.Error(err)
 					return
@@ -1010,6 +1014,7 @@ func TestDualFastRoundRejectsSourceMutationDuringTargetReads(t *testing.T) {
 		{
 			name: "existing file changes",
 			change: func(t *testing.T, root string) {
+				t.Helper()
 				if err := os.WriteFile(filepath.Join(root, "a"), []byte("changed-content"), 0o644); err != nil {
 					t.Error(err)
 				}
@@ -1018,6 +1023,7 @@ func TestDualFastRoundRejectsSourceMutationDuringTargetReads(t *testing.T) {
 		{
 			name: "new path appears",
 			change: func(t *testing.T, root string) {
+				t.Helper()
 				if err := os.WriteFile(filepath.Join(root, "new"), []byte("new-content"), 0o644); err != nil {
 					t.Error(err)
 					return

@@ -121,6 +121,7 @@ func TestPortCheckoutResetsOpenDirSnapshots(t *testing.T) {
 }
 
 func testPortCheckoutResetsOpenDirSnapshots(t *testing.T, event fs.EventKind) {
+	t.Helper()
 	core := newMemCore()
 	core.paths["/d"] = &memEntry{isDir: true, mode: 0o755}
 	core.paths["/d/f"] = &memEntry{mode: 0o644}
@@ -209,6 +210,7 @@ func TestPortListingPublishIsAtomicWithReset(t *testing.T) {
 }
 
 func testPortListingPublishIsAtomicWithReset(t *testing.T, event fs.EventKind) {
+	t.Helper()
 	core := newMemCore()
 	core.paths["/d"] = &memEntry{isDir: true, mode: 0o755}
 	core.paths["/d/f"] = &memEntry{mode: 0o644}

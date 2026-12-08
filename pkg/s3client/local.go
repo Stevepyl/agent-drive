@@ -38,7 +38,7 @@ const (
 var (
 	localPresignKeyOnce sync.Once
 	localPresignKey     []byte
-	localPresignKeyErr  error
+	errLocalPresignKey  error
 )
 
 // ErrInvalidObjectKey marks a key that would address a path outside the local
@@ -48,9 +48,9 @@ var ErrInvalidObjectKey = errors.New("invalid object key")
 func sharedLocalPresignKey() ([]byte, error) {
 	localPresignKeyOnce.Do(func() {
 		localPresignKey = make([]byte, 32)
-		_, localPresignKeyErr = rand.Read(localPresignKey)
+		_, errLocalPresignKey = rand.Read(localPresignKey)
 	})
-	return localPresignKey, localPresignKeyErr
+	return localPresignKey, errLocalPresignKey
 }
 
 // LocalS3Client implements S3Client using the local filesystem.

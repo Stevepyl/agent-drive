@@ -13,6 +13,7 @@ import (
 )
 
 func newFenceWorker(t *testing.T) (*Worker, *Startup, *checkpointFake, *httptest.Server) {
+	t.Helper()
 	worker, startup, checkpoint, _, server := newFenceWorkerWithTarget(t)
 	return worker, startup, checkpoint, server
 }

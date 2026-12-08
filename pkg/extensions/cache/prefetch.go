@@ -3,12 +3,12 @@ package cache
 import (
 	"context"
 	"io"
-	"log"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/mem9-ai/drive9/pkg/client"
+	"github.com/mem9-ai/drive9/pkg/logger"
 )
 
 const (
@@ -368,7 +368,7 @@ func (p *Prefetcher) debugf(format string, args ...any) {
 	if p == nil || !p.debug {
 		return
 	}
-	log.Printf("dat9 debug: prefetch "+format, args...)
+	logger.L().Sugar().Infof("dat9 debug: prefetch "+format, args...)
 }
 
 // invalidateWithSize publishes the replacement file size together with cache

@@ -167,13 +167,13 @@ func TestTiDBCloudAccessGateWritersPreserveBillingErrorContract(t *testing.T) {
 		{
 			name: "admin",
 			write: func(w http.ResponseWriter) {
-				writeAdminTiDBCloudError(w, context.Background(), err, "list tenants")
+				writeAdminTiDBCloudError(context.Background(), w, err, "list tenants")
 			},
 		},
 		{
 			name: "quota mutation",
 			write: func(w http.ResponseWriter) {
-				writeQuotaSetError(w, context.Background(), err, "authorize")
+				writeQuotaSetError(context.Background(), w, err, "authorize")
 			},
 		},
 	}

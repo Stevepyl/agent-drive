@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -16,8 +15,12 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+
 	"github.com/mem9-ai/drive9/pkg/client"
 	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
+	"github.com/mem9-ai/drive9/pkg/logger"
 )
 
 // newTestClient ports pkg/fuse/test_clienthelper_test.go: the default small
@@ -1848,17 +1851,19 @@ func TestCommitQueueAutoResolveLWWSecond409Fallback(t *testing.T) {
 	}
 }
 
+func captureCommitLog(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	core := zapcore.NewCore(zapcore.NewConsoleEncoder(zapcore.EncoderConfig{MessageKey: "msg"}), zapcore.Lock(zapcore.AddSync(&buf)), zap.InfoLevel)
+	previous := logger.L()
+	logger.Set(zap.New(core))
+	t.Cleanup(func() { logger.Set(previous) })
+	return &buf
+}
+
 // Test axis 4: Non-conflict errors (500) still follow existing retry + terminal failure.
 func TestCommitQueueNonConflictErrorUnchanged(t *testing.T) {
-	var logBuf bytes.Buffer
-	oldWriter := log.Writer()
-	oldFlags := log.Flags()
-	log.SetOutput(&logBuf)
-	log.SetFlags(0)
-	t.Cleanup(func() {
-		log.SetOutput(oldWriter)
-		log.SetFlags(oldFlags)
-	})
+	logBuf := captureCommitLog(t)
 
 	var calls int
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1958,15 +1963,7 @@ func TestClassifyCommitTerminalReason(t *testing.T) {
 }
 
 func TestOnCommitTerminalFailureStaleGenerationSkipsAlert(t *testing.T) {
-	var logBuf bytes.Buffer
-	oldWriter := log.Writer()
-	oldFlags := log.Flags()
-	log.SetOutput(&logBuf)
-	log.SetFlags(0)
-	t.Cleanup(func() {
-		log.SetOutput(oldWriter)
-		log.SetFlags(oldFlags)
-	})
+	logBuf := captureCommitLog(t)
 
 	pending, err := staging.NewPendingIndex(t.TempDir())
 	if err != nil {

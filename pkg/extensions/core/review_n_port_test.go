@@ -167,6 +167,7 @@ func TestPortStale404DoesNotSeedNegativeCache(t *testing.T) {
 }
 
 func testPortStale404DoesNotSeedNegativeCache(t *testing.T, event fs.EventKind) {
+	t.Helper()
 	var heads atomic.Int32
 	gate := make(chan struct{})
 	release := make(chan struct{})

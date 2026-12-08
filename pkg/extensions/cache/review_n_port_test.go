@@ -29,6 +29,7 @@ func TestPortCheckoutDropsOpenHandlePrefetch(t *testing.T) {
 }
 
 func testPortCheckoutDropsOpenHandlePrefetch(t *testing.T, event fs.EventKind) {
+	t.Helper()
 	const size = 5 << 20
 	base := bytes.Repeat([]byte("A"), size)
 	b := testbackend.NewBackend()
@@ -82,6 +83,7 @@ func TestPortCheckoutFencesInFlightReadAdmission(t *testing.T) {
 }
 
 func testPortCheckoutFencesInFlightReadAdmission(t *testing.T, event fs.EventKind) {
+	t.Helper()
 	gate := make(chan struct{})
 	release := make(chan struct{})
 	inner := terminalFunc(func(ctx context.Context, op *fs.Op) (fs.Result, error) {

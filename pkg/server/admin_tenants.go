@@ -174,7 +174,7 @@ func (s *Server) handleAdminTenantCreate(w http.ResponseWriter, r *http.Request)
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_tenant_create")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "create tenant")
+		writeAdminTiDBCloudError(r.Context(), w, err, "create tenant")
 		return
 	}
 	poolClaimStarted := time.Now()
@@ -241,7 +241,7 @@ func (s *Server) handleAdminTenantList(w http.ResponseWriter, r *http.Request) {
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_tenant_list")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "list tenants")
+		writeAdminTiDBCloudError(r.Context(), w, err, "list tenants")
 		return
 	}
 	pageSize, page, offset, err := adminPagination(r)
@@ -280,7 +280,7 @@ func (s *Server) handleAdminTenantGet(w http.ResponseWriter, r *http.Request, te
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_tenant_get")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "get tenant")
+		writeAdminTiDBCloudError(r.Context(), w, err, "get tenant")
 		return
 	}
 	t, binding, ok := s.authorizedAdminTenant(w, r, tenantID, access.OrganizationID, true, false)
@@ -317,7 +317,7 @@ func (s *Server) handleAdminTenantQuotaSet(w http.ResponseWriter, r *http.Reques
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_tenant_quota_set")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "update tenant quota")
+		writeAdminTiDBCloudError(r.Context(), w, err, "update tenant quota")
 		return
 	}
 	t, _, ok := s.authorizedAdminTenant(w, r, tenantID, access.OrganizationID, false, false)
@@ -330,7 +330,7 @@ func (s *Server) handleAdminTenantQuotaSet(w http.ResponseWriter, r *http.Reques
 	}
 	applyErr := s.applyQuotaSet(r.Context(), "admin_tenant_quota_set", t, cred, quotaReq)
 	if applyErr != nil {
-		writeQuotaSetError(w, r.Context(), applyErr, "update")
+		writeQuotaSetError(r.Context(), w, applyErr, "update")
 		return
 	}
 	s.writeAdminQuotaResponse(w, r, t)
@@ -352,7 +352,7 @@ func (s *Server) handleAdminTenantDelete(w http.ResponseWriter, r *http.Request,
 	}
 	access, err := s.authorizeTiDBCloudAdminAccess(r.Context(), cred, "admin_tenant_delete")
 	if err != nil {
-		writeAdminTiDBCloudError(w, r.Context(), err, "delete tenant")
+		writeAdminTiDBCloudError(r.Context(), w, err, "delete tenant")
 		return
 	}
 	t, _, ok := s.authorizedAdminTenant(w, r, tenantID, access.OrganizationID, false, true)
@@ -393,7 +393,7 @@ func (s *Server) handleAdminTenantDelete(w http.ResponseWriter, r *http.Request,
 	}
 	if updater, ok := s.provisioner.(tenant.QuotaUpdater); ok {
 		if _, err := updater.MarkQuotaUpdateStarted(r.Context(), clusterInfoFromTenant(t), cred); err != nil {
-			writeQuotaCredentialError(w, r.Context(), err, "delete")
+			writeQuotaCredentialError(r.Context(), w, err, "delete")
 			return
 		}
 	} else {
@@ -613,7 +613,7 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 	_ = json.NewEncoder(w).Encode(body)
 }
 
-func writeAdminTiDBCloudError(w http.ResponseWriter, ctx context.Context, err error, action string) {
+func writeAdminTiDBCloudError(ctx context.Context, w http.ResponseWriter, err error, action string) {
 	if errors.Is(err, tenant.ErrTiDBCloudFreeAdminForbidden) {
 		errJSON(w, http.StatusForbidden, tenant.ErrTiDBCloudFreeAdminForbidden.Error())
 		return

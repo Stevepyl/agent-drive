@@ -27,6 +27,7 @@ func entriesFromInts(nums []int) []PresignPartEntry {
 }
 
 func newTestBackendWithS3(t *testing.T) *Dat9Backend {
+	t.Helper()
 	return newTestBackendWithS3AndOptions(t, Options{})
 }
 

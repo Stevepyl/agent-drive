@@ -3,9 +3,10 @@ package staging
 import (
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"strings"
+
+	"github.com/mem9-ai/drive9/pkg/logger"
 )
 
 var _ = os.Stderr
@@ -31,7 +32,7 @@ func (v safeLogValue) String() string {
 // before logging, so log injection stays impossible.
 func safeLogPrintf(format string, args ...any) {
 	escapeLogArgs(args)
-	log.Printf(format, args...)
+	logger.L().Sugar().Infof(format, args...)
 }
 
 func escapeLogArgs(args []any) {

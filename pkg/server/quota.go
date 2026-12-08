@@ -91,7 +91,7 @@ func (s *Server) handleQuotaGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req := decodeQuotaGetRequest(r)
-	t, ok := s.quotaTenant(w, r.Context(), req.TenantID)
+	t, ok := s.quotaTenant(r.Context(), w, req.TenantID)
 	if !ok {
 		return
 	}
@@ -107,7 +107,7 @@ func (s *Server) handleQuotaGet(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if apiKeyErr != nil {
-			writeQuotaAPIKeyError(w, r.Context(), apiKeyErr)
+			writeQuotaAPIKeyError(r.Context(), w, apiKeyErr)
 			return
 		}
 		errJSON(w, http.StatusForbidden, "API key tenant does not match requested tenant")
@@ -124,7 +124,7 @@ func (s *Server) handleQuotaGet(w http.ResponseWriter, r *http.Request) {
 	}
 	binding, err := s.authorizeNativeTenantCredentials(r.Context(), t, cred, "quota_get")
 	if err != nil {
-		writeQuotaCredentialError(w, r.Context(), err, "query")
+		writeQuotaCredentialError(r.Context(), w, err, "query")
 		return
 	}
 	setRequestMetricTenant(r.Context(), t.ID, "", t.Provider, binding.OrganizationID, classifyTenantRequest(r))
@@ -176,7 +176,7 @@ func (s *Server) resolveQuotaAPIKey(ctx context.Context, r *http.Request) (*meta
 	return resolved, nil
 }
 
-func writeQuotaAPIKeyError(w http.ResponseWriter, ctx context.Context, err error) {
+func writeQuotaAPIKeyError(ctx context.Context, w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, errQuotaAPIKeyMissing), errors.Is(err, errQuotaAPIKeyInvalid):
 		errJSON(w, http.StatusUnauthorized, errQuotaAPIKeyInvalid.Error())
@@ -223,14 +223,14 @@ func (s *Server) handleQuotaSet(w http.ResponseWriter, r *http.Request) {
 	}
 	access, err := s.authorizeTiDBCloudQuotaMutation(r.Context(), cred, "quota_set")
 	if err != nil {
-		writeQuotaSetError(w, r.Context(), err, "authorize")
+		writeQuotaSetError(r.Context(), w, err, "authorize")
 		return
 	}
 	if err := s.validateQuotaSetRequest(req); err != nil {
 		errJSON(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	t, ok := s.quotaTenant(w, r.Context(), req.TenantID)
+	t, ok := s.quotaTenant(r.Context(), w, req.TenantID)
 	if !ok {
 		return
 	}
@@ -243,11 +243,11 @@ func (s *Server) handleQuotaSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.authorizeNativeTenantOrganization(r.Context(), t, access.OrganizationID); err != nil {
-		writeQuotaSetError(w, r.Context(), err, "authorize")
+		writeQuotaSetError(r.Context(), w, err, "authorize")
 		return
 	}
 	if err := s.applyQuotaSet(r.Context(), "quota_set", t, cred, req); err != nil {
-		writeQuotaSetError(w, r.Context(), err, "update")
+		writeQuotaSetError(r.Context(), w, err, "update")
 		return
 	}
 	metricOrgID := s.tenantMetricTiDBCloudOrgID(r.Context(), t)
@@ -457,7 +457,7 @@ func quotaConfigPatchFromRequest(req quotaRequest) (meta.QuotaConfigPatch, error
 	return patch, nil
 }
 
-func (s *Server) quotaTenant(w http.ResponseWriter, ctx context.Context, tenantID string) (*meta.Tenant, bool) {
+func (s *Server) quotaTenant(ctx context.Context, w http.ResponseWriter, tenantID string) (*meta.Tenant, bool) {
 	tenantID = strings.TrimSpace(tenantID)
 	if tenantID == "" {
 		errJSON(w, http.StatusBadRequest, "tenant_id is required")
@@ -537,7 +537,7 @@ func quotaStorageBytesToSize(sizeBytes int64) int64 {
 
 const quotaBackendNotFoundMessage = "backend service exception; please check TiDB Cloud starter/native cluster status"
 
-func writeQuotaCredentialError(w http.ResponseWriter, ctx context.Context, err error, action string) {
+func writeQuotaCredentialError(ctx context.Context, w http.ResponseWriter, err error, action string) {
 	if errors.Is(err, tenant.ErrQuotaBackendNotFound) {
 		errJSON(w, http.StatusNotFound, quotaBackendNotFoundMessage)
 		return
@@ -547,7 +547,7 @@ func writeQuotaCredentialError(w http.ResponseWriter, ctx context.Context, err e
 	errJSON(w, status, msg)
 }
 
-func writeQuotaSetError(w http.ResponseWriter, ctx context.Context, err error, action string) {
+func writeQuotaSetError(ctx context.Context, w http.ResponseWriter, err error, action string) {
 	if isTiDBCloudBillingLookupError(err) {
 		status, msg := tiDBCloudBillingErrorResponse(err)
 		errJSON(w, status, msg)
@@ -560,7 +560,7 @@ func writeQuotaSetError(w http.ResponseWriter, ctx context.Context, err error, a
 		errJSON(w, status, msg)
 		return
 	}
-	writeQuotaCredentialError(w, ctx, err, action)
+	writeQuotaCredentialError(ctx, w, err, action)
 }
 
 func quotaSetErrorStatusMessage(err error, action string) (int, string, bool) {

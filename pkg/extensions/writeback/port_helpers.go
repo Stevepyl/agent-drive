@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/mem9-ai/drive9/pkg/client"
 	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
+	"github.com/mem9-ai/drive9/pkg/logger"
 )
 
 // maxCommitQueuePending bounds queued entries before Enqueue backpressures.
@@ -168,7 +168,7 @@ func retryPostUploadMode(ctx context.Context, apply func() error) error {
 
 func safeLogPrintf(format string, args ...any) {
 	escapeLogArgs(args)
-	log.Printf(format, args...)
+	logger.L().Sugar().Infof(format, args...)
 }
 
 func escapeLogArgs(args []any) {

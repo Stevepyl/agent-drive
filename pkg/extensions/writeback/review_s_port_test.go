@@ -69,6 +69,7 @@ func TestPortCheckoutSweepAndDirtyCountUseHandleKeys(t *testing.T) {
 }
 
 func testPortCheckoutSweepAndDirtyCountUseHandleKeys(t *testing.T, event fs.EventKind) {
+	t.Helper()
 	b := testbackend.NewBackend()
 	b.Seed("/f", []byte("AAAA"))
 	ts := httptest.NewServer(b)

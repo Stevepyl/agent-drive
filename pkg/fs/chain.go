@@ -71,10 +71,10 @@ func (c *Chain) Dispatch(ctx context.Context, op *Op) (Result, error) {
 		return Result{}, fmt.Errorf("fs: nil chain")
 	}
 	c.armed.Store(true)
-	return c.dispatchFrom(0, ctx, op)
+	return c.dispatchFrom(ctx, 0, op)
 }
 
-func (c *Chain) dispatchFrom(i int, ctx context.Context, op *Op) (Result, error) {
+func (c *Chain) dispatchFrom(ctx context.Context, i int, op *Op) (Result, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -82,7 +82,7 @@ func (c *Chain) dispatchFrom(i int, ctx context.Context, op *Op) (Result, error)
 		return Result{}, ErrNoCore
 	}
 	next := func(nctx context.Context, nop *Op) (Result, error) {
-		return c.dispatchFrom(i+1, nctx, nop)
+		return c.dispatchFrom(nctx, i+1, nop)
 	}
 	return c.outs[i].Do(ctx, op, next)
 }

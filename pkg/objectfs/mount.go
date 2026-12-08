@@ -849,7 +849,7 @@ func (fs *rcloneFUSE) runOp(cancel <-chan struct{}, fn func(context.Context) err
 	done := make(chan error, 1)
 	go func() { done <- fn(ctx) }()
 	if settle {
-		return waitSettled(cancel, stop, ctx, done)
+		return waitSettled(ctx, cancel, stop, done)
 	}
 	select {
 	case err := <-done:
@@ -869,7 +869,7 @@ func (fs *rcloneFUSE) runOp(cancel <-chan struct{}, fn func(context.Context) err
 	}
 }
 
-func waitSettled(cancel <-chan struct{}, stop context.CancelFunc, ctx context.Context, done <-chan error) gofuse.Status {
+func waitSettled(ctx context.Context, cancel <-chan struct{}, stop context.CancelFunc, done <-chan error) gofuse.Status {
 	select {
 	case err := <-done:
 		return mapVFSErr(err)
