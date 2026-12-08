@@ -47,7 +47,7 @@ func TestSyncUsesUploadedMetadataAfterRestage(t *testing.T) {
 	t.Cleanup(release)
 	done := make(chan error, 1)
 	go func() { done <- h1.Sync(ctx) }()
-	waitReviewSyncUploadGate(t, ctx)
+	waitForUploadGate(t, ctx, "Sync")
 	// A separate handle may replace the path's staged image while this
 	// descriptor waits for an upload, without racing operations on one FH.
 	want := append(append([]byte(nil), first...), []byte("0123456789abcdef")...)
@@ -76,27 +76,23 @@ func TestSyncUsesUploadedMetadataAfterRestage(t *testing.T) {
 	}
 }
 
-func waitReviewSyncUploadGate(t *testing.T, ctx context.Context) {
+func waitForUploadGate(t *testing.T, ctx context.Context, method string) {
 	t.Helper()
-	// Grow the dump buffer until it holds every goroutine: later tests in
-	// the package leak workers (retry backoffs, parked dispatches), and a
-	// truncated dump can simply not contain the frame this waits for —
-	// which reads as "Sync never reached the gate".
+	testName, _, _ := strings.Cut(t.Name(), "/")
+	testFrame := testName + ".func"
+	handleFrame := "(*bufferingHandle)." + method + "("
 	stack := make([]byte, 1<<20)
-	if n := runtime.Stack(stack, true); n == len(stack) {
-		stack = make([]byte, len(stack)*4)
-	}
 	ticker := time.NewTicker(time.Millisecond)
 	defer ticker.Stop()
 	for {
 		n := runtime.Stack(stack, true)
-		if n == len(stack) { // still saturated: regrow and rescrape
+		if n == len(stack) {
 			stack = make([]byte, len(stack)*4)
 			continue
 		}
 		for _, goroutine := range strings.Split(string(stack[:n]), "\n\n") {
-			if strings.Contains(goroutine, "TestSyncUsesUploadedMetadataAfterRestage.func") &&
-				strings.Contains(goroutine, "(*bufferingHandle).Sync") &&
+			if strings.Contains(goroutine, testFrame) &&
+				strings.Contains(goroutine, handleFrame) &&
 				strings.Contains(goroutine, "(*WriteBackUploader).acquirePath") {
 				return
 			}
@@ -104,7 +100,7 @@ func waitReviewSyncUploadGate(t *testing.T, ctx context.Context) {
 		select {
 		case <-ticker.C:
 		case <-ctx.Done():
-			t.Fatal("Sync did not reach the held upload gate")
+			t.Fatalf("%s did not reach the held upload gate", method)
 		}
 	}
 }

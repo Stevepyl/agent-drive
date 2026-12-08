@@ -8,8 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"runtime"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -70,7 +68,7 @@ func TestUploadAcknowledgesNewCreateAcrossHandles(t *testing.T) {
 			}
 			synced := make(chan error, 1)
 			go func() { synced <- h1.Sync(ctx) }()
-			waitP2SyncUploadGate(t, ctx)
+			waitForUploadGate(t, ctx, "Sync")
 			unblock()
 			select {
 			case err := <-synced:
@@ -105,28 +103,6 @@ func TestUploadAcknowledgesNewCreateAcrossHandles(t *testing.T) {
 				t.Fatalf("content PUTs = %d after two closes, want one successful publication", puts)
 			}
 		})
-	}
-}
-
-func waitP2SyncUploadGate(t *testing.T, ctx context.Context) {
-	t.Helper()
-	stack := make([]byte, 1<<20)
-	ticker := time.NewTicker(time.Millisecond)
-	defer ticker.Stop()
-	for {
-		n := runtime.Stack(stack, true)
-		for _, goroutine := range strings.Split(string(stack[:n]), "\n\n") {
-			if strings.Contains(goroutine, "TestUploadAcknowledgesNewCreateAcrossHandles.func") &&
-				strings.Contains(goroutine, "(*bufferingHandle).Sync") &&
-				strings.Contains(goroutine, "(*WriteBackUploader).acquirePath") {
-				return
-			}
-		}
-		select {
-		case <-ticker.C:
-		case <-ctx.Done():
-			t.Fatal("losing Sync did not reach the winning consumer's gate")
-		}
 	}
 }
 
@@ -492,7 +468,7 @@ func TestReleaseStagesAfterWinningUploadConsumesCache(t *testing.T) {
 	defer releasePath()
 	released := make(chan error, 1)
 	go func() { released <- h.Release(ctx) }()
-	waitP2ReleaseUploadGate(t, ctx)
+	waitForUploadGate(t, ctx, "Release")
 	if _, registered := wb.liveSet.Load(h); !registered {
 		t.Error("closing handle disappeared before its durability boundary")
 	}
@@ -523,27 +499,5 @@ func TestReleaseStagesAfterWinningUploadConsumesCache(t *testing.T) {
 	puts := backend.Requests()["PUT /v1/fs/f"]
 	if !exists || !bytes.Equal(node.Data, want) || puts != 2 || conflicts.Load() != 0 || queued != 0 || snapshot.Cached != 0 || wb.opts.Staging.Pending.HasPending("/f") {
 		t.Fatalf("Release overlap: remote=%d bytes exists=%v PUTs=%d conflicts=%d queued=%d cached=%d; want complete %d-byte image, two PUTs and no pending", len(node.Data), exists, puts, conflicts.Load(), queued, snapshot.Cached, len(want))
-	}
-}
-
-func waitP2ReleaseUploadGate(t *testing.T, ctx context.Context) {
-	t.Helper()
-	stack := make([]byte, 1<<20)
-	ticker := time.NewTicker(time.Millisecond)
-	defer ticker.Stop()
-	for {
-		n := runtime.Stack(stack, true)
-		for _, goroutine := range strings.Split(string(stack[:n]), "\n\n") {
-			if strings.Contains(goroutine, "TestReleaseStagesAfterWinningUploadConsumesCache.func") &&
-				strings.Contains(goroutine, "(*bufferingHandle).Release") &&
-				strings.Contains(goroutine, "(*WriteBackUploader).acquirePath") {
-				return
-			}
-		}
-		select {
-		case <-ticker.C:
-		case <-ctx.Done():
-			t.Fatal("Release did not reach the winning consumer's upload gate")
-		}
 	}
 }
