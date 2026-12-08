@@ -170,7 +170,7 @@ func TestShadowStoreReadAll(t *testing.T) {
 
 func TestShadowStoreCheckDiskSpace(t *testing.T) {
 	dir := t.TempDir()
-	ss, err := NewShadowStoreWithQuota(dir, 0, 0)
+	ss, err := NewShadowStore(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
