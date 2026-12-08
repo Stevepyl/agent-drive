@@ -91,6 +91,10 @@ mod:
 	$(GO) mod tidy
 	$(GO) mod download
 
+.PHONY: install-hooks
+install-hooks:
+	git config core.hooksPath .githooks
+
 # Run tests. TiDB-backed suites reuse DRIVE9_TEST_TIDB_DSN when provided. When
 # it is unset and podman is available locally, automatically configure the
 # podman-backed testcontainers environment before running go test.
