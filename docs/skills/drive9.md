@@ -90,15 +90,13 @@ drive9 fs rm :/path/to/file
 drive9 fs sh
 ```
 
-`drive9 fs cp` supports `--resume`, `--append`, repeated `--tag key=value`, and `--description <text>`. Tags and descriptions apply to local/stdin uploads. `--append` is for local-file-to-remote appends and cannot be combined with tags or descriptions.
-
 ### Local mounts
 
 Mount the remote filesystem as a local directory. A mount binds to the context active at mount time; after changing contexts, unmount and mount again.
 
 ```bash
 drive9 mount :/data ~/drive9-data
-drive9 umount ~/drive9
+drive9 umount ~/drive9-data
 ```
 
 Vault secrets can also be mounted read-only:
@@ -122,7 +120,7 @@ drive9 vault with /n/vault/aws -- env
 
 ### Search
 
-**grep** — semantic content search. Accepts natural language, not just exact strings. Runs vector similarity + BM25 + keyword matching in parallel.
+**grep** — semantic content search. Accepts natural language, not just exact strings. It runs full-text search alongside vector search when embeddings are enabled. If neither finds a match, it tries a keyword search. Tenants in `fts_only` mode omit vector search.
 
 ```bash
 drive9 fs grep "pricing strategy" /        # search all files
@@ -154,7 +152,7 @@ Each row also reports the LLM usage the task consumed: `N calls, INPUT/OUTPUT to
 
 Text output always prints the `TASK_TYPE  STATUS  USAGE  PENDING_REASON  LAST_ERROR` header and one row per task, so an empty result prints the header alone. `-o json` emits `{"path": ..., "tasks": []}` with the full `usage` object per task. Task status is drive9-only; object-store URIs are rejected.
 
-On a server older than this command, `fs tasks` returns an error matching `ErrFileTasksUnsupported` (`file tasks: server does not support fs tasks (?tasks)`) instead of an empty list; upgrade the server to use the command.
+On a server older than this command, `fs tasks` reports `file tasks: server does not support fs tasks (?tasks)`. Upgrade the server to use the command.
 
 ```bash
 drive9 fs tasks :/docs/report.pdf
@@ -166,7 +164,7 @@ drive9 fs tasks -o json :/docs/report.pdf
 | Command | Output |
 |---|---|
 | `fs ls` | one entry per line, directories end with `/` |
-| `fs ls -l` | tab-separated: `type  size  name` (type: `d` or `-`) |
+| `fs ls -l` | space-aligned columns for `type  size  name` (type: `d` or `-`) |
 | `fs cat` | raw file content to stdout |
 | `fs stat` | key-value metadata; use `-o json` for JSON |
 | `fs tasks` | aligned columns: `TASK_TYPE  STATUS  USAGE  PENDING_REASON  LAST_ERROR` (header always printed); use `-o json` for the full `usage` object |
@@ -179,7 +177,7 @@ drive9 fs tasks -o json :/docs/report.pdf
 
 | Variable | Description | Default |
 |---|---|---|
-| `DRIVE9_SERVER` | Server URL | `https://api.drive9.ai` |
+| `DRIVE9_SERVER` | Server URL when the active context has none | configured server, then `https://api.drive9.ai` |
 | `DRIVE9_API_KEY` | Owner API key override | active owner context in `~/.drive9/config` |
 | `DRIVE9_VAULT_TOKEN` | Delegated token override | active delegated context in `~/.drive9/config` |
 
@@ -189,7 +187,7 @@ drive9 fs tasks -o json :/docs/report.pdf
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `no current context` | No context created yet | Run `drive9 create` |
+| `drive9 ctx show` prints `no current context` and exits 0 | No context selected | Select one with `drive9 ctx use <name>`, or run `drive9 create` for a new workspace |
 | `context "X" not found` | Typo or deleted context | Run `drive9 ctx ls` to see available |
 | `provision failed` | Server unreachable or down | Check `DRIVE9_SERVER` env, network connectivity |
 | `401` / `403` | Invalid owner key or expired delegated token | Run `drive9 ctx ls` to verify, then `drive9 create`, `drive9 ctx add`, or `drive9 ctx import` |
@@ -199,6 +197,5 @@ drive9 fs tasks -o json :/docs/report.pdf
 ## Tips
 
 - Pipe content via stdin (`echo "..." | drive9 fs cp - :/path`) to avoid temp files.
-- Use `drive9 fs grep` for fuzzy/semantic queries — it understands meaning beyond exact match.
 - Separate projects get separate contexts via `drive9 create --name <name>`.
 - Use `drive9 --help` and `drive9 fs --help` to inspect the current CLI surface.

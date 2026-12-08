@@ -35,15 +35,14 @@ drive9 create --server https://aws-ap-southeast-1.drive9.ai/ \
 
 Do not stop to ask for confirmation between install and create once both keys are available.
 
-`drive9 create` provisions a workspace and saves credentials to `~/.drive9/config`. Then activate the new context and mount it:
+`drive9 create` provisions a workspace and saves credentials to `~/.drive9/config`. The first context becomes active automatically. If another is active, select the new one with `drive9 ctx use <CTX_ID>` before mounting:
 
 ```bash
-drive9 ctx use <CTX_ID>
 drive9 fs mkdir :/my-project
 drive9 mount :/my-project ./workspace
 ```
 
-`./workspace` is now backed by drive9. Use it like any local folder:
+Use ordinary file tools in `./workspace`. For Git on macOS, install macFUSE and pass `--mode=fuse` when mounting:
 
 ```bash
 echo "hello drive9" > ./workspace/hello.txt
@@ -94,7 +93,7 @@ drive9 ctx use <name>
 drive9 ctx rm <name>
 ```
 
-`drive9 create` may take `--name <name>`. Never omit `--server`, `--tidbcloud-public-key`, or `--tidbcloud-private-key`.
+`drive9 create` may take `--name <name>`. Use the Singapore endpoint and both TiDB Cloud keys for this deployment.
 
 ### Sharing a workspace
 
@@ -106,7 +105,7 @@ drive9 ctx use shared
 drive9 mount :/my-project ./workspace
 ```
 
-`--server` is required on `ctx add`. Files written by one sandbox are immediately available to the next.
+`--server` is optional on `ctx add`. Specify the Singapore endpoint here so both sandboxes use the same server. With the default FUSE write-back mode, another mount can see a change after it reaches the server and its cached entry is refreshed.
 
 ### Local mounts
 
@@ -133,7 +132,7 @@ A layer is a writable overlay on a drive9 path. The base stays unchanged while y
 **Create a layer and mount it**
 
 ```bash
-drive9 fs layer create :/my-project --name fix-auth
+drive9 fs layer create --name fix-auth :/my-project
 drive9 mount --mode=fuse --layer fix-auth :/my-project ./attempt
 ```
 
@@ -152,7 +151,7 @@ Refer to a layer by id, name, or tag (for example `tag:agent=a`).
 **Checkpoint**
 
 ```bash
-drive9 fs layer checkpoint fix-auth --label tests-pass
+drive9 fs layer checkpoint --label tests-pass fix-auth
 ```
 
 A checkpoint is a restore point. Remount a checkpoint as a read-only view:
@@ -172,25 +171,25 @@ Commit is all-or-nothing. If the base changed while the layer was open, the laye
 
 | Command | Description |
 |---|---|
-| `drive9 fs layer create :/path --name NAME` | Create a layer on a base path |
+| `drive9 fs layer create --name NAME :/path` | Create a layer on a base path |
 | `drive9 fs layer list` | List layers |
 | `drive9 fs layer status NAME` | Show state, base, and durable seq |
 | `drive9 fs layer diff NAME` | List overlay entries (add / modify / delete) |
-| `drive9 fs layer checkpoint NAME --label LABEL` | Record a restore point |
+| `drive9 fs layer checkpoint --label LABEL NAME` | Record a restore point |
 | `drive9 fs layer commit NAME` | Apply the layer to the base |
 | `drive9 fs layer rollback NAME` | Discard the layer |
 
-#### Next release — copy-on-write fork
+#### Copy-on-write fork
 
-The next CLI version adds copy-on-write fork. Fork creates a child layer from an existing layer without copying files, so two attempts can share work so far and then diverge. Do not run these commands until that CLI is installed.
+Fork creates a child layer from an existing layer without copying files, so two attempts can share work so far and then diverge.
 
 ```bash
-drive9 fs layer fork fix-auth --name fix-auth-b
-drive9 fs layer fork fix-auth --name restore-view --checkpoint <checkpoint-id>
+drive9 fs layer fork --name fix-auth-b fix-auth
+drive9 fs layer fork --name restore-view --checkpoint <checkpoint-id> fix-auth
 drive9 mount --mode=fuse --layer fix-auth-b :/my-project ./attempt-b
 drive9 fs layer chain fix-auth-b
 drive9 fs layer delete fix-auth-b
-drive9 fs layer delete fix-auth --cascade
+drive9 fs layer delete --cascade fix-auth
 ```
 
 `fork` pins the child to the parent's current tip, or to a checkpoint if you pass `--checkpoint`. Reads walk the child, then the parent at that pin, then the base. `commit` on any layer still writes the effective view to the base, not into the parent. `delete --cascade` abandons a parent and its descendants together.
@@ -204,7 +203,7 @@ Operate on remote files directly, without mounting.
 | Command | Description |
 |---|---|
 | `drive9 fs ls :/path` | List directory contents |
-| `drive9 fs ls -l :/path` | List with size and timestamp |
+| `drive9 fs ls -l :/path` | List type, size in bytes, and name |
 | `drive9 fs cat :/path/file.txt` | Print file contents |
 | `drive9 fs stat :/path/file.txt` | Show file metadata |
 
@@ -274,19 +273,13 @@ Rule of thumb: use plain `--fast` for better local Git performance after clone; 
 
 ### macOS
 
-drive9 auto-detects the mount backend:
-
-- **FUSE** (recommended) — full POSIX filesystem semantics. Supports `git`, `symlink`, file locking, and all standard development tools. Requires [macFUSE](https://osxfuse.github.io/):
+On macOS, the default mount uses the built-in WebDAV client, even when macFUSE is installed. Use it for basic reads and writes. For Git operations that need symlinks or file locking, and for layer mounts, install [macFUSE](https://osxfuse.github.io/):
 
 ```bash
 brew install --cask macfuse
 ```
 
-Allow the system extension in **System Settings → Privacy & Security**, then restart.
-
-- **WebDAV** (fallback) — used automatically when macFUSE is not installed. Built into macOS, zero dependencies. Sufficient for basic file read/write, but does not support symlinks, file locking, or some `git` operations.
-
-For development workflows, install macFUSE. Layer mounts (`--layer`) require FUSE (`--mode=fuse`).
+Allow the system extension in **System Settings → Privacy & Security**, restart, and mount with `drive9 mount --mode=fuse :/my-project ./workspace`.
 
 ### Linux
 
@@ -315,7 +308,7 @@ If `/dev/fuse` exists, you're ready. No additional setup needed.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `no current context` | No context created yet | Run `drive9 create` with `--server` and both TiDB Cloud keys |
+| `drive9 ctx show` prints `no current context` and exits 0 | No context selected | Select an existing context with `drive9 ctx use <name>`, or create one with the Singapore endpoint and both TiDB Cloud keys |
 | `context "X" not found` | Typo or deleted context | Run `drive9 ctx ls` to see available names |
 | `provision failed` | Server unreachable, wrong URL, or bad keys | Confirm `--server https://aws-ap-southeast-1.drive9.ai/` and both keys |
 | `401` / `403` | Invalid owner API key | Run `drive9 ctx ls` to verify, then `drive9 create` or `drive9 ctx add` with `--server` |
