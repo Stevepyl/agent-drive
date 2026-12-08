@@ -54,7 +54,7 @@ func TestCommitQueueConditionalCommitSuccess(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestCommitQueueBatchWriteUsesBatchEndpoint(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestCommitQueueBatchWriteValidatesPayloadUnderPathLocks(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +375,7 @@ func TestCommitQueueBatchWriteFallsBackWhenUnsupported(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -452,7 +452,7 @@ func TestCommitQueueBatchWriteFallsBackPerItemConflict(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -524,7 +524,7 @@ func TestCommitQueueBatchWriteSkipsLayerRef(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -591,7 +591,7 @@ func TestCommitQueueLayerEntryShadowSpillUploadsObject(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -711,7 +711,7 @@ func TestCommitQueueCommitNowHoldsPathLockThroughSuccessCleanup(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -799,7 +799,7 @@ func TestCommitQueueAppliesModeAfterUpload(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -873,7 +873,7 @@ func TestCommitQueueLayerUploadWritesEntryAndKeepsPending(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -967,7 +967,7 @@ func TestCommitQueueLayerUploadAcceptsShadowSpillWithoutBaseWrite(t *testing.T) 
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1041,7 +1041,7 @@ func TestCommitQueueSkipsDefaultModeForPendingNew(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1111,7 +1111,7 @@ func TestCommitQueueRetriesPostUploadChmodNotFound(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1168,7 +1168,7 @@ func TestCommitQueueChmodFailureKeepsPendingState(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1212,7 +1212,7 @@ func TestCommitQueueConflictKeepsPendingState(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1285,7 +1285,7 @@ func TestCommitQueueCancelPathDoesNotPoisonFutureSamePath(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1362,7 +1362,7 @@ func TestCommitQueueCancelPathCancelsRetryBackoff(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1466,7 +1466,7 @@ func TestCommitQueueDirectPutRouting(t *testing.T) {
 
 	t.Run("small file uses direct PUT", func(t *testing.T) {
 		usedDirectPut = false
-		shadow, err := staging.NewShadowStore(t.TempDir())
+		shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1536,7 +1536,7 @@ func TestCommitQueueLayerModeRetainsShadowAndPendingAfterUpload(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1602,7 +1602,7 @@ func TestCommitQueueLayerModeRetainsShadowAndPendingAfterUpload(t *testing.T) {
 }
 
 func TestCommitQueueLayerUploadRejectsSizeMismatch(t *testing.T) {
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1664,7 +1664,7 @@ func TestCommitQueueAutoResolveLWW(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1741,7 +1741,7 @@ func TestCommitQueueAutoResolveIdempotent(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1810,7 +1810,7 @@ func TestCommitQueueAutoResolveLWWSecond409Fallback(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2012,7 +2012,7 @@ func TestCommitQueueRecoverPendingSkipsLegacyOverwriteWithoutBaseRev(t *testing.
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2110,7 +2110,7 @@ func TestCommitQueueShadowSpillUpload(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2199,7 +2199,7 @@ func TestCommitQueueShadowSpillSmallFileDirectPUTCleansState(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2317,7 +2317,7 @@ func TestCommitQueueMultipartCreateInfersRevisionForOpenHandle(t *testing.T) {
 
 	c := newTestClient(ts.URL)
 	c.SetSmallFileThresholdForTests(1)
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2390,7 +2390,7 @@ func TestCommitQueueShadowSpillConflictTerminal(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2461,7 +2461,7 @@ func TestCommitQueueShadowSpillConflictIdempotent(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2532,7 +2532,7 @@ func TestCommitQueueAutoResolveNotFoundRetriesAsCreate(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2642,7 +2642,7 @@ func TestCommitQueueShadowSpillConflictNotFoundRetriesAsCreate(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2765,7 +2765,7 @@ func TestCommitQueueRecoverPendingShadowSpill(t *testing.T) {
 	pendingDir := t.TempDir()
 
 	// Phase 1: create pending entry with ShadowSpill=true, then "crash" (close everything).
-	shadow1, err := staging.NewShadowStore(shadowDir)
+	shadow1, err := staging.NewShadowStoreWithQuota(shadowDir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2782,7 +2782,7 @@ func TestCommitQueueRecoverPendingShadowSpill(t *testing.T) {
 	shadow1.Close()
 
 	// Phase 2: "restart" — reopen stores and recover.
-	shadow2, err := staging.NewShadowStore(shadowDir)
+	shadow2, err := staging.NewShadowStoreWithQuota(shadowDir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2910,7 +2910,7 @@ func TestCommitQueueRecoverPendingBindsGenerationAndPreservesNewerRestage(t *tes
 	shadowDir := t.TempDir()
 	pendingDir := t.TempDir()
 
-	shadow1, err := staging.NewShadowStore(shadowDir)
+	shadow1, err := staging.NewShadowStoreWithQuota(shadowDir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2926,7 +2926,7 @@ func TestCommitQueueRecoverPendingBindsGenerationAndPreservesNewerRestage(t *tes
 	}
 	shadow1.Close()
 
-	shadow2, err := staging.NewShadowStore(shadowDir)
+	shadow2, err := staging.NewShadowStoreWithQuota(shadowDir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3009,7 +3009,7 @@ func TestCommitQueueRecoverPendingBindsGenerationAndPreservesNewerRestage(t *tes
 func TestCommitQueueGenZeroSuccessCleanupPreservesStaging(t *testing.T) {
 	const path = "/gen-zero-cleanup.db"
 	payload := []byte("fresh staged payload")
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3074,7 +3074,7 @@ func TestCommitQueueCancelPathJournalsCommitMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = journal.Close() }()
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3763,7 +3763,7 @@ func TestCommitQueueCanceledInFlightDoesNotRemoveNewerStagedData(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

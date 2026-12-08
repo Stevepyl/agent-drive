@@ -31,7 +31,7 @@ func TestPortFenceRejectsPayloadOlderThanDurableWatermark(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestPortFenceStaleGenerationCannotPoisonNewerPending(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestPortFenceConflictDoesNotLWWRebaseOldPayload(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +244,7 @@ func TestPortFenceDirtySiblingKeepsOriginalStagingBase(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

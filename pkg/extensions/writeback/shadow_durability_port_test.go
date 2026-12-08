@@ -25,7 +25,7 @@ func TestShadowRemoteDurabilityRejectsStaleGeneration(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1) }))
 	t.Cleanup(ts.Close)
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestShadowRemoteDurabilityRejectsMissingGeneration(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1) }))
 	t.Cleanup(ts.Close)
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

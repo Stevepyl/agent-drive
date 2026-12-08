@@ -867,7 +867,7 @@ func TestPortCloseSyncBatchUnsupportedDisablesBatchingPermanently(t *testing.T) 
 	}))
 	defer ts.Close()
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

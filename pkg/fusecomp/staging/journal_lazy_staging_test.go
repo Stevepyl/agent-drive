@@ -67,7 +67,7 @@ func TestLazyStagingTornShadowDropped(t *testing.T) {
 	if err := os.MkdirAll(shadowDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	shadows, err := NewShadowStore(shadowDir)
+	shadows, err := NewShadowStoreWithQuota(shadowDir, 0, 0)
 	if err != nil {
 		t.Fatalf("shadow: %v", err)
 	}
@@ -121,7 +121,7 @@ func TestLazyStagingTornShadowDroppedNonSpill(t *testing.T) {
 	if err := os.MkdirAll(shadowDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	shadows, err := NewShadowStore(shadowDir)
+	shadows, err := NewShadowStoreWithQuota(shadowDir, 0, 0)
 	if err != nil {
 		t.Fatalf("shadow: %v", err)
 	}
@@ -172,7 +172,7 @@ func TestLazyStagingNonSpillCompleteShadowKept(t *testing.T) {
 	if err := os.MkdirAll(shadowDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	shadows, err := NewShadowStore(shadowDir)
+	shadows, err := NewShadowStoreWithQuota(shadowDir, 0, 0)
 	if err != nil {
 		t.Fatalf("shadow: %v", err)
 	}

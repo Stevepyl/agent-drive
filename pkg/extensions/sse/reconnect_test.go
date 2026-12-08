@@ -66,7 +66,7 @@ func TestReconnectRevalidatesGapReads(t *testing.T) {
 			t.Cleanup(ts.Close)
 			cl := client.New(ts.URL, "")
 			bus := fs.NewEventBus()
-			readCache, err := cache.New(cache.Options{Events: bus, Disk: cache.DiskReadCacheOptions{Dir: t.TempDir()}})
+			readCache, err := cache.New(cache.Options{Events: bus, Disk: cache.DiskReadCacheOptions{Dir: t.TempDir(), FreeRatio: -1}})
 			if err != nil {
 				t.Fatal(err)
 			}

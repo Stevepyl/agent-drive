@@ -281,7 +281,7 @@ func TestUploadFromShadowRemoteWithRevisionDirectPutsSmallSpill(t *testing.T) {
 	c := rec.client()
 	c.SetSmallFileThresholdForTests(50_000)
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +324,7 @@ func TestUploadFromShadowRemoteWithRevisionUsesMultipartAtThreshold(t *testing.T
 	c := rec.client()
 	c.SetSmallFileThresholdForTests(int64(len(data)))
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +357,7 @@ func TestUploadFromShadowRemoteWithRevisionUsesMultipartWhenThresholdUnknown(t *
 
 	c := client.New(rec.server.URL, "")
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,7 +391,7 @@ func TestCommitQueueLargeOverwriteUsesMultipartUpload(t *testing.T) {
 	expectedRevision := int64(7)
 	rec := newMultipartUploadRecorder(t, remotePath, int64(len(data)), &expectedRevision)
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -510,7 +510,7 @@ func TestCommitQueueMapsRemoteRoot(t *testing.T) {
 	expectedRevision := int64(7)
 	rec := newMultipartUploadRecorder(t, "/remote/large-overwrite.bin", int64(len(data)), &expectedRevision)
 
-	shadow, err := staging.NewShadowStore(t.TempDir())
+	shadow, err := staging.NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

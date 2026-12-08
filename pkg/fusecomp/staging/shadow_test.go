@@ -16,7 +16,7 @@ import (
 
 func TestShadowStoreWriteExtentsReadAt(t *testing.T) {
 	dir := t.TempDir()
-	ss, err := NewShadowStore(dir)
+	ss, err := NewShadowStoreWithQuota(dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestShadowStoreWriteExtentsReadAt(t *testing.T) {
 
 func TestShadowStorePartialWrite(t *testing.T) {
 	dir := t.TempDir()
-	ss, err := NewShadowStore(dir)
+	ss, err := NewShadowStoreWithQuota(dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestShadowStoreRemove(t *testing.T) {
 
 func TestShadowStoreRename(t *testing.T) {
 	dir := t.TempDir()
-	ss, err := NewShadowStore(dir)
+	ss, err := NewShadowStoreWithQuota(dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestShadowStoreRename(t *testing.T) {
 
 func TestShadowStoreReadAll(t *testing.T) {
 	dir := t.TempDir()
-	ss, err := NewShadowStore(dir)
+	ss, err := NewShadowStoreWithQuota(dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestShadowStoreReadAll(t *testing.T) {
 
 func TestShadowStoreCheckDiskSpace(t *testing.T) {
 	dir := t.TempDir()
-	ss, err := NewShadowStore(dir)
+	ss, err := NewShadowStoreWithQuota(dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +333,7 @@ func TestShadowStoreRemoveWithoutPin(t *testing.T) {
 
 func TestShadowStoreRenamePinState(t *testing.T) {
 	dir := t.TempDir()
-	ss, err := NewShadowStore(dir)
+	ss, err := NewShadowStoreWithQuota(dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +361,7 @@ func TestShadowStoreRenamePinState(t *testing.T) {
 
 func TestShadowStoreRenameReplacesDestinationGeneration(t *testing.T) {
 	dir := t.TempDir()
-	ss, err := NewShadowStore(dir)
+	ss, err := NewShadowStoreWithQuota(dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,7 +405,7 @@ func TestShadowStoreRenameReplacesDestinationGeneration(t *testing.T) {
 
 func TestShadowStoreRenameFailureRollbackPinState(t *testing.T) {
 	dir := t.TempDir()
-	ss, err := NewShadowStore(dir)
+	ss, err := NewShadowStoreWithQuota(dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -549,7 +549,7 @@ func TestShadowStoreRetireAllowsNewWriter(t *testing.T) {
 // where Remove hasn't been called yet.
 func TestShadowStoreReadAtGenActive(t *testing.T) {
 	dir := t.TempDir()
-	ss, err := NewShadowStore(dir)
+	ss, err := NewShadowStoreWithQuota(dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -703,7 +703,7 @@ func TestShadowStoreCheckDiskSpaceThrottled(t *testing.T) {
 func TestNewShadowStoreSweepsRetiredFiles(t *testing.T) {
 	dir := t.TempDir()
 
-	ss, err := NewShadowStore(dir)
+	ss, err := NewShadowStoreWithQuota(dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -730,7 +730,7 @@ func TestNewShadowStoreSweepsRetiredFiles(t *testing.T) {
 	}
 
 	// "Remount": construction sweeps the leak, keeps live shadows.
-	ss2, err := NewShadowStore(dir)
+	ss2, err := NewShadowStoreWithQuota(dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -802,38 +802,16 @@ func TestCheckWriteBackQuotaByteQuotaDisabled(t *testing.T) {
 }
 
 func TestCheckWriteBackQuotaFreeRatioAllowed(t *testing.T) {
-	dir := t.TempDir()
-	ss, err := NewShadowStoreWithQuota(dir, 0.10, 0) // 10% free ratio, no byte quota
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ss.Close()
-
-	// A small write should succeed (test machine has > 10% free space).
-	if err := ss.CheckWriteBackQuota(1); err != nil {
-		t.Fatalf("expected small write to be allowed, got %v", err)
+	ss := &ShadowStore{writeCacheFreeRatio: 0.10}
+	if err := ss.evalFreeRatio(150, 1000, 49); err != nil {
+		t.Fatalf("101 bytes remaining out of 1000: %v", err)
 	}
 }
 
 func TestCheckWriteBackQuotaFreeRatioExceeded(t *testing.T) {
-	dir := t.TempDir()
-	// Use a free ratio of 0.9999 so any write triggers rejection
-	// (the test machine would need 99.99% free space after the write).
-	ss, err := NewShadowStoreWithQuota(dir, 0.9999, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ss.Close()
-
-	// A large write should fail because it can't keep 99.99% free.
-	var stat syscall.Statfs_t
-	if err := syscall.Statfs(dir, &stat); err != nil {
-		t.Skip("cannot statfs temp dir")
-	}
-	totalBytes := int64(stat.Blocks) * int64(stat.Bsize)
-	err = ss.CheckWriteBackQuota(totalBytes / 2)
-	if err != syscall.ENOSPC {
-		t.Fatalf("expected ENOSPC for large write with 99.99%% free ratio, got %v", err)
+	ss := &ShadowStore{writeCacheFreeRatio: 0.10}
+	if err := ss.evalFreeRatio(150, 1000, 51); err != syscall.ENOSPC {
+		t.Fatalf("99 bytes remaining out of 1000: got %v, want ENOSPC", err)
 	}
 }
 

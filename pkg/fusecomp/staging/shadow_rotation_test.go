@@ -13,7 +13,7 @@ import (
 // untouched bytes. WriteAt and Truncate are partial-update APIs; a rotation
 // that left an empty replacement published zeros as a successful image.
 func TestRotationPreservesPartialUpdateSemantics(t *testing.T) {
-	s, err := NewShadowStore(t.TempDir())
+	s, err := NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestRotationRejectedReplacementKeepsOldImage(t *testing.T) {
 // remove the replacement — the counter returns to zero (the retired copy's
 // bytes are debited at the final Unpin, not leaked).
 func TestRotationAccounting(t *testing.T) {
-	s, err := NewShadowStore(t.TempDir())
+	s, err := NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestRotationAccounting(t *testing.T) {
 // itself must clean the retired original up — no orphaned fd, no leaked
 // pending bytes — because nobody will ever call Unpin again.
 func TestRotationRacedLastUnpinCleansUp(t *testing.T) {
-	s, err := NewShadowStore(t.TempDir())
+	s, err := NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestRotationQuotaBytesTransfer(t *testing.T) {
 // process's coverage, are the content map.
 func TestRotationCopyPreservesRecoveredContent(t *testing.T) {
 	dir := t.TempDir()
-	s1, err := NewShadowStore(dir)
+	s1, err := NewShadowStoreWithQuota(dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestRotationCopyPreservesRecoveredContent(t *testing.T) {
 	// (non-empty coverage that provably does NOT describe the whole
 	// image); the rotation under that partial coverage is the case the
 	// coverage-map implementation corrupted.
-	s2, err := NewShadowStore(dir)
+	s2, err := NewShadowStoreWithQuota(dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestRotationCopyPreservesRecoveredContent(t *testing.T) {
 // extents — a sparse image whose logical size dwarfs its data both rotates
 // freely and would pass a ratio guard that the logical size would fail.
 func TestRotationSparseGuardUsesRealAllocation(t *testing.T) {
-	s, err := NewShadowStore(t.TempDir())
+	s, err := NewShadowStoreWithQuota(t.TempDir(), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -49,7 +49,7 @@ func TestUnverifiedRevalidatesHandleAndKeepsDiskTier(t *testing.T) {
 	// No sequential prefetch: the disk range tier alone answers the repeat
 	// reads, so a served read is exactly one GET or none.
 	c, err := New(Options{MaxSize: 1 << 20, MaxFileSize: 1 << 20, PrefetchClient: cl, Events: bus,
-		Disk: DiskReadCacheOptions{Dir: t.TempDir()}})
+		Disk: DiskReadCacheOptions{Dir: t.TempDir(), FreeRatio: -1}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -355,7 +355,7 @@ func TestRevalidationDiscardsStatThatRacedAnIdentityChange(t *testing.T) {
 func TestFlaggedHandleWithoutRemoteClaimBypassesTiers(t *testing.T) {
 	c, err := New(Options{MaxSize: 1 << 20, MaxFileSize: 1 << 20,
 		PrefetchClient: client.New("http://127.0.0.1:1", ""), // never contacted: no claim to re-pin through
-		Disk:           DiskReadCacheOptions{Dir: t.TempDir()}})
+		Disk:           DiskReadCacheOptions{Dir: t.TempDir(), FreeRatio: -1}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -541,7 +541,7 @@ func TestCheckoutEndsGapMode(t *testing.T) {
 	cl := client.New(ts.URL, "")
 	bus := fs.NewEventBus()
 	c, err := New(Options{MaxSize: 1 << 20, MaxFileSize: 1 << 20, PrefetchClient: cl, Events: bus,
-		Disk: DiskReadCacheOptions{Dir: t.TempDir()}})
+		Disk: DiskReadCacheOptions{Dir: t.TempDir(), FreeRatio: -1}})
 	if err != nil {
 		t.Fatal(err)
 	}
