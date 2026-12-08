@@ -2,13 +2,57 @@ package main
 
 import (
 	"bytes"
+	"flag"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	tenantschema "github.com/mem9-ai/drive9/pkg/tenant/schema"
 )
+
+var updateSchemaGolden = flag.Bool("update", false, "rewrite schema dump golden files")
+
+func TestSchemaDumpInitSQLGolden(t *testing.T) {
+	for _, key := range []string{
+		tenantschema.EnvTiDBAutoEmbeddingModel, tenantschema.EnvTiDBAutoEmbeddingDimensions,
+		tenantschema.EnvTiDBAutoEmbeddingAPIKey, tenantschema.EnvTiDBAutoEmbeddingAPIBase,
+	} {
+		t.Setenv(key, "")
+	}
+	previous := tenantschema.CurrentTiDBAutoEmbeddingConfig()
+	t.Cleanup(func() {
+		if err := tenantschema.ConfigureTiDBAutoEmbedding(previous); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if err := tenantschema.ConfigureTiDBAutoEmbeddingFromEnv(); err != nil {
+		t.Fatal(err)
+	}
+	for _, provider := range []string{"tidb_zero", "tidb_cloud_native", "db9", "local"} {
+		t.Run(provider, func(t *testing.T) {
+			got := captureSchemaStdout(t, func() {
+				if err := runSchemaCommand([]string{"dump-init-sql", "--provider", provider}); err != nil {
+					t.Fatal(err)
+				}
+			})
+			path := filepath.Join("testdata", provider+".sql")
+			if *updateSchemaGolden {
+				if err := os.WriteFile(path, []byte(got), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != string(want) {
+				t.Errorf("schema dump differs from %s; inspect the changes with -update and git diff", path)
+			}
+		})
+	}
+}
 
 func TestSchemaDumpInitSQLByProviderLocal(t *testing.T) {
 	out := captureSchemaStdout(t, func() {

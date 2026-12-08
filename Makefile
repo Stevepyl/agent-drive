@@ -36,7 +36,7 @@ KUBE_PLUGIN_TARGETS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
 
 GOLANGCI_LINT_VERSION ?= v2.5.0
 GOLANGCI_LINT_BIN ?= $(BIN_DIR)/golangci-lint
-GOLANGCI_LINT_GO_VERSION ?= $(shell $(GO) env GOVERSION)
+GOLANGCI_LINT_GO_VERSION ?= go$(shell $(GO) list -m -f '{{.GoVersion}}')
 
 GITLEAKS_VERSION ?= v8.30.1
 GITLEAKS_BIN ?= $(BIN_DIR)/gitleaks
@@ -145,8 +145,9 @@ fmt:
 	$(GOLANGCI_LINT_BIN) fmt ./...
 
 lint:
+	python3 scripts/run_failpoint_tests.py --check
 	$(MAKE) install-lint
-	$(GOLANGCI_LINT_BIN) run --build-tags "$(GO_TAGS)" --timeout $(LINT_TIMEOUT)
+	GOTOOLCHAIN="$(GOLANGCI_LINT_GO_VERSION)" $(GOLANGCI_LINT_BIN) run --build-tags "$(GO_TAGS)" --timeout $(LINT_TIMEOUT)
 
 install-lint:
 	@echo "Checking for golangci-lint..."
@@ -225,6 +226,9 @@ build-server:
 run-server-local: build-server
 	@set -euo pipefail; \
 	export DRIVE9_TENANT_PROVIDER="$${DRIVE9_TENANT_PROVIDER:-local}"; \
+	case "$$DRIVE9_TENANT_PROVIDER:$${DRIVE9_LISTEN_ADDR:-127.0.0.1:9009}" in \
+		local:127.0.0.1:*) export DRIVE9_GIT_ALLOW_LOCAL_REPOS="$${DRIVE9_GIT_ALLOW_LOCAL_REPOS:-1}" ;; \
+	esac; \
 	export DRIVE9_EXTENT_ALLOW_STATIC_CREDENTIALS="$${DRIVE9_EXTENT_ALLOW_STATIC_CREDENTIALS:-1}"; \
 	s3_env="$$(bash scripts/local-object-store.sh apply)"; \
 	eval "$$s3_env"; \

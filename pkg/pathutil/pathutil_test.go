@@ -12,6 +12,8 @@ func TestCanonicalize(t *testing.T) {
 		{"/", "/", false},
 		{"/data/file.txt", "/data/file.txt", false},
 		{"data/file.txt", "/data/file.txt", false},
+		{"/cafe\u0301", "/café", false},
+		{"/bad\xff", "", true},
 		{"/data//file.txt", "/data/file.txt", false},
 		{"/data/../file.txt", "", true},
 		{"/data/./file.txt", "", true},

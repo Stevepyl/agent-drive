@@ -10,6 +10,7 @@ disable .``.
 
 from __future__ import annotations
 
+import argparse
 import pathlib
 import re
 import subprocess
@@ -20,6 +21,11 @@ from collections import defaultdict
 
 def main() -> int:
     repo_root = pathlib.Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="check failpoint test files without instrumenting Go sources")
+    if parser.parse_args().check:
+        return check_failpoint_files(repo_root)
+
     env = os.environ.copy()
     failpoint_ctl = resolve_failpoint_ctl_path(env)
     if not failpoint_ctl.exists():
@@ -67,6 +73,30 @@ def main() -> int:
                 exit_code = disable.returncode or 1
 
     return exit_code
+
+
+def check_failpoint_files(repo_root: pathlib.Path) -> int:
+    paths = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.go"],
+        cwd=repo_root, text=True,
+    )
+    errors = []
+    for name in filter(None, paths.split("\0")):
+        path = repo_root / name
+        if not path.is_file():
+            continue
+        source = path.read_text(encoding="utf-8")
+        enables = len(re.findall(r"\bfailpoint\.Enable(?:Call)?\s*\(", source))
+        if not enables:
+            continue
+        if not name.endswith("_failpoint_test.go") or "//go:build failpoint" not in source.partition("package ")[0].splitlines():
+            errors.append(f"{name}: use *_failpoint_test.go with //go:build failpoint")
+        disables = len(re.findall(r"\bfailpoint\.Disable\s*\(", source))
+        if enables > disables:
+            errors.append(f"{name}: {enables} enable calls but only {disables} disable calls")
+    for error in errors:
+        print(error, file=sys.stderr)
+    return int(bool(errors))
 
 
 def collect_failpoint_tests(repo_root: pathlib.Path) -> dict[str, set[str]]:
