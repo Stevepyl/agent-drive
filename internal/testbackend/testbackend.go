@@ -505,16 +505,16 @@ func (b *Backend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					b.mu.Unlock()
 				}
 				b.mu.Lock()
-				rev := b.nextRev
-				b.nextRev++
 				n := b.files[us.path]
 				if n == nil {
 					n = &Node{Mode: 0o644}
 					b.files[us.path] = n
 				}
+				rev := n.Rev + 1
 				n.Data = image
 				n.Rev = rev
-				n.Mtime = rev
+				n.Mtime = b.nextRev
+				b.nextRev++
 				b.mu.Unlock()
 				b.writeJSON(w, map[string]any{"status": "ok", "revision": rev})
 				return
