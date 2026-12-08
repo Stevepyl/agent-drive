@@ -1,5 +1,3 @@
-//go:build !windows
-
 // Package mountsupervisor provides in-binary supervision for drive9 FUSE mounts.
 package mountsupervisor
 

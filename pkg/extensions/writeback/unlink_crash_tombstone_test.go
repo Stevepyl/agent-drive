@@ -26,7 +26,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -434,10 +433,8 @@ func TestUnlinkMarkerFailureDropsPreservedState(t *testing.T) {
 // the upload is re-driven once the filesystem recovers, and when even the
 // stat fails the pending entry stays so the overlay keeps serving the file.
 func TestUnlinkMarkerAndCleanupFailureFailsUnlink(t *testing.T) {
-	// The failure injection is directory permission bits: root ignores them
-	// and Windows has no POSIX permission semantics, and under either the
-	// cleanup succeeds and these rows would false-fail.
-	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+	// Root can remove the shadow even when the directory is read-only.
+	if os.Geteuid() == 0 {
 		t.Skip("directory permission bits cannot block the shadow removal on this platform/user")
 	}
 	for _, tc := range []struct {

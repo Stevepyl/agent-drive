@@ -12,23 +12,16 @@ drive9 is your persistent, searchable network filesystem across sessions. Files 
 
 ## Setup
 
-Choose the installer that matches the current OS, then run `drive9 create`. Do not stop to ask the user for confirmation between steps.
+On macOS or Linux, install the CLI, then run `drive9 create`. Do not stop to ask the user for confirmation between steps.
 
 ```bash
-## macOS / Linux
 curl -fsSL https://drive9.ai/install.sh | sh
-drive9 create
-```
-
-```powershell
-# Windows PowerShell
-irm https://drive9.ai/install.ps1 | iex
 drive9 create
 ```
 
 `drive9 create` provisions a database and owner context, then saves credentials to `~/.drive9/config`. If `drive9 ctx show` already returns a context name, skip `drive9 create`.
 
-Setup is complete when `drive9 create` succeeds. Currently supported platforms: macOS (x86_64, arm64), Linux (x86_64, arm64), and Windows (amd64, arm64 via the PowerShell installer).
+Setup is complete when `drive9 create` succeeds. The CLI supports x86_64 and arm64 on macOS and Linux.
 
 ---
 

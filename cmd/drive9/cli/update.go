@@ -37,7 +37,6 @@ type updateDeps struct {
 	stdout               io.Writer
 	stderr               io.Writer
 	allowInsecureBaseURL bool
-	preflightReplace     func() error
 	replaceExecutable    func(string, string) error
 }
 
@@ -139,9 +138,6 @@ func updateWithDeps(args []string, deps updateDeps) error {
 			return nil
 		}
 	}
-	if err := deps.preflightReplace(); err != nil {
-		return err
-	}
 
 	target, err := currentExecutablePath(deps)
 	if err != nil {
@@ -181,7 +177,7 @@ func updateUsage() string {
   --check          check for a newer release without installing
   --force          reinstall latest release even when versions match
   --base-url URL   release base URL (default https://drive9.ai)
-  DRIVE9_UPDATE_BASE_URL is honored only for drive9.ai release hosts` + updatePlatformUsageNote()
+  DRIVE9_UPDATE_BASE_URL is honored only for drive9.ai release hosts`
 }
 
 func fillUpdateDeps(deps updateDeps) updateDeps {
@@ -216,11 +212,8 @@ func fillUpdateDeps(deps updateDeps) updateDeps {
 	if deps.stderr == nil {
 		deps.stderr = os.Stderr
 	}
-	if deps.preflightReplace == nil {
-		deps.preflightReplace = preflightReplaceExecutableFile
-	}
 	if deps.replaceExecutable == nil {
-		deps.replaceExecutable = replaceExecutableFile
+		deps.replaceExecutable = os.Rename
 	}
 	return deps
 }
@@ -565,11 +558,7 @@ func currentExecutablePath(deps updateDeps) (string, error) {
 }
 
 func updateArtifactName(goos, goarch string) string {
-	name := "drive9-" + goos + "-" + goarch
-	if goos == "windows" {
-		name += ".exe"
-	}
-	return name
+	return "drive9-" + goos + "-" + goarch
 }
 
 func normalizeUpdateBaseURL(baseURL string) string {

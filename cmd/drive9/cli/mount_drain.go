@@ -55,8 +55,7 @@ func runMountDrain(args []string, deps mountDrainDeps) error {
 	}
 
 	mountPoint := fs.Arg(0)
-	stateMountPoint := backgroundMountStatePoint(mountPoint)
-	state, _, err := deps.readProcessState(stateMountPoint)
+	state, _, err := deps.readProcessState(mountPoint)
 	if err != nil {
 		return fmt.Errorf("drive9 mount drain: read mount state for %s: %w", mountPoint, err)
 	}

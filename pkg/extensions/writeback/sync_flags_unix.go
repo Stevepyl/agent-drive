@@ -1,5 +1,3 @@
-//go:build !windows
-
 package writeback
 
 import "syscall"

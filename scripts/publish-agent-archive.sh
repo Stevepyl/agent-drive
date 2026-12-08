@@ -23,7 +23,7 @@ publisher="${DRIVE9_PUBLISHER:-drive9}"
 archive_root="${DRIVE9_ARCHIVE_ROOT:-/drive9}"
 archive_root="${archive_root%/}"
 latest_index="${archive_root}/latest.json"
-cli_targets="${DRIVE9_ARCHIVE_CLI_TARGETS:-linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64}"
+cli_targets="${DRIVE9_ARCHIVE_CLI_TARGETS:-linux/amd64 linux/arm64 darwin/amd64 darwin/arm64}"
 legacy_agfs_module="github.com/c4pt0r/agfs/agfs-server"
 legacy_agfs_version="${DRIVE9_ARCHIVE_LEGACY_AGFS_VERSION:-v0.0.0-20260410081414-678f51854d2a}"
 work_root="${RUNNER_TEMP:-$(pwd)/.tmp}/drive9-agent-archive"
@@ -147,11 +147,10 @@ binary_metadata() {
   : >"$jsonl"
 
   while IFS= read -r rel; do
-    local name os arch_ext arch
+    local name os arch
     name="${rel#bin/drive9-}"
     os="${name%%-*}"
-    arch_ext="${name#*-}"
-    arch="${arch_ext%.exe}"
+    arch="${name#*-}"
     jq -n \
       --arg path "$rel" \
       --arg goos "$os" \

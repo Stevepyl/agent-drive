@@ -2,7 +2,6 @@ package cli
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -92,27 +91,6 @@ func TestUmountArgvNoBinary(t *testing.T) {
 	_, err := umountArgv("linux", fakeLookPath(nil), "/mnt/drive9")
 	if err == nil {
 		t.Fatal("expected error when no unmount binaries are available")
-	}
-}
-
-func TestUmountArgvWindows(t *testing.T) {
-	got, err := umountArgv("windows", fakeLookPath(nil), "x:\\")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	want := []string{"net", "use", "X:", "/delete", "/y"}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("argv = %v, want %v", got, want)
-	}
-}
-
-func TestUmountArgvWindowsRejectsNonDriveLetter(t *testing.T) {
-	_, err := umountArgv("windows", fakeLookPath(nil), "C:\\temp\\drive9")
-	if err == nil {
-		t.Fatal("expected invalid Windows mountpoint to fail")
-	}
-	if !strings.Contains(err.Error(), "drive letter like \"X:\"") {
-		t.Fatalf("error = %v, want drive-letter guidance", err)
 	}
 }
 
@@ -220,9 +198,6 @@ func TestRunUmountDoesNotBlockOnStalePID(t *testing.T) {
 }
 
 func TestRunUmountSuccessorDoesNotWaitOrFusermount(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("supervised umount fencing is not used on Windows")
-	}
 	mp := t.TempDir()
 	cmd := exec.Command("true")
 	if err := cmd.Run(); err != nil {
@@ -302,7 +277,7 @@ func TestRunUmountNoPIDFileReturnsSuccess(t *testing.T) {
 	}
 }
 
-func TestRunUmountNonWindowsTimeoutZeroSkipsPIDWait(t *testing.T) {
+func TestRunUmountTimeoutZeroSkipsPIDWait(t *testing.T) {
 	deps := umountDeps{
 		goos:     "linux",
 		lookPath: fakeLookPath(map[string]bool{"fusermount3": true}),
@@ -311,19 +286,19 @@ func TestRunUmountNonWindowsTimeoutZeroSkipsPIDWait(t *testing.T) {
 			return mountstate.ProcessState{}, "/tmp/drive9.pid", os.ErrNotExist
 		},
 		readPID: func(string) (int, string, error) {
-			t.Fatal("readPID should not be called when timeout is zero on non-Windows FUSE path")
+			t.Fatal("readPID should not be called when timeout is zero on FUSE path")
 			return 0, "", nil
 		},
 		terminate: func(int, time.Duration) error {
-			t.Fatal("terminate should not be called on non-Windows timeout-zero path")
+			t.Fatal("terminate should not be called on timeout-zero path")
 			return nil
 		},
 		remove: func(string) error {
-			t.Fatal("remove should not be called on non-Windows timeout-zero path")
+			t.Fatal("remove should not be called on timeout-zero path")
 			return nil
 		},
 		pidAlive: func(int) bool {
-			t.Fatal("pidAlive should not be called on non-Windows timeout-zero path")
+			t.Fatal("pidAlive should not be called on timeout-zero path")
 			return false
 		},
 		now:       time.Now,
@@ -336,7 +311,7 @@ func TestRunUmountNonWindowsTimeoutZeroSkipsPIDWait(t *testing.T) {
 	}
 }
 
-func TestRunUmountTerminatesNonWindowsWebDAVBridge(t *testing.T) {
+func TestRunUmountTerminatesWebDAVBridge(t *testing.T) {
 	runCalls := 0
 	stateReads := 0
 	terminateCalls := 0
@@ -403,7 +378,7 @@ func TestRunUmountTerminatesNonWindowsWebDAVBridge(t *testing.T) {
 	}
 }
 
-func TestRunUmountNonWindowsWebDAVStillCleansUpAfterUnmountFailure(t *testing.T) {
+func TestRunUmountWebDAVStillCleansUpAfterUnmountFailure(t *testing.T) {
 	runErr := errors.New("fusermount failed")
 	runCalls := 0
 	terminateCalls := 0
@@ -467,135 +442,6 @@ func TestRunUmountNonWindowsWebDAVStillCleansUpAfterUnmountFailure(t *testing.T)
 	}
 }
 
-func TestRunUmountWindowsTerminatesMountProcess(t *testing.T) {
-	now := time.Unix(100, 0)
-	runCalls := 0
-	terminateCalls := 0
-	removeCalls := 0
-	deps := umountDeps{
-		goos:     "windows",
-		lookPath: fakeLookPath(nil),
-		run: func(argv []string) error {
-			runCalls++
-			want := []string{"net", "use", "X:", "/delete", "/y"}
-			if !reflect.DeepEqual(argv, want) {
-				t.Fatalf("argv = %v, want %v", argv, want)
-			}
-			return nil
-		},
-		readProcessState: func(mountPoint string) (mountstate.ProcessState, string, error) {
-			if mountPoint != "X:\\" {
-				t.Fatalf("mountPoint = %q, want %q", mountPoint, "X:\\")
-			}
-			return mountstate.ProcessState{PID: 4321, CreationTime: 99}, "C:/tmp/drive9-webdav.pid", nil
-		},
-		terminateState: func(state mountstate.ProcessState, waitTimeout time.Duration) error {
-			terminateCalls++
-			if state.PID != 4321 {
-				t.Fatalf("pid = %d, want 4321", state.PID)
-			}
-			if state.CreationTime != 99 {
-				t.Fatalf("creationTime = %d, want 99", state.CreationTime)
-			}
-			if waitTimeout != 60*time.Second {
-				t.Fatalf("waitTimeout = %s, want %s", waitTimeout, 60*time.Second)
-			}
-			return nil
-		},
-		remove: func(path string) error {
-			removeCalls++
-			if path != "C:/tmp/drive9-webdav.pid" {
-				t.Fatalf("path = %q, want %q", path, "C:/tmp/drive9-webdav.pid")
-			}
-			return nil
-		},
-		pidAlive: func(pid int) bool {
-			t.Fatalf("pidAlive should not be called on Windows; terminate handles the wait path")
-			return false
-		},
-		now:       func() time.Time { return now },
-		sleep:     func(d time.Duration) { now = now.Add(d) },
-		printErrf: func(string, ...any) {},
-	}
-
-	if err := runUmount([]string{"x:\\"}, deps); err != nil {
-		t.Fatalf("runUmount: %v", err)
-	}
-	if runCalls != 1 {
-		t.Fatalf("runCalls = %d, want 1", runCalls)
-	}
-	if terminateCalls != 1 {
-		t.Fatalf("terminateCalls = %d, want 1", terminateCalls)
-	}
-	if removeCalls != 1 {
-		t.Fatalf("removeCalls = %d, want 1", removeCalls)
-	}
-}
-
-func TestRunUmountWindowsStillCleansUpAfterUnmountFailure(t *testing.T) {
-	now := time.Unix(100, 0)
-	runErr := errors.New("net use failed")
-	runCalls := 0
-	terminateCalls := 0
-	removeCalls := 0
-	deps := umountDeps{
-		goos:     "windows",
-		lookPath: fakeLookPath(nil),
-		run: func(argv []string) error {
-			runCalls++
-			want := []string{"net", "use", "X:", "/delete", "/y"}
-			if !reflect.DeepEqual(argv, want) {
-				t.Fatalf("argv = %v, want %v", argv, want)
-			}
-			return runErr
-		},
-		readProcessState: func(mountPoint string) (mountstate.ProcessState, string, error) {
-			if mountPoint != "X:\\" {
-				t.Fatalf("mountPoint = %q, want %q", mountPoint, "X:\\")
-			}
-			return mountstate.ProcessState{PID: 4321, CreationTime: 99}, "C:/tmp/drive9-webdav.pid", nil
-		},
-		terminateState: func(state mountstate.ProcessState, waitTimeout time.Duration) error {
-			terminateCalls++
-			if state.PID != 4321 {
-				t.Fatalf("pid = %d, want 4321", state.PID)
-			}
-			if state.CreationTime != 99 {
-				t.Fatalf("creationTime = %d, want 99", state.CreationTime)
-			}
-			if waitTimeout != 60*time.Second {
-				t.Fatalf("waitTimeout = %s, want %s", waitTimeout, 60*time.Second)
-			}
-			return nil
-		},
-		remove: func(path string) error {
-			removeCalls++
-			if path != "C:/tmp/drive9-webdav.pid" {
-				t.Fatalf("path = %q, want %q", path, "C:/tmp/drive9-webdav.pid")
-			}
-			return nil
-		},
-		pidAlive:  func(int) bool { t.Fatal("pidAlive should not be called on Windows"); return false },
-		now:       func() time.Time { return now },
-		sleep:     func(d time.Duration) { now = now.Add(d) },
-		printErrf: func(string, ...any) {},
-	}
-
-	err := runUmount([]string{"x:\\"}, deps)
-	if !errors.Is(err, runErr) {
-		t.Fatalf("err = %v, want %v", err, runErr)
-	}
-	if runCalls != 1 {
-		t.Fatalf("runCalls = %d, want 1", runCalls)
-	}
-	if terminateCalls != 1 {
-		t.Fatalf("terminateCalls = %d, want 1", terminateCalls)
-	}
-	if removeCalls != 1 {
-		t.Fatalf("removeCalls = %d, want 1", removeCalls)
-	}
-}
-
 func TestTerminateProcessWaitsAfterSuccessfulKill(t *testing.T) {
 	oldWaitForProcessExit := waitForProcessExit
 	t.Cleanup(func() { waitForProcessExit = oldWaitForProcessExit })
@@ -612,10 +458,7 @@ func TestTerminateProcessWaitsAfterSuccessfulKill(t *testing.T) {
 		return nil
 	}
 
-	cmd := exec.Command("cmd", "/c", "pause")
-	if runtime.GOOS != "windows" {
-		cmd = exec.Command("sh", "-c", "sleep 30")
-	}
+	cmd := exec.Command("sh", "-c", "sleep 30")
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("start helper process: %v", err)
 	}
@@ -655,112 +498,6 @@ func TestTerminateMountProcessRejectsStaleWebDAVState(t *testing.T) {
 	}, time.Millisecond)
 	if !errors.Is(err, errMountProcessStateStale) {
 		t.Fatalf("err = %v, want stale mount process state", err)
-	}
-}
-
-func TestRunUmountWindowsStalePIDFileDoesNotTerminateProcess(t *testing.T) {
-	runCalls := 0
-	removeCalls := 0
-	deps := umountDeps{
-		goos:     "windows",
-		lookPath: fakeLookPath(nil),
-		run: func(argv []string) error {
-			runCalls++
-			want := []string{"net", "use", "X:", "/delete", "/y"}
-			if !reflect.DeepEqual(argv, want) {
-				t.Fatalf("argv = %v, want %v", argv, want)
-			}
-			return nil
-		},
-		readProcessState: func(mountPoint string) (mountstate.ProcessState, string, error) {
-			if mountPoint != "X:\\" {
-				t.Fatalf("mountPoint = %q, want %q", mountPoint, "X:\\")
-			}
-			return mountstate.ProcessState{PID: 9999, CreationTime: 123}, "C:/tmp/drive9-webdav.pid", nil
-		},
-		terminateState: func(state mountstate.ProcessState, waitTimeout time.Duration) error {
-			if state.PID != 9999 {
-				t.Fatalf("pid = %d, want 9999", state.PID)
-			}
-			return fmt.Errorf("%w: pid reused", errMountProcessStateStale)
-		},
-		remove: func(path string) error {
-			removeCalls++
-			if path != "C:/tmp/drive9-webdav.pid" {
-				t.Fatalf("path = %q, want %q", path, "C:/tmp/drive9-webdav.pid")
-			}
-			return nil
-		},
-		now:       time.Now,
-		sleep:     func(time.Duration) {},
-		printErrf: func(string, ...any) {},
-	}
-
-	if err := runUmount([]string{"x:\\"}, deps); err != nil {
-		t.Fatalf("runUmount: %v", err)
-	}
-	if runCalls != 1 {
-		t.Fatalf("runCalls = %d, want 1", runCalls)
-	}
-	if removeCalls != 1 {
-		t.Fatalf("removeCalls = %d, want 1", removeCalls)
-	}
-}
-
-func TestRunUmountWindowsPermissionErrorKeepsPIDFile(t *testing.T) {
-	runCalls := 0
-	removeCalls := 0
-	inspectErr := errors.New("access is denied")
-	deps := umountDeps{
-		goos:     "windows",
-		lookPath: fakeLookPath(nil),
-		run: func(argv []string) error {
-			runCalls++
-			want := []string{"net", "use", "X:", "/delete", "/y"}
-			if !reflect.DeepEqual(argv, want) {
-				t.Fatalf("argv = %v, want %v", argv, want)
-			}
-			return nil
-		},
-		readProcessState: func(mountPoint string) (mountstate.ProcessState, string, error) {
-			if mountPoint != "X:\\" {
-				t.Fatalf("mountPoint = %q, want %q", mountPoint, "X:\\")
-			}
-			return mountstate.ProcessState{PID: 4321, CreationTime: 99}, "C:/tmp/drive9-webdav.pid", nil
-		},
-		terminateState: func(state mountstate.ProcessState, waitTimeout time.Duration) error {
-			if state.PID != 4321 {
-				t.Fatalf("pid = %d, want 4321", state.PID)
-			}
-			if state.CreationTime != 99 {
-				t.Fatalf("creationTime = %d, want 99", state.CreationTime)
-			}
-			return inspectErr
-		},
-		remove: func(path string) error {
-			removeCalls++
-			if path != "C:/tmp/drive9-webdav.pid" {
-				t.Fatalf("path = %q, want %q", path, "C:/tmp/drive9-webdav.pid")
-			}
-			return nil
-		},
-		now:       time.Now,
-		sleep:     func(time.Duration) {},
-		printErrf: func(string, ...any) {},
-	}
-
-	err := runUmount([]string{"x:\\"}, deps)
-	if err == nil {
-		t.Fatal("expected permission error")
-	}
-	if !errors.Is(err, inspectErr) {
-		t.Fatalf("err = %v, want wrapped %v", err, inspectErr)
-	}
-	if runCalls != 1 {
-		t.Fatalf("runCalls = %d, want 1", runCalls)
-	}
-	if removeCalls != 0 {
-		t.Fatalf("removeCalls = %d, want 0", removeCalls)
 	}
 }
 
@@ -928,22 +665,19 @@ func TestMountCmdStartsBackgroundByDefault(t *testing.T) {
 		t.Fatalf("MountCmd: %v", err)
 	}
 	// Default FUSE background path is supervised.
-	if runtime.GOOS != "windows" {
-		if gotSupervised.MountPoint != mountPoint {
-			t.Fatalf("MountPoint = %q, want %q", gotSupervised.MountPoint, mountPoint)
-		}
-		if gotSupervised.Server != "https://drive9.example" || gotSupervised.APIKey != "sk-test" || gotSupervised.Token != "" {
-			t.Fatalf("supervised credentials = server %q api %q token %q", gotSupervised.Server, gotSupervised.APIKey, gotSupervised.Token)
-		}
-		if containsString(gotSupervised.OriginalArgs, "--foreground") {
-			t.Fatalf("supervised request args = %v, should preserve original user args", gotSupervised.OriginalArgs)
-		}
-		if gotLegacy.MountPoint != "" {
-			t.Fatal("legacy startMountBackground should not run for default supervised path")
-		}
-	} else if gotLegacy.MountPoint != mountPoint {
-		t.Fatalf("legacy MountPoint = %q, want %q", gotLegacy.MountPoint, mountPoint)
+	if gotSupervised.MountPoint != mountPoint {
+		t.Fatalf("MountPoint = %q, want %q", gotSupervised.MountPoint, mountPoint)
 	}
+	if gotSupervised.Server != "https://drive9.example" || gotSupervised.APIKey != "sk-test" || gotSupervised.Token != "" {
+		t.Fatalf("supervised credentials = server %q api %q token %q", gotSupervised.Server, gotSupervised.APIKey, gotSupervised.Token)
+	}
+	if containsString(gotSupervised.OriginalArgs, "--foreground") {
+		t.Fatalf("supervised request args = %v, should preserve original user args", gotSupervised.OriginalArgs)
+	}
+	if gotLegacy.MountPoint != "" {
+		t.Fatal("legacy startMountBackground should not run for default supervised path")
+	}
+
 }
 
 func TestMountCmdNoSuperviseUsesLegacyBackground(t *testing.T) {
@@ -1000,9 +734,6 @@ func TestMountCmdNoSuperviseUsesLegacyBackground(t *testing.T) {
 
 func TestMountCmdVaultStartsBackgroundByDefault(t *testing.T) {
 	stubMountProfileAppendLogProbe(t)
-	if runtime.GOOS == "windows" {
-		t.Skip("vault FUSE mounts are unsupported on Windows")
-	}
 	oldStartMountBackground := startMountBackground
 	oldMountVault := mountVault
 	t.Cleanup(func() {
@@ -1093,14 +824,13 @@ func TestForegroundMountCommandArgs(t *testing.T) {
 func TestWaitForBackgroundMountReadyStopsChildOnStateReadError(t *testing.T) {
 	readErr := errors.New("invalid mount state")
 	mountPoint := t.TempDir()
-	stateMountPoint := backgroundMountStatePoint(mountPoint)
 	waitCh := make(chan error, 1)
 	now := time.Unix(100, 0)
 	terminateCalls := 0
 	deps := backgroundMountReadyDeps{
 		readProcessState: func(gotMountPoint string) (mountstate.ProcessState, string, error) {
-			if gotMountPoint != stateMountPoint {
-				t.Fatalf("mountPoint = %q, want %q", gotMountPoint, stateMountPoint)
+			if gotMountPoint != mountPoint {
+				t.Fatalf("mountPoint = %q, want %q", gotMountPoint, mountPoint)
 			}
 			return mountstate.ProcessState{}, "", readErr
 		},
@@ -1455,9 +1185,6 @@ func TestMountCmdIgnoresGVisorCompatEnvironmentForNonFUSEMounts(t *testing.T) {
 	})
 
 	t.Run("object", func(t *testing.T) {
-		if runtime.GOOS == "windows" {
-			t.Skip("object mounts are unsupported on Windows")
-		}
 		oldMountObjectStore := mountObjectStore
 		t.Cleanup(func() { mountObjectStore = oldMountObjectStore })
 		called := false
@@ -2840,9 +2567,6 @@ func TestMountCmdPassesAppendLogPatterns(t *testing.T) {
 
 func TestMountCmdMaterializesAppendLogEnvironmentInSupervisedArgs(t *testing.T) {
 	stubMountProfileAppendLogProbe(t)
-	if runtime.GOOS == "windows" {
-		t.Skip("supervised mounts are disabled on Windows")
-	}
 	oldStartSupervised := startMountSupervisedBackground
 	oldMountFuse := mountFuse
 	t.Cleanup(func() {
@@ -2911,9 +2635,6 @@ func TestMountCmdRejectsAppendLogOutsideDrive9FUSE(t *testing.T) {
 
 func TestMountCmdMaterializesPolicyEnvironmentInSupervisedArgs(t *testing.T) {
 	stubMountProfileAppendLogProbe(t)
-	if runtime.GOOS == "windows" {
-		t.Skip("supervised mounts are disabled on Windows")
-	}
 	oldStartSupervised := startMountSupervisedBackground
 	oldMountFuse := mountFuse
 	t.Cleanup(func() {
@@ -3327,9 +3048,6 @@ func stubForceUnmountAfterUmount(t *testing.T, counter *int) {
 // TestRunUmountFailsWhenKernelMountEntryLingers guards #928: umount must not
 // report success while the kernel mount-table entry is still listed.
 func TestRunUmountFailsWhenKernelMountEntryLingers(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("FUSE unmount gating is not used on Windows")
-	}
 	now := time.Unix(100, 0)
 	runCalls := 0
 	lazyCalls := 0
@@ -3368,9 +3086,6 @@ func TestRunUmountFailsWhenKernelMountEntryLingers(t *testing.T) {
 // kernel entry lingers, umount retries the helper and succeeds once the entry
 // is reaped within --timeout.
 func TestRunUmountClearsLingeringKernelEntryWithinTimeout(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("FUSE unmount gating is not used on Windows")
-	}
 	now := time.Unix(100, 0)
 	probeCalls := 0
 	lazyCalls := 0
@@ -3405,9 +3120,6 @@ func TestRunUmountClearsLingeringKernelEntryWithinTimeout(t *testing.T) {
 // order of the kernel-table gate (#928): non-lazy helper retries, then the
 // direct umount2 rung, then exactly one lazy detach, then poll-only.
 func TestRunUmountLadderOrderHelperThenSyscallThenLazy(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("FUSE unmount gating is not used on Windows")
-	}
 	now := time.Unix(100, 0)
 	var events []string
 	syscallCalls := 0
@@ -3460,9 +3172,6 @@ func TestRunUmountLadderOrderHelperThenSyscallThenLazy(t *testing.T) {
 // umount2 rung keep retrying the binary helper and must not overwrite the
 // real failure with a "not supported" placeholder (#928 review).
 func TestRunUmountNoSyscallRungPreservesHelperError(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("FUSE unmount gating is not used on Windows")
-	}
 	// A stopped supervisor of ours is required so the failed primary helper
 	// still enters the kernel-table gate (foreign-mount failures return
 	// immediately, unchanged).
@@ -3557,9 +3266,6 @@ func spawnUmountStateChild(t *testing.T, mp string) int {
 // kernel table is already clean, a stopped-supervisor umount must not invoke
 // fusermount at all.
 func TestRunUmountSkipsUnmountWhenKernelTableClean(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("FUSE unmount gating is not used on Windows")
-	}
 	mp := t.TempDir()
 	childPID := spawnUmountStateChild(t, mp)
 

@@ -30,9 +30,9 @@ GIT_HASH ?= $(shell git rev-parse --verify HEAD 2>/dev/null || echo unknown)
 GIT_BRANCH ?= $(shell git rev-parse --abbrev-ref --verify HEAD 2>/dev/null || echo unknown)
 BUILD_TIME ?= $(shell date -u '+%Y-%m-%dT%H:%M:%SZ')
 
-CLI_TARGETS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
+CLI_TARGETS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
 MIGRATION_TARGETS ?= linux/amd64 linux/arm64
-KUBE_PLUGIN_TARGETS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
+KUBE_PLUGIN_TARGETS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
 
 GOLANGCI_LINT_VERSION ?= v2.5.0
 GOLANGCI_LINT_BIN ?= $(BIN_DIR)/golangci-lint
@@ -286,11 +286,7 @@ build-migration-kube-plugin-release:
 	for target in $(KUBE_PLUGIN_TARGETS); do \
 		os="$${target%/*}"; \
 		arch="$${target#*/}"; \
-		ext=""; \
-		if [ "$$os" = "windows" ]; then \
-			ext=".exe"; \
-		fi; \
-		out="$(DIST_DIR)/$(KUBE_PLUGIN_NAME)-$${os}-$${arch}$$ext"; \
+		out="$(DIST_DIR)/$(KUBE_PLUGIN_NAME)-$${os}-$${arch}"; \
 		echo "Building $$(basename "$$out")..."; \
 		$(MAKE) --no-print-directory build-migration-kube-plugin GOOS="$$os" GOARCH="$$arch" KUBE_PLUGIN_BIN="$$out" VERSION="$(VERSION)"; \
 	done; \
@@ -302,11 +298,7 @@ build-cli-release:
 	for target in $(CLI_TARGETS); do \
 		os="$${target%/*}"; \
 		arch="$${target#*/}"; \
-		ext=""; \
-		if [ "$$os" = "windows" ]; then \
-			ext=".exe"; \
-		fi; \
-		out="$(DIST_DIR)/$(CLI_NAME)-$${os}-$${arch}$$ext"; \
+		out="$(DIST_DIR)/$(CLI_NAME)-$${os}-$${arch}"; \
 		echo "Building $$(basename "$$out")..."; \
 		$(MAKE) --no-print-directory build-cli GOOS="$$os" GOARCH="$$arch" CLI_BIN="$$out" VERSION="$(VERSION)"; \
 	done; \

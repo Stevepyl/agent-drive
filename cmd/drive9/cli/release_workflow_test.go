@@ -62,7 +62,7 @@ func TestCLIReleasePublishesLegacyManifests(t *testing.T) {
 			var all strings.Builder
 			for _, artifact := range []struct{ binary, manifest string }{
 				{"drive9-linux-amd64", "checksums.txt"},
-				{"kubectl-drive9-migration-windows-arm64.exe", "migration-kube-plugin-checksums.txt"},
+				{"kubectl-drive9-migration-darwin-arm64", "migration-kube-plugin-checksums.txt"},
 			} {
 				payload := []byte(artifact.binary)
 				sum := sha256.Sum256(payload)

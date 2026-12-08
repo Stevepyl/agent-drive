@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/mem9-ai/drive9/pkg/mountstate"
@@ -77,7 +78,7 @@ func defaultDoctorDeps() doctorDeps {
 		mkdirAll:    os.MkdirAll,
 		writeFile:   os.WriteFile,
 		remove:      os.Remove,
-		access:      doctorAccess,
+		access:      syscall.Access,
 		currentUser: user.Current,
 		getgroups:   os.Getgroups,
 		commandOutput: func(ctx context.Context, name string, args ...string) ([]byte, error) {
@@ -140,27 +141,6 @@ func runDoctorFuse(args []string, deps doctorDeps) error {
 	}
 	if *timeout <= 0 {
 		return fmt.Errorf("doctor fuse: --timeout must be > 0")
-	}
-
-	if deps.goos == "windows" {
-		checks := []doctorCheck{
-			doctorOSKernelCheck(context.Background(), deps),
-			{
-				name:   "fuse support",
-				status: doctorFail,
-				detail: "drive9 FUSE mounts are not supported on Windows",
-				fix:    "use `drive9 mount` without `--mode=fuse` on Windows (the default path uses WebDAV), or use Linux/macOS for FUSE mounts",
-			},
-		}
-
-		_, _ = fmt.Fprintln(deps.stdout, "drive9 doctor fuse")
-		for _, check := range checks {
-			_, _ = fmt.Fprintf(deps.stdout, "%s %s: %s\n", check.status, check.name, check.detail)
-			if strings.TrimSpace(check.fix) != "" {
-				_, _ = fmt.Fprintf(deps.stdout, "  fix: %s\n", check.fix)
-			}
-		}
-		return doctorFailure{failed: 1}
 	}
 
 	creds := deps.resolveCredentials()

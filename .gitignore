@@ -12,9 +12,6 @@ CLAUDE.md
 # Go
 bin/
 vendor/
-*.exe
-*.exe~
-*.dll
 *.so
 *.dylib
 *.test

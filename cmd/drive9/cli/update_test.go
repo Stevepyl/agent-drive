@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -206,37 +205,6 @@ func TestUpdateForceInstallsDowngrade(t *testing.T) {
 	}
 	if string(got) != string(payload) {
 		t.Errorf("updated binary = %q, want %q", got, payload)
-	}
-}
-
-func TestUpdatePreflightReplaceRunsBeforeDownload(t *testing.T) {
-	errUnsupported := errors.New("unsupported platform")
-	var requests []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests = append(requests, r.URL.Path)
-		updateTestReleaseHandler(t, []byte("new-drive9"), strings.Repeat("1", 64))(w, r)
-	}))
-	defer srv.Close()
-
-	err := updateWithDeps(nil, updateDeps{
-		baseURL:              srv.URL,
-		currentVersion:       "v0.1.0",
-		goos:                 "linux",
-		goarch:               "amd64",
-		httpClient:           srv.Client(),
-		stdout:               &bytes.Buffer{},
-		allowInsecureBaseURL: true,
-		preflightReplace:     func() error { return errUnsupported },
-		replaceExecutable: func(string, string) error {
-			t.Fatal("replaceExecutable must not run after preflight failure")
-			return nil
-		},
-	})
-	if !errors.Is(err, errUnsupported) {
-		t.Fatalf("update error = %v, want %v", err, errUnsupported)
-	}
-	if got, want := strings.Join(requests, ","), "/releases/version"; got != want {
-		t.Errorf("requests = %q, want only %q", got, want)
 	}
 }
 

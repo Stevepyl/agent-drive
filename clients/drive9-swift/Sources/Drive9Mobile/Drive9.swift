@@ -1457,7 +1457,7 @@ private func rotr(_ value: UInt32, _ bits: UInt32) -> UInt32 {
 
 private func loadConfigFile() -> (server: String, apiKey: String?)? {
     let env = ProcessInfo.processInfo.environment
-    guard let home = env["HOME"] ?? env["USERPROFILE"] else { return nil }
+    guard let home = env["HOME"] else { return nil }
     let path = URL(fileURLWithPath: home).appendingPathComponent(".drive9/config")
     guard let data = try? Data(contentsOf: path),
           let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }

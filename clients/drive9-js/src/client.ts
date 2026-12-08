@@ -176,7 +176,7 @@ interface Drive9Context {
 function defaultConfigPath(): string {
   const override = process.env.DRIVE9_CONFIG?.trim();
   if (override) return override;
-  const home = process.env.HOME || process.env.USERPROFILE || "";
+  const home = process.env.HOME || "";
   return path.join(home, ".drive9", "config");
 }
 

@@ -549,11 +549,11 @@ func TestCpDownloadToLocalDirectoryKeepsSourceName(t *testing.T) {
 }
 
 func TestResolveLocalCopyTargetTreatsSlashSuffixAsDirectoryHint(t *testing.T) {
-	got, err := resolveLocalCopyTarget("C:/tmp/dir/", "file.txt")
+	got, err := resolveLocalCopyTarget("dir/", "file.txt")
 	if err != nil {
 		t.Fatalf("resolveLocalCopyTarget: %v", err)
 	}
-	want := filepath.Join("C:/tmp/dir/", "file.txt")
+	want := filepath.Join("dir/", "file.txt")
 	if got != want {
 		t.Fatalf("resolved path = %q, want %q", got, want)
 	}

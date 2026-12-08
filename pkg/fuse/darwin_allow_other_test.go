@@ -53,7 +53,6 @@ func TestAllowOtherKernelEnforcementContract(t *testing.T) {
 		{"darwin", true, true},
 		{"darwin", false, false},
 		{"freebsd", true, false},
-		{"windows", true, false},
 	}
 	for _, tc := range cases {
 		opts := newGoFuseMountOptionsFor(tc.goos, MountConfig{AllowOther: tc.allowOther})

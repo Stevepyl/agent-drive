@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -334,9 +333,6 @@ func TestWriteReadProcessState(t *testing.T) {
 }
 
 func TestWriteProcessStateUsesPrivatePermissions(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows file modes do not preserve POSIX permission bits")
-	}
 	mountPoint := filepath.Join(t.TempDir(), "mnt")
 	path, err := WriteProcessState(mountPoint, ProcessState{PID: 12345, CredentialKind: CredentialKindToken, Token: "tok"})
 	if err != nil {

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"runtime"
 	"strings"
 	"testing"
 
@@ -11,9 +10,6 @@ import (
 func TestValidateObjectMount(t *testing.T) {
 	if err := validateObjectMount("linux", "fuse", "", "", ""); err != nil {
 		t.Fatalf("linux fuse: %v", err)
-	}
-	if err := validateObjectMount("windows", "fuse", "", "", ""); err == nil {
-		t.Fatal("windows should fail")
 	}
 	if err := validateObjectMount("linux", "webdav", "", "", ""); err == nil || !strings.Contains(err.Error(), "webdav") {
 		t.Fatalf("webdav err=%v", err)
@@ -39,9 +35,6 @@ func TestValidateObjectMount(t *testing.T) {
 }
 
 func TestMountObjectStartsSupervisedByDefault(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("object mounts are unsupported on Windows")
-	}
 	oldStartMountBackground := startMountBackground
 	oldStartSupervised := startMountSupervisedBackground
 	t.Cleanup(func() {
@@ -93,9 +86,6 @@ func TestMountObjectStartsSupervisedByDefault(t *testing.T) {
 }
 
 func TestMountObjectSupervisedKeepsAuthLocal(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("object mounts are unsupported on Windows")
-	}
 	oldStartSupervised := startMountSupervisedBackground
 	t.Cleanup(func() { startMountSupervisedBackground = oldStartSupervised })
 
@@ -128,9 +118,6 @@ func TestMountObjectSupervisedKeepsAuthLocal(t *testing.T) {
 }
 
 func TestMountObjectNoSuperviseUsesLegacyBackground(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("object mounts are unsupported on Windows")
-	}
 	oldStartMountBackground := startMountBackground
 	oldStartSupervised := startMountSupervisedBackground
 	t.Cleanup(func() {
@@ -170,9 +157,6 @@ func TestMountObjectNoSuperviseUsesLegacyBackground(t *testing.T) {
 }
 
 func TestMountObjectForegroundPassesCacheDir(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("object mounts are unsupported on Windows")
-	}
 	old := mountObjectStore
 	t.Cleanup(func() { mountObjectStore = old })
 

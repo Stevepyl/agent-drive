@@ -143,11 +143,6 @@ func validateStateDir(dir string) error {
 	if err := checkStateDirInfo(dir, info); err != nil {
 		return err
 	}
-	// POSIX mode bits are not meaningful on Windows (dirs report 0777);
-	// only enforce 0700 repair when the platform exposes POSIX UIDs.
-	if _, ok := stateDirOwnerUID(info); !ok {
-		return nil
-	}
 	if info.Mode().Perm() != 0o700 {
 		if err := os.Chmod(dir, 0o700); err != nil {
 			return fmt.Errorf("chmod state dir %s: %w", dir, err)
@@ -202,10 +197,8 @@ func checkTrustedFileInfo(path string, info os.FileInfo) error {
 	if hasUID && uid != os.Getuid() {
 		return fmt.Errorf("state file %s: owned by uid %d, want %d", path, uid, os.Getuid())
 	}
-	// Reject group/world-writable files on POSIX (sticky /tmp squat). On
-	// Windows, writable files report mode 0666 and owner UIDs are unavailable;
-	// skip the mode gate there (mirrors stateDirOwnerUID opt-out).
-	if hasUID && info.Mode().Perm()&0o022 != 0 {
+	// Reject group/world-writable files (sticky /tmp squat).
+	if info.Mode().Perm()&0o022 != 0 {
 		return fmt.Errorf("state file %s: mode %o is group/world-writable", path, info.Mode().Perm())
 	}
 	return nil
@@ -389,7 +382,7 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := replaceFile(tmpPath, path); err != nil {
+	if err := os.Rename(tmpPath, path); err != nil {
 		return err
 	}
 	cleanup = false

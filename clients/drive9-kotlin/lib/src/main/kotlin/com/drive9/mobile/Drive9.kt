@@ -84,7 +84,7 @@ public class Drive9Client(
         }
 
         private fun loadConfigFile(): Pair<String, String?>? {
-            val home = System.getenv("HOME") ?: System.getenv("USERPROFILE") ?: return null
+            val home = System.getenv("HOME") ?: return null
             val file = File(File(home, ".drive9"), "config")
             val root = runCatching { Json.parseToJsonElement(file.readText()).jsonObject }.getOrNull() ?: return null
             val server = root["server"]?.jsonPrimitive?.contentOrNull ?: "https://api.drive9.ai"

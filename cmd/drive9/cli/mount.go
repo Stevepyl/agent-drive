@@ -374,7 +374,7 @@ func fsMountCmdWithBackground(args []string, background bool) (resultErr error) 
 			return runSuperviseForeground(supReq)
 		}
 		if background && !*foreground {
-			if wantSupervise && runtime.GOOS != "windows" {
+			if wantSupervise {
 				return startMountSupervisedBackground(supReq)
 			}
 			return startMountBackground(mountBackgroundRequest{
@@ -695,7 +695,7 @@ func fsMountCmdWithBackground(args []string, background bool) (resultErr error) 
 	if err := validateMountProfileFlags(profileCfg.Name, normalizedLocalRoot, effectiveLocalOnlyPatterns, effectiveLocalGitignoreAwarePatterns, effectiveRemoteOnlyPatterns, effectivePackPaths); err != nil {
 		return err
 	}
-	if resolved == MountModeFUSE && runtime.GOOS != "windows" && len(profileCfg.AppendLogPatterns) > 0 {
+	if resolved == MountModeFUSE && len(profileCfg.AppendLogPatterns) > 0 {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		supported := mountProfileAppendLogSupported(ctx, serverVal, apiKeyVal, tokenVal)
 		cancel()
@@ -715,27 +715,6 @@ func fsMountCmdWithBackground(args []string, background bool) (resultErr error) 
 	}
 
 	autoUnpack := overlayProfile && len(effectivePackPaths) > 0 && !*noAutoUnpack
-	if runtime.GOOS == "windows" && resolved == MountModeFUSE && len(unpackArchives) == 0 && !autoUnpack {
-		return mountFuse(&mountFuseOptions{
-			MountPoint:                   mountPoint,
-			RemoteRoot:                   remoteRoot,
-			Profile:                      profileCfg.Name,
-			LayerRef:                     strings.TrimSpace(*layerRef),
-			CheckpointRef:                strings.TrimSpace(*checkpointRef),
-			LocalRoot:                    normalizedLocalRoot,
-			LocalOnlyPatterns:            append([]string(nil), effectiveLocalOnlyPatterns...),
-			LocalGitignoreAwarePatterns:  append([]string(nil), effectiveLocalGitignoreAwarePatterns...),
-			RemoteOnlyPatterns:           append([]string(nil), effectiveRemoteOnlyPatterns...),
-			AppendLogPatterns:            append([]string(nil), effectiveAppendLogPatterns...),
-			PackPaths:                    append([]string(nil), effectivePackPaths...),
-			ExtentPaths:                  append([]string(nil), effectiveExtentPatterns...),
-			ReadOnly:                     *readOnly,
-			Debug:                        *debug,
-			GVisorCompat:                 *gvisorCompat,
-			LegacyInterruptibleMutations: *legacyInterruptibleMutations,
-			OmitProcessStateCredentials:  *noPersistCredentials,
-		})
-	}
 
 	// Resolve supervision mode from flags + env.
 	// DRIVE9_MOUNT_SUPERVISE=off forces legacy behavior.
@@ -768,7 +747,7 @@ func fsMountCmdWithBackground(args []string, background bool) (resultErr error) 
 		})
 	}
 	if background && !*foreground {
-		if wantSupervise && resolved == MountModeFUSE && runtime.GOOS != "windows" {
+		if wantSupervise && resolved == MountModeFUSE {
 			return startMountSupervisedBackground(mountSuperviseStartRequest{
 				OriginalArgs:      append([]string(nil), originalArgs...),
 				MountPoint:        mountPoint,
@@ -851,27 +830,6 @@ func fsMountCmdWithBackground(args []string, background bool) (resultErr error) 
 				return fmt.Errorf("drive9 mount: unpack %s: %w", archiveArg, err)
 			}
 		}
-	}
-
-	if runtime.GOOS == "windows" && resolved == MountModeFUSE {
-		return mountFuse(&mountFuseOptions{
-			MountPoint:                   mountPoint,
-			RemoteRoot:                   remoteRoot,
-			Profile:                      profileCfg.Name,
-			LayerRef:                     strings.TrimSpace(*layerRef),
-			CheckpointRef:                strings.TrimSpace(*checkpointRef),
-			LocalRoot:                    normalizedLocalRoot,
-			LocalOnlyPatterns:            append([]string(nil), effectiveLocalOnlyPatterns...),
-			LocalGitignoreAwarePatterns:  append([]string(nil), effectiveLocalGitignoreAwarePatterns...),
-			RemoteOnlyPatterns:           append([]string(nil), effectiveRemoteOnlyPatterns...),
-			AppendLogPatterns:            append([]string(nil), effectiveAppendLogPatterns...),
-			PackPaths:                    append([]string(nil), effectivePackPaths...),
-			ExtentPaths:                  append([]string(nil), effectiveExtentPatterns...),
-			ReadOnly:                     *readOnly,
-			Debug:                        *debug,
-			GVisorCompat:                 *gvisorCompat,
-			LegacyInterruptibleMutations: *legacyInterruptibleMutations,
-		})
 	}
 
 	// FUSE path (existing behavior).
@@ -1210,7 +1168,7 @@ func waitForSupervisedMountReady(mountPoint string, supervisorPID int, waitCh <-
 		// (PID+creation) and its worker is identity-alive — never accept a
 		// stale pidfile from a previous generation.
 		if st, _, err := mountstate.ReadSupervisorState(mountPoint); err == nil {
-			if supervisedReadyStateMatches(st, supervisorPID, supCreation) && probeMountReadyForCLI(mountPoint) {
+			if supervisedReadyStateMatches(st, supervisorPID, supCreation) && probeMountPointReadyCLI(mountPoint) {
 				return nil
 			}
 		}
@@ -1254,7 +1212,7 @@ var (
 	tryExclusiveReadyTimeout     = mountsupervisor.TryExclusive
 	ensureCleanAfterReadyTimeout = ensureCleanMountPointCLI
 	forceUnmountAfterUmount      = forceUnmountMountPointCLI
-	mountStillActiveAfterUmount  = mountPointStillActive
+	mountStillActiveAfterUmount  = mountPointStillActiveImpl
 )
 
 // cleanupSupervisedReadyTimeout stops the spawned supervisor and only signals a
@@ -1347,11 +1305,6 @@ func isOurSupervisorProcess(supervisorPID int, supCreation uint64) bool {
 		return processMatchesIdentity(supervisorPID, supCreation)
 	}
 	return processAliveImpl(supervisorPID)
-}
-
-func probeMountReadyForCLI(mountPoint string) bool {
-	// Avoid importing fuse on windows build of this file path — use build-tagged helper.
-	return probeMountPointReadyCLI(mountPoint)
 }
 
 func startMountBackgroundImpl(req mountBackgroundRequest) error {
@@ -1556,7 +1509,6 @@ func waitForBackgroundMountReadyWithDeps(mountPoint string, pid int, waitCh <-ch
 	if deps.sleep == nil {
 		deps.sleep = time.Sleep
 	}
-	stateMountPoint := backgroundMountStatePoint(mountPoint)
 	deadline := deps.now().Add(timeout)
 	for {
 		select {
@@ -1568,7 +1520,7 @@ func waitForBackgroundMountReadyWithDeps(mountPoint string, pid int, waitCh <-ch
 		default:
 		}
 
-		state, _, err := deps.readProcessState(stateMountPoint)
+		state, _, err := deps.readProcessState(mountPoint)
 		if err == nil {
 			if state.PID == pid {
 				return nil
@@ -1611,15 +1563,6 @@ func stopBackgroundMountProcess(pid int, waitCh <-chan error, deps backgroundMou
 		}
 		deps.sleep(10 * time.Millisecond)
 	}
-}
-
-func backgroundMountStatePoint(mountPoint string) string {
-	if runtime.GOOS == "windows" {
-		if stateMountPoint, err := webdavMountStatePoint(runtime.GOOS, mountPoint); err == nil {
-			return stateMountPoint
-		}
-	}
-	return mountPoint
 }
 
 // newWebDAVHandler creates an http.Handler that serves drive9 content over WebDAV.
@@ -1859,12 +1802,6 @@ func firstNonEmpty(vals ...string) string {
 	return ""
 }
 
-// mountPointStillActive is a best-effort check used after supervised stop.
-// Prefer fuse.ActiveMountPoint when available (non-windows).
-func mountPointStillActive(mountPoint string) bool {
-	return mountPointStillActiveImpl(mountPoint)
-}
-
 func validateMountPolicyPatterns(patternGroups ...[]string) error {
 	for _, patterns := range patternGroups {
 		for _, pattern := range patterns {
@@ -2065,14 +2002,6 @@ func runUmount(args []string, deps umountDeps) error {
 		return fmt.Errorf("usage: drive9 umount [--timeout duration] [--pack :/archive.tar.gz] [--pack-path path]... [--no-auto-pack] <mountpoint>")
 	}
 	mountPoint := fs.Arg(0)
-	stateMountPoint := mountPoint
-	var err error
-	if deps.goos == "windows" {
-		stateMountPoint, err = webdavMountStatePoint(deps.goos, mountPoint)
-		if err != nil {
-			return err
-		}
-	}
 
 	// Read pack metadata BEFORE stopping the supervisor — shutdownClean removes
 	// the pidfile, so a post-stop read would fail for supervised mounts.
@@ -2086,7 +2015,7 @@ func runUmount(args []string, deps umountDeps) error {
 			}
 		} else {
 			var err error
-			packState, _, err = deps.readProcessState(stateMountPoint)
+			packState, _, err = deps.readProcessState(mountPoint)
 			if err != nil {
 				if len(packArchives) > 0 || len(packPaths) > 0 {
 					return fmt.Errorf("drive9 umount: read mount state for pack: %w", err)
@@ -2105,66 +2034,59 @@ func runUmount(args []string, deps umountDeps) error {
 	var stopErr error
 	workerPID := 0
 	var workerCreation uint64
-	var umountReceipt time.Time
-	umountGenPID := 0
-	var umountGenCreation uint64
-	if deps.goos != "windows" {
-		var tokErr error
-		umountReceipt, tokErr = mountstate.WriteStopTokenReceipt(stateMountPoint, "umount")
-		if tokErr != nil {
-			return fmt.Errorf("drive9 umount: write stop token for %s: %w", stateMountPoint, tokErr)
-		}
-		stopPID := 0
-		var stopCreation uint64
-		if deps.readProcessState != nil {
-			if st, _, rerr := deps.readProcessState(stateMountPoint); rerr == nil {
-				if st.SupervisorPID > 0 {
-					stopPID = st.SupervisorPID
-					stopCreation = st.SupervisorCreationTime
-					if stopCreation == 0 {
-						stopCreation = st.CreationTime
-					}
-				} else if st.Role == mountstate.RoleSupervisor {
-					stopPID = st.PID
+	umountReceipt, tokErr := mountstate.WriteStopTokenReceipt(mountPoint, "umount")
+	if tokErr != nil {
+		return fmt.Errorf("drive9 umount: write stop token for %s: %w", mountPoint, tokErr)
+	}
+	stopPID := 0
+	var stopCreation uint64
+	if deps.readProcessState != nil {
+		if st, _, rerr := deps.readProcessState(mountPoint); rerr == nil {
+			if st.SupervisorPID > 0 {
+				stopPID = st.SupervisorPID
+				stopCreation = st.SupervisorCreationTime
+				if stopCreation == 0 {
 					stopCreation = st.CreationTime
 				}
-				if st.WorkerPID > 0 {
-					workerPID = st.WorkerPID
-				} else if st.Role != mountstate.RoleSupervisor && st.PID > 0 {
-					// Unsupervised / orphan worker recorded as main PID.
-					workerPID = st.PID
-					workerCreation = st.CreationTime
-				}
+			} else if st.Role == mountstate.RoleSupervisor {
+				stopPID = st.PID
+				stopCreation = st.CreationTime
+			}
+			if st.WorkerPID > 0 {
+				workerPID = st.WorkerPID
+			} else if st.Role != mountstate.RoleSupervisor && st.PID > 0 {
+				// Unsupervised / orphan worker recorded as main PID.
+				workerPID = st.PID
+				workerCreation = st.CreationTime
 			}
 		}
-		if sst, _, rerr := mountstate.ReadSupervisorState(stateMountPoint); rerr == nil {
-			if sst.PID > 0 {
-				stopPID = sst.PID
-				stopCreation = sst.CreationTime
-			}
-			if sst.WorkerPID > 0 {
-				workerPID = sst.WorkerPID
-				workerCreation = sst.WorkerCreation
-			}
+	}
+	if sst, _, rerr := mountstate.ReadSupervisorState(mountPoint); rerr == nil {
+		if sst.PID > 0 {
+			stopPID = sst.PID
+			stopCreation = sst.CreationTime
 		}
-		umountGenPID, umountGenCreation = stopPID, stopCreation
-		if stopPID > 0 {
-			if processMatchesIdentity(stopPID, stopCreation) {
-				stoppedSupervisor = true
-				if terr := terminateProcessGraceful(stopPID, *waitTimeout); terr != nil {
-					stopErr = errors.Join(stopErr, fmt.Errorf("stop supervisor pid %d: %w", stopPID, terr))
-				}
-			} else if deps.printErrf != nil {
-				deps.printErrf("drive9 umount: skip stop for stale supervisor pid %d (identity mismatch)\n", stopPID)
-			}
+		if sst.WorkerPID > 0 {
+			workerPID = sst.WorkerPID
+			workerCreation = sst.WorkerCreation
 		}
-		// Dead supervisor + live orphan worker: stop worker by identity so a
-		// stuck FUSE endpoint can be force-unmounted below.
-		if workerPID > 0 && processMatchesIdentity(workerPID, workerCreation) {
-			stoppedSupervisor = true // enable force-clean forgiveness path
-			if terr := terminateProcessGraceful(workerPID, *waitTimeout); terr != nil {
-				stopErr = errors.Join(stopErr, fmt.Errorf("stop worker pid %d: %w", workerPID, terr))
+	}
+	if stopPID > 0 {
+		if processMatchesIdentity(stopPID, stopCreation) {
+			stoppedSupervisor = true
+			if terr := terminateProcessGraceful(stopPID, *waitTimeout); terr != nil {
+				stopErr = errors.Join(stopErr, fmt.Errorf("stop supervisor pid %d: %w", stopPID, terr))
 			}
+		} else if deps.printErrf != nil {
+			deps.printErrf("drive9 umount: skip stop for stale supervisor pid %d (identity mismatch)\n", stopPID)
+		}
+	}
+	// Dead supervisor + live orphan worker: stop worker by identity so a
+	// stuck FUSE endpoint can be force-unmounted below.
+	if workerPID > 0 && processMatchesIdentity(workerPID, workerCreation) {
+		stoppedSupervisor = true // enable force-clean forgiveness path
+		if terr := terminateProcessGraceful(workerPID, *waitTimeout); terr != nil {
+			stopErr = errors.Join(stopErr, fmt.Errorf("stop worker pid %d: %w", workerPID, terr))
 		}
 	}
 
@@ -2194,7 +2116,7 @@ func runUmount(args []string, deps umountDeps) error {
 		if *waitTimeout <= 0 || workerPID <= 0 || deps.readExitReason == nil {
 			return nil
 		}
-		rec, _, err := deps.readExitReason(stateMountPoint)
+		rec, _, err := deps.readExitReason(mountPoint)
 		if err == nil {
 			return unmountWorkerExitError(rec, workerPID, workerCreation, umountReceipt)
 		}
@@ -2207,128 +2129,42 @@ func runUmount(args []string, deps umountDeps) error {
 	// Supervised stop already asked the supervisor to unmount. Fusermount /
 	// force-unmount and token/state clear are generation+lock gated so a
 	// successor that started after we stopped generation A is not torn down.
-	if deps.goos != "windows" {
-		owned := finishOwnedGenerationCleanup(stateMountPoint, umountGenPID, umountGenCreation, umountReceipt, func() {
-			if stoppedSupervisor && !mountStillActiveAfterUmount(mountPoint) {
-				return
-			}
-			argv, err := umountArgv(deps.goos, deps.lookPath, mountPoint)
-			if err != nil {
-				runErr = err
-				return
-			}
-			runErr = deps.run(argv)
-			// Gate success on the authoritative kernel mount table: a lazy
-			// (MNT_DETACH) detach clears /etc/mtab immediately while the
-			// kernel entry lingers until the last reference (draining mount
-			// daemon, open files) is reaped, and the stat probe cannot tell
-			// the difference. waitForKernelMountEntryClear owns the whole
-			// escalation ladder (helper retries, umount2, one lazy detach)
-			// so it runs in one place under one budget (#928).
-			//
-			// The gate can poll for the whole --timeout while holding the
-			// supervisor flock: deliberate, so a successor cannot mount over
-			// a lingering entry mid-cleanup. A concurrent `drive9 mount` on
-			// this mountpoint fails fast with lock contention instead of
-			// waiting out the budget.
-			if runErr == nil || stoppedSupervisor {
-				runErr = waitForKernelMountEntryClear(mountPoint, *waitTimeout, deps)
-			}
-		})
-		if !owned {
-			// Successor already owns the mountpoint. Do not re-read pidfile,
-			// wait on B, pack B's overlay, or fusermount B. Preserve A's errors.
-			return errors.Join(stopErr, readWorkerExitError())
+	owned := finishOwnedGenerationCleanup(mountPoint, stopPID, stopCreation, umountReceipt, func() {
+		if stoppedSupervisor && !mountStillActiveAfterUmount(mountPoint) {
+			return
 		}
-	} else if stoppedSupervisor && !mountPointStillActive(mountPoint) {
-		runErr = nil
-	} else {
 		argv, err := umountArgv(deps.goos, deps.lookPath, mountPoint)
 		if err != nil {
-			return err
+			runErr = err
+			return
 		}
 		runErr = deps.run(argv)
-		if runErr != nil && stoppedSupervisor {
-			if mountPointStillActive(mountPoint) {
-				forceUnmountMountPointCLI(mountPoint)
-			}
-			if !mountPointStillActive(mountPoint) {
-				runErr = nil
-			}
+		// Gate success on the authoritative kernel mount table: a lazy
+		// (MNT_DETACH) detach clears /etc/mtab immediately while the
+		// kernel entry lingers until the last reference (draining mount
+		// daemon, open files) is reaped, and the stat probe cannot tell
+		// the difference. waitForKernelMountEntryClear owns the whole
+		// escalation ladder (helper retries, umount2, one lazy detach)
+		// so it runs in one place under one budget (#928).
+		//
+		// The gate can poll for the whole --timeout while holding the
+		// supervisor flock: deliberate, so a successor cannot mount over
+		// a lingering entry mid-cleanup. A concurrent `drive9 mount` on
+		// this mountpoint fails fast with lock contention instead of
+		// waiting out the budget.
+		if runErr == nil || stoppedSupervisor {
+			runErr = waitForKernelMountEntryClear(mountPoint, *waitTimeout, deps)
 		}
-	}
-	if deps.goos == "windows" {
-		var (
-			state mountstate.ProcessState
-			path  string
-		)
-		if deps.readProcessState != nil {
-			state, path, err = deps.readProcessState(stateMountPoint)
-		} else {
-			var pid int
-			pid, path, err = deps.readPID(stateMountPoint)
-			state = mountstate.ProcessState{PID: pid}
-		}
-		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				return runErr
-			}
-			if runErr != nil {
-				return runErr
-			}
-			return err
-		}
-
-		if deps.terminateState == nil && deps.terminate == nil {
-			if runErr != nil {
-				return runErr
-			}
-			return fmt.Errorf("drive9 umount: no process terminator configured for Windows WebDAV mount")
-		}
-
-		if deps.terminateState != nil {
-			err = deps.terminateState(state, *waitTimeout)
-		} else {
-			err = deps.terminate(state.PID, *waitTimeout)
-		}
-		if err != nil {
-			if errors.Is(err, errMountProcessStateStale) || errors.Is(err, errMountProcessStateUnsafe) {
-				if path != "" && deps.remove != nil {
-					if removeErr := deps.remove(path); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) && runErr == nil {
-						return fmt.Errorf("drive9 umount: remove mount pid file %s: %w", path, removeErr)
-					}
-				}
-				if errors.Is(err, errMountProcessStateStale) {
-					if deps.printErrf != nil {
-						deps.printErrf("drive9 umount: removed stale mount pid file %s without terminating any process\n", path)
-					}
-					return runErr
-				}
-			}
-			if runErr != nil {
-				return runErr
-			}
-			return fmt.Errorf("%w (pid file: %s)", err, path)
-		}
-		if path != "" && deps.remove != nil {
-			if err := deps.remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-				if runErr != nil {
-					return runErr
-				}
-				return fmt.Errorf("drive9 umount: remove mount pid file %s: %w", path, err)
-			}
-		}
-		if runErr == nil {
-			if err := runPackAfterUnmountIfRequested(deps, packState, packArchiveArgs, packPaths); err != nil {
-				return err
-			}
-		}
-		return runErr
+	})
+	if !owned {
+		// Successor already owns the mountpoint. Do not re-read pidfile,
+		// wait on B, pack B's overlay, or fusermount B. Preserve A's errors.
+		return errors.Join(stopErr, readWorkerExitError())
 	}
 
 	runErr = errors.Join(runErr, stopErr)
 	runErr = errors.Join(runErr, readWorkerExitError())
-	state, path, stateOK, err := readUnmountProcessState(deps, stateMountPoint)
+	state, path, stateOK, err := readUnmountProcessState(deps, mountPoint)
 	if err != nil {
 		if runErr != nil {
 			return runErr
@@ -2787,13 +2623,6 @@ func resolveMountCredentials(r ResolvedCredentials, flagServer, flagAPIKey strin
 }
 
 func umountArgv(goos string, lookPath func(string) (string, error), mountPoint string) ([]string, error) {
-	if goos == "windows" {
-		normalizedMountPoint, err := normalizeWebDAVMountPoint(goos, mountPoint)
-		if err != nil {
-			return nil, err
-		}
-		return []string{"net", "use", normalizedMountPoint, "/delete", "/y"}, nil
-	}
 	if goos == "darwin" {
 		return []string{"umount", mountPoint}, nil
 	}

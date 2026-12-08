@@ -1,5 +1,3 @@
-//go:build !windows
-
 package cli
 
 import (
@@ -7,10 +5,6 @@ import (
 	"path/filepath"
 	"syscall"
 )
-
-func doctorAccess(path string, mode uint32) error {
-	return syscall.Access(path, mode)
-}
 
 func isMountpoint(path string) (bool, error) {
 	abs, err := filepath.Abs(path)

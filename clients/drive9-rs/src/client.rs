@@ -67,9 +67,7 @@ fn can_send_credentials(base_url: &str) -> bool {
 }
 
 fn load_config_file() -> Option<(String, Option<String>)> {
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .unwrap_or_default();
+    let home = std::env::var("HOME").unwrap_or_default();
     let path = std::path::Path::new(&home).join(".drive9").join("config");
     let data = std::fs::read_to_string(path).ok()?;
     let cfg: serde_json::Value = serde_json::from_str(&data).ok()?;

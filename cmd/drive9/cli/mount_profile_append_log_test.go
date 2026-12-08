@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -25,9 +24,6 @@ func stubMountProfileAppendLogProbe(t *testing.T) {
 
 func setupMountProfileAppendLogTest(t *testing.T) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("Drive9 FUSE is unavailable on Windows")
-	}
 	t.Setenv("HOME", t.TempDir())
 	setResolverEnv(t, nil)
 	t.Setenv(EnvMountAppendLogPatterns, "")

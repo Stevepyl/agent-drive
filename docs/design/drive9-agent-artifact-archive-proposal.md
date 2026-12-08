@@ -50,8 +50,6 @@ Recommended v1 commit layout:
 /drive9/commits/<sha>/bin/drive9-linux-arm64
 /drive9/commits/<sha>/bin/drive9-darwin-amd64
 /drive9/commits/<sha>/bin/drive9-darwin-arm64
-/drive9/commits/<sha>/bin/drive9-windows-amd64.exe
-/drive9/commits/<sha>/bin/drive9-windows-arm64.exe
 /drive9/commits/<sha>/checksums.txt
 ```
 

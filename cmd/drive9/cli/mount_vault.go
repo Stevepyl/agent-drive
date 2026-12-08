@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"runtime"
 	"time"
 )
 
@@ -60,14 +59,6 @@ func vaultMountCmd(args []string, background bool) error {
 	}
 	if err := rejectEmptyFlag("api-key", *apiKey, apiKeyGiven); err != nil {
 		return err
-	}
-	if runtime.GOOS == "windows" {
-		return mountVault(&vaultMountOptions{
-			MountPoint: mountPoint,
-			DirTTL:     *dirTTL,
-			AllowOther: *allowOther,
-			Debug:      *debug,
-		})
 	}
 
 	serverVal, apiKeyVal, tokenVal, err := resolveMountCredentials(ResolveCredentials(), *server, *apiKey)

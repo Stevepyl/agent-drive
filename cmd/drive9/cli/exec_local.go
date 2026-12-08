@@ -91,7 +91,7 @@ func resolveSymlinksBounded(path string) (string, bool) {
 func findLocalMountFrom(absDir string) (*localMount, error) {
 	candidate := absDir
 	for {
-		state, _, err := mountstate.ReadProcessState(backgroundMountStatePoint(candidate))
+		state, _, err := mountstate.ReadProcessState(candidate)
 		if err == nil && mountLooksLive(state) {
 			if state.MountKind != "" && state.MountKind != mountstate.MountKindFUSE {
 				// Reported, not skipped: exec must not silently fall back

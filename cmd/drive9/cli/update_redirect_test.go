@@ -13,7 +13,7 @@ import (
 )
 
 func TestUpdateThroughLegacyReleaseRedirect(t *testing.T) {
-	for _, platform := range []string{"linux", "windows"} {
+	for _, platform := range []string{"linux", "darwin"} {
 		for _, failure := range []string{"none", "missing checksums", "checksum mismatch", "missing binary", "hash versions require force", "forced hash update"} {
 			t.Run(platform+"/"+failure, func(t *testing.T) {
 				t.Setenv("HOME", t.TempDir())

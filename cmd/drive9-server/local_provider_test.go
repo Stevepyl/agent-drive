@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -78,16 +77,12 @@ func TestApplyLocalProviderEnvDefaults(t *testing.T) {
 	if os.Getenv(envLocalDevKeysInUse) != "1" {
 		t.Fatal("generated keys were not recorded as dev keys")
 	}
-	if runtime.GOOS != "windows" {
-		// Windows reports every writable file as 0666; the mode check does not
-		// apply there (see checkLocalDevKeyPermissions).
-		info, err := os.Stat(keyFile)
-		if err != nil {
-			t.Fatalf("stat key file: %v", err)
-		}
-		if perm := info.Mode().Perm(); perm != 0o600 {
-			t.Fatalf("key file mode = %04o, want 0600", perm)
-		}
+	info, err := os.Stat(keyFile)
+	if err != nil {
+		t.Fatalf("stat key file: %v", err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o600 {
+		t.Fatalf("key file mode = %04o, want 0600", perm)
 	}
 	if os.Getenv("DRIVE9_LEADER_DISABLED") != "1" {
 		t.Fatalf("LEADER_DISABLED=%q", os.Getenv("DRIVE9_LEADER_DISABLED"))
@@ -252,9 +247,6 @@ func TestApplyLocalProviderDevKeysKeepsEnvironmentKeys(t *testing.T) {
 // A key file that other users can read is not trusted: on the shared temp
 // fallback another user could pre-create it with keys of their choosing.
 func TestLocalDevKeysRejectBroadPermissionsAndSymlinks(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("mode bits are not meaningful on Windows")
-	}
 	keyFile := keyFilePath(t)
 	dir := filepath.Dir(keyFile)
 	t.Setenv(EnvLocalDevKeyFile, keyFile)
@@ -347,9 +339,6 @@ func TestLocalDevKeysAdoptAnExistingFileInsteadOfReplacing(t *testing.T) {
 // 0775 under a umask of 002), so the loader must neither re-permission it nor
 // refuse it. The key file's own mode and ownership are the boundary.
 func TestLocalDevKeysLeaveExistingDirectoryPermissionsAlone(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("mode bits are not meaningful on Windows")
-	}
 	base := t.TempDir()
 	// Keep the ancestors private: the loader refuses group-writable ones.
 	if err := os.Chmod(base, 0o700); err != nil {
@@ -401,9 +390,6 @@ func TestLocalDevKeysLeaveExistingDirectoryPermissionsAlone(t *testing.T) {
 // key directory as a symlink to an unrelated directory. The loader must refuse it
 // instead of following the link, and must not chmod what the link points at.
 func TestLocalDevKeysRejectSymlinkedDirectory(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	base := t.TempDir()
 	victim := filepath.Join(base, "victim")
 	if err := os.MkdirAll(victim, 0o755); err != nil {
@@ -438,9 +424,6 @@ func TestLocalDevKeysRejectSymlinkedDirectory(t *testing.T) {
 // directory still lets another user substitute a directory holding a stale key
 // file, or delete it to force a rotation.
 func TestLocalDevKeysRejectWritableAncestor(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("mode bits are not meaningful on Windows")
-	}
 	base := t.TempDir()
 	if err := os.Chmod(base, 0o700); err != nil {
 		t.Fatal(err)

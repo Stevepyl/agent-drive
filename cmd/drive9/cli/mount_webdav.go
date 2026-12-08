@@ -41,14 +41,14 @@ func ParseMountMode(s string) (MountMode, error) {
 }
 
 // ResolveMountMode picks the concrete mode from "auto".
-// On macOS and Windows, auto always uses WebDAV for zero-install onboarding.
+// On macOS, auto always uses WebDAV for zero-install onboarding.
 // Linux and other platforms still default to FUSE.
 func ResolveMountMode(mode MountMode, goos string, lookPath func(string) (string, error)) MountMode {
 	_ = lookPath
 	if mode != MountModeAuto {
 		return mode
 	}
-	if goos == "darwin" || goos == "windows" {
+	if goos == "darwin" {
 		return MountModeWebDAV
 	}
 	// Linux and others: FUSE is the default.
@@ -75,7 +75,7 @@ type WebDAVMountHandler interface {
 
 // webdavMount starts a local WebDAV server bound to 127.0.0.1, invokes the
 // OS-specific WebDAV mount helper to attach it to mountPoint, and blocks until
-// SIGINT/SIGTERM. On Windows, mountPoint must be a drive letter like X:.
+// SIGINT/SIGTERM.
 func webdavMount(c *client.Client, mountPoint string, remoteRoot string) error {
 	return webdavMountWithDeps(c, mountPoint, webdavMountDeps{
 		goos:       runtime.GOOS,
@@ -92,7 +92,7 @@ type webdavMountDeps struct {
 	goos       string
 	signals    <-chan os.Signal
 	runMount   func(goos, serverURL, mountPoint string) error
-	unmount    func(goos, mountPoint string)
+	unmount    func(mountPoint string)
 	exit       func(code int)
 	newPrefix  func() (string, error)
 	remoteRoot string
@@ -118,7 +118,7 @@ func webdavMountWithDeps(c *client.Client, mountPoint string, deps webdavMountDe
 		deps.newPrefix = newWebDAVNoncePrefix
 	}
 
-	normalizedMountPoint, err := normalizeWebDAVMountPoint(deps.goos, mountPoint)
+	normalizedMountPoint, err := normalizeWebDAVMountPoint(mountPoint)
 	if err != nil {
 		return err
 	}
@@ -169,12 +169,9 @@ func webdavMountWithDeps(c *client.Client, mountPoint string, deps webdavMountDe
 	}
 	readyCancel()
 
-	// Ensure mount point exists where the platform expects a directory mount.
-	if deps.goos != "windows" {
-		if err := os.MkdirAll(mountPoint, 0o755); err != nil {
-			_ = srv.Close()
-			return fmt.Errorf("webdav: create mount point: %w", err)
-		}
+	if err := os.MkdirAll(mountPoint, 0o755); err != nil {
+		_ = srv.Close()
+		return fmt.Errorf("webdav: create mount point: %w", err)
 	}
 
 	// Invoke the OS-specific WebDAV mount helper.
@@ -183,31 +180,23 @@ func webdavMountWithDeps(c *client.Client, mountPoint string, deps webdavMountDe
 		return explainMountError(deps.goos, mountPoint, err)
 	}
 
-	stateMountPoint, err := webdavMountStatePoint(deps.goos, mountPoint)
-	if err != nil {
-		deps.unmount(deps.goos, mountPoint)
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(ctx)
-		return err
-	}
 	processState := mountstate.ProcessState{
 		PID:        os.Getpid(),
 		MountKind:  mountstate.MountKindWebDAV,
-		MountPoint: stateMountPoint,
+		MountPoint: mountPoint,
 		RemoteRoot: remoteRoot,
 	}
 	processState.CreationTime, err = processCreationTimeByPID(processState.PID)
 	if err != nil {
-		deps.unmount(deps.goos, mountPoint)
+		deps.unmount(mountPoint)
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(ctx)
 		return fmt.Errorf("webdav: inspect mount process state: %w", err)
 	}
-	pidFile, err := mountstate.WriteProcessState(stateMountPoint, processState)
+	pidFile, err := mountstate.WriteProcessState(mountPoint, processState)
 	if err != nil {
-		deps.unmount(deps.goos, mountPoint)
+		deps.unmount(mountPoint)
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(ctx)
@@ -234,7 +223,7 @@ func webdavMountWithDeps(c *client.Client, mountPoint string, deps webdavMountDe
 		}()
 
 		// Unmount first, then stop server.
-		deps.unmount(deps.goos, mountPoint)
+		deps.unmount(mountPoint)
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(ctx)
@@ -242,7 +231,7 @@ func webdavMountWithDeps(c *client.Client, mountPoint string, deps webdavMountDe
 
 	// Block until server exits (from signal handler shutdown or error).
 	if err := <-srvErr; err != nil && err != http.ErrServerClosed {
-		deps.unmount(deps.goos, mountPoint)
+		deps.unmount(mountPoint)
 		return fmt.Errorf("webdav: server error: %w", err)
 	}
 	return nil
@@ -277,7 +266,7 @@ func explainMountError(goos, mountPoint string, err error) error {
 }
 
 // mountErrorHint returns a human-readable explanation for known WebDAV mount
-// helper exit codes on macOS and Windows. Returns "" when no specific hint
+// helper exit codes on macOS. Returns "" when no specific hint
 // applies.
 //
 // On macOS, codes follow mount_webdav(8) DIAGNOSTICS: ENOENT (invalid node
@@ -287,19 +276,6 @@ func explainMountError(goos, mountPoint string, err error) error {
 func mountErrorHint(goos, mountPoint string, err error) string {
 	var ee *exec.ExitError
 	if !errors.As(err, &ee) {
-		return ""
-	}
-	if goos == "windows" {
-		switch ee.ExitCode() {
-		case 5:
-			return fmt.Sprintf("Windows denied access while mounting %q. If this drive letter is already in use, unmap it first. Otherwise ensure the WebClient service is running and the current user can create network drives.", mountPoint)
-		case 67:
-			return "Windows WebDAV redirector could not find the WebDAV endpoint. Ensure the WebClient service is running and the local drive9 WebDAV bridge is reachable."
-		case 1244:
-			return "Windows WebDAV redirector could not authenticate to the WebDAV endpoint. Re-run the command after ensuring the WebClient service is running and no stale credentials are cached."
-		case 224:
-			return "Windows WebDAV redirector blocked the site as untrusted. Add the drive9 WebDAV URL to Trusted Sites or use a host the WebClient service trusts."
-		}
 		return ""
 	}
 	if goos != "darwin" {
@@ -320,8 +296,6 @@ func mountErrorHint(goos, mountPoint string, err error) string {
 
 func webdavMountHelperName(goos string) string {
 	switch goos {
-	case "windows":
-		return "net use"
 	case "linux":
 		return "mount.davfs"
 	default:
@@ -331,7 +305,7 @@ func webdavMountHelperName(goos string) string {
 
 // webdavMountCmd builds the OS command to mount a WebDAV URL at mountPoint.
 func webdavMountCmd(goos, serverURL, mountPoint string) (*exec.Cmd, error) {
-	normalizedMountPoint, err := normalizeWebDAVMountPoint(goos, mountPoint)
+	normalizedMountPoint, err := normalizeWebDAVMountPoint(mountPoint)
 	if err != nil {
 		return nil, err
 	}
@@ -347,42 +321,17 @@ func webdavMountCmd(goos, serverURL, mountPoint string) (*exec.Cmd, error) {
 			return exec.Command("mount.davfs", serverURL, mountPoint), nil
 		}
 		return nil, fmt.Errorf("webdav: no WebDAV mount utility found on Linux (install davfs2)")
-	case "windows":
-		return exec.Command("net", "use", mountPoint, strings.TrimRight(serverURL, "/"), "/persistent:no"), nil
 	default:
 		return nil, fmt.Errorf("webdav: unsupported OS %q", goos)
 	}
 }
 
-func normalizeWebDAVMountPoint(goos, mountPoint string) (string, error) {
+func normalizeWebDAVMountPoint(mountPoint string) (string, error) {
 	mountPoint = strings.TrimSpace(mountPoint)
 	if mountPoint == "" {
 		return "", fmt.Errorf("webdav: mount point is required")
 	}
-	if goos != "windows" {
-		return mountPoint, nil
-	}
-	if len(mountPoint) >= 2 {
-		drive := mountPoint[0]
-		rest := mountPoint[2:]
-		if ((drive >= 'a' && drive <= 'z') || (drive >= 'A' && drive <= 'Z')) && mountPoint[1] == ':' {
-			if rest == "" || rest == "\\" || rest == "/" {
-				return strings.ToUpper(mountPoint[:1]) + ":", nil
-			}
-		}
-	}
-	return "", fmt.Errorf("webdav: Windows mount point must be a drive letter like \"X:\"")
-}
-
-func webdavMountStatePoint(goos, mountPoint string) (string, error) {
-	normalizedMountPoint, err := normalizeWebDAVMountPoint(goos, mountPoint)
-	if err != nil {
-		return "", err
-	}
-	if goos == "windows" {
-		return normalizedMountPoint + `\`, nil
-	}
-	return normalizedMountPoint, nil
+	return mountPoint, nil
 }
 
 func newWebDAVNoncePrefix() (string, error) {
@@ -427,30 +376,14 @@ func waitForWebDAVReady(ctx context.Context, serverURL string) error {
 	}
 }
 
-func webdavUnmountCmd(goos, mountPoint string) (*exec.Cmd, error) {
-	normalizedMountPoint, err := normalizeWebDAVMountPoint(goos, mountPoint)
-	if err != nil {
-		return nil, err
-	}
-	mountPoint = normalizedMountPoint
-
-	switch goos {
-	case "darwin":
-		return exec.Command("umount", mountPoint), nil
-	case "windows":
-		return exec.Command("net", "use", mountPoint, "/delete", "/y"), nil
-	default:
-		return exec.Command("umount", mountPoint), nil
-	}
-}
-
 // webdavUnmount detaches the WebDAV mount.
-func webdavUnmount(goos, mountPoint string) {
-	cmd, err := webdavUnmountCmd(goos, mountPoint)
+func webdavUnmount(mountPoint string) {
+	mountPoint, err := normalizeWebDAVMountPoint(mountPoint)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "drive9: webdav unmount failed: %v\n", err)
 		return
 	}
+	cmd := exec.Command("umount", mountPoint)
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {

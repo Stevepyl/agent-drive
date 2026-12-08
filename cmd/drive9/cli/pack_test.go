@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -27,10 +26,8 @@ func TestPackArchiveRoundTripCodingAgentDefaults(t *testing.T) {
 	mustWriteFile(t, filepath.Join(repoRoot, ".git", "HEAD"), []byte("ref: refs/heads/main\n"), 0o644)
 	mustWriteFile(t, filepath.Join(repoRoot, "dist", "app.js"), []byte("console.log('packed')\n"), 0o644)
 	mustWriteFile(t, filepath.Join(repoRoot, "src", "main.go"), []byte("package main\n"), 0o644)
-	if runtime.GOOS != "windows" {
-		if err := os.Symlink("config", filepath.Join(repoRoot, ".git", "config.link")); err != nil {
-			t.Fatalf("symlink: %v", err)
-		}
+	if err := os.Symlink("config", filepath.Join(repoRoot, ".git", "config.link")); err != nil {
+		t.Fatalf("symlink: %v", err)
 	}
 
 	var buf bytes.Buffer
@@ -69,14 +66,12 @@ func TestPackArchiveRoundTripCodingAgentDefaults(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(dstLocalRoot, "overlay", "repo", "src", "main.go")); !os.IsNotExist(err) {
 		t.Fatalf("non-profile source file was unexpectedly packed: err=%v", err)
 	}
-	if runtime.GOOS != "windows" {
-		link, err := os.Readlink(filepath.Join(dstLocalRoot, "overlay", "repo", ".git", "config.link"))
-		if err != nil {
-			t.Fatalf("read restored symlink: %v", err)
-		}
-		if link != "config" {
-			t.Fatalf("restored symlink = %q, want config", link)
-		}
+	link, err := os.Readlink(filepath.Join(dstLocalRoot, "overlay", "repo", ".git", "config.link"))
+	if err != nil {
+		t.Fatalf("read restored symlink: %v", err)
+	}
+	if link != "config" {
+		t.Fatalf("restored symlink = %q, want config", link)
 	}
 }
 
@@ -368,9 +363,6 @@ func TestExtractPackArchiveDoesNotReplaceUntilArchiveValidated(t *testing.T) {
 // climbing one is refused: the archive is tenant-writable input and a link to
 // /etc/passwd (or to the user's home) would be followed by later local tooling.
 func TestExtractPackArchiveSymlinkTargetConfinement(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	build := func(t *testing.T, links map[string]string) []byte {
 		t.Helper()
 		var buf bytes.Buffer
@@ -444,9 +436,6 @@ func TestExtractPackArchiveSymlinkTargetConfinement(t *testing.T) {
 }
 
 func TestExtractPackArchiveRejectsInvalidSymlinkTarget(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
@@ -477,9 +466,6 @@ func TestExtractPackArchiveRejectsInvalidSymlinkTarget(t *testing.T) {
 }
 
 func TestExtractPackArchiveRejectsSymlinkAncestor(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
@@ -517,9 +503,6 @@ func TestExtractPackArchiveRejectsSymlinkAncestor(t *testing.T) {
 }
 
 func TestExtractPackArchiveRejectsSymlinkOverlayRoot(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	srcLocalRoot := t.TempDir()
 	mustWriteFile(t, filepath.Join(srcLocalRoot, "overlay", "repo", ".git", "config"), []byte("git\n"), 0o644)
 	var buf bytes.Buffer
@@ -1127,9 +1110,6 @@ func assertFileContent(t *testing.T, path string, want string) {
 // overlay/repo/outside but resolves one level above the overlay once "s" is
 // followed. The staged graph is validated with the links materialized.
 func TestExtractPackArchiveRejectsComposedSymlinkEscape(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	build := func(t *testing.T, forward bool) []byte {
 		t.Helper()
 		type entry struct{ name, target string }
@@ -1194,9 +1174,6 @@ func TestExtractPackArchiveRejectsComposedSymlinkEscape(t *testing.T) {
 
 // A composed chain that stays inside the overlay must still restore.
 func TestExtractPackArchiveAllowsComposedSymlinkInsideOverlay(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
@@ -1238,9 +1215,6 @@ func TestExtractPackArchiveAllowsComposedSymlinkInsideOverlay(t *testing.T) {
 // whose only link composes with a retained one must be refused by validating the
 // overlay that remains after installation.
 func TestExtractPackArchiveRejectsEscapeViaRetainedLink(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	localRoot := t.TempDir()
 	// A safe link already present in the destination.
 	if err := os.MkdirAll(filepath.Join(localRoot, "overlay", "repo"), 0o755); err != nil {
@@ -1322,9 +1296,6 @@ func buildPackTestArchive(t *testing.T, manifest string, entries ...packTestEntr
 // pre-existing "a -> s/../outside" resolves to even though the archive never
 // names "a".
 func TestExtractPackArchiveRejectsEscapeFromRetargetedRetainedLink(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	localRoot := t.TempDir()
 	repoDir := filepath.Join(localRoot, "overlay", "repo")
 	if err := os.MkdirAll(filepath.Join(repoDir, "s"), 0o755); err != nil {
@@ -1358,9 +1329,6 @@ func TestExtractPackArchiveRejectsEscapeFromRetargetedRetainedLink(t *testing.T)
 // Rejection must unwind every escaping link, not just the first one the walk
 // happens to reach: the others are already installed and would stay live.
 func TestExtractPackArchiveRemovesEveryEscapingLink(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	localRoot := t.TempDir()
 	repoDir := filepath.Join(localRoot, "overlay", "repo")
 	if err := os.MkdirAll(repoDir, 0o755); err != nil {
@@ -1397,9 +1365,6 @@ func TestExtractPackArchiveRemovesEveryEscapingLink(t *testing.T) {
 // has to run on that path too instead of returning the install error straight
 // away.
 func TestExtractPackArchiveSweepsEscapesAfterInstallFailure(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	localRoot := t.TempDir()
 	repoDir := filepath.Join(localRoot, "overlay", "repo")
 	if err := os.MkdirAll(repoDir, 0o755); err != nil {
@@ -1439,9 +1404,6 @@ func TestExtractPackArchiveSweepsEscapesAfterInstallFailure(t *testing.T) {
 // pointed outside the overlay is local state this archive neither installs nor
 // changes, so a valid unpack must neither delete it nor fail because of it.
 func TestExtractPackArchiveLeavesUnrelatedRetainedLinksAlone(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	for _, replace := range []bool{true, false} {
 		name := "replace"
 		if !replace {
@@ -1479,9 +1441,6 @@ func TestExtractPackArchiveLeavesUnrelatedRetainedLinksAlone(t *testing.T) {
 // A traversal error must not abort the audit: returning it would stop the walk
 // and leave an escape that was installed earlier in it live.
 func TestExtractPackArchiveAuditSurvivesUnreadableSubtree(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores mode 000")
 	}
@@ -1525,9 +1484,6 @@ func TestExtractPackArchiveAuditSurvivesUnreadableSubtree(t *testing.T) {
 // business: merging /repo into an existing directory must preserve a retained
 // child link the archive never names.
 func TestExtractPackArchivePreservesUntouchedDescendantOnDirectoryMerge(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink semantics differ on Windows")
-	}
 	localRoot := t.TempDir()
 	repoDir := filepath.Join(localRoot, "overlay", "repo")
 	if err := os.MkdirAll(repoDir, 0o755); err != nil {

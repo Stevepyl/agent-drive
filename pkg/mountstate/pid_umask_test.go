@@ -1,5 +1,3 @@
-//go:build !windows
-
 package mountstate
 
 import (

@@ -74,9 +74,6 @@ func sessionFromMinted(m *client.ObjectCredentials) objectfs.SessionCredentials 
 }
 
 func validateObjectMount(goos, mode, layerRef, checkpointRef, profile string) error {
-	if goos == "windows" {
-		return fmt.Errorf("drive9 mount: object-store sources are not supported on Windows")
-	}
 	mode = strings.ToLower(strings.TrimSpace(mode))
 	if mode == "" {
 		mode = string(MountModeAuto)

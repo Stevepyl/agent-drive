@@ -36,7 +36,7 @@ batch-aware and does not introduce a Kubernetes or Drive9 control plane.
 5. Derive a concise per-Job display status and one observed-status summary per
    `(namespace, batch)`.
 6. Preserve partial results when one or more Pods are unavailable.
-7. Build customer-side binaries for Linux, macOS, and Windows on AMD64 and
+7. Build customer-side binaries for Linux and macOS on AMD64 and
    ARM64, using the existing CLI release path.
 8. Document labels, installation, commands, output semantics, and the observed
    Pod limitation.
@@ -208,7 +208,7 @@ stdout. Cancellation stops outstanding child processes.
 
 ## 10. Build, release, and documentation
 
-Add dedicated local and six-platform release targets beside the existing CLI
+Add dedicated local and four-platform release targets beside the existing CLI
 targets at `Makefile:142`. Extend `.github/workflows/release-cli.yml` to build
 and copy plugin artifacts through the existing release directory. Actual release
 execution remains a separately authorized external action.
@@ -232,7 +232,7 @@ not replace external T1 confirmation.
 6. Attention or incomplete migration with otherwise successful queries returns
    code 0, matching the single-Job status behavior at
    `cmd/drive9-migration/main.go:69`.
-7. Linux, macOS, and Windows AMD64/ARM64 artifacts build with `CGO_ENABLED=0`.
+7. Linux and macOS AMD64/ARM64 artifacts build with `CGO_ENABLED=0`.
 8. Existing Worker and drive9 test suites remain unchanged and passing.
 
 ## 12. Effort boundary
