@@ -81,6 +81,10 @@ func waitForUploadGate(t *testing.T, ctx context.Context, method string) {
 	testName, _, _ := strings.Cut(t.Name(), "/")
 	testFrame := testName + ".func"
 	handleFrame := "(*bufferingHandle)." + method + "("
+	// Grow the dump buffer until it holds every goroutine: later tests in
+	// the package leak workers (retry backoffs, parked dispatches), and a
+	// truncated dump can simply not contain the frame this waits for —
+	// which reads as "the handle never reached the gate".
 	stack := make([]byte, 1<<20)
 	ticker := time.NewTicker(time.Millisecond)
 	defer ticker.Stop()
