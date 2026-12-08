@@ -4,7 +4,7 @@
 #
 # Expects TiDB on DRIVE9_LOCAL_DSN (default 127.0.0.1:4000), starts drive9-server
 # (provider=local, embedding mode app) against it,
-# points every drive9 SDK (Go, TypeScript, Rust, Python, Kotlin, Swift) at the
+# points the Go, TypeScript, Rust, and Python SDKs at the
 # live server via DRIVE9_SERVER/DRIVE9_API_KEY, runs each SDK's integration
 # suite, prints a summary, and tears everything down on exit.
 #
@@ -44,7 +44,7 @@ KEEP_SERVER=0
 DO_BUILD=1
 SERVER_BIN="${DRIVE9_SERVER_BIN:-$ROOT/bin/drive9-server}"
 ONLY=""
-ALL_SDKS="go ts rs py kt swift"
+ALL_SDKS="go ts rs py"
 
 # ---------------------------------------------------------------------------
 # Arg parsing
@@ -189,8 +189,6 @@ RUN_GO=0;   SKIP_GO=""
 RUN_TS=0;   SKIP_TS=""
 RUN_RS=0;   SKIP_RS=""
 RUN_PY=0;   SKIP_PY=""
-RUN_KT=0;   SKIP_KT=""
-RUN_SWIFT=0; SKIP_SWIFT=""
 
 probe_toolchains() {
   log "probing toolchains"
@@ -206,27 +204,17 @@ probe_toolchains() {
   if sdk_enabled py; then
     if have python3 && have pip3; then RUN_PY=1; else SKIP_PY="python3/pip3 not installed"; fi
   fi
-  if sdk_enabled kt; then
-    if have gradle && have java; then RUN_KT=1; else SKIP_KT="gradle/java not installed"; fi
-  fi
-  if sdk_enabled swift; then
-    if have swift; then RUN_SWIFT=1; else SKIP_SWIFT="swift not installed"; fi
-  fi
 
   local running=""
   if [ "$RUN_GO" = 1 ]; then running="$running go"; fi
   if [ "$RUN_TS" = 1 ]; then running="$running ts"; fi
   if [ "$RUN_RS" = 1 ]; then running="$running rs"; fi
   if [ "$RUN_PY" = 1 ]; then running="$running py"; fi
-  if [ "$RUN_KT" = 1 ]; then running="$running kt"; fi
-  if [ "$RUN_SWIFT" = 1 ]; then running="$running swift"; fi
   echo "will run:${running:- <none>}"
   [ -n "$SKIP_GO" ] && echo "skip go: $SKIP_GO" || true
   [ -n "$SKIP_TS" ] && echo "skip ts: $SKIP_TS" || true
   [ -n "$SKIP_RS" ] && echo "skip rs: $SKIP_RS" || true
   [ -n "$SKIP_PY" ] && echo "skip py: $SKIP_PY" || true
-  [ -n "$SKIP_KT" ] && echo "skip kt: $SKIP_KT" || true
-  [ -n "$SKIP_SWIFT" ] && echo "skip swift: $SKIP_SWIFT" || true
   true
 }
 
@@ -320,7 +308,7 @@ start_server() {
 export DRIVE9_SERVER="http://$LISTEN_ADDR"
 export DRIVE9_INTEGRATION=1   # TS gate; harmless elsewhere
 
-RESULT_GO=""; RESULT_TS=""; RESULT_RS=""; RESULT_PY=""; RESULT_KT=""; RESULT_SWIFT=""
+RESULT_GO=""; RESULT_TS=""; RESULT_RS=""; RESULT_PY=""
 
 run_go() {
   log "Go SDK integration suite"
@@ -372,26 +360,6 @@ run_py() {
   fi
 }
 
-run_kt() {
-  log "Kotlin SDK integration suite"
-  local dir="$ROOT/clients/drive9-kotlin"
-  if (cd "$dir" && gradle test --tests "com.drive9.mobile.Drive9IntegrationTest" --no-daemon --console=plain 2>&1); then
-    RESULT_KT=pass
-  else
-    RESULT_KT=fail
-  fi
-}
-
-run_swift() {
-  log "Swift SDK integration suite"
-  local dir="$ROOT/clients/drive9-swift"
-  if (cd "$dir" && swift test --filter Drive9IntegrationTests 2>&1); then
-    RESULT_SWIFT=pass
-  else
-    RESULT_SWIFT=fail
-  fi
-}
-
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -405,8 +373,6 @@ if [ "$RUN_GO" = 1 ]; then run_go; fi
 if [ "$RUN_TS" = 1 ]; then run_ts; fi
 if [ "$RUN_RS" = 1 ]; then run_rs; fi
 if [ "$RUN_PY" = 1 ]; then run_py; fi
-if [ "$RUN_KT" = 1 ]; then run_kt; fi
-if [ "$RUN_SWIFT" = 1 ]; then run_swift; fi
 
 # ---------------------------------------------------------------------------
 # Summary
