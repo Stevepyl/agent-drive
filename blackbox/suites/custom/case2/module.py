@@ -9,14 +9,13 @@ import shutil
 import statistics
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from harness.core import BlackboxError, Context, ModuleSkip, env_flag, env_value, progress, stable_bytes, write_json
-
 from harness.module_base import BaseModule, module_config
-
 
 # Durability label -> drive9 mount --durability value.
 # The customer document speaks of "writeback" and "write-sync"; drive9's
@@ -898,7 +897,7 @@ class CustomCase2(BaseModule):
                             err = 0
                             corr = 0
                             local_path = handle.mountpoint / shared_path.name
-                            for idx in range(ops_per_agent):
+                            for _ in range(ops_per_agent):
                                 try:
                                     # Writers append a small marker; reads observe current size.
                                     s = time.perf_counter()
@@ -1479,7 +1478,6 @@ class CustomCase2(BaseModule):
         rows: list[dict[str, Any]] = []
         remote = f"{remote_base}/cache-invalidation"
         ctx.target.mkdir_remote(remote)
-        samples = max(1, int(cfg["cache_invalidation_samples"]))
         for size in cfg["small_file_sizes"]:
             progress(f"case2 cache_invalidation: size={size}")
             payload_a = stable_bytes(size, seed=size)
@@ -2277,7 +2275,7 @@ class CustomCase2(BaseModule):
             lock_path_a = writer.mountpoint / "lock.bin"
             lock_path_a.write_bytes(b"lock")
             lock_path_b = reader.mountpoint / "lock.bin"
-            for idx in range(max(1, int(cfg["cache_invalidation_samples"]))):
+            for _ in range(max(1, int(cfg["cache_invalidation_samples"]))):
                 attempts += 1
                 fd_a = os.open(lock_path_a, os.O_RDWR)
                 try:
@@ -2413,7 +2411,7 @@ class CustomCase2(BaseModule):
                 out = ctx.target.capture(
                     ["git", "ls-remote", "--exit-code", str(repo["url"]), item], timeout=120, env=env
                 )
-            except Exception:
+            except (BlackboxError, OSError, subprocess.SubprocessError):
                 continue
             for line in out.splitlines():
                 parts = line.split()
@@ -2752,7 +2750,7 @@ class CustomCase2(BaseModule):
     def write_summary_outputs(
         self, ctx: Context, artifact: Path, summary_dir: Path, rows: list[dict[str, Any]], issues: list[dict[str, Any]]
     ) -> None:
-        all_keys = sorted({key for row in rows for key in row.keys()})
+        all_keys = sorted({key for row in rows for key in row})
         csv_path = summary_dir / "summary.csv"
         with csv_path.open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=all_keys)

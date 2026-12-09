@@ -8,7 +8,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-
 E2E_DIR = Path(__file__).resolve().parent
 MODES = ("interactive", "fsync", "close-sync", "write-sync")
 

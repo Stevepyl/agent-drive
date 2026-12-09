@@ -2,7 +2,6 @@
 
 import pytest
 import responses
-
 from drive9 import Client, ConflictError
 
 BASE_URL = "http://localhost:8080"

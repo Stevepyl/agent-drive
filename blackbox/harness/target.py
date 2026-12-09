@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import platform
@@ -16,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from harness.core import BlackboxError, CommandResult, REPO_ROOT, ensure_empty, progress, utc_ts
+from harness.core import REPO_ROOT, BlackboxError, CommandResult, ensure_empty, progress, utc_ts
 
 
 @dataclass
@@ -147,6 +148,7 @@ def apply_s3_backend(env: dict[str, str], *, mock_dir: Path) -> dict[str, str]:
         capture_output=True,
         text=True,
         timeout=300,
+        check=False,
     )
     note = (result.stderr or "").strip()
     if note:
@@ -736,10 +738,8 @@ class Drive9FuseTargetProvider:
     def cleanup(self) -> None:
         progress("cleanup start")
         for handle in reversed(self.mounts):
-            try:
+            with contextlib.suppress(Exception):
                 self.unmount(handle, force=True, no_auto_pack=True)
-            except Exception:
-                pass
         self.mounts.clear()
         if self.server_proc is not None:
             progress("cleanup: stopping drive9-server")

@@ -2,8 +2,8 @@
 
 import hashlib
 import json
-from pathlib import Path
 import urllib.request
+from pathlib import Path
 
 VERSION = "v1.41.5"
 URL = f"https://raw.githubusercontent.com/aws/aws-sdk-go-v2/{VERSION}/internal/endpoints/awsrulesfn/partitions.json"

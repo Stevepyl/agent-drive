@@ -11,11 +11,11 @@ disable .``.
 from __future__ import annotations
 
 import argparse
+import os
 import pathlib
 import re
 import subprocess
 import sys
-import os
 from collections import defaultdict
 
 FAILPOINT_CTL = ["go", "tool", "-modfile=tools.mod", "failpoint-ctl"]
@@ -42,7 +42,7 @@ def main() -> int:
             env = load_podman_test_env(repo_root, env)
         run([*FAILPOINT_CTL, "enable", "."], cwd=repo_root, env=env)
         for pkg, tests in sorted(tests_by_pkg.items()):
-            pattern = "^(%s)$" % "|".join(sorted(tests))
+            pattern = f"^({'|'.join(sorted(tests))})$"
             run(
                 ["go", "test", "-v", "-tags", "failpoint", pkg, "-run", pattern],
                 cwd=repo_root,

@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any, Literal
 
-from .core import CACHE_ROOT, DependencyUnavailable, REPO_ROOT, env_value, progress, write_json
+from .core import CACHE_ROOT, REPO_ROOT, DependencyUnavailable, env_value, progress
 
 AUTO_INSTALL_SYSTEM_DEPS_TRUTHY = {"1", "true", "yes", "on"}
 

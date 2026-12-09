@@ -5,6 +5,7 @@ from typing import Any
 
 from harness.core import Context, DependencyUnavailable, summarize
 from harness.module_base import BaseModule, timeit
+
 from suites.git._deps import ensure_git_source
 
 

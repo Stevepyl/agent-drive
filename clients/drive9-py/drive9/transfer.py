@@ -1,17 +1,19 @@
 """Transfer helpers for large-file uploads and stream reads."""
 
+from __future__ import annotations
+
 import base64
+import contextlib
 import json
 import math
 import struct
 import threading
-import zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from io import BytesIO
-from typing import Optional, Callable
+from typing import Callable
 
 from .exceptions import Drive9Error, StatusError
-from .models import UploadPlan, PartURL, UploadMeta
+from .models import PartURL, UploadMeta, UploadPlan
 
 ProgressFunc = Callable[[int, int, int], None]
 
@@ -127,7 +129,7 @@ class TransferMixin:
         path: str,
         file_obj,
         size: int,
-        progress: Optional[ProgressFunc] = None,
+        progress: ProgressFunc | None = None,
         expected_revision: int = -1,
     ) -> None:
         """Upload data from a file-like object.
@@ -236,7 +238,7 @@ class TransferMixin:
         path: str,
         file_obj,
         total_size: int,
-        progress: Optional[ProgressFunc] = None,
+        progress: ProgressFunc | None = None,
     ) -> None:
         """Query for an incomplete upload and resume it."""
         meta = self._query_upload(path)
@@ -391,18 +393,14 @@ class TransferMixin:
         try:
             parts = self._upload_parts_v2(plan, file_obj, progress)
         except Exception:
-            try:
+            with contextlib.suppress(Exception):
                 self._abort_upload_v2(plan["upload_id"])
-            except Exception:
-                pass
             raise
         try:
             self._complete_upload_v2(plan["upload_id"], parts)
         except Exception:
-            try:
+            with contextlib.suppress(Exception):
                 self._abort_upload_v2(plan["upload_id"])
-            except Exception:
-                pass
             raise
 
     def _initiate_upload_v2(self, path: str, size: int, expected_revision: int = -1) -> dict:

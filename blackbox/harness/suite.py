@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any, Protocol
 
-from .core import BlackboxError, Context, ModuleRecord, Recorder, SUITES_DIR
+from .core import SUITES_DIR, BlackboxError, Context, ModuleRecord, Recorder
 
 
 class SuiteProvider(Protocol):

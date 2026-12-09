@@ -1,16 +1,18 @@
 from __future__ import annotations
 
 import argparse
-import json
+import contextlib
 import os
 import platform
 import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeoutError
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
+from . import report as report_engine
 from .core import (
     CLASS_PLATFORM_DARWIN,
     CLASS_PLATFORM_LINUX,
@@ -20,8 +22,9 @@ from .core import (
     RESULT_ROOT,
     SCHEMA,
     SKIP,
-    XFAIL,
+    SUITES_DIR,
     WARN,
+    XFAIL,
     BlackboxError,
     Context,
     DependencyUnavailable,
@@ -29,7 +32,6 @@ from .core import (
     ModuleSkip,
     ModuleXFail,
     Recorder,
-    SUITES_DIR,
     env_flag,
     env_value,
     file_ts,
@@ -38,8 +40,7 @@ from .core import (
     utc_ts,
     write_json,
 )
-from .suite import load_suite_provider, discover_modules, discover_suites
-from . import report as report_engine
+from .suite import discover_modules, load_suite_provider
 
 
 class BlackboxRunner:
@@ -396,10 +397,8 @@ class BlackboxRunner:
     @staticmethod
     def _module_profile(module: Any) -> str:
         if hasattr(module, "resolve_report_profile"):
-            try:
+            with contextlib.suppress(Exception):
                 return module.resolve_report_profile()
-            except Exception:
-                pass
         return "functional"
 
     def execute_module(self, module: Any) -> ModuleRecord:

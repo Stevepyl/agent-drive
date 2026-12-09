@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import sqlite3
@@ -8,6 +9,7 @@ from typing import Any
 
 from harness.core import BlackboxError, Context, ensure_empty, env_flag, env_value, progress, stable_bytes
 from harness.module_base import module_config, timeit
+
 from suites.drive9._base import Drive9WorkflowBase
 
 
@@ -108,12 +110,10 @@ class Drive9WorkflowPerf(Drive9WorkflowBase):
             path.mkdir(parents=True, exist_ok=True)
             env[key] = str(path)
         # Ensure a Node version that satisfies kimi-code's engine pin.
-        try:
+        with contextlib.suppress(Exception):
             node_bin = ctx.deps.ensure_node_version(">=24.15.0")
             node_bin_dir = str(Path(node_bin).resolve().parent)
             env["PATH"] = f"{node_bin_dir}:{env.get('PATH', '')}"
-        except Exception:
-            pass
         # corepack prepare (Node 24's corepack 0.34+) stores pnpm under
         # COREPACK_HOME/v1/ and does not create a top-level pnpm shim, so
         # build scripts that call `pnpm` directly cannot find it. Create

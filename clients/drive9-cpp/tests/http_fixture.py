@@ -1,12 +1,12 @@
 """Network-level transport checks, including a lost mutation acknowledgement."""
 
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import subprocess
 import ssl
+import subprocess
 import sys
 import tempfile
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -152,6 +152,7 @@ with tempfile.TemporaryDirectory(prefix="drive9-cpp-tls-") as tmp:
         result = subprocess.run(
             [sys.argv[1], f"http://127.0.0.1:{server.server_port}", f"https://127.0.0.1:{tls.server_port}", str(cert)],
             timeout=30,
+            check=False,
         )
         for s in (server, tls):
             s.shutdown()

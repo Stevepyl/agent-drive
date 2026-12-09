@@ -13,12 +13,12 @@ import subprocess
 import time
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
-from harness.core import BlackboxError, Context, ModuleSkip, env_flag, env_value, progress, stable_bytes, write_json
-
+from harness.core import Context, ModuleSkip, env_flag, env_value, progress, stable_bytes, write_json
 from harness.module_base import BaseModule, module_config
 
 
@@ -849,9 +849,7 @@ class CustomCase1(BaseModule):
         self, op: str, root: Path, idx: int, payload: bytes, append_payload: bytes, edit_payload: bytes
     ) -> None:
         path = root / f"f-{idx:08d}.bin"
-        if op == "create":
-            path.write_bytes(payload)
-        elif op == "overwrite":
+        if op == "create" or op == "overwrite":
             path.write_bytes(payload)
         elif op == "append":
             with path.open("ab") as handle:
@@ -1329,7 +1327,7 @@ class CustomCase1(BaseModule):
                         content = f"{count}-{run_idx}-{time.time()}\n"
                         probe = handles[0].mountpoint / f"shared-probe-{count}-run-{run_idx}.txt"
                         probe.write_text(content, encoding="utf-8")
-                        for idx, handle in enumerate(handles):
+                        for handle in handles:
                             start = time.perf_counter()
                             try:
                                 if (handle.mountpoint / probe.name).read_text(encoding="utf-8") != content:
@@ -1630,7 +1628,7 @@ class CustomCase1(BaseModule):
     def write_summary_outputs(
         self, ctx: Context, artifact: Path, summary_dir: Path, rows: list[dict[str, Any]], issues: list[dict[str, Any]]
     ) -> None:
-        all_keys = sorted({key for row in rows for key in row.keys()})
+        all_keys = sorted({key for row in rows for key in row})
         csv_path = summary_dir / "summary.csv"
         with csv_path.open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=all_keys)
@@ -1649,9 +1647,6 @@ class CustomCase1(BaseModule):
         status_counts: dict[str, int] = {}
         for row in rows:
             status_counts[str(row.get("status", ""))] = status_counts.get(str(row.get("status", "")), 0) + 1
-        completed = lambda section: [
-            row for row in rows if row.get("section") == section and row.get("status") in {"ok", "cached", "completed"}
-        ]
         namespace_rows = [row for row in rows if row.get("section") == "namespace"]
         small_rows = [row for row in rows if row.get("section") == "small_file"]
         flush_rows = [row for row in rows if row.get("section") == "flush"]

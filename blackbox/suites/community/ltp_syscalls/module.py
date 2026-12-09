@@ -4,8 +4,9 @@ import os
 from pathlib import Path
 from typing import Any
 
-from harness.core import BlackboxError, Context, DependencyUnavailable
+from harness.core import BlackboxError, Context
 from harness.module_base import BaseModule
+
 from suites.community.ltp_fs.deps import (
     DEFAULT_LTP_SYSCALL_SCENARIO,
     build_ltp_runner_cmd,

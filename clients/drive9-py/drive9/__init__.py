@@ -1,7 +1,7 @@
 """Drive9 Python SDK."""
 
 from .client import Client
-from .exceptions import Drive9Error, StatusError, ConflictError
+from .exceptions import ConflictError, Drive9Error, StatusError
 from .models import (
     FileInfo,
     PartURL,
@@ -28,12 +28,12 @@ __all__ = [
     "SearchResult",
     "StatResult",
     "StatusError",
+    "StreamWriter",
     "UploadMeta",
     "UploadPlan",
     "VaultAuditEvent",
     "VaultSecret",
     "VaultTokenIssueResponse",
-    "StreamWriter",
 ]
 
 __version__ = "0.1.0"

@@ -1,11 +1,13 @@
 """Patch upload helpers for partial file updates."""
 
+from __future__ import annotations
+
 import base64
 import hashlib
 import json
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Optional, Callable
+from typing import Callable, Optional
 
 from .exceptions import StatusError
 from .models import PatchPartURL
@@ -23,7 +25,7 @@ class PatchMixin:
         new_size: int,
         dirty_parts: list,
         read_part: _ReadPartFunc,
-        progress: Optional[ProgressFunc] = None,
+        progress: ProgressFunc | None = None,
         part_size: int = 0,
     ) -> None:
         """Perform a partial update of a large file.

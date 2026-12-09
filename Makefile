@@ -145,6 +145,8 @@ fmt:
 
 lint:
 	uv run scripts/run_failpoint_tests.py --check
+	ruff check .
+	ruff format --check .
 	$(GOLANGCI_LINT) run --build-tags "$(GO_TAGS)" --timeout $(LINT_TIMEOUT)
 
 # Report known vulnerabilities in reachable dependency code.

@@ -20,10 +20,9 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
-
 
 SCHEMA_VERSION = "drive9-bench/v1"
 DEFAULT_RANDOM_SEED = 42
@@ -97,16 +96,17 @@ def mount_line(path: Path) -> str:
     best = ""
     best_len = -1
     try:
-        with open("/proc/mounts", "r", encoding="utf-8") as mounts:
+        with open("/proc/mounts", encoding="utf-8") as mounts:
             for line in mounts:
                 parts = line.split()
                 if len(parts) < 3:
                     continue
                 mount_point = parts[1].replace("\\040", " ")
-                if path_str == mount_point or path_str.startswith(mount_point.rstrip("/") + "/"):
-                    if len(mount_point) > best_len:
-                        best = line.strip()
-                        best_len = len(mount_point)
+                if (path_str == mount_point or path_str.startswith(mount_point.rstrip("/") + "/")) and len(
+                    mount_point
+                ) > best_len:
+                    best = line.strip()
+                    best_len = len(mount_point)
     except OSError:
         return ""
     return best
@@ -175,7 +175,7 @@ def prepare_cold_cache(config: BenchConfig) -> dict[str, object]:
             "detail": "no drop-caches command configured",
         }
     proc = subprocess.run(
-        config.drop_caches_command, shell=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+        config.drop_caches_command, shell=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False
     )
     if proc.returncode != 0:
         raise RuntimeError(f"drop-caches command failed: {proc.stdout.strip()}")
@@ -314,8 +314,7 @@ def prepare_large_file(root: Path, mib: int) -> Path:
     path = work / "large.bin"
     block = b"a" * (1024 * 1024)
     with open(path, "wb") as handle:
-        for _ in range(mib):
-            handle.write(block)
+        handle.writelines(block for _ in range(mib))
         handle.flush()
         os.fsync(handle.fileno())
     return path
@@ -330,8 +329,7 @@ def bench_sequential_write(root: Path, mib: int, config: BenchConfig) -> tuple[f
 
     def body() -> int:
         with open(path, "wb") as handle:
-            for _ in range(mib):
-                handle.write(block)
+            handle.writelines(block for _ in range(mib))
             handle.flush()
             os.fsync(handle.fileno())
         return mib * 1024 * 1024

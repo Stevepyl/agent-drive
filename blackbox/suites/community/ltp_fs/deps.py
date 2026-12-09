@@ -579,7 +579,7 @@ def build_ltp_runner_cmd(runner: str, scenario: str, work_dir: Path, session_dir
     reports EEXIST when kirk replaces ``latest``. LTP binaries still use
     TMPDIR=work_dir on the mount. runltp ``-d`` stays on work_dir.
     """
-    if runner.endswith("kirk") or runner.endswith("/kirk"):
+    if runner.endswith(("kirk", "/kirk")):
         tmp = session_dir if session_dir is not None else work_dir
         return [runner, "--no-colors", "--run-suite", scenario, "--sut", "default", "--tmp-dir", str(tmp)]
     # runltp fallback

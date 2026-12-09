@@ -1,17 +1,18 @@
 """Drive9 HTTP client."""
 
+from __future__ import annotations
+
 import time
 from datetime import datetime
-from typing import Optional
-from urllib.parse import urlencode, quote
+from urllib.parse import quote, urlencode
 
 import requests
 
-from .exceptions import Drive9Error, StatusError, ConflictError
-from .models import FileInfo, StatResult, SearchResult
-from .transfer import TransferMixin
+from .exceptions import ConflictError, Drive9Error, StatusError
+from .models import FileInfo, SearchResult, StatResult
 from .patch import PatchMixin
 from .stream import StreamWriter
+from .transfer import TransferMixin
 
 
 def _parse_iso_datetime(s: str) -> datetime:
@@ -31,7 +32,7 @@ _REMOVE_ALL_MAX_RETRIES = 4
 _REMOVE_ALL_MAX_RETRY_DELAY = 60.0
 
 
-def _remove_all_retry_delay(retry_after: Optional[str], backoff: float) -> float:
+def _remove_all_retry_delay(retry_after: str | None, backoff: float) -> float:
     """Decide the sleep before the next recursive-delete retry.
 
     A valid Retry-After header (integer delta-seconds) is honored, clamped to
@@ -68,17 +69,17 @@ class Client(TransferMixin, PatchMixin):
     def default(
         cls,
         small_file_threshold: int = 0,
-        session: Optional[requests.Session] = None,
-    ) -> "Client":
+        session: requests.Session | None = None,
+    ) -> Client:
         """Create a client using default server and API key from ~/.drive9/config."""
         return cls("", api_key=None, small_file_threshold=small_file_threshold, session=session)
 
     def __init__(
         self,
         base_url: str,
-        api_key: Optional[str] = None,
+        api_key: str | None = None,
         small_file_threshold: int = 0,
-        session: Optional[requests.Session] = None,
+        session: requests.Session | None = None,
     ):
         """Create a new Drive9 client.
 
@@ -146,7 +147,7 @@ class Client(TransferMixin, PatchMixin):
                     srv = data.get("server_revision")
                     if srv is not None:
                         server_revision = int(srv)
-                except Exception:
+                except (TypeError, ValueError):
                     pass
             raise ConflictError(
                 message,
@@ -313,7 +314,7 @@ class Client(TransferMixin, PatchMixin):
             for r in results
         ]
 
-    def find(self, path_prefix: str, params: Optional[dict] = None) -> list:
+    def find(self, path_prefix: str, params: dict | None = None) -> list:
         """Search files using find."""
         params = dict(params) if params else {}
         params["find"] = ""
@@ -522,7 +523,7 @@ def _load_config() -> tuple:
     home = os.path.expanduser("~")
     path = os.path.join(home, ".drive9", "config")
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             cfg = json.load(f)
     except Exception:
         return env_server or _DEFAULT_DRIVE9_SERVER, env_key

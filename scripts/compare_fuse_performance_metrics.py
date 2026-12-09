@@ -11,7 +11,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-
 SCHEMA = "drive9-fuse-performance-compare/v1"
 METRICS_SCHEMA = "drive9-fuse-performance/v1"
 HIGHER_IS_BETTER = ("mib_per_second", "files_per_second", "rows_per_second")

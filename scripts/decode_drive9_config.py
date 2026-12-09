@@ -25,7 +25,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-
 DEFAULT_CONFIG_PATH = Path.home() / ".drive9" / "config"
 DRIVE9_API_KEY_PREFIX = "drive9_"
 LEGACY_API_KEY_PREFIX = "dat9_"

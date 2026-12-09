@@ -32,14 +32,13 @@ import json
 import os
 import sys
 import time
-from pathlib import Path
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
-
 
 DEFAULT_BASE_URL = "http://127.0.0.1:9009"
 PART_SIZE = 8 * 1024 * 1024
@@ -140,7 +139,7 @@ class Verifier:
             headers={"Content-Type": "application/json"},
         )
         if not isinstance(result, list):
-            raise RuntimeError(f"unexpected SQL result payload: {result!r}")
+            raise TypeError(f"unexpected SQL result payload: {result!r}")
         return result
 
     def wait_for_audio_extract_success(self, path: str) -> VerificationResult:
@@ -211,7 +210,7 @@ class Verifier:
         q = urllib.parse.quote(query, safe="")
         results = self.request_json("GET", f"/v1/fs{prefix_dir}?grep={q}")
         if not isinstance(results, list):
-            raise RuntimeError(f"unexpected grep payload: {results!r}")
+            raise TypeError(f"unexpected grep payload: {results!r}")
         paths = [r.get("path") for r in results if isinstance(r, dict)]
         if expect_path not in paths:
             raise RuntimeError(
@@ -330,7 +329,7 @@ class Verifier:
             headers={"Content-Type": "application/json"},
         )
         if not isinstance(batch, dict) or not isinstance(batch.get("parts"), list):
-            raise RuntimeError(f"unexpected v2 presign-batch payload: {batch!r}")
+            raise TypeError(f"unexpected v2 presign-batch payload: {batch!r}")
         urls = batch["parts"]
         complete_parts: list[dict[str, Any]] = []
         for u in urls:
@@ -601,5 +600,4 @@ if __name__ == "__main__":
         raise SystemExit(main())
     except Exception as exc:  # pragma: no cover - CLI failure path
         print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
-        # TODO: `raise SystemExit(1) from None` here to suppress noisy exception chaining on stderr.
-        raise SystemExit(1)
+        raise SystemExit(1) from None

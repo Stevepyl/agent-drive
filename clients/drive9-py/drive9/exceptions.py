@@ -1,12 +1,12 @@
 """Drive9 SDK exceptions."""
 
-from typing import Optional
+from __future__ import annotations
 
 
 class Drive9Error(Exception):
     """Base exception for Drive9 SDK errors."""
 
-    def __init__(self, message: str, response: Optional[object] = None):
+    def __init__(self, message: str, response: object | None = None):
         super().__init__(message)
         self.response = response
 
@@ -18,7 +18,7 @@ class StatusError(Drive9Error):
         self,
         message: str,
         status_code: int,
-        response: Optional[object] = None,
+        response: object | None = None,
     ):
         super().__init__(message, response)
         self.status_code = status_code
@@ -31,8 +31,8 @@ class ConflictError(StatusError):
         self,
         message: str,
         status_code: int = 409,
-        response: Optional[object] = None,
-        server_revision: Optional[int] = None,
+        response: object | None = None,
+        server_revision: int | None = None,
     ):
         super().__init__(message, status_code, response)
         self.server_revision = server_revision

@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-
 SCHEMA = "drive9-blackbox/v2"
 PACKAGE_DIR = Path(__file__).resolve().parent
 BLACKBOX_DIR = PACKAGE_DIR.parent
@@ -220,11 +219,11 @@ class Module(Protocol):
     report_profile: str
     needs_setup: bool
 
-    def ensure_dependencies(self, ctx: "Context") -> None: ...
+    def ensure_dependencies(self, ctx: Context) -> None: ...
 
-    def run(self, ctx: "Context") -> dict[str, Any] | None: ...
+    def run(self, ctx: Context) -> dict[str, Any] | None: ...
 
-    def render_report(self, ctx: "Context", record: "ModuleRecord") -> str | None: ...
+    def render_report(self, ctx: Context, record: ModuleRecord) -> str | None: ...
 
 
 @dataclass
@@ -235,7 +234,7 @@ class Context:
     tmp_dir: Path
     target: Any
     deps: Any
-    recorder: "Recorder"
+    recorder: Recorder
     capabilities: dict[str, Any]
     config: dict[str, Any]
     runs: int

@@ -21,14 +21,13 @@ import argparse
 import base64
 import json
 import os
-from pathlib import Path
 import sys
 import time
 import urllib.request
 import uuid
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
-
 
 DEFAULT_BASE_URL = "http://127.0.0.1:9009"
 PART_SIZE = 8 * 1024 * 1024
@@ -109,7 +108,7 @@ class Verifier:
             headers={"Content-Type": "application/json"},
         )
         if not isinstance(result, list):
-            raise RuntimeError(f"unexpected SQL result payload: {result!r}")
+            raise TypeError(f"unexpected SQL result payload: {result!r}")
         return result
 
     def wait_for_img_extract_success(self, path: str) -> VerificationResult:
@@ -382,4 +381,4 @@ if __name__ == "__main__":
         raise SystemExit(main())
     except Exception as exc:  # pragma: no cover - CLI failure path
         print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
-        raise SystemExit(1)
+        raise SystemExit(1) from None

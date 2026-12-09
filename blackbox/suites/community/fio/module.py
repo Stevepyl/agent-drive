@@ -8,6 +8,7 @@ from typing import Any
 
 from harness.core import BlackboxError, Context, summarize
 from harness.module_base import BaseModule
+
 from suites.community.fio.deps import ensure_fio
 
 

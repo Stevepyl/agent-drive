@@ -4,13 +4,12 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import sqlite3
 import statistics
 import subprocess
 import time
-
+from pathlib import Path
 
 TRACE_FIELD = re.compile(r"([a-z_]+)=(\"(?:[^\"\\]|\\.)*\"|\S+)")
 STRACE_LINE = re.compile(r"^(?P<timestamp>\d+\.\d+)\s+(?P<syscall>[a-zA-Z0-9_]+)\(.*<(?P<duration>\d+\.\d+)>$")

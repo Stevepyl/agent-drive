@@ -48,11 +48,7 @@ def ensure_fsx(ctx: Context) -> str:
 
 def _libc_has_strlcpy() -> bool:
     """glibc 2.38+ exports strlcpy; Amazon Linux 2023 (glibc 2.34) does not."""
-    try:
-        ctypes.CDLL(None).strlcpy
-        return True
-    except AttributeError:
-        return False
+    return hasattr(ctypes.CDLL(None), "strlcpy")
 
 
 def _patch_fsx_for_glibc_strlcpy(root_dir: Path) -> None:

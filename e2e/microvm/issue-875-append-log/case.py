@@ -3,10 +3,10 @@
 
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import time
+from pathlib import Path
 
 
 def write_result(path, *, product, harness, fixture, checks, cleanup, error=""):
@@ -73,7 +73,6 @@ def main():
             "FUSE_APPEND_LOG_STAGE_FILE": str(stage_path),
         }
     )
-    started = time.monotonic()
     outcome = "fail"
     harness = "ok"
     checks = []

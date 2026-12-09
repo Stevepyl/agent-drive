@@ -1,9 +1,7 @@
 """Streaming multipart upload helpers."""
 
-from concurrent.futures import ThreadPoolExecutor
 import threading
-
-import requests
+from concurrent.futures import ThreadPoolExecutor
 
 from .exceptions import Drive9Error
 from .transfer import _V2NotAvailable

@@ -10,13 +10,13 @@ You can override the target with environment variables:
 If DRIVE9_E2E_API_KEY is unset, the client falls back to ~/.drive9/config.
 """
 
+import contextlib
 import os
 import time
 import uuid
 from io import BytesIO
 
 import pytest
-
 from drive9 import Client, ConflictError, Drive9Error
 
 E2E_BASE = os.environ.get("DRIVE9_E2E_BASE", "http://127.0.0.1:9009").rstrip("/")
@@ -46,10 +46,8 @@ def prefix(client):
     client.mkdir(p.rstrip("/"))
     yield p
     # best-effort cleanup
-    try:
+    with contextlib.suppress(Exception):
         client.remove_all(p.rstrip("/"))
-    except Exception:
-        pass
 
 
 class TestBasicOperations:

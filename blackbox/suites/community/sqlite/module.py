@@ -9,6 +9,7 @@ from typing import Any
 
 from harness.core import BlackboxError, Context, write_json
 from harness.module_base import BaseModule, read_text
+
 from suites.community.sqlite.deps import SqliteTools, ensure_sqlite_tools
 
 # Official SQLite-as-filesystem probes. This is not JuiceFS-style sqlite-as-meta:

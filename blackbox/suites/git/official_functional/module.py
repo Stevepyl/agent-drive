@@ -3,8 +3,9 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from harness.core import BlackboxError, Context, ModuleSkip
+from harness.core import BlackboxError, Context
 from harness.module_base import BaseModule
+
 from suites.git._deps import ensure_git_source
 
 

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import tempfile
 import unittest
@@ -19,10 +20,10 @@ class Drive9FuseBenchTest(unittest.TestCase):
             self.assertEqual(target.name, "tmp")
             self.assertEqual(target.path, Path(tmp).resolve())
 
-        with self.assertRaises(Exception):
+        with self.assertRaises(argparse.ArgumentTypeError):
             bench.parse_target("bad=/does/not/exist")
 
-        with self.assertRaises(Exception):
+        with self.assertRaises(argparse.ArgumentTypeError):
             bench.parse_target("/tmp")
 
     def test_summarize_runs_reports_median_and_p95(self) -> None:

@@ -7,7 +7,6 @@ from harness.core import CACHE_ROOT, SKIP, Context, ModuleRecord, Recorder
 
 from .capabilities import detect_fuse_capabilities
 from .deps import Drive9DependencyManager
-
 from .target import Drive9FuseTargetProvider
 
 

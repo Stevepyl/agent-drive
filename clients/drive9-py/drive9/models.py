@@ -1,8 +1,9 @@
 """Data models for the Drive9 SDK."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional
 
 
 @dataclass
@@ -12,7 +13,7 @@ class FileInfo:
     name: str
     size: int
     is_dir: bool
-    mtime: Optional[int] = None  # Unix seconds, 0/None means unknown
+    mtime: int | None = None  # Unix seconds, 0/None means unknown
 
 
 @dataclass
@@ -22,7 +23,7 @@ class StatResult:
     size: int
     is_dir: bool
     revision: int
-    mtime: Optional[datetime] = None
+    mtime: datetime | None = None
 
 
 @dataclass
@@ -32,7 +33,7 @@ class SearchResult:
     path: str
     name: str
     size_bytes: int
-    score: Optional[float] = None
+    score: float | None = None
 
 
 @dataclass
@@ -42,10 +43,10 @@ class PartURL:
     number: int
     url: str
     size: int
-    checksum_sha256: Optional[str] = None
-    checksum_crc32c: Optional[str] = None
-    headers: Optional[dict] = None
-    expires_at: Optional[str] = None
+    checksum_sha256: str | None = None
+    checksum_crc32c: str | None = None
+    headers: dict | None = None
+    expires_at: str | None = None
 
 
 @dataclass
@@ -54,7 +55,7 @@ class UploadPlan:
 
     upload_id: str
     part_size: int
-    parts: list["PartURL"]
+    parts: list[PartURL]
 
 
 @dataclass
@@ -64,10 +65,10 @@ class PatchPartURL:
     number: int
     url: str
     size: int
-    headers: Optional[dict] = None
-    expires_at: Optional[str] = None
-    read_url: Optional[str] = None
-    read_headers: Optional[dict] = None
+    headers: dict | None = None
+    expires_at: str | None = None
+    read_url: str | None = None
+    read_headers: dict | None = None
 
 
 @dataclass
@@ -76,7 +77,7 @@ class PatchPlan:
 
     upload_id: str
     part_size: int
-    upload_parts: list["PatchPartURL"]
+    upload_parts: list[PatchPartURL]
     copied_parts: list[int]
 
 
@@ -118,10 +119,10 @@ class VaultAuditEvent:
     event_id: str
     event_type: str
     timestamp: datetime
-    token_id: Optional[str] = None
-    agent_id: Optional[str] = None
-    task_id: Optional[str] = None
-    secret_name: Optional[str] = None
-    field_name: Optional[str] = None
-    adapter: Optional[str] = None
-    detail: Optional[dict] = None
+    token_id: str | None = None
+    agent_id: str | None = None
+    task_id: str | None = None
+    secret_name: str | None = None
+    field_name: str | None = None
+    adapter: str | None = None
+    detail: dict | None = None

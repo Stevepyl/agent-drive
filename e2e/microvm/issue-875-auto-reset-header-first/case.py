@@ -3,11 +3,10 @@
 
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import time
-
+from pathlib import Path
 
 TRACE_FIELD = re.compile(r"([a-z_]+)=(\"(?:[^\"\\\\]|\\\\.)*\"|\S+)")
 

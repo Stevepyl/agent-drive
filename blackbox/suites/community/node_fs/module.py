@@ -8,6 +8,7 @@ from typing import Any
 
 from harness.core import BlackboxError, Context, resolve_module_timeout, write_json
 from harness.module_base import BaseModule, read_text
+
 from suites.community.node_fs.deps import ensure_node_fs_deps, module_cfg
 
 

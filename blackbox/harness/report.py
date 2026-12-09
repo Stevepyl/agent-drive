@@ -25,11 +25,10 @@ from .core import (
     XFAIL,
     Context,
     ModuleRecord,
+    env_value,
     latency_summary,
-    percentile,
     utc_ts,
 )
-from .core import env_value
 
 # Statuses that count as "not a failure" for suite/overall pass-rate.
 OK_STATUSES = {PASS, SKIP, XFAIL}
@@ -138,7 +137,7 @@ def render_performance_module_report(ctx: Context, module: Any, record: ModuleRe
         f"# Module Report: `{module.id}`",
         "",
         f"- Description: {module.description}",
-        f"- Profile: `performance`",
+        "- Profile: `performance`",
         f"- Status: {status_emoji(record.status)} **{record.status}**",
         f"- Duration: `{record.seconds:.3f}s`",
         f"- Classification: `{record.classification or 'n/a'}`",
@@ -239,7 +238,7 @@ def render_compatibility_module_report(ctx: Context, module: Any, record: Module
         f"# Module Report: `{module.id}`",
         "",
         f"- Description: {module.description}",
-        f"- Profile: `compatibility`",
+        "- Profile: `compatibility`",
         f"- Status: {status_emoji(record.status)} **{record.status}**",
         f"- Duration: `{record.seconds:.3f}s`",
         f"- Classification: `{record.classification or 'n/a'}`",

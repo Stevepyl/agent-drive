@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from harness.core import Context
-from suites.community.ltp_fs.deps import ensure_ltp  # noqa: F401
+
+from suites.community.ltp_fs.deps import ensure_ltp
 
 
 def ensure_dependencies(ctx: Context) -> None:

@@ -18,13 +18,13 @@ This file is the comprehensive counterpart to tests/test_e2e.py (which is a
 smaller smoke). It exercises every public Client method + StreamWriter method.
 """
 
+import contextlib
 import os
 import time
 import uuid
 from io import BytesIO
 
 import pytest
-
 from drive9 import Client, ConflictError, Drive9Error, StreamWriter
 
 E2E_BASE = os.environ.get("DRIVE9_SERVER", "http://127.0.0.1:9009").rstrip("/")
@@ -57,10 +57,8 @@ def prefix(client):
     p = f"/it-py-{ts}-{uid}/"
     client.mkdir(p.rstrip("/"))
     yield p
-    try:
+    with contextlib.suppress(Exception):
         client.remove_all(p.rstrip("/"))
-    except Exception:
-        pass
 
 
 # ---------------------------------------------------------------------------

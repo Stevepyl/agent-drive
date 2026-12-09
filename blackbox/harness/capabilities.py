@@ -3,11 +3,9 @@ from __future__ import annotations
 import os
 import platform
 import shutil
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
-
-from .core import progress
-
+from typing import Any
 
 FUSE_TOOLS = (
     "fio",
@@ -142,9 +140,11 @@ def ensure_user_allow_other() -> bool:
     cmd = [
         "sh",
         "-c",
-        "mkdir -p /etc && touch /etc/fuse.conf && "
-        "if ! grep -qE '^[[:space:]]*user_allow_other' /etc/fuse.conf; then "
-        "printf '\\nuser_allow_other\\n' >> /etc/fuse.conf; fi",
+        (
+            "mkdir -p /etc && touch /etc/fuse.conf && "
+            "if ! grep -qE '^[[:space:]]*user_allow_other' /etc/fuse.conf; then "
+            "printf '\\nuser_allow_other\\n' >> /etc/fuse.conf; fi"
+        ),
     ]
     result = subprocess.run([sudo, "-n"] + cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     return result.returncode == 0

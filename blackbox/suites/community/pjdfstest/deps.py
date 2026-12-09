@@ -4,7 +4,7 @@ import os
 import shutil
 from pathlib import Path
 
-from harness.core import Context, DependencyUnavailable, env_value, progress, write_json
+from harness.core import Context, DependencyUnavailable, write_json
 
 
 def ensure_dependencies(ctx: Context) -> None:

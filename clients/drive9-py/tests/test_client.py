@@ -8,8 +8,7 @@ from unittest import mock
 
 import pytest
 import responses
-
-from drive9 import Client, Drive9Error, StatusError, ConflictError
+from drive9 import Client, ConflictError, Drive9Error, StatusError
 
 BASE_URL = "http://localhost:8080"
 
@@ -606,9 +605,8 @@ def test_load_api_key_from_config():
         },
     }
     m = mock.mock_open(read_data=json.dumps(cfg))
-    with mock.patch("builtins.open", m):
-        with mock.patch("os.path.expanduser", return_value="/home/user"):
-            client = Client("http://localhost:8080")
+    with mock.patch("builtins.open", m), mock.patch("os.path.expanduser", return_value="/home/user"):
+        client = Client("http://localhost:8080")
     assert client.api_key == "cfg-key-123"
 
 
@@ -618,9 +616,8 @@ def test_load_api_key_from_config_missing_context():
         "contexts": {},
     }
     m = mock.mock_open(read_data=json.dumps(cfg))
-    with mock.patch("builtins.open", m):
-        with mock.patch("os.path.expanduser", return_value="/home/user"):
-            client = Client("http://localhost:8080")
+    with mock.patch("builtins.open", m), mock.patch("os.path.expanduser", return_value="/home/user"):
+        client = Client("http://localhost:8080")
     assert client.api_key is None
 
 
@@ -628,9 +625,11 @@ def test_load_api_key_from_config_no_file():
     def raise_error(*args, **kwargs):
         raise FileNotFoundError()
 
-    with mock.patch("builtins.open", side_effect=raise_error):
-        with mock.patch("os.path.expanduser", return_value="/home/user"):
-            client = Client("http://localhost:8080")
+    with (
+        mock.patch("builtins.open", side_effect=raise_error),
+        mock.patch("os.path.expanduser", return_value="/home/user"),
+    ):
+        client = Client("http://localhost:8080")
     assert client.api_key is None
 
 
@@ -642,9 +641,8 @@ def test_explicit_api_key_overrides_config():
         },
     }
     m = mock.mock_open(read_data=json.dumps(cfg))
-    with mock.patch("builtins.open", m):
-        with mock.patch("os.path.expanduser", return_value="/home/user"):
-            client = Client("http://localhost:8080", api_key="explicit-key")
+    with mock.patch("builtins.open", m), mock.patch("os.path.expanduser", return_value="/home/user"):
+        client = Client("http://localhost:8080", api_key="explicit-key")
     assert client.api_key == "explicit-key"
 
 
@@ -657,9 +655,8 @@ def test_load_base_url_from_config():
         },
     }
     m = mock.mock_open(read_data=json.dumps(cfg))
-    with mock.patch("builtins.open", m):
-        with mock.patch("os.path.expanduser", return_value="/home/user"):
-            client = Client("")
+    with mock.patch("builtins.open", m), mock.patch("os.path.expanduser", return_value="/home/user"):
+        client = Client("")
     assert client.base_url == "https://api.drive9.ai"
     assert client.api_key == "cfg-key-123"
 
@@ -673,9 +670,8 @@ def test_explicit_base_url_overrides_config():
         },
     }
     m = mock.mock_open(read_data=json.dumps(cfg))
-    with mock.patch("builtins.open", m):
-        with mock.patch("os.path.expanduser", return_value="/home/user"):
-            client = Client("http://custom.local")
+    with mock.patch("builtins.open", m), mock.patch("os.path.expanduser", return_value="/home/user"):
+        client = Client("http://custom.local")
     assert client.base_url == "http://custom.local"
     assert client.api_key == "cfg-key-123"
 
@@ -689,9 +685,8 @@ def test_client_default():
         },
     }
     m = mock.mock_open(read_data=json.dumps(cfg))
-    with mock.patch("builtins.open", m):
-        with mock.patch("os.path.expanduser", return_value="/home/user"):
-            client = Client.default()
+    with mock.patch("builtins.open", m), mock.patch("os.path.expanduser", return_value="/home/user"):
+        client = Client.default()
     assert client.base_url == "https://cfg.drive9.ai"
     assert client.api_key == "cfg-key"
 
@@ -706,10 +701,12 @@ def test_env_server_overrides_config():
     }
     m = mock.mock_open(read_data=json.dumps(cfg))
     env = {"DRIVE9_SERVER": "http://127.0.0.1:9009"}
-    with mock.patch("builtins.open", m):
-        with mock.patch("os.path.expanduser", return_value="/home/user"):
-            with mock.patch.dict("os.environ", env, clear=True):
-                client = Client.default()
+    with (
+        mock.patch("builtins.open", m),
+        mock.patch("os.path.expanduser", return_value="/home/user"),
+        mock.patch.dict("os.environ", env, clear=True),
+    ):
+        client = Client.default()
     assert client.base_url == "http://127.0.0.1:9009"
     assert client.api_key == "cfg-key"
 
@@ -724,10 +721,12 @@ def test_env_api_key_overrides_config():
     }
     m = mock.mock_open(read_data=json.dumps(cfg))
     env = {"DRIVE9_API_KEY": "env-key-123"}
-    with mock.patch("builtins.open", m):
-        with mock.patch("os.path.expanduser", return_value="/home/user"):
-            with mock.patch.dict("os.environ", env, clear=True):
-                client = Client.default()
+    with (
+        mock.patch("builtins.open", m),
+        mock.patch("os.path.expanduser", return_value="/home/user"),
+        mock.patch.dict("os.environ", env, clear=True),
+    ):
+        client = Client.default()
     assert client.base_url == "https://cfg.drive9.ai"
     assert client.api_key == "env-key-123"
 
@@ -737,10 +736,12 @@ def test_env_vars_used_when_config_file_missing():
         "DRIVE9_SERVER": "http://127.0.0.1:9009",
         "DRIVE9_API_KEY": "env-key-123",
     }
-    with mock.patch("builtins.open", side_effect=FileNotFoundError()):
-        with mock.patch("os.path.expanduser", return_value="/home/user"):
-            with mock.patch.dict("os.environ", env, clear=True):
-                client = Client.default()
+    with (
+        mock.patch("builtins.open", side_effect=FileNotFoundError()),
+        mock.patch("os.path.expanduser", return_value="/home/user"),
+        mock.patch.dict("os.environ", env, clear=True),
+    ):
+        client = Client.default()
     assert client.base_url == "http://127.0.0.1:9009"
     assert client.api_key == "env-key-123"
 
@@ -758,9 +759,11 @@ def test_explicit_args_override_env_and_config():
         "DRIVE9_SERVER": "http://env.drive9.ai",
         "DRIVE9_API_KEY": "env-key",
     }
-    with mock.patch("builtins.open", m):
-        with mock.patch("os.path.expanduser", return_value="/home/user"):
-            with mock.patch.dict("os.environ", env, clear=True):
-                client = Client("http://explicit.drive9.ai", "explicit-key")
+    with (
+        mock.patch("builtins.open", m),
+        mock.patch("os.path.expanduser", return_value="/home/user"),
+        mock.patch.dict("os.environ", env, clear=True),
+    ):
+        client = Client("http://explicit.drive9.ai", "explicit-key")
     assert client.base_url == "http://explicit.drive9.ai"
     assert client.api_key == "explicit-key"
