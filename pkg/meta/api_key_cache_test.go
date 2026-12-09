@@ -2,6 +2,7 @@ package meta
 
 import (
 	"context"
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -97,7 +98,7 @@ func TestResolveByAPIKeyHashDoesNotCacheNotFound(t *testing.T) {
 	s := newControlStore(t)
 	ctx := context.Background()
 
-	if _, err := s.ResolveByAPIKeyHash(ctx, "cache-missing-hash"); err != ErrNotFound {
+	if _, err := s.ResolveByAPIKeyHash(ctx, "cache-missing-hash"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("resolve missing hash error = %v, want ErrNotFound", err)
 	}
 	// A newly created key must be visible immediately, even though a resolve

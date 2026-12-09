@@ -6,6 +6,7 @@ package localize
 
 import (
 	"context"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -201,7 +202,7 @@ func TestPortLocalSpecialNodeVisibleAndRemovable(t *testing.T) {
 	if err != nil || ares.Attr == nil || ares.Attr.Mode&0o777 != 0o600 {
 		t.Fatalf("chmod'd special = %+v err=%v, want 0600", ares.Attr, err)
 	}
-	if _, err := ch.Dispatch(ctx, &fs.Op{Kind: fs.OpRmdir, Path: "/repo/node_modules/d"}); err != syscall.ENOTEMPTY {
+	if _, err := ch.Dispatch(ctx, &fs.Op{Kind: fs.OpRmdir, Path: "/repo/node_modules/d"}); !errors.Is(err, syscall.ENOTEMPTY) {
 		t.Fatalf("rmdir with a special child = %v, want ENOTEMPTY", err)
 	}
 }
@@ -257,7 +258,7 @@ func TestPortLocalSpecialFollowsDirRename(t *testing.T) {
 	}
 	// The specials record moved too: a duplicate create at the new name is
 	// EEXIST, and a fresh mknod at the old name succeeds.
-	if _, err := ch.Dispatch(ctx, &fs.Op{Kind: fs.OpMknod, Path: moved, Mode: uint32(syscall.S_IFIFO) | 0o644}); err != syscall.EEXIST {
+	if _, err := ch.Dispatch(ctx, &fs.Op{Kind: fs.OpMknod, Path: moved, Mode: uint32(syscall.S_IFIFO) | 0o644}); !errors.Is(err, syscall.EEXIST) {
 		t.Fatalf("duplicate at moved = %v, want EEXIST", err)
 	}
 	if _, err := ch.Dispatch(ctx, &fs.Op{Kind: fs.OpMknod, Path: fifo, Mode: uint32(syscall.S_IFIFO) | 0o644}); err != nil {
@@ -376,7 +377,7 @@ func TestPortLocalSpecialLinkRefusesLocalTarget(t *testing.T) {
 	if err := h.Handle.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ch.Dispatch(ctx, &fs.Op{Kind: fs.OpLink, Path: "/repo/node_modules/a.tmp", Path2: "/repo/node_modules/b.tmp"}); err != syscall.EEXIST {
+	if _, err := ch.Dispatch(ctx, &fs.Op{Kind: fs.OpLink, Path: "/repo/node_modules/a.tmp", Path2: "/repo/node_modules/b.tmp"}); !errors.Is(err, syscall.EEXIST) {
 		t.Fatalf("link onto a local file = %v, want EEXIST", err)
 	}
 }

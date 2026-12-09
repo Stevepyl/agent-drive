@@ -149,7 +149,7 @@ func LoadConfig(configPath string) (*Config, error) {
 		return nil, fmt.Errorf("decode migration config: %w", err)
 	}
 	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
 		if err == nil {
 			err = errors.New("multiple YAML documents")
 		}
@@ -340,7 +340,7 @@ func ReadStartupPhase(configPath, environmentValue string, highestApplied Phase)
 	_, statErr := os.Stat(phasePath)
 	fileExists := statErr == nil
 	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
-		return "", fmt.Errorf("%w: inspect phase file: %v", ErrInvalidPhase, statErr)
+		return "", fmt.Errorf("%w: inspect phase file: %w", ErrInvalidPhase, statErr)
 	}
 	if fileExists == (environmentValue != "") {
 		return "", fmt.Errorf("%w: exactly one phase file or %s is required", ErrInvalidPhase, MigrationPhaseEnv)
@@ -349,7 +349,7 @@ func ReadStartupPhase(configPath, environmentValue string, highestApplied Phase)
 	if fileExists {
 		body, err := os.ReadFile(phasePath)
 		if err != nil {
-			return "", fmt.Errorf("%w: read phase file: %v", ErrInvalidPhase, err)
+			return "", fmt.Errorf("%w: read phase file: %w", ErrInvalidPhase, err)
 		}
 		value = strings.TrimSpace(string(body))
 	}

@@ -544,7 +544,7 @@ func TestRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := b.Stat("/f.txt")
-	if err != datastore.ErrNotFound {
+	if !errors.Is(err, datastore.ErrNotFound) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
@@ -566,10 +566,10 @@ func TestRemoveFileAndDirCtxUseTypedPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := b.RemoveFileCtx(ctx, "/dir/"); err != datastore.ErrNotFound {
+	if err := b.RemoveFileCtx(ctx, "/dir/"); !errors.Is(err, datastore.ErrNotFound) {
 		t.Fatalf("RemoveFileCtx dir error = %v, want ErrNotFound", err)
 	}
-	if err := b.RemoveDirCtx(ctx, "/g.txt"); err != datastore.ErrNotFound {
+	if err := b.RemoveDirCtx(ctx, "/g.txt"); !errors.Is(err, datastore.ErrNotFound) {
 		t.Fatalf("RemoveDirCtx file error = %v, want ErrNotFound", err)
 	}
 	if err := b.RemoveFileCtx(ctx, "/f.txt"); err != nil {
@@ -614,7 +614,7 @@ func TestRemoveAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := b.Stat("/data/")
-	if err != datastore.ErrNotFound {
+	if !errors.Is(err, datastore.ErrNotFound) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
@@ -641,7 +641,7 @@ func TestRemoveDirWithoutTrailingSlash(t *testing.T) {
 	if err := b.Remove("/data"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Stat("/data/"); err != datastore.ErrNotFound {
+	if _, err := b.Stat("/data/"); !errors.Is(err, datastore.ErrNotFound) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
@@ -657,7 +657,7 @@ func TestRemoveAllDirWithoutTrailingSlash(t *testing.T) {
 	if err := b.RemoveAll("/data"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Stat("/data/"); err != datastore.ErrNotFound {
+	if _, err := b.Stat("/data/"); !errors.Is(err, datastore.ErrNotFound) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
@@ -670,7 +670,7 @@ func TestRename(t *testing.T) {
 	if err := b.Rename("/old.txt", "/new.txt"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Stat("/old.txt"); err != datastore.ErrNotFound {
+	if _, err := b.Stat("/old.txt"); !errors.Is(err, datastore.ErrNotFound) {
 		t.Error("old path should be gone")
 	}
 	data, _ := b.Read("/new.txt", 0, -1)
@@ -690,7 +690,7 @@ func TestRenameReplacesExistingFile(t *testing.T) {
 	if err := b.Rename("/config.lock", "/config"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Stat("/config.lock"); err != datastore.ErrNotFound {
+	if _, err := b.Stat("/config.lock"); !errors.Is(err, datastore.ErrNotFound) {
 		t.Fatalf("old path err = %v, want ErrNotFound", err)
 	}
 	data, err := b.Read("/config", 0, -1)
@@ -906,7 +906,7 @@ func TestRenameDirWithoutTrailingSlash(t *testing.T) {
 	if err := b.Rename("/alpha", "/beta"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Stat("/alpha/"); err != datastore.ErrNotFound {
+	if _, err := b.Stat("/alpha/"); !errors.Is(err, datastore.ErrNotFound) {
 		t.Errorf("expected old path to be gone, got %v", err)
 	}
 	data, err := b.Read("/beta/file.txt", 0, -1)

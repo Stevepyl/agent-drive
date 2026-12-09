@@ -188,7 +188,7 @@ func TestInsertAndGetNode(t *testing.T) {
 func TestGetNodeNotFound(t *testing.T) {
 	s := newTestStore(t)
 	_, err := s.GetNode(context.Background(), "/nonexistent")
-	if err != ErrNotFound {
+	if !errors.Is(err, ErrNotFound) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
@@ -644,7 +644,7 @@ func TestUpdateFileSearchTextTxRollsBackWithOuterTransaction(t *testing.T) {
 		}
 		return context.Canceled
 	})
-	if err != context.Canceled {
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("rollback error=%v, want %v", err, context.Canceled)
 	}
 	if got := mustFile(t, s, "f1").ContentText; got != "old text" {
@@ -1020,7 +1020,7 @@ func TestDeleteWithRefCount(t *testing.T) {
 	if deleted != nil {
 		t.Error("expected nil (file should survive, refcount > 0)")
 	}
-	if _, err := s.GetFileGCTaskByFileID(context.Background(), "f1"); err != ErrNotFound {
+	if _, err := s.GetFileGCTaskByFileID(context.Background(), "f1"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected no gc task while f1 still has refs, got %v", err)
 	}
 
@@ -1049,7 +1049,7 @@ func TestDeleteFileWithRefCheckRejectsDirectory(t *testing.T) {
 	if err := s.InsertNode(ctx, &FileNode{NodeID: "dir", Path: "/dir/", ParentPath: "/", Name: "dir", IsDirectory: true, CreatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DeleteFileWithRefCheck(ctx, "/dir/"); err != ErrNotFound {
+	if _, err := s.DeleteFileWithRefCheck(ctx, "/dir/"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("DeleteFileWithRefCheck dir error = %v, want ErrNotFound", err)
 	}
 	if _, err := s.GetNode(ctx, "/dir/"); err != nil {
@@ -1111,7 +1111,7 @@ func TestDeleteDirRecursive(t *testing.T) {
 		t.Fatalf("expected 1 orphaned (f2), got %d", len(orphaned))
 	}
 	requireEmbeddingRevision(t, orphaned[0].EmbeddingRevision, 23)
-	if _, err := s.GetFileGCTaskByFileID(context.Background(), "f1"); err != ErrNotFound {
+	if _, err := s.GetFileGCTaskByFileID(context.Background(), "f1"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected no gc task for shared f1, got %v", err)
 	}
 	task, err := s.GetFileGCTaskByFileID(context.Background(), "f2")
@@ -1123,7 +1123,7 @@ func TestDeleteDirRecursive(t *testing.T) {
 	}
 
 	_, err = s.GetNode(context.Background(), "/data/")
-	if err != ErrNotFound {
+	if !errors.Is(err, ErrNotFound) {
 		t.Error("expected /data/ deleted")
 	}
 	_, err = s.GetNode(context.Background(), "/shared.txt")
@@ -1169,7 +1169,7 @@ func TestDeleteDirRecursiveDoesNotDeleteSiblingPrefix(t *testing.T) {
 	if _, err := s.GetNode(context.Background(), "/data-other/b.txt"); err != nil {
 		t.Fatalf("sibling file should survive: %v", err)
 	}
-	if _, err := s.GetFileGCTaskByFileID(context.Background(), "f2"); err != ErrNotFound {
+	if _, err := s.GetFileGCTaskByFileID(context.Background(), "f2"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected no gc task for sibling f2, got %v", err)
 	}
 }
@@ -1223,7 +1223,7 @@ func TestFileGCTaskClaimAck(t *testing.T) {
 	if got.Status != FileGCTaskSucceeded || got.CompletedAt == nil {
 		t.Fatalf("acked task = %+v", got)
 	}
-	if err := s.AckFileGCTask(ctx, claimed.TaskID, claimed.Receipt); err != ErrFileGCTaskLeaseMismatch {
+	if err := s.AckFileGCTask(ctx, claimed.TaskID, claimed.Receipt); !errors.Is(err, ErrFileGCTaskLeaseMismatch) {
 		t.Fatalf("second ack err = %v, want %v", err, ErrFileGCTaskLeaseMismatch)
 	}
 }
@@ -1412,7 +1412,7 @@ func TestRenameFile(t *testing.T) {
 	if err := s.UpdateNodePath(context.Background(), "/old.txt", "/new.txt", "/", "new.txt"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.GetNode(context.Background(), "/old.txt"); err != ErrNotFound {
+	if _, err := s.GetNode(context.Background(), "/old.txt"); !errors.Is(err, ErrNotFound) {
 		t.Error("old path should be gone")
 	}
 	got, _ := s.GetNode(context.Background(), "/new.txt")
@@ -1451,7 +1451,7 @@ func TestRenameFileReplacingTarget(t *testing.T) {
 	if deleted == nil || deleted.FileID != "f2" {
 		t.Fatalf("deleted = %+v, want f2", deleted)
 	}
-	if _, err := s.GetNode(ctx, "/config.lock"); err != ErrNotFound {
+	if _, err := s.GetNode(ctx, "/config.lock"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("old path err = %v, want ErrNotFound", err)
 	}
 	got, err := s.GetNode(ctx, "/config")
@@ -1507,7 +1507,7 @@ func TestRenameDir(t *testing.T) {
 	if count != 4 {
 		t.Errorf("expected 4 updated, got %d", count)
 	}
-	if _, err := s.GetNode(context.Background(), "/old/"); err != ErrNotFound {
+	if _, err := s.GetNode(context.Background(), "/old/"); !errors.Is(err, ErrNotFound) {
 		t.Error("/old/ should be gone")
 	}
 	for _, p := range []string{"/new/", "/new/a.txt", "/new/sub/", "/new/sub/b.txt"} {

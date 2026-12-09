@@ -148,7 +148,7 @@ func (s *Store) AppendJournalEntries(ctx context.Context, tenantID, journalID, a
 	}
 	if err := journal.ValidateJournalID(journalID); err != nil {
 		opErr = err
-		return nil, fmt.Errorf("%w: %v", ErrJournalValidation, err)
+		return nil, fmt.Errorf("%w: %w", ErrJournalValidation, err)
 	}
 	if appendID == "" {
 		opErr = ErrJournalValidation
@@ -156,7 +156,7 @@ func (s *Store) AppendJournalEntries(ctx context.Context, tenantID, journalID, a
 	}
 	if err := journal.ValidateAppendID(appendID); err != nil {
 		opErr = err
-		return nil, fmt.Errorf("%w: %v", ErrJournalValidation, err)
+		return nil, fmt.Errorf("%w: %w", ErrJournalValidation, err)
 	}
 	if len(entries) == 0 {
 		opErr = ErrJournalValidation
@@ -326,7 +326,7 @@ func (s *Store) ListJournalEntries(ctx context.Context, tenantID, journalID stri
 	}
 	if err := journal.ValidateJournalID(journalID); err != nil {
 		opErr = err
-		return nil, fmt.Errorf("%w: %v", ErrJournalValidation, err)
+		return nil, fmt.Errorf("%w: %w", ErrJournalValidation, err)
 	}
 	limit = journal.NormalizeLimit(limit)
 	rows, err := s.db.QueryContext(ctx, s.selectEntryColumns()+fmt.Sprintf(`
@@ -1062,9 +1062,9 @@ func nullJSON(raw []byte) interface{} {
 
 func wrapJournalInputError(err error) error {
 	if errors.Is(err, journal.ErrPayloadTooLarge) {
-		return fmt.Errorf("%w: %v", ErrJournalPayloadTooLarge, err)
+		return fmt.Errorf("%w: %w", ErrJournalPayloadTooLarge, err)
 	}
-	return fmt.Errorf("%w: %v", ErrJournalValidation, err)
+	return fmt.Errorf("%w: %w", ErrJournalValidation, err)
 }
 
 func isRetryableJournalCreateConflict(err error) bool {

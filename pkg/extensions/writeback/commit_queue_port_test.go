@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -771,7 +772,7 @@ func TestCommitQueueCommitNowRejectsAbandonedLayer(t *testing.T) {
 		"commitNowPathLocked": cq.commitNowPathLocked,
 	} {
 		t.Run(name, func(t *testing.T) {
-			if err := commit(context.Background(), entry); err != errLayerRolledBack {
+			if err := commit(context.Background(), entry); !errors.Is(err, errLayerRolledBack) {
 				t.Fatalf("%s error = %v, want errLayerRolledBack", name, err)
 			}
 		})

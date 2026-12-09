@@ -97,7 +97,7 @@ func TestExchangeCodeSuccess(t *testing.T) {
 		}
 		var body map[string]string
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			reqErr <- fmt.Errorf("decode body: %v", err)
+			reqErr <- fmt.Errorf("decode body: %w", err)
 			return
 		}
 		if body["grant_type"] != "authorization_code" || body["code"] != "abc" {

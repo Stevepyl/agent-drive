@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -1017,7 +1018,7 @@ func extractCodeloadTar(r io.Reader, dst string) (int64, int64, error) {
 	var files, bytes int64
 	for {
 		hdr, err := tr.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return files, bytes, nil
 		}
 		if err != nil {

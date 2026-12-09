@@ -318,29 +318,19 @@ func (s *Store) fsLayerStillPinsRec(ctx context.Context, q fsLayerQueryer, layer
 		return false, nil
 	}
 	seen[layerID] = struct{}{}
-	rows, err := q.QueryContext(ctx, `
-SELECT layer_id, state FROM fs_layers WHERE `+s.scope.And(`parent_layer_id = ?`),
-		s.scope.Args(layerID)...)
-	if err != nil {
-		return false, fmt.Errorf("list child layers of %s: %w", layerID, err)
-	}
 	type child struct {
 		id    string
 		state FSLayerState
 	}
-	var children []child
-	for rows.Next() {
+	children, err := queryRows(ctx, q, func(rows *sql.Rows) (child, error) {
 		var id, state string
-		if err := rows.Scan(&id, &state); err != nil {
-			_ = rows.Close()
-			return false, err
-		}
-		children = append(children, child{id: id, state: FSLayerState(state)})
-	}
-	err = rows.Err()
-	_ = rows.Close()
+		err := rows.Scan(&id, &state)
+		return child{id: id, state: FSLayerState(state)}, err
+	}, `
+SELECT layer_id, state FROM fs_layers WHERE `+s.scope.And(`parent_layer_id = ?`),
+		s.scope.Args(layerID)...)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("list child layers of %s: %w", layerID, err)
 	}
 	for _, c := range children {
 		switch c.state {

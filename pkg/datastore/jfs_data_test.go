@@ -1291,6 +1291,9 @@ func TestServerDirOpsTouchJfsTree(t *testing.T) {
 			}
 			out[string(name)] = true
 		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
 		return out
 	}
 

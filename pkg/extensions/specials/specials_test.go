@@ -74,14 +74,14 @@ func TestMknodRegistersAndLookupSynthesizes(t *testing.T) {
 		t.Fatalf("mode = %o, want FIFO type bits", mode)
 	}
 	// Re-creation over the record is EEXIST.
-	if err := mkfifo(ch, "/d/fifo"); err != syscall.EEXIST {
+	if err := mkfifo(ch, "/d/fifo"); !errors.Is(err, syscall.EEXIST) {
 		t.Fatalf("re-create = %v, want EEXIST", err)
 	}
 }
 
 func TestMknodOverExistingChainEntryRefused(t *testing.T) {
 	_, ch := newStack(t, "/d/taken")
-	if err := mkfifo(ch, "/d/taken"); err != syscall.EEXIST {
+	if err := mkfifo(ch, "/d/taken"); !errors.Is(err, syscall.EEXIST) {
 		t.Fatalf("mknod over chain entry = %v, want EEXIST", err)
 	}
 }
@@ -94,7 +94,7 @@ func TestUnlinkAndRmdirDropRecords(t *testing.T) {
 	if err := dispatch(ch, &fs.Op{Kind: fs.OpUnlink, Path: "/d/fifo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := getMode(ch, "/d/fifo"); err != fs.ErrNotFound {
+	if _, err := getMode(ch, "/d/fifo"); !errors.Is(err, fs.ErrNotFound) {
 		t.Fatalf("lookup after unlink = %v, want ErrNotFound", err)
 	}
 }
@@ -164,7 +164,7 @@ func TestLinkAddsAliasRecord(t *testing.T) {
 		t.Fatalf("alias record missing: %v", err)
 	}
 	// Linking over an existing record is EEXIST.
-	if err := dispatch(ch, &fs.Op{Kind: fs.OpLink, Path: "/d/fifo", Path2: "/d/fifo2"}); err != syscall.EEXIST {
+	if err := dispatch(ch, &fs.Op{Kind: fs.OpLink, Path: "/d/fifo", Path2: "/d/fifo2"}); !errors.Is(err, syscall.EEXIST) {
 		t.Fatalf("link over record = %v, want EEXIST", err)
 	}
 }
@@ -175,7 +175,7 @@ func TestSetAttrMaintainsRecordLocally(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A metadata-only node has no bytes: size changes are EINVAL.
-	if err := dispatch(ch, &fs.Op{Kind: fs.OpSetAttr, Path: "/d/fifo", Size: 4}); err != syscall.EINVAL {
+	if err := dispatch(ch, &fs.Op{Kind: fs.OpSetAttr, Path: "/d/fifo", Size: 4}); !errors.Is(err, syscall.EINVAL) {
 		t.Fatalf("truncate special = %v, want EINVAL", err)
 	}
 	// Chmod rewrites the permission bits, keeping the type bits (Size -1:
@@ -198,7 +198,7 @@ func TestRmdirWithSubtreeRecordsRefused(t *testing.T) {
 	if err := mkfifo(ch, "/d/inner/fifo"); err != nil {
 		t.Fatal(err)
 	}
-	if err := dispatch(ch, &fs.Op{Kind: fs.OpRmdir, Path: "/d/inner"}); err != syscall.ENOTEMPTY {
+	if err := dispatch(ch, &fs.Op{Kind: fs.OpRmdir, Path: "/d/inner"}); !errors.Is(err, syscall.ENOTEMPTY) {
 		t.Fatalf("rmdir over special child = %v, want ENOTEMPTY", err)
 	}
 }
@@ -217,7 +217,7 @@ func TestDeleteEventDropsRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	bus.Emit(fs.Event{Kind: fs.EventDelete, Path: "/d/fifo"})
-	if _, err := getMode(ch, "/d/fifo"); err != fs.ErrNotFound {
+	if _, err := getMode(ch, "/d/fifo"); !errors.Is(err, fs.ErrNotFound) {
 		t.Fatalf("record survived delete event: %v", err)
 	}
 }

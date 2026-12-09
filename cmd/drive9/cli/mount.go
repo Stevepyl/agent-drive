@@ -1052,7 +1052,7 @@ func startMountSupervisedBackgroundImpl(req mountSuperviseStartRequest) error {
 	}
 	defer func() { _ = devNull.Close() }()
 
-	cmd := exec.Command(exe, supArgs...)
+	cmd := exec.CommandContext(context.Background(), exe, supArgs...)
 	cmd.Env = mountBackgroundEnv(os.Environ(), mountBackgroundRequest{
 		Server: req.Server,
 		APIKey: req.APIKey,
@@ -1324,7 +1324,7 @@ func startMountBackgroundImpl(req mountBackgroundRequest) error {
 	}
 	defer func() { _ = devNull.Close() }()
 
-	cmd := exec.Command(exe, foregroundMountCommandArgs(req.Args)...)
+	cmd := exec.CommandContext(context.Background(), exe, foregroundMountCommandArgs(req.Args)...)
 	cmd.Env = mountBackgroundEnv(os.Environ(), req)
 	cmd.Stdin = devNull
 	cmd.Stdout = logFile
@@ -1527,7 +1527,7 @@ func waitForBackgroundMountReadyWithDeps(mountPoint string, pid int, waitCh <-ch
 			}
 		} else if !errors.Is(err, os.ErrNotExist) {
 			if stopErr := stopBackgroundMountProcess(pid, waitCh, deps, 5*time.Second); stopErr != nil {
-				return fmt.Errorf("drive9 mount: read mount process state: %w; failed to stop background mount pid %d: %v", err, pid, stopErr)
+				return fmt.Errorf("drive9 mount: read mount process state: %w; failed to stop background mount pid %d: %w", err, pid, stopErr)
 			}
 			return fmt.Errorf("drive9 mount: read mount process state: %w", err)
 		}
@@ -2572,7 +2572,7 @@ func terminateProcessWithSignal(pid int, waitTimeout time.Duration, killOnly boo
 			_ = process.Kill()
 			killErr := waitForProcessExit(pid, 5*time.Second)
 			if !killOnly {
-				return errors.Join(fmt.Errorf("%w: pid %d did not exit within %s: %v", errMountForcedStop, pid, waitTimeout, waitErr), killErr)
+				return errors.Join(fmt.Errorf("%w: pid %d did not exit within %s: %w", errMountForcedStop, pid, waitTimeout, waitErr), killErr)
 			}
 			return killErr
 		}

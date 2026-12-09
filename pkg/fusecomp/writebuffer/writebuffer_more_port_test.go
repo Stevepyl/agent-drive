@@ -5,6 +5,7 @@ package writebuffer
 
 import (
 	"bytes"
+	"errors"
 	"syscall"
 	"testing"
 )
@@ -86,5 +87,5 @@ func isEFBIG(err error) bool {
 	if err == nil {
 		return false
 	}
-	return err == syscall.EFBIG || err.Error() == syscall.EFBIG.Error()
+	return errors.Is(err, syscall.EFBIG) || err.Error() == syscall.EFBIG.Error()
 }

@@ -1801,7 +1801,7 @@ func (f *FS) SetAttr(cancel <-chan struct{}, input *gofuse.SetAttrIn, out *gofus
 	}
 	if uid, hasUID, gid, hasGID := resolveSetAttrOwner(input); hasUID || hasGID {
 		if err := f.checkSetAttrOwnerForCaller(caller, entry, uid, hasUID, gid, hasGID); err != nil {
-			return gofuse.Status(err.(syscall.Errno))
+			return fs.StatusOf(err)
 		}
 		f.inodes.UpdateOwner(input.NodeId, uid, gid, hasUID, hasGID)
 		// Ownership is mount-local (v1): chown must also refresh the cached
@@ -1839,7 +1839,7 @@ func (f *FS) SetAttr(cancel <-chan struct{}, input *gofuse.SetAttrIn, out *gofus
 		// bits (a privileged chown preserves them).
 		mode, merr := f.checkSetAttrModeForCaller(caller, entry, input)
 		if merr != nil {
-			return gofuse.Status(merr.(syscall.Errno))
+			return fs.StatusOf(merr)
 		}
 		if input.Valid&(gofuse.FATTR_UID|gofuse.FATTR_GID) != 0 && entry != nil && entry.HasMode {
 			cur := entry.Mode & 0o7777

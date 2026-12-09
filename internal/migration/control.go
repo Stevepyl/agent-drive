@@ -151,7 +151,7 @@ func startControl(ctx context.Context, path string, target controlTarget) (*cont
 }
 
 func listenControlSocket(path string) (net.Listener, error) {
-	listener, listenErr := net.Listen("unix", path)
+	listener, listenErr := (&net.ListenConfig{}).Listen(context.Background(), "unix", path)
 	if listenErr == nil || !errors.Is(listenErr, syscall.EADDRINUSE) {
 		return listener, listenErr
 	}
@@ -160,7 +160,7 @@ func listenControlSocket(path string) (net.Listener, error) {
 	if err != nil || staleInfo.Mode()&os.ModeSocket == 0 {
 		return nil, listenErr
 	}
-	conn, dialErr := net.DialTimeout("unix", path, 250*time.Millisecond)
+	conn, dialErr := (&net.Dialer{Timeout: 250 * time.Millisecond}).DialContext(context.Background(), "unix", path)
 	if dialErr == nil {
 		_ = conn.Close()
 		return nil, listenErr
@@ -175,7 +175,7 @@ func listenControlSocket(path string) (net.Listener, error) {
 	if err := os.Remove(path); err != nil {
 		return nil, fmt.Errorf("remove stale control socket %q: %w", path, err)
 	}
-	return net.Listen("unix", path)
+	return (&net.ListenConfig{}).Listen(context.Background(), "unix", path)
 }
 
 func (s *controlServer) serve() {
@@ -489,7 +489,7 @@ func Control(ctx context.Context, socket string, request ControlRequest, output 
 	conn, err := (&net.Dialer{}).DialContext(dialCtx, "unix", socket)
 	cancelDial()
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrControlUnavailable, err)
+		return fmt.Errorf("%w: %w", ErrControlUnavailable, err)
 	}
 	defer func() { _ = conn.Close() }()
 	stopCancel := context.AfterFunc(ctx, func() { _ = conn.Close() })
@@ -555,12 +555,12 @@ func Control(ctx context.Context, socket string, request ControlRequest, output 
 	}
 	if err := scanner.Err(); err != nil {
 		if accepted {
-			return fmt.Errorf("%w: %v", ErrControlOutcomeUnknown, err)
+			return fmt.Errorf("%w: %w", ErrControlOutcomeUnknown, err)
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		return fmt.Errorf("%w: %v", ErrControlUnavailable, err)
+		return fmt.Errorf("%w: %w", ErrControlUnavailable, err)
 	}
 	if !terminal {
 		if accepted {

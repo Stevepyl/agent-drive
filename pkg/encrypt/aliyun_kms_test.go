@@ -109,10 +109,13 @@ func TestAliyunKMSHTTPTransportVerifiesInstanceCA(t *testing.T) {
 	pool.AddCert(trusted.Certificate())
 	client := &http.Client{Transport: aliyunKMSHTTPTransport(pool), Timeout: 5 * time.Second}
 	defer client.CloseIdleConnections()
-	if _, err := client.Get(trusted.URL); err != nil {
+	resp, err := client.Get(trusted.URL)
+	if err != nil {
 		t.Fatalf("GET trusted endpoint: %v", err)
 	}
-	if _, err := client.Get(other.URL); err == nil {
+	_ = resp.Body.Close()
+	if resp, err := client.Get(other.URL); err == nil {
+		_ = resp.Body.Close()
 		t.Fatal("GET endpoint signed by a different CA succeeded")
 	}
 }

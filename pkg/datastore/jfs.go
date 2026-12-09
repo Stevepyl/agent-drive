@@ -343,7 +343,7 @@ func (s *Store) jfsEnsureInitTx(tx *sql.Tx) error {
 		return fmt.Errorf("jfsEnsureInitTx: nil transaction")
 	}
 	var n int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM jfs_node WHERE inode = ?`, jfsRootIno).Scan(&n); err != nil {
+	if err := tx.QueryRowContext(context.TODO(), `SELECT COUNT(*) FROM jfs_node WHERE inode = ?`, jfsRootIno).Scan(&n); err != nil {
 		return err
 	}
 	if n > 0 {
@@ -356,7 +356,7 @@ func (s *Store) jfsEnsureInitTx(tx *sql.Tx) error {
 	}
 	now := time.Now().UnixNano()
 	atime, asec := jfsSplitTime(now)
-	if _, err := tx.Exec(`INSERT IGNORE INTO jfs_node
+	if _, err := tx.ExecContext(context.TODO(), `INSERT IGNORE INTO jfs_node
 		(inode, type, flags, mode, uid, gid, atime, mtime, ctime, atimensec, mtimensec, ctimensec, nlink, length, rdev, parent)
 		VALUES (?, ?, 0, ?, 0, 0, ?, ?, ?, ?, ?, ?, 2, ?, 0, ?)`,
 		jfsRootIno, jfsTypeDir, 0777, atime, atime, atime, asec, asec, asec, 4096, jfsRootIno); err != nil {
@@ -378,7 +378,7 @@ func (s *Store) jfsEnsureInitTx(tx *sql.Tx) error {
 		{"totalInodes", 0},
 	}
 	for _, c := range counters {
-		if _, err := tx.Exec(`INSERT IGNORE INTO jfs_counter (name, value) VALUES (?, ?)`, c.name, c.value); err != nil {
+		if _, err := tx.ExecContext(context.TODO(), `INSERT IGNORE INTO jfs_counter (name, value) VALUES (?, ?)`, c.name, c.value); err != nil {
 			return err
 		}
 	}
@@ -445,7 +445,7 @@ func (s *Store) jfsGetCounterTx(db execer, name string) (int64, error) {
 }
 
 func (s *Store) jfsIncrCounterTx(tx *sql.Tx, name string, delta int64) (int64, error) {
-	if _, err := tx.Exec(`INSERT INTO jfs_counter (name, value) VALUES (?, ?)
+	if _, err := tx.ExecContext(context.TODO(), `INSERT INTO jfs_counter (name, value) VALUES (?, ?)
 		ON DUPLICATE KEY UPDATE value = value + ?`, name, delta, delta); err != nil {
 		return 0, err
 	}
@@ -454,9 +454,9 @@ func (s *Store) jfsIncrCounterTx(tx *sql.Tx, name string, delta int64) (int64, e
 
 func (s *Store) jfsSetIfSmallTx(tx *sql.Tx, name string, value, diff int64) (bool, error) {
 	var cur int64
-	err := tx.QueryRow(`SELECT value FROM jfs_counter WHERE name = ? FOR UPDATE`, name).Scan(&cur)
+	err := tx.QueryRowContext(context.TODO(), `SELECT value FROM jfs_counter WHERE name = ? FOR UPDATE`, name).Scan(&cur)
 	if errors.Is(err, sql.ErrNoRows) {
-		_, err = tx.Exec(`INSERT INTO jfs_counter (name, value) VALUES (?, ?)`, name, value)
+		_, err = tx.ExecContext(context.TODO(), `INSERT INTO jfs_counter (name, value) VALUES (?, ?)`, name, value)
 		return true, err
 	}
 	if err != nil {
@@ -465,13 +465,13 @@ func (s *Store) jfsSetIfSmallTx(tx *sql.Tx, name string, value, diff int64) (boo
 	if cur > value-diff {
 		return false, nil
 	}
-	_, err = tx.Exec(`UPDATE jfs_counter SET value = ? WHERE name = ?`, value, name)
+	_, err = tx.ExecContext(context.TODO(), `UPDATE jfs_counter SET value = ? WHERE name = ?`, value, name)
 	return true, err
 }
 
 func (s *Store) jfsLoadFormatTx(tx *sql.Tx) ([]byte, error) {
 	var v []byte
-	err := tx.QueryRow(`SELECT value FROM jfs_setting WHERE name = 'format'`).Scan(&v)
+	err := tx.QueryRowContext(context.TODO(), `SELECT value FROM jfs_setting WHERE name = 'format'`).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -479,28 +479,28 @@ func (s *Store) jfsLoadFormatTx(tx *sql.Tx) ([]byte, error) {
 }
 
 func (s *Store) jfsStoreFormatTx(tx *sql.Tx, format json.RawMessage, force bool) error {
-	_, err := tx.Exec(`INSERT INTO jfs_setting (name, value) VALUES ('format', ?)
+	_, err := tx.ExecContext(context.TODO(), `INSERT INTO jfs_setting (name, value) VALUES ('format', ?)
 		ON DUPLICATE KEY UPDATE value = IF(?, VALUES(value), value)`, string(format), force)
 	return err
 }
 
 func (s *Store) jfsUpsertSessionTx(tx *sql.Tx, sid uint64, expire int64, info []byte, update bool) error {
 	if update {
-		_, err := tx.Exec(`UPDATE jfs_session2 SET expire = ?, info = ? WHERE sid = ?`, expire, info, sid)
+		_, err := tx.ExecContext(context.TODO(), `UPDATE jfs_session2 SET expire = ?, info = ? WHERE sid = ?`, expire, info, sid)
 		return err
 	}
-	_, err := tx.Exec(`INSERT INTO jfs_session2 (sid, expire, info) VALUES (?, ?, ?)`, sid, expire, info)
+	_, err := tx.ExecContext(context.TODO(), `INSERT INTO jfs_session2 (sid, expire, info) VALUES (?, ?, ?)`, sid, expire, info)
 	return err
 }
 
 func (s *Store) jfsRefreshSessionTx(tx *sql.Tx, sid uint64, expire int64) error {
-	res, err := tx.Exec(`UPDATE jfs_session2 SET expire = ? WHERE sid = ?`, expire, sid)
+	res, err := tx.ExecContext(context.TODO(), `UPDATE jfs_session2 SET expire = ? WHERE sid = ?`, expire, sid)
 	if err != nil {
 		return err
 	}
 	n, _ := res.RowsAffected()
 	if n == 0 {
-		_, err = tx.Exec(`INSERT INTO jfs_session2 (sid, expire, info) VALUES (?, ?, ?)`, sid, expire, []byte("{}"))
+		_, err = tx.ExecContext(context.TODO(), `INSERT INTO jfs_session2 (sid, expire, info) VALUES (?, ?, ?)`, sid, expire, []byte("{}"))
 	}
 	return err
 }

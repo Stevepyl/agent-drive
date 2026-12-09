@@ -2157,7 +2157,8 @@ func mapErr(err error) error {
 			return syscall.EAGAIN
 		}
 	}
-	if errno, ok := err.(syscall.Errno); ok {
+	var errno syscall.Errno
+	if errors.As(err, &errno) && errors.Unwrap(err) == nil {
 		return errno
 	}
 	// Everything else keeps the frozen v1 errno table (401/403 EACCES,

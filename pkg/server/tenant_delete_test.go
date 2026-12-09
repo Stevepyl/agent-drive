@@ -337,26 +337,25 @@ func TestTenantDeleteWaitsForBorrowedBackendBeforeClusterDelete(t *testing.T) {
 	}
 	defer release()
 
-	respCh := make(chan *http.Response, 1)
+	statusCh := make(chan int, 1)
 	go func() {
-		respCh <- rt.deleteTenant(t, nil)
+		resp := rt.deleteTenant(t, nil)
+		_ = resp.Body.Close()
+		statusCh <- resp.StatusCode
 	}()
 	waitTenantDeleteStatus(t, rt, meta.TenantDeleting)
 	if got := rt.prov.deprovisionCalls.Load(); got != 0 {
 		t.Fatalf("deprovision calls before backend release = %d, want 0", got)
 	}
 	select {
-	case resp := <-respCh:
-		defer func() { _ = resp.Body.Close() }()
-		t.Fatalf("delete response returned before backend release: status %d", resp.StatusCode)
+	case status := <-statusCh:
+		t.Fatalf("delete response returned before backend release: status %d", status)
 	default:
 	}
 
 	release()
-	resp := receiveTenantDeleteResponse(t, respCh)
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusAccepted {
-		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusAccepted)
+	if status := receiveTenantDeleteStatus(t, statusCh); status != http.StatusAccepted {
+		t.Fatalf("status = %d, want %d", status, http.StatusAccepted)
 	}
 	if got := rt.prov.deprovisionCalls.Load(); got != 1 {
 		t.Fatalf("deprovision calls after backend release = %d, want 1", got)
@@ -624,14 +623,14 @@ func waitTenantDeleteStatus(t *testing.T, rt *tenantDeleteRuntime, want meta.Ten
 	}
 }
 
-func receiveTenantDeleteResponse(t *testing.T, ch <-chan *http.Response) *http.Response {
+func receiveTenantDeleteStatus(t *testing.T, ch <-chan int) int {
 	t.Helper()
 	select {
-	case resp := <-ch:
-		return resp
+	case status := <-ch:
+		return status
 	case <-time.After(5 * time.Second):
 		t.Fatal("timed out waiting for delete response")
-		return nil
+		return 0
 	}
 }
 

@@ -12,6 +12,7 @@ package cache
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -287,7 +288,7 @@ func TestPortDiskRangeFetchErrorDefersToDirectRead(t *testing.T) {
 	inner := &stubRangeHandle{err: boom}
 	h := portDiskUnitHandle(c, inner, 1, 256)
 
-	if _, err := h.Read(context.Background(), 128, make([]byte, 64)); err != boom {
+	if _, err := h.Read(context.Background(), 128, make([]byte, 64)); !errors.Is(err, boom) {
 		t.Fatalf("read error = %v, want the inner error", err)
 	}
 	if c.dsk.Len() != 0 {

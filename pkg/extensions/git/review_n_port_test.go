@@ -7,6 +7,7 @@ package git
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -288,7 +289,7 @@ func TestPortBaseReadTailIsShortRead(t *testing.T) {
 	h := openLog2(t, ch, "/repo/f.txt")
 	buf := make([]byte, 4096)
 	n, rerr := h.Read(ctx, 0, buf)
-	if n != 5 || (rerr != nil && rerr != io.EOF) {
+	if n != 5 || (rerr != nil && !errors.Is(rerr, io.EOF)) {
 		t.Fatalf("read = %d, %v; want 5 bytes and EOF", n, rerr)
 	}
 	if string(buf[:n]) != "hello" {

@@ -86,7 +86,7 @@ func parseGitWorkspaceIndex(data []byte) (*GitWorkspaceIndex, error) {
 	idx, err := gitwsindex.Parse(data)
 	if err != nil {
 		if errors.Is(err, gitwsindex.ErrUnreadable) {
-			return nil, fmt.Errorf("%w: %v", ErrGitWorkspaceIndexTooLarge, err)
+			return nil, fmt.Errorf("%w: %w", ErrGitWorkspaceIndexTooLarge, err)
 		}
 		return nil, err
 	}

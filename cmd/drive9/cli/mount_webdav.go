@@ -125,7 +125,7 @@ func webdavMountWithDeps(c *client.Client, mountPoint string, deps webdavMountDe
 	mountPoint = normalizedMountPoint
 
 	// Bind to a random available port on loopback.
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		return fmt.Errorf("webdav: listen: %w", err)
 	}
@@ -160,7 +160,7 @@ func webdavMountWithDeps(c *client.Client, mountPoint string, deps webdavMountDe
 		_ = srv.Close()
 		select {
 		case serveErr := <-srvErr:
-			if serveErr != nil && serveErr != http.ErrServerClosed {
+			if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
 				return fmt.Errorf("webdav: server error: %w", serveErr)
 			}
 		default:
@@ -230,7 +230,7 @@ func webdavMountWithDeps(c *client.Client, mountPoint string, deps webdavMountDe
 	}()
 
 	// Block until server exits (from signal handler shutdown or error).
-	if err := <-srvErr; err != nil && err != http.ErrServerClosed {
+	if err := <-srvErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		deps.unmount(mountPoint)
 		return fmt.Errorf("webdav: server error: %w", err)
 	}
@@ -314,11 +314,11 @@ func webdavMountCmd(goos, serverURL, mountPoint string) (*exec.Cmd, error) {
 	switch goos {
 	case "darwin":
 		// -S suppresses auth UI dialogs and auto-unmounts on disconnect.
-		return exec.Command("mount_webdav", "-S", serverURL, mountPoint), nil
+		return exec.CommandContext(context.Background(), "mount_webdav", "-S", serverURL, mountPoint), nil
 	case "linux":
 		// Linux: try davfs2 if available.
 		if _, err := exec.LookPath("mount.davfs"); err == nil {
-			return exec.Command("mount.davfs", serverURL, mountPoint), nil
+			return exec.CommandContext(context.Background(), "mount.davfs", serverURL, mountPoint), nil
 		}
 		return nil, fmt.Errorf("webdav: no WebDAV mount utility found on Linux (install davfs2)")
 	default:
@@ -383,7 +383,7 @@ func webdavUnmount(mountPoint string) {
 		fmt.Fprintf(os.Stderr, "drive9: webdav unmount failed: %v\n", err)
 		return
 	}
-	cmd := exec.Command("umount", mountPoint)
+	cmd := exec.CommandContext(context.Background(), "umount", mountPoint)
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {

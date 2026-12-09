@@ -50,10 +50,10 @@ func newAppendLogSnapshotFromReader(tempDir string, size int64, source io.Reader
 		closeErr := file.Close()
 		removeErr := os.Remove(path)
 		if closeErr != nil {
-			cause = fmt.Errorf("%w; close append-log snapshot: %v", cause, closeErr)
+			cause = fmt.Errorf("%w; close append-log snapshot: %w", cause, closeErr)
 		}
 		if removeErr != nil && !os.IsNotExist(removeErr) {
-			cause = fmt.Errorf("%w; remove append-log snapshot: %v", cause, removeErr)
+			cause = fmt.Errorf("%w; remove append-log snapshot: %w", cause, removeErr)
 		}
 		return nil, cause
 	}

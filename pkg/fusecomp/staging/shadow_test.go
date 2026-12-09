@@ -779,7 +779,7 @@ func TestCheckWriteBackQuotaByteQuotaExceeded(t *testing.T) {
 
 	// Writing 300 more bytes (total 1100 > 1024) should be rejected.
 	err = ss.CheckWriteBackQuota(300)
-	if err != syscall.ENOSPC {
+	if !errors.Is(err, syscall.ENOSPC) {
 		t.Fatalf("expected ENOSPC, got %v", err)
 	}
 }
@@ -810,7 +810,7 @@ func TestCheckWriteBackQuotaFreeRatioAllowed(t *testing.T) {
 
 func TestCheckWriteBackQuotaFreeRatioExceeded(t *testing.T) {
 	ss := &ShadowStore{writeCacheFreeRatio: 0.10}
-	if err := ss.evalFreeRatio(150, 1000, 51); err != syscall.ENOSPC {
+	if err := ss.evalFreeRatio(150, 1000, 51); !errors.Is(err, syscall.ENOSPC) {
 		t.Fatalf("99 bytes remaining out of 1000: got %v, want ENOSPC", err)
 	}
 }
@@ -903,7 +903,7 @@ func TestByteQuotaRecoveryAfterCommitCleanup(t *testing.T) {
 	if err := ss.WriteFull("/file.txt", make([]byte, 80), 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := ss.CheckWriteBackQuota(30); err != syscall.ENOSPC {
+	if err := ss.CheckWriteBackQuota(30); !errors.Is(err, syscall.ENOSPC) {
 		t.Fatalf("expected ENOSPC when 80+30>100, got %v", err)
 	}
 
@@ -983,7 +983,7 @@ func TestReStageNoFalseENOSPC(t *testing.T) {
 
 	// Re-stage with 1100 bytes — delta is 200, total 1100 > 1000, should ENOSPC.
 	err = ss.WriteFull("/f.txt", make([]byte, 1100), 4)
-	if err != syscall.ENOSPC {
+	if !errors.Is(err, syscall.ENOSPC) {
 		t.Fatalf("re-stage exceeding quota should ENOSPC, got %v", err)
 	}
 
@@ -1016,7 +1016,7 @@ func TestWriteStreamQuotaEnforcement(t *testing.T) {
 
 	// WriteStream exceeding quota should ENOSPC and preserve original shadow.
 	_, err = ss.WriteStream("/f.txt", bytes.NewReader(make([]byte, 200)), 2)
-	if err != syscall.ENOSPC {
+	if !errors.Is(err, syscall.ENOSPC) {
 		t.Fatalf("WriteStream exceeding quota should ENOSPC, got %v", err)
 	}
 	// Pending should still be 50 (original shadow untouched).
@@ -1045,7 +1045,7 @@ func TestWriteStreamPeakDiskBounded(t *testing.T) {
 	// The incremental quota check should abort mid-stream so the temp
 	// file never reaches 200 bytes.
 	_, err = ss.WriteStream("/f.txt", bytes.NewReader(make([]byte, 200)), 1)
-	if err != syscall.ENOSPC {
+	if !errors.Is(err, syscall.ENOSPC) {
 		t.Fatalf("expected ENOSPC, got %v", err)
 	}
 
@@ -1105,7 +1105,7 @@ func TestFreeRatioThrottledReEvaluatesCachedCapacity(t *testing.T) {
 	// This verifies that cached capacity is re-evaluated with the new
 	// requiredBytes, not just returning the cached bool from the first check.
 	err = ss.checkFreeRatioThrottled(200)
-	if err != syscall.ENOSPC {
+	if !errors.Is(err, syscall.ENOSPC) {
 		t.Fatalf("large requiredBytes should ENOSPC with cached capacity, got %v", err)
 	}
 }
@@ -1121,7 +1121,7 @@ func TestEnsureHolesDoNotConsumeRuntimeQuota(t *testing.T) {
 	if _, err := ss.WriteAt("/f.txt", 0, make([]byte, 80), 1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ss.WriteAt("/f.txt", 80, make([]byte, 30), 1); err != syscall.ENOSPC {
+	if _, err := ss.WriteAt("/f.txt", 80, make([]byte, 30), 1); !errors.Is(err, syscall.ENOSPC) {
 		t.Fatalf("fill hole beyond quota: %v", err)
 	}
 	if ss.PendingBytes() != 200 || ss.quotaBytes.Load() != 80 {
@@ -1306,7 +1306,7 @@ func TestDefaultByteQuotaEnforcesENOSPC(t *testing.T) {
 	ss.quotaBytes.Store(maxBytes - 100)
 	oversize := bytes.Repeat([]byte("b"), 200)
 	err = ss.WriteFull("/over", oversize, 1)
-	if err != syscall.ENOSPC {
+	if !errors.Is(err, syscall.ENOSPC) {
 		t.Fatalf("err=%v, want ENOSPC when exceeding default 1GB quota", err)
 	}
 }
@@ -1343,7 +1343,7 @@ func TestFreeRatioIndependentOfByteQuota(t *testing.T) {
 	// On most disks, 99.99% free ratio will fail. If the disk actually has
 	// that much free space, the test is still valid — it just shows both
 	// guards are evaluated independently.
-	if err == syscall.ENOSPC {
+	if errors.Is(err, syscall.ENOSPC) {
 		// Free-ratio guard triggered independently of byte quota — correct.
 		return
 	}

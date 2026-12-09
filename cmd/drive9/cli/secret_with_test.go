@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
@@ -300,8 +301,8 @@ func TestSecretWithPropagatesChildExitCode(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error from child exit 42, got nil")
 	}
-	exitErr, ok := err.(*exec.ExitError)
-	if !ok {
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) {
 		t.Fatalf("error type = %T, want *exec.ExitError", err)
 	}
 	if code := exitErr.ExitCode(); code != 42 {

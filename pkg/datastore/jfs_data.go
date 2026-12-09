@@ -59,13 +59,13 @@ const extentUsageTotalSQL = `SELECT COALESCE(SUM(j.length), 0)
 func (s *Store) extentUsageTotals(ctx context.Context) (total, reported int64, err error) {
 	err = s.InTx(ctx, func(tx *sql.Tx) error {
 		var sum sql.NullInt64
-		if qerr := tx.QueryRow(fmt.Sprintf(extentUsageTotalSQL,
+		if qerr := tx.QueryRowContext(ctx, fmt.Sprintf(extentUsageTotalSQL,
 			s.scope.AndAs("fn", `fn.extent_ino IS NOT NULL AND fn.extent_ino <> 0`)),
 			append(append([]any{}, s.scope.Args()...), jfsTypeFile)...).Scan(&sum); qerr != nil {
 			return qerr
 		}
 		total = sum.Int64
-		serr := tx.QueryRow(`SELECT value FROM jfs_counter WHERE name = ?`, extentUsageReportedKey).Scan(&reported)
+		serr := tx.QueryRowContext(ctx, `SELECT value FROM jfs_counter WHERE name = ?`, extentUsageReportedKey).Scan(&reported)
 		if serr != nil && !errors.Is(serr, sql.ErrNoRows) {
 			return serr
 		}
@@ -145,11 +145,11 @@ func (s *Store) ClaimExtentUsageReport(ctx context.Context) (token int64, ok boo
 		// two concurrent claimers would otherwise both see "no lease" and both
 		// believe they won. The insert makes the row exist, and the locking read
 		// below then serializes them on it.
-		if _, ierr := tx.Exec(`INSERT IGNORE INTO jfs_counter (name, value) VALUES (?, 0)`, extentQuotaReportLeaseKey); ierr != nil {
+		if _, ierr := tx.ExecContext(ctx, `INSERT IGNORE INTO jfs_counter (name, value) VALUES (?, 0)`, extentQuotaReportLeaseKey); ierr != nil {
 			return ierr
 		}
 		var deadline int64
-		if qerr := tx.QueryRow(`SELECT value FROM jfs_counter WHERE name = ? FOR UPDATE`, extentQuotaReportLeaseKey).Scan(&deadline); qerr != nil {
+		if qerr := tx.QueryRowContext(ctx, `SELECT value FROM jfs_counter WHERE name = ? FOR UPDATE`, extentQuotaReportLeaseKey).Scan(&deadline); qerr != nil {
 			return qerr
 		}
 		if deadline > now {
@@ -157,7 +157,7 @@ func (s *Store) ClaimExtentUsageReport(ctx context.Context) (token int64, ok boo
 			return nil
 		}
 		token = now + extentQuotaReportLeaseTTL.Milliseconds()
-		if _, uerr := tx.Exec(`UPDATE jfs_counter SET value = ? WHERE name = ?`, token, extentQuotaReportLeaseKey); uerr != nil {
+		if _, uerr := tx.ExecContext(ctx, `UPDATE jfs_counter SET value = ? WHERE name = ?`, token, extentQuotaReportLeaseKey); uerr != nil {
 			return uerr
 		}
 		ok = true
@@ -177,7 +177,7 @@ func (s *Store) ReleaseExtentUsageReport(ctx context.Context, token int64) error
 		return nil
 	}
 	return s.InTx(ctx, func(tx *sql.Tx) error {
-		_, err := tx.Exec(`UPDATE jfs_counter SET value = 0 WHERE name = ? AND value = ?`,
+		_, err := tx.ExecContext(ctx, `UPDATE jfs_counter SET value = 0 WHERE name = ? AND value = ?`,
 			extentQuotaReportLeaseKey, token)
 		return err
 	})
@@ -192,7 +192,7 @@ func (s *Store) ReleaseExtentUsageReport(ctx context.Context, token int64) error
 // direction; the caller must hold the report lease.
 func (s *Store) SetExtentUsageReported(ctx context.Context, total int64) error {
 	err := s.InTx(ctx, func(tx *sql.Tx) error {
-		_, err := tx.Exec(`INSERT INTO jfs_counter (name, value) VALUES (?, ?)
+		_, err := tx.ExecContext(ctx, `INSERT INTO jfs_counter (name, value) VALUES (?, ?)
 			ON DUPLICATE KEY UPDATE value = VALUES(value)`, extentUsageReportedKey, total)
 		return err
 	})
@@ -238,7 +238,7 @@ func (s *Store) jfsWritePartsTx(tx *sql.Tx, ino uint64, indx uint32, parts []ext
 	// read-modify-write: two concurrent writes to one inode would otherwise
 	// both read the same old length and the later one would store its shorter
 	// stale value, leaving committed slices past the visible EOF.
-	err := tx.QueryRow(`SELECT type, length, parent, uid, gid FROM jfs_node WHERE inode = ? FOR UPDATE`, ino).
+	err := tx.QueryRowContext(context.TODO(), `SELECT type, length, parent, uid, gid FROM jfs_node WHERE inode = ? FOR UPDATE`, ino).
 		Scan(&typ, &length, &parent, &uid, &gid)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil, 0, 0, int(syscall.ENOENT), nil
@@ -276,18 +276,18 @@ func (s *Store) jfsWritePartsTx(tx *sql.Tx, ino uint64, indx uint32, parts []ext
 	if len(refSQL) > 0 {
 		q := `INSERT INTO jfs_chunk_ref (chunkid, size, refs) VALUES ` + strings.Join(refSQL, ",") +
 			` ON DUPLICATE KEY UPDATE refs = refs + 1`
-		if _, err := tx.Exec(q, refArgs...); err != nil {
+		if _, err := tx.ExecContext(context.TODO(), q, refArgs...); err != nil {
 			return 0, nil, 0, 0, 0, err
 		}
 	}
-	if _, err := tx.Exec(`INSERT INTO jfs_chunk (inode, indx, slices) VALUES (?, ?, ?)
+	if _, err := tx.ExecContext(context.TODO(), `INSERT INTO jfs_chunk (inode, indx, slices) VALUES (?, ?, ?)
 		ON DUPLICATE KEY UPDATE slices = CONCAT(slices, VALUES(slices))`, ino, indx, buf); err != nil {
 		return 0, nil, 0, 0, 0, err
 	}
 	now := time.Now().UnixNano()
 	mt, msec := jfsSplitTime(mtime.UnixNano())
 	ct, csec := jfsSplitTime(now)
-	if _, err := tx.Exec(`UPDATE jfs_node SET length=?, mtime=?, ctime=?, mtimensec=?, ctimensec=? WHERE inode=?`,
+	if _, err := tx.ExecContext(context.TODO(), `UPDATE jfs_node SET length=?, mtime=?, ctime=?, mtimensec=?, ctimensec=? WHERE inode=?`,
 		length, mt, ct, msec, csec, ino); err != nil {
 		return 0, nil, 0, 0, 0, err
 	}
@@ -307,7 +307,7 @@ func (s *Store) jfsWritePartsTx(tx *sql.Tx, ino uint64, indx uint32, parts []ext
 	// JuiceFS doWrite returns len(slices)/sliceBytes from the in-memory blob.
 	// LENGTH() is the SQL equivalent without pulling the blob (CONCAT write).
 	var nbytes int
-	if err := tx.QueryRow(`SELECT LENGTH(slices) FROM jfs_chunk WHERE inode = ? AND indx = ?`, ino, indx).Scan(&nbytes); err != nil {
+	if err := tx.QueryRowContext(context.TODO(), `SELECT LENGTH(slices) FROM jfs_chunk WHERE inode = ? AND indx = ?`, ino, indx).Scan(&nbytes); err != nil {
 		return 0, nil, 0, 0, 0, err
 	}
 	attr := ExtentAttr{Typ: typ, Length: length, Parent: parent, Uid: uid, Gid: gid, Full: true}
@@ -342,23 +342,14 @@ func (s *Store) jfsTruncateZeroChunksTx(tx *sql.Tx, ino, oldLength, length uint6
 	}
 	// Chunks strictly between the two boundaries lose everything they hold.
 	if right/ExtentChunkSize-left/ExtentChunkSize > 1 {
-		rows, err := tx.Query(`SELECT indx FROM jfs_chunk WHERE inode = ? AND indx > ? AND indx < ? FOR UPDATE`,
+		var err error
+		zeroChunks, err = queryRows(context.TODO(), tx, func(rows *sql.Rows) (uint32, error) {
+			var indx uint32
+			err := rows.Scan(&indx)
+			return indx, err
+		}, `SELECT indx FROM jfs_chunk WHERE inode = ? AND indx > ? AND indx < ? FOR UPDATE`,
 			ino, left/ExtentChunkSize, right/ExtentChunkSize)
 		if err != nil {
-			return nil, err
-		}
-		for rows.Next() {
-			var indx uint32
-			if err := rows.Scan(&indx); err != nil {
-				_ = rows.Close()
-				return nil, err
-			}
-			zeroChunks = append(zeroChunks, indx)
-		}
-		if err := rows.Close(); err != nil {
-			return nil, err
-		}
-		if err := rows.Err(); err != nil {
 			return nil, err
 		}
 	}
@@ -415,34 +406,30 @@ func (s *Store) truncateCrossedChunksTx(tx *sql.Tx, ino uint64, touched []uint32
 			placeholders[i] = "?"
 			args = append(args, indx)
 		}
-		rows, qerr := tx.Query(`SELECT indx, LENGTH(slices) FROM jfs_chunk WHERE inode = ? AND indx IN (`+
+		type chunkSize struct {
+			indx   uint32
+			nbytes int
+		}
+		sizes, qerr := queryRows(context.TODO(), tx, func(rows *sql.Rows) (chunkSize, error) {
+			var c chunkSize
+			err := rows.Scan(&c.indx, &c.nbytes)
+			return c, err
+		}, `SELECT indx, LENGTH(slices) FROM jfs_chunk WHERE inode = ? AND indx IN (`+
 			strings.Join(placeholders, ",")+`)`, args...)
 		if qerr != nil {
 			return nil, qerr
 		}
-		for rows.Next() {
-			var indx uint32
-			var nbytes int
-			if serr := rows.Scan(&indx, &nbytes); serr != nil {
-				_ = rows.Close()
-				return nil, serr
+		for _, c := range sizes {
+			if c.nbytes/extentSliceBytes >= jfsCompactThreshold {
+				crossed = append(crossed, c.indx)
 			}
-			if nbytes/extentSliceBytes >= jfsCompactThreshold {
-				crossed = append(crossed, indx)
-			}
-		}
-		if cerr := rows.Close(); cerr != nil {
-			return nil, cerr
-		}
-		if rerr := rows.Err(); rerr != nil {
-			return nil, rerr
 		}
 	}
 	return crossed, nil
 }
 
 func (s *Store) jfsAppendSliceTx(tx *sql.Tx, ino uint64, indx uint32, slice []byte) error {
-	_, err := tx.Exec(`INSERT INTO jfs_chunk (inode, indx, slices) VALUES (?, ?, ?)
+	_, err := tx.ExecContext(context.TODO(), `INSERT INTO jfs_chunk (inode, indx, slices) VALUES (?, ?, ?)
 		ON DUPLICATE KEY UPDATE slices = CONCAT(slices, VALUES(slices))`, ino, indx, slice)
 	return err
 }
@@ -478,7 +465,7 @@ func (s *Store) jfsTruncateTx(tx *sql.Tx, ino, length uint64, quota *ExtentQuota
 	dlen := int64(length) - int64(attr.Length)
 	now := time.Now().UnixNano()
 	mt, msec := jfsSplitTime(now)
-	if _, err := tx.Exec(`UPDATE jfs_node SET length=?, mtime=?, ctime=?, mtimensec=?, ctimensec=? WHERE inode=?`,
+	if _, err := tx.ExecContext(context.TODO(), `UPDATE jfs_node SET length=?, mtime=?, ctime=?, mtimensec=?, ctimensec=? WHERE inode=?`,
 		length, mt, mt, msec, msec, ino); err != nil {
 		return nil, 0, 0, 0, err
 	}
@@ -486,7 +473,7 @@ func (s *Store) jfsTruncateTx(tx *sql.Tx, ino, length uint64, quota *ExtentQuota
 	// the length from jfs_node), but a truncate is exactly where the classic
 	// projection can be made exact for free, in the transaction that already
 	// holds the row.
-	if _, err := tx.Exec(`UPDATE inodes SET size_bytes = ?, mtime = ? WHERE inode_id IN (
+	if _, err := tx.ExecContext(context.TODO(), `UPDATE inodes SET size_bytes = ?, mtime = ? WHERE inode_id IN (
 		SELECT inode_id FROM file_nodes WHERE extent_ino = ?)`, length, time.Now().UTC(), ino); err != nil {
 		return nil, 0, 0, 0, err
 	}
@@ -504,7 +491,7 @@ type extentSliceRef struct {
 
 func (s *Store) jfsCompactTx(tx *sql.Tx, ino uint64, indx uint32, origin []byte, skipped int, pos uint32, id uint64, size uint32) (int, []extentSliceRef, error) {
 	var cur []byte
-	err := tx.QueryRow(`SELECT slices FROM jfs_chunk WHERE inode = ? AND indx = ? FOR UPDATE`, ino, indx).Scan(&cur)
+	err := tx.QueryRowContext(context.TODO(), `SELECT slices FROM jfs_chunk WHERE inode = ? AND indx = ? FOR UPDATE`, ino, indx).Scan(&cur)
 	if errors.Is(err, sql.ErrNoRows) {
 		return int(syscall.EINVAL), nil, nil
 	}
@@ -522,10 +509,10 @@ func (s *Store) jfsCompactTx(tx *sql.Tx, ino uint64, indx uint32, origin []byte,
 	next := append([]byte{}, cur[:skipBytes]...)
 	next = append(next, repl...)
 	next = append(next, cur[len(origin):]...)
-	if _, err := tx.Exec(`UPDATE jfs_chunk SET slices = ? WHERE inode = ? AND indx = ?`, next, ino, indx); err != nil {
+	if _, err := tx.ExecContext(context.TODO(), `UPDATE jfs_chunk SET slices = ? WHERE inode = ? AND indx = ?`, next, ino, indx); err != nil {
 		return 0, nil, err
 	}
-	if _, err := tx.Exec(`INSERT INTO jfs_chunk_ref (chunkid, size, refs) VALUES (?, ?, 1)`, id, size); err != nil {
+	if _, err := tx.ExecContext(context.TODO(), `INSERT INTO jfs_chunk_ref (chunkid, size, refs) VALUES (?, ?, 1)`, id, size); err != nil {
 		return 0, nil, err
 	}
 	// JuiceFS doCompactChunk: refs-1 in the compact txn, deleteSlice after.
@@ -546,14 +533,14 @@ func (s *Store) jfsCompactTx(tx *sql.Tx, ino uint64, indx uint32, origin []byte,
 	}
 	if len(tuples) > 0 {
 		q := `UPDATE jfs_chunk_ref SET refs = refs - 1 WHERE (chunkid, size) IN (` + strings.Join(tuples, ",") + `)`
-		if _, err := tx.Exec(q, args...); err != nil {
+		if _, err := tx.ExecContext(context.TODO(), q, args...); err != nil {
 			return 0, nil, err
 		}
 	}
 	// Compact rewrote the chunk, so any queued compaction for it is done. Now
 	// that the slices are durable this cannot be allowed to fail silently: a
 	// task left PENDING would be re-run against the rewritten chunk.
-	if _, err := tx.Exec(`UPDATE slice_compact_tasks SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP(3)
+	if _, err := tx.ExecContext(context.TODO(), `UPDATE slice_compact_tasks SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP(3)
 		WHERE extent_ino = ? AND chunk = ? AND status IN ('PENDING','LEASED')`, ino, indx); err != nil {
 		return 0, nil, err
 	}

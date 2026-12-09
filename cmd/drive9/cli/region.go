@@ -180,7 +180,7 @@ func fetchRegionManifest(ctx context.Context, manifestURL string) (*RegionManife
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%w: fetch region manifest: %v", errRegionManifestUnavailable, err)
+		return nil, fmt.Errorf("%w: fetch region manifest: %w", errRegionManifestUnavailable, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {

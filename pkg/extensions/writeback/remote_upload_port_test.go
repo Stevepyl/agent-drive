@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -267,7 +268,7 @@ func TestTruncateReaderAtPreservesPrefixAndZeroFillsExtension(t *testing.T) {
 		t.Fatalf("ReadAt zero extension bytes = %v, want zeros", zeroOnly)
 	}
 
-	if n, err := reader.ReadAt(make([]byte, 1), 10); n != 0 || err != io.EOF {
+	if n, err := reader.ReadAt(make([]byte, 1), 10); n != 0 || !errors.Is(err, io.EOF) {
 		t.Fatalf("ReadAt at EOF = %d, %v; want 0, EOF", n, err)
 	}
 }

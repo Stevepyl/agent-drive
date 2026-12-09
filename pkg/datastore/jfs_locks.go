@@ -5,6 +5,7 @@
 package datastore
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -20,7 +21,7 @@ func jfsIsWriteLock(ltype uint32) bool {
 }
 func (s *Store) jfsLockInodeTx(tx *sql.Tx, ino uint64) (int, error) {
 	var got uint64
-	err := tx.QueryRow(`SELECT inode FROM jfs_node WHERE inode = ? FOR UPDATE`, ino).Scan(&got)
+	err := tx.QueryRowContext(context.TODO(), `SELECT inode FROM jfs_node WHERE inode = ? FOR UPDATE`, ino).Scan(&got)
 	if errors.Is(err, sql.ErrNoRows) {
 		return int(syscall.ENOENT), nil
 	}
@@ -34,7 +35,7 @@ func (s *Store) jfsFlockTx(tx *sql.Tx, ino, sid, owner uint64, ltype uint32) (in
 		return eno, err
 	}
 	if jfsIsUnlock(ltype) {
-		_, err := tx.Exec(`DELETE FROM jfs_flock WHERE inode = ? AND sid = ? AND owner = ?`, ino, sid, int64(owner))
+		_, err := tx.ExecContext(context.TODO(), `DELETE FROM jfs_flock WHERE inode = ? AND sid = ? AND owner = ?`, ino, sid, int64(owner))
 		return 0, err
 	}
 	wantWrite := jfsIsWriteLock(ltype)
@@ -42,10 +43,10 @@ func (s *Store) jfsFlockTx(tx *sql.Tx, ino, sid, owner uint64, ltype uint32) (in
 	q := `SELECT COUNT(*) FROM jfs_flock WHERE inode = ? AND NOT (sid = ? AND owner = ?) FOR UPDATE`
 	if !wantWrite {
 		q = `SELECT COUNT(*) FROM jfs_flock WHERE inode = ? AND NOT (sid = ? AND owner = ?) AND ltype = ? FOR UPDATE`
-		if err := tx.QueryRow(q, ino, sid, int64(owner), int('W')).Scan(&n); err != nil {
+		if err := tx.QueryRowContext(context.TODO(), q, ino, sid, int64(owner), int('W')).Scan(&n); err != nil {
 			return 0, err
 		}
-	} else if err := tx.QueryRow(q, ino, sid, int64(owner)).Scan(&n); err != nil {
+	} else if err := tx.QueryRowContext(context.TODO(), q, ino, sid, int64(owner)).Scan(&n); err != nil {
 		return 0, err
 	}
 	if n > 0 {
@@ -55,7 +56,7 @@ func (s *Store) jfsFlockTx(tx *sql.Tx, ino, sid, owner uint64, ltype uint32) (in
 	if wantWrite {
 		lt = 'W'
 	}
-	_, err := tx.Exec(`INSERT INTO jfs_flock (inode, sid, owner, ltype) VALUES (?, ?, ?, ?)
+	_, err := tx.ExecContext(context.TODO(), `INSERT INTO jfs_flock (inode, sid, owner, ltype) VALUES (?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE ltype = VALUES(ltype)`, ino, sid, int64(owner), lt)
 	return 0, err
 }
@@ -87,7 +88,7 @@ func (s *Store) jfsLoadPlocksQueryTx(tx *sql.Tx, ino uint64, forUpdate bool) ([]
 	if forUpdate {
 		q += ` FOR UPDATE`
 	}
-	rows, err := tx.Query(q, ino)
+	rows, err := tx.QueryContext(context.TODO(), q, ino)
 	if err != nil {
 		return nil, err
 	}
@@ -163,14 +164,14 @@ func jfsUpdateLocks(ls []jfsPLock, nl jfsPLock) []jfsPLock {
 }
 func (s *Store) jfsSavePlockTx(tx *sql.Tx, ino, sid, owner uint64, recs []jfsPLock) error {
 	if len(recs) == 0 {
-		_, err := tx.Exec(`DELETE FROM jfs_plock WHERE inode = ? AND sid = ? AND owner = ?`, ino, sid, int64(owner))
+		_, err := tx.ExecContext(context.TODO(), `DELETE FROM jfs_plock WHERE inode = ? AND sid = ? AND owner = ?`, ino, sid, int64(owner))
 		return err
 	}
 	raw, err := json.Marshal(recs)
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(`INSERT INTO jfs_plock (inode, sid, owner, records) VALUES (?, ?, ?, ?)
+	_, err = tx.ExecContext(context.TODO(), `INSERT INTO jfs_plock (inode, sid, owner, records) VALUES (?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE records = VALUES(records)`, ino, sid, int64(owner), raw)
 	return err
 }

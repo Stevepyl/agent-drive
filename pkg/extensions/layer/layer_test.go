@@ -204,7 +204,7 @@ func TestCheckpointMountIsReadOnly(t *testing.T) {
 	b.SetCheckpoint("cp-1", 0)
 	ch, _ := newStack(t, b, "cp-1")
 	_, err := ch.Dispatch(context.Background(), &fs.Op{Kind: fs.OpMkdir, Path: "/d", Mode: 0o755})
-	if err != syscall.EROFS {
+	if !errors.Is(err, syscall.EROFS) {
 		t.Fatalf("checkpoint write = %v, want EROFS", err)
 	}
 }

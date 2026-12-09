@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -88,17 +89,17 @@ func TestMapError(t *testing.T) {
 	}
 
 	se404 := &client.StatusError{StatusCode: 404, Message: "not found"}
-	if got := mapError(se404); got != os.ErrNotExist {
+	if got := mapError(se404); !errors.Is(got, os.ErrNotExist) {
 		t.Errorf("mapError(404) = %v, want ErrNotExist", got)
 	}
 
 	se409 := &client.StatusError{StatusCode: 409, Message: "conflict"}
-	if got := mapError(se409); got != os.ErrExist {
+	if got := mapError(se409); !errors.Is(got, os.ErrExist) {
 		t.Errorf("mapError(409) = %v, want ErrExist", got)
 	}
 
 	se403 := &client.StatusError{StatusCode: 403, Message: "forbidden"}
-	if got := mapError(se403); got != os.ErrPermission {
+	if got := mapError(se403); !errors.Is(got, os.ErrPermission) {
 		t.Errorf("mapError(403) = %v, want ErrPermission", got)
 	}
 }

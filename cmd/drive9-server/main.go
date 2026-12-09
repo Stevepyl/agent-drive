@@ -525,7 +525,7 @@ func main() {
 		}
 	}
 	if metricsEnabled {
-		metricsLn, err := net.Listen("tcp", metricsAddr)
+		metricsLn, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", metricsAddr)
 		if err != nil {
 			die(fmt.Errorf("listen metrics on %s: %w", metricsAddr, err))
 		}

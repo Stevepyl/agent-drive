@@ -1425,7 +1425,7 @@ func (cq *CommitQueue) cancelPath(path string, preserveLocal bool) error {
 			}
 		}
 	}
-	return fmt.Errorf("commit queue: unlink of %s is not crash-durable: WAL marker failed (%v) and the staged image could not be confirmed removed", path, appendErr)
+	return fmt.Errorf("commit queue: unlink of %s is not crash-durable: WAL marker failed (%w) and the staged image could not be confirmed removed", path, appendErr)
 }
 
 // isEntryCanceled checks whether this specific entry was canceled by
@@ -1727,7 +1727,7 @@ func (cq *CommitQueue) commitOne(entry *CommitEntry) {
 			cq.mu.Unlock()
 			if abandoned {
 				safeLogPrintf("commit queue: layer abandoned, terminal failure for %s", entry.Path)
-				cq.onCommitTerminalFailure(entry, fmt.Errorf("%w: %v", errLayerRolledBack, err))
+				cq.onCommitTerminalFailure(entry, fmt.Errorf("%w: %w", errLayerRolledBack, err))
 				unlockPath()
 				return
 			}

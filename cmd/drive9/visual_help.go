@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -173,7 +174,7 @@ func shouldPageVisualHelp(rendered string, isTerminal bool) bool {
 }
 
 func pageVisualHelp(rendered string) error {
-	cmd := exec.Command("less", "-R", "-S", "-F", "-X")
+	cmd := exec.CommandContext(context.Background(), "less", "-R", "-S", "-F", "-X")
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return err

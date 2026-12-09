@@ -494,7 +494,7 @@ func setSourcePathHeader(req *http.Request, header, path string) {
 }
 
 func (c *Client) RawGet(endpoint string) (*http.Response, error) {
-	req, err := http.NewRequest(http.MethodGet, c.baseURL+endpoint, nil)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, c.baseURL+endpoint, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -502,7 +502,7 @@ func (c *Client) RawGet(endpoint string) (*http.Response, error) {
 }
 
 func (c *Client) RawPost(endpoint string, body io.Reader) (*http.Response, error) {
-	req, err := http.NewRequest(http.MethodPost, c.baseURL+endpoint, body)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, c.baseURL+endpoint, body)
 	if err != nil {
 		return nil, err
 	}
@@ -511,7 +511,7 @@ func (c *Client) RawPost(endpoint string, body io.Reader) (*http.Response, error
 }
 
 func (c *Client) RawDelete(endpoint string, body io.Reader) (*http.Response, error) {
-	req, err := http.NewRequest(http.MethodDelete, c.baseURL+endpoint, body)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodDelete, c.baseURL+endpoint, body)
 	if err != nil {
 		return nil, err
 	}
@@ -680,7 +680,7 @@ func (c *Client) fetchTenantStatus(ctx context.Context) (tenantStatusResponse, e
 		return tenantStatusResponse{}, fmt.Errorf("decode tenant status: %w", err)
 	}
 	var trailing json.RawMessage
-	if err := decoder.Decode(&trailing); err != io.EOF {
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
 		if err == nil {
 			err = errors.New("multiple JSON values")
 		}
@@ -1667,7 +1667,7 @@ func (c *Client) SQL(query string) ([]map[string]interface{}, error) {
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequest(http.MethodPost, c.baseURL+"/v1/sql", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, c.baseURL+"/v1/sql", bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}

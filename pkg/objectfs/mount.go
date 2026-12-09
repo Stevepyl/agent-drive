@@ -458,7 +458,7 @@ func (fs *rcloneFUSE) Read(cancel <-chan struct{}, input *gofuse.ReadIn, buf []b
 	st := fs.withHandle(cancel, input.Fh, false, func(ent *fuseHandle) error {
 		var err error
 		*n, err = ent.h.ReadAt(dst, off)
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return nil
 		}
 		return err

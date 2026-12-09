@@ -772,7 +772,7 @@ func (b *Dat9Backend) WriteCtxIfRevisionWithTagsResult(ctx context.Context, path
 	if timingEnabled {
 		statDuration = time.Since(statStart)
 	}
-	if err == datastore.ErrNotFound {
+	if errors.Is(err, datastore.ErrNotFound) {
 		operation = "create"
 		if expectedRevision > 0 {
 			return 0, 0, datastore.ErrRevisionConflict

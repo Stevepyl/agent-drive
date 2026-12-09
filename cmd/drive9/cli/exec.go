@@ -262,7 +262,7 @@ func resolveExecWorkspace(ctx context.Context, options *execOptions, rt execRunt
 		layer, err = rt.mountLayer(ctx, mount)
 	}
 	if err != nil {
-		return fmt.Errorf("cannot tell which layer %s shows: %v (remount it with this drive9 version, or pass -w)", mount.MountPoint, err)
+		return fmt.Errorf("cannot tell which layer %s shows: %w (remount it with this drive9 version, or pass -w)", mount.MountPoint, err)
 	}
 	if options.layer == "" {
 		options.layer = layer
@@ -276,7 +276,7 @@ func resolveExecWorkspace(ctx context.Context, options *execOptions, rt execRunt
 		err := rt.syncMount(ctx, mount)
 		progress.stop()
 		if err != nil {
-			return fmt.Errorf("could not upload local changes in %s: %v (pass -w to run against the remote workspace as it is)", mount.MountPoint, err)
+			return fmt.Errorf("could not upload local changes in %s: %w (pass -w to run against the remote workspace as it is)", mount.MountPoint, err)
 		}
 	}
 	options.workspace = mount.workspace()

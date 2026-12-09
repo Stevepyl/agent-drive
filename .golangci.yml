@@ -1,8 +1,14 @@
 version: "2"
 linters:
   default: standard
-  enable: [errname, forbidigo, revive, thelper]
+  enable: [bodyclose, depguard, errname, errorlint, forbidigo, noctx, revive, rowserrcheck, sqlclosecheck, thelper]
   settings:
+    depguard:
+      rules:
+        no-assertion-library:
+          deny:
+            - pkg: github.com/stretchr/testify
+              desc: tests use the standard library testing package
     forbidigo:
       analyze-types: true
       forbid:
@@ -27,7 +33,7 @@ linters:
       - path-except: '^pkg/'
         linters: [forbidigo]
       - path: '_test\.go$'
-        linters: [forbidigo, revive]
+        linters: [forbidigo, noctx, revive]
       - text: 'the error type name'
         linters: [errname]
 formatters:

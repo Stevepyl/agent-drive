@@ -25,7 +25,7 @@ func (s *Store) jfsEnqueueSliceGCTx(tx *sql.Tx, id uint64, size uint32, ino uint
 	for i := 0; i < nblocks; i++ {
 		key := fmt.Sprintf("chunks/%d/%d/%d_%d_%d", id/1000/1000, id/1000, id, i, blockLen(size, i))
 		taskID := strings.ToLower(ulid.Make().String())
-		if _, err := tx.Exec(`INSERT IGNORE INTO block_gc_tasks (task_id, block_key, extent_ino, size_bytes, status, max_attempts, available_at)
+		if _, err := tx.ExecContext(context.TODO(), `INSERT IGNORE INTO block_gc_tasks (task_id, block_key, extent_ino, size_bytes, status, max_attempts, available_at)
 			VALUES (?, ?, ?, ?, 'PENDING', 8, `+extentBlockGCGraceSQL+`)`, taskID, key, nullUint64(ino), blockLen(size, i)); err != nil {
 			return err
 		}
@@ -52,21 +52,12 @@ func (s *Store) jfsEnqueueDeadSliceGCTx(tx *sql.Tx, ino uint64, refs []extentSli
 	// zero-reference rows go. Keeping them would grow jfs_chunk_ref without
 	// bound (one row per superseded slice) and slow every ref update.
 	q := `SELECT chunkid, size FROM jfs_chunk_ref WHERE refs <= 0 AND (chunkid, size) IN (` + strings.Join(tuples, ",") + `)`
-	rows, err := tx.Query(q, args...)
-	if err != nil {
-		return err
-	}
-	var dead []extentSliceRef
-	for rows.Next() {
+	dead, err := queryRows(context.TODO(), tx, func(rows *sql.Rows) (extentSliceRef, error) {
 		var o extentSliceRef
-		if rows.Scan(&o.id, &o.size) == nil {
-			dead = append(dead, o)
-		}
-	}
-	if err := rows.Close(); err != nil {
-		return err
-	}
-	if err := rows.Err(); err != nil {
+		err := rows.Scan(&o.id, &o.size)
+		return o, err
+	}, q, args...)
+	if err != nil {
 		return err
 	}
 	const batch = 64
@@ -76,7 +67,7 @@ func (s *Store) jfsEnqueueDeadSliceGCTx(tx *sql.Tx, ino uint64, refs []extentSli
 		if len(ins) == 0 {
 			return nil
 		}
-		_, err := tx.Exec(`INSERT IGNORE INTO block_gc_tasks (task_id, block_key, extent_ino, size_bytes, status, max_attempts, available_at) VALUES `+
+		_, err := tx.ExecContext(context.TODO(), `INSERT IGNORE INTO block_gc_tasks (task_id, block_key, extent_ino, size_bytes, status, max_attempts, available_at) VALUES `+
 			strings.Join(ins, ","), insArgs...)
 		ins = ins[:0]
 		insArgs = insArgs[:0]
@@ -111,7 +102,7 @@ func (s *Store) jfsEnqueueDeadSliceGCTx(tx *sql.Tx, ino uint64, refs []extentSli
 		delArgs = append(delArgs, o.id, o.size)
 	}
 	if len(delTuples) > 0 {
-		if _, err := tx.Exec(`DELETE FROM jfs_chunk_ref WHERE (chunkid, size) IN (`+strings.Join(delTuples, ",")+`)`, delArgs...); err != nil {
+		if _, err := tx.ExecContext(context.TODO(), `DELETE FROM jfs_chunk_ref WHERE (chunkid, size) IN (`+strings.Join(delTuples, ",")+`)`, delArgs...); err != nil {
 			return err
 		}
 	}
@@ -139,7 +130,7 @@ func (s *Store) jfsEnqueueFileGCTx(tx *sql.Tx, ino, length uint64) error {
 	// take seconds (sqlite --wait all is 10s). DrainDeletedFile walks
 	// jfs_chunk in batches after the transaction commits, so the slices must
 	// survive until then, and the delfile row is the crash-recovery record.
-	_, err := tx.Exec(`INSERT IGNORE INTO jfs_delfile (inode, length, expire) VALUES (?, ?, ?)`, ino, length, time.Now().Unix())
+	_, err := tx.ExecContext(context.TODO(), `INSERT IGNORE INTO jfs_delfile (inode, length, expire) VALUES (?, ?, ?)`, ino, length, time.Now().Unix())
 	return err
 }
 
@@ -170,7 +161,7 @@ func (s *Store) jfsReclaimOrphanedInoTx(tx *sql.Tx, ino uint64) error {
 	}
 	var typ uint8
 	var length uint64
-	err := tx.QueryRow(`SELECT type, length FROM jfs_node WHERE inode = ? FOR UPDATE`, ino).Scan(&typ, &length)
+	err := tx.QueryRowContext(context.TODO(), `SELECT type, length FROM jfs_node WHERE inode = ? FOR UPDATE`, ino).Scan(&typ, &length)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -181,14 +172,14 @@ func (s *Store) jfsReclaimOrphanedInoTx(tx *sql.Tx, ino uint64) error {
 		return nil
 	}
 	var edges int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM jfs_edge WHERE inode = ? FOR UPDATE`, ino).Scan(&edges); err != nil {
+	if err := tx.QueryRowContext(context.TODO(), `SELECT COUNT(*) FROM jfs_edge WHERE inode = ? FOR UPDATE`, ino).Scan(&edges); err != nil {
 		return err
 	}
 	if edges != 0 {
 		return nil
 	}
 	var opened int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM jfs_sustained WHERE inode = ? FOR UPDATE`, ino).Scan(&opened); err != nil {
+	if err := tx.QueryRowContext(context.TODO(), `SELECT COUNT(*) FROM jfs_sustained WHERE inode = ? FOR UPDATE`, ino).Scan(&opened); err != nil {
 		return err
 	}
 	if opened != 0 {
@@ -197,7 +188,7 @@ func (s *Store) jfsReclaimOrphanedInoTx(tx *sql.Tx, ino uint64) error {
 	if err := s.jfsEnqueueFileGCTx(tx, ino, length); err != nil {
 		return err
 	}
-	_, err = tx.Exec(`DELETE FROM jfs_node WHERE inode = ?`, ino)
+	_, err = tx.ExecContext(context.TODO(), `DELETE FROM jfs_node WHERE inode = ?`, ino)
 	return err
 }
 
@@ -240,37 +231,26 @@ func (s *Store) drainDeletedFileOnce(ctx context.Context, ino uint64) (bool, err
 }
 func (s *Store) drainDeletedFileTx(tx *sql.Tx, ino uint64) (bool, error) {
 	var pending int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM jfs_delfile WHERE inode = ?`, ino).Scan(&pending); err != nil {
+	if err := tx.QueryRowContext(context.TODO(), `SELECT COUNT(*) FROM jfs_delfile WHERE inode = ?`, ino).Scan(&pending); err != nil {
 		return false, err
 	}
 	if pending == 0 {
 		return true, nil
 	}
-	rows, err := tx.Query(`SELECT indx, slices FROM jfs_chunk WHERE inode = ? ORDER BY indx LIMIT ?`, ino, jfsDeleteChunkBatch)
-	if err != nil {
-		return false, fmt.Errorf("drain select chunks: %w", err)
-	}
 	type chunkRow struct {
 		indx   uint32
 		slices []byte
 	}
-	var batch []chunkRow
-	for rows.Next() {
+	batch, err := queryRows(context.TODO(), tx, func(rows *sql.Rows) (chunkRow, error) {
 		var cr chunkRow
-		if err := rows.Scan(&cr.indx, &cr.slices); err != nil {
-			_ = rows.Close()
-			return false, err
-		}
-		batch = append(batch, cr)
-	}
-	if err := rows.Close(); err != nil {
-		return false, err
-	}
-	if err := rows.Err(); err != nil {
-		return false, err
+		err := rows.Scan(&cr.indx, &cr.slices)
+		return cr, err
+	}, `SELECT indx, slices FROM jfs_chunk WHERE inode = ? ORDER BY indx LIMIT ?`, ino, jfsDeleteChunkBatch)
+	if err != nil {
+		return false, fmt.Errorf("drain select chunks: %w", err)
 	}
 	if len(batch) == 0 {
-		if _, err := tx.Exec(`DELETE FROM jfs_delfile WHERE inode = ?`, ino); err != nil {
+		if _, err := tx.ExecContext(context.TODO(), `DELETE FROM jfs_delfile WHERE inode = ?`, ino); err != nil {
 			return false, err
 		}
 		return true, nil
@@ -298,7 +278,7 @@ func (s *Store) drainDeletedFileTx(tx *sql.Tx, ino uint64) (bool, error) {
 		}
 	}
 	for _, ref := range order {
-		if _, err := tx.Exec(`UPDATE jfs_chunk_ref SET refs = refs - ? WHERE chunkid = ? AND size = ?`,
+		if _, err := tx.ExecContext(context.TODO(), `UPDATE jfs_chunk_ref SET refs = refs - ? WHERE chunkid = ? AND size = ?`,
 			counts[ref], ref.id, ref.size); err != nil {
 			return false, fmt.Errorf("drain decrement ref: %w", err)
 		}
@@ -306,7 +286,7 @@ func (s *Store) drainDeletedFileTx(tx *sql.Tx, ino uint64) (bool, error) {
 	if err := s.jfsEnqueueDeadSliceGCTx(tx, ino, order); err != nil {
 		return false, fmt.Errorf("drain enqueue gc: %w", err)
 	}
-	if _, err := tx.Exec(`DELETE FROM jfs_chunk WHERE inode = ? AND indx IN (`+strings.Join(indxPlace, ",")+`)`,
+	if _, err := tx.ExecContext(context.TODO(), `DELETE FROM jfs_chunk WHERE inode = ? AND indx IN (`+strings.Join(indxPlace, ",")+`)`,
 		append([]any{ino}, indxArgs...)...); err != nil {
 		return false, fmt.Errorf("drain delete chunks: %w", err)
 	}
@@ -342,7 +322,7 @@ func (s *Store) DrainPendingDeletedFiles(ctx context.Context, limit int) (int, e
 	return drained, nil
 }
 func (s *Store) jfsDeleteSustainedTx(tx *sql.Tx, sid, ino uint64) error {
-	if _, err := tx.Exec(`DELETE FROM jfs_sustained WHERE sid = ? AND inode = ?`, sid, ino); err != nil {
+	if _, err := tx.ExecContext(context.TODO(), `DELETE FROM jfs_sustained WHERE sid = ? AND inode = ?`, sid, ino); err != nil {
 		return err
 	}
 	// FOR UPDATE, like jfsUnlinkTx's holder count: two sessions holding the
@@ -355,7 +335,7 @@ func (s *Store) jfsDeleteSustainedTx(tx *sql.Tx, sid, ino uint64) error {
 	// inverse lock order against open_ref's node-then-sustained sequence can
 	// deadlock, which RunExtentMetaOp's retry loop resolves.
 	var n int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM jfs_sustained WHERE inode = ? FOR UPDATE`, ino).Scan(&n); err != nil {
+	if err := tx.QueryRowContext(context.TODO(), `SELECT COUNT(*) FROM jfs_sustained WHERE inode = ? FOR UPDATE`, ino).Scan(&n); err != nil {
 		return err
 	}
 	if n > 0 {
@@ -377,11 +357,11 @@ func (s *Store) jfsDeleteSustainedTx(tx *sql.Tx, sid, ino uint64) error {
 		// editors and sqlite use constantly); a later write on a stale handle
 		// must fail on the missing node rather than resurrect it.
 		if attr.Typ == jfsTypeSymlink {
-			if _, err := tx.Exec(`DELETE FROM jfs_symlink WHERE inode = ?`, ino); err != nil {
+			if _, err := tx.ExecContext(context.TODO(), `DELETE FROM jfs_symlink WHERE inode = ?`, ino); err != nil {
 				return err
 			}
 		}
-		if _, err := tx.Exec(`DELETE FROM jfs_node WHERE inode = ?`, ino); err != nil {
+		if _, err := tx.ExecContext(context.TODO(), `DELETE FROM jfs_node WHERE inode = ?`, ino); err != nil {
 			return err
 		}
 	}
@@ -392,7 +372,7 @@ func (s *Store) jfsFindStaleSessionsTx(tx *sql.Tx, limit int) ([]uint64, error) 
 		limit = 16
 	}
 	now := time.Now().Unix()
-	rows, err := tx.Query(`SELECT sid FROM jfs_session2 WHERE expire > 0 AND expire < ? ORDER BY expire LIMIT ?`, now, limit)
+	rows, err := tx.QueryContext(context.TODO(), `SELECT sid FROM jfs_session2 WHERE expire > 0 AND expire < ? ORDER BY expire LIMIT ?`, now, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -411,27 +391,14 @@ func (s *Store) jfsFindStaleSessionsTx(tx *sql.Tx, limit int) ([]uint64, error) 
 	return sids, rows.Err()
 }
 func (s *Store) jfsCleanStaleSessionTx(tx *sql.Tx, sid uint64) error {
-	if _, err := tx.Exec(`DELETE FROM jfs_flock WHERE sid = ?`, sid); err != nil {
+	if _, err := tx.ExecContext(context.TODO(), `DELETE FROM jfs_flock WHERE sid = ?`, sid); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM jfs_plock WHERE sid = ?`, sid); err != nil {
+	if _, err := tx.ExecContext(context.TODO(), `DELETE FROM jfs_plock WHERE sid = ?`, sid); err != nil {
 		return err
 	}
-	rows, err := tx.Query(`SELECT inode FROM jfs_sustained WHERE sid = ?`, sid)
+	inos, err := queryRows(context.TODO(), tx, scanUint64, `SELECT inode FROM jfs_sustained WHERE sid = ?`, sid)
 	if err != nil {
-		return err
-	}
-	var inos []uint64
-	for rows.Next() {
-		var ino uint64
-		if err := rows.Scan(&ino); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		inos = append(inos, ino)
-	}
-	_ = rows.Close()
-	if err := rows.Err(); err != nil {
 		return err
 	}
 	for _, ino := range inos {
@@ -439,7 +406,7 @@ func (s *Store) jfsCleanStaleSessionTx(tx *sql.Tx, sid uint64) error {
 			return err
 		}
 	}
-	_, err = tx.Exec(`DELETE FROM jfs_session2 WHERE sid = ?`, sid)
+	_, err = tx.ExecContext(context.TODO(), `DELETE FROM jfs_session2 WHERE sid = ?`, sid)
 	return err
 }
 
@@ -470,23 +437,10 @@ func (s *Store) unlinkExtentTree(ctx context.Context, dirPath string) error {
 	}
 	// Escape the prefix: a directory name containing % or _ would otherwise
 	// over-match and unlink extent files in sibling directories.
-	rows, err := s.db.QueryContext(ctx, `SELECT path FROM file_nodes WHERE `+
+	paths, err := queryRows(ctx, s.db, scanString, `SELECT path FROM file_nodes WHERE `+
 		s.scope.And(`is_directory = 0 AND content_layout = ? AND (path = ? OR path LIKE ? ESCAPE '\\')`),
 		s.scope.Args(string(ContentLayoutExtent), dirPath, likeLiteralPrefixPattern(prefix))...)
 	if err != nil {
-		return err
-	}
-	var paths []string
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		paths = append(paths, p)
-	}
-	_ = rows.Close()
-	if err := rows.Err(); err != nil {
 		return err
 	}
 	for _, p := range paths {
@@ -516,25 +470,14 @@ func (s *Store) jfsDeleteSubtreeTx(tx *sql.Tx, ino uint64) error {
 			continue
 		}
 		seen[cur] = struct{}{}
-		rows, err := tx.Query(`SELECT inode FROM jfs_edge WHERE parent = ?`, cur)
+		children, err := queryRows(context.TODO(), tx, scanUint64, `SELECT inode FROM jfs_edge WHERE parent = ?`, cur)
 		if err != nil {
 			return err
 		}
-		for rows.Next() {
-			var child uint64
-			if err := rows.Scan(&child); err != nil {
-				_ = rows.Close()
-				return err
-			}
+		for _, child := range children {
 			if child != jfsRootIno {
 				queue = append(queue, child)
 			}
-		}
-		if err := rows.Close(); err != nil {
-			return err
-		}
-		if err := rows.Err(); err != nil {
-			return err
 		}
 	}
 	now := time.Now().Unix()
@@ -546,7 +489,7 @@ func (s *Store) jfsDeleteSubtreeTx(tx *sql.Tx, ino uint64) error {
 		// read left a window for a concurrent open_ref to commit its holder
 		// row between the sustained count below and this transaction's node
 		// DELETE, reclaiming the inode under the handle that was registering.
-		err := tx.QueryRow(`SELECT type, length, nlink FROM jfs_node WHERE inode = ? FOR UPDATE`, node).Scan(&typ, &length, &nlink)
+		err := tx.QueryRowContext(context.TODO(), `SELECT type, length, nlink FROM jfs_node WHERE inode = ? FOR UPDATE`, node).Scan(&typ, &length, &nlink)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			// Edge without a node (already half-deleted): drop the edge below.
@@ -560,14 +503,14 @@ func (s *Store) jfsDeleteSubtreeTx(tx *sql.Tx, ino uint64) error {
 			// holders' last close (jfsDeleteSustainedTx) or the stale-session
 			// sweep reclaims them.
 			var holders int
-			if err := tx.QueryRow(`SELECT COUNT(*) FROM jfs_sustained WHERE inode = ? FOR UPDATE`, node).Scan(&holders); err != nil {
+			if err := tx.QueryRowContext(context.TODO(), `SELECT COUNT(*) FROM jfs_sustained WHERE inode = ? FOR UPDATE`, node).Scan(&holders); err != nil {
 				return err
 			}
 			if holders > 0 {
-				if _, err := tx.Exec(`DELETE FROM jfs_edge WHERE parent = ? OR inode = ?`, node, node); err != nil {
+				if _, err := tx.ExecContext(context.TODO(), `DELETE FROM jfs_edge WHERE parent = ? OR inode = ?`, node, node); err != nil {
 					return err
 				}
-				if _, err := tx.Exec(`UPDATE jfs_node SET nlink = 0 WHERE inode = ?`, node); err != nil {
+				if _, err := tx.ExecContext(context.TODO(), `UPDATE jfs_node SET nlink = 0 WHERE inode = ?`, node); err != nil {
 					return err
 				}
 				continue
@@ -579,13 +522,13 @@ func (s *Store) jfsDeleteSubtreeTx(tx *sql.Tx, ino uint64) error {
 				// record nothing could ever find those chunks again. The drain is
 				// idempotent and drops refcounts rather than deleting shared
 				// blocks, so recording a node that was already enqueued is safe.
-				if _, err := tx.Exec(`INSERT IGNORE INTO jfs_delfile (inode, length, expire) VALUES (?, ?, ?)`,
+				if _, err := tx.ExecContext(context.TODO(), `INSERT IGNORE INTO jfs_delfile (inode, length, expire) VALUES (?, ?, ?)`,
 					node, length, now); err != nil {
 					return err
 				}
 			}
 		}
-		if _, err := tx.Exec(`DELETE FROM jfs_edge WHERE parent = ? OR inode = ?`, node, node); err != nil {
+		if _, err := tx.ExecContext(context.TODO(), `DELETE FROM jfs_edge WHERE parent = ? OR inode = ?`, node, node); err != nil {
 			return err
 		}
 		for _, q := range []string{
@@ -593,7 +536,7 @@ func (s *Store) jfsDeleteSubtreeTx(tx *sql.Tx, ino uint64) error {
 			`DELETE FROM jfs_symlink WHERE inode = ?`,
 			`DELETE FROM jfs_sustained WHERE inode = ?`,
 		} {
-			if _, err := tx.Exec(q, node); err != nil {
+			if _, err := tx.ExecContext(context.TODO(), q, node); err != nil {
 				return err
 			}
 		}
@@ -629,7 +572,7 @@ func (s *Store) SweepStaleExtentSessions(ctx context.Context, limit int) (int, e
 // overwrite the lease of whoever claimed the chunk first.
 func (s *Store) jfsClaimCompactTx(tx *sql.Tx) (ino uint64, chunk uint32, taskID, receipt string, err error) {
 	const claimable = `status = 'PENDING' OR (status = 'LEASED' AND lease_until < CURRENT_TIMESTAMP(3))`
-	err = tx.QueryRow(`SELECT task_id, extent_ino, chunk FROM slice_compact_tasks
+	err = tx.QueryRowContext(context.TODO(), `SELECT task_id, extent_ino, chunk FROM slice_compact_tasks
 		WHERE `+claimable+`
 		ORDER BY created_at LIMIT 1 FOR UPDATE`).Scan(&taskID, &ino, &chunk)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -645,7 +588,7 @@ func (s *Store) jfsClaimCompactTx(tx *sql.Tx) (ino uint64, chunk uint32, taskID,
 	// claim mints a fresh one — the column rotates on every reclaim, so lease
 	// identity holds for every deployment, not just receipt-capable ones.
 	receipt = strings.ToLower(ulid.Make().String())
-	res, err := tx.Exec(`UPDATE slice_compact_tasks SET status = 'LEASED', receipt = ?, leased_at = CURRENT_TIMESTAMP(3),
+	res, err := tx.ExecContext(context.TODO(), `UPDATE slice_compact_tasks SET status = 'LEASED', receipt = ?, leased_at = CURRENT_TIMESTAMP(3),
 		lease_until = DATE_ADD(CURRENT_TIMESTAMP(3), INTERVAL 5 MINUTE)
 		WHERE task_id = ? AND (`+claimable+`)`, receipt, taskID)
 	if err != nil {
@@ -681,7 +624,7 @@ func (s *Store) jfsRequeueCompactTx(tx *sql.Tx, taskID, receipt string, cause er
 	// receipt: the identity dies with the lease it named, so the worker that
 	// gave the task back can never ack it again once the row is PENDING —
 	// complete used to accept that state and silently drop the requeued work.
-	res, err := tx.Exec(`UPDATE slice_compact_tasks
+	res, err := tx.ExecContext(context.TODO(), `UPDATE slice_compact_tasks
 		SET attempt_count = attempt_count + 1,
 			last_error = ?,
 			status = CASE WHEN max_attempts > 0 AND attempt_count + 1 >= max_attempts THEN 'FAILED' ELSE 'PENDING' END,
@@ -723,7 +666,7 @@ func (s *Store) jfsCompleteCompactTx(tx *sql.Tx, taskID, receipt string) (syscal
 	// its work landed, and retiring the row is correct. It is the rotation on
 	// reclaim (a new receipt overwrites the column) that fences the successor,
 	// not the expiry timestamp.
-	res, err := tx.Exec(`UPDATE slice_compact_tasks
+	res, err := tx.ExecContext(context.TODO(), `UPDATE slice_compact_tasks
 		SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP(3),
 			leased_at = NULL, lease_until = NULL
 		WHERE task_id = ? AND receipt = ? AND status = 'LEASED'`, taskID, receipt)

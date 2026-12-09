@@ -3,6 +3,7 @@ package vault
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"testing"
 	"time"
 )
@@ -143,12 +144,12 @@ func TestStoreSecretCRUD(t *testing.T) {
 
 	// Get after delete should fail
 	_, err = s.GetSecret(ctx, tenantID, "db-prod")
-	if err != ErrNotFound {
+	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected ErrNotFound after delete, got: %v", err)
 	}
 
 	// Delete non-existent should fail
-	if err := s.DeleteSecret(ctx, tenantID, "db-prod"); err != ErrNotFound {
+	if err := s.DeleteSecret(ctx, tenantID, "db-prod"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected ErrNotFound for double delete, got: %v", err)
 	}
 
@@ -195,7 +196,7 @@ func TestStoreCapTokenIssueRevokeVerify(t *testing.T) {
 	}
 
 	// Double revoke should fail.
-	if err := s.RevokeCapToken(ctx, tenantID, capToken.TokenID, "admin", "again"); err != ErrNotFound {
+	if err := s.RevokeCapToken(ctx, tenantID, capToken.TokenID, "admin", "again"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected ErrNotFound for double revoke, got: %v", err)
 	}
 }

@@ -1761,7 +1761,7 @@ func (s *ShadowStore) rotatePinnedIfNeeded(remotePath string) error {
 		// replaces it with the retired original. A remove-then-rename here
 		// would delete the restored original instead (the prior bug).
 		if rerr := os.Rename(retiredPath, diskPath); rerr != nil {
-			return fmt.Errorf("shadow rotate %s: reopen: %w (restore failed: %v)", remotePath, err, rerr)
+			return fmt.Errorf("shadow rotate %s: reopen: %w (restore failed: %w)", remotePath, err, rerr)
 		}
 		return fmt.Errorf("shadow rotate %s: reopen: %w", remotePath, err)
 	}
@@ -1837,7 +1837,7 @@ func copyShadowFile(dst string, src *os.File, size int64) error {
 		return err
 	}
 	if err := copyFileExtents(out, src, size); err != nil {
-		if err == errExtentSeekUnsupported {
+		if errors.Is(err, errExtentSeekUnsupported) {
 			return copyFileDense(out, src, size)
 		}
 		return err
@@ -1904,7 +1904,7 @@ func copyFileExtentsFD(out *os.File, fd int, size int64) error {
 }
 
 func extentSeekFallback(err error) error {
-	if err == unix.ENOSYS || err == unix.EINVAL || err == unix.ENOTTY {
+	if errors.Is(err, unix.ENOSYS) || errors.Is(err, unix.EINVAL) || errors.Is(err, unix.ENOTTY) {
 		return errExtentSeekUnsupported
 	}
 	return err
@@ -1923,7 +1923,7 @@ func preadFull(fd int, dst []byte, off int64) error {
 			off += int64(n)
 		}
 		if err != nil {
-			if err == syscall.EINTR {
+			if errors.Is(err, syscall.EINTR) {
 				continue
 			}
 			return err
@@ -1967,7 +1967,7 @@ func shadowDataExtents(src *os.File, size int64) (dataBytes int64, dense bool, e
 	_ = conn.Control(func(fd uintptr) {
 		seekErr = shadowDataExtentsFD(int(fd), size, &total)
 	})
-	if seekErr == errExtentSeekUnsupported {
+	if errors.Is(seekErr, errExtentSeekUnsupported) {
 		return 0, true, nil
 	}
 	if seekErr != nil {

@@ -6,8 +6,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/require"
 )
 
 func TestEnqueueMutation_Async(t *testing.T) {
@@ -22,9 +20,13 @@ func TestEnqueueMutation_Async(t *testing.T) {
 		})
 	}
 
-	require.Eventually(t, func() bool {
-		return executed.Load() == 10
-	}, 2*time.Second, 10*time.Millisecond)
+	deadline := time.Now().Add(2 * time.Second)
+	for executed.Load() != 10 {
+		if time.Now().After(deadline) {
+			t.Fatalf("executed = %d, want 10", executed.Load())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 func TestEnqueueMutation_InlineFallback(t *testing.T) {
@@ -34,7 +36,9 @@ func TestEnqueueMutation_InlineFallback(t *testing.T) {
 	b.enqueueMutation(context.Background(), func(context.Context) {
 		executed.Add(1)
 	})
-	require.Equal(t, int64(1), executed.Load())
+	if got := executed.Load(); got != 1 {
+		t.Fatalf("executed = %d, want 1", got)
+	}
 }
 
 func TestEnqueueMutation_FIFO_SingleWorker(t *testing.T) {
@@ -63,7 +67,9 @@ func TestEnqueueMutation_FIFO_SingleWorker(t *testing.T) {
 	}
 
 	for i := 0; i < n; i++ {
-		require.Equal(t, i, order[i], "mutation %d executed out of order", i)
+		if order[i] != i {
+			t.Fatalf("mutation %d executed out of order: order[%d]=%d", i, i, order[i])
+		}
 	}
 }
 
@@ -121,11 +127,13 @@ func TestMutationMu_ConcurrentOrdering(t *testing.T) {
 	// Because log_id is assigned inside mutationMu and enqueue happens
 	// before unlock, channel order = log_id order. Single worker
 	// preserves FIFO, so applied[i] must equal i.
-	require.Len(t, applied, n)
+	if len(applied) != n {
+		t.Fatalf("applied %d mutations, want %d", len(applied), n)
+	}
 	for i := 0; i < n; i++ {
-		require.Equal(t, i, applied[i],
-			"apply order[%d]=%d, want %d (log_id FIFO violated)",
-			i, applied[i], i)
+		if applied[i] != i {
+			t.Fatalf("apply order[%d]=%d, want %d (log_id FIFO violated)", i, applied[i], i)
+		}
 	}
 }
 
@@ -141,7 +149,9 @@ func TestStopMutationWorker_DrainsPending(t *testing.T) {
 	}
 
 	b.stopMutationWorker()
-	require.Equal(t, int64(50), executed.Load())
+	if got := executed.Load(); got != 50 {
+		t.Fatalf("executed = %d, want 50", got)
+	}
 }
 
 func TestStopMutationWorker_Idempotent(t *testing.T) {

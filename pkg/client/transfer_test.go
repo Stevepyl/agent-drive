@@ -129,7 +129,7 @@ func TestUploadBufferPoolGetHonorsContextCancel(t *testing.T) {
 
 	if _, err := pool.get(ctx); err == nil {
 		t.Fatal("expected canceled get to fail")
-	} else if err != context.Canceled {
+	} else if !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled get error = %v, want %v", err, context.Canceled)
 	}
 

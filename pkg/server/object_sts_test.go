@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"net/url"
 	"strings"
 	"testing"
@@ -74,7 +75,7 @@ func TestMatchOrgObjectBackendEndpointDisambiguate(t *testing.T) {
 		{Scheme: "s3", Bucket: "b", Endpoint: "http://127.0.0.1:9000", CredentialKind: meta.ObjectCredentialStatic},
 	}
 	_, err := matchOrgObjectBackend(rows, "s3", "b", "cust/a", "", "cust")
-	if err != errAmbiguousObjectBackend {
+	if !errors.Is(err, errAmbiguousObjectBackend) {
 		t.Fatalf("err=%v", err)
 	}
 	got, err := matchOrgObjectBackend(rows, "s3", "b", "cust/a", "http://127.0.0.1:9000", "cust")
@@ -92,7 +93,7 @@ func TestMatchOrgObjectBackendAzureRequiresDedicatedContainer(t *testing.T) {
 		t.Fatalf("got=%+v err=%v", got, err)
 	}
 	_, err = matchOrgObjectBackend(rows, "az", "cust", "file.txt", "", "other")
-	if err != errURIOutsideNamespace && err != errNoObjectBackend {
+	if !errors.Is(err, errURIOutsideNamespace) && !errors.Is(err, errNoObjectBackend) {
 		t.Fatalf("err=%v", err)
 	}
 }

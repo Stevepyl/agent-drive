@@ -2,6 +2,7 @@ package objectfs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -63,7 +64,7 @@ func OpenFsWithSession(ctx context.Context, loc Location, sess SessionCredential
 	if f != nil {
 		bindSessionAuth(ctx, f)
 	}
-	if err == fs.ErrorIsFile {
+	if errors.Is(err, fs.ErrorIsFile) {
 		return f, path.Base(strings.TrimSuffix(loc.Path, "/")), nil
 	}
 	if err != nil {

@@ -81,7 +81,7 @@ BUILDINFO_LDFLAGS = -X github.com/mem9-ai/drive9/pkg/buildinfo.Version=$(if $(VE
 	-X github.com/mem9-ai/drive9/pkg/buildinfo.GitBranch=$(GIT_BRANCH) \
 	-X github.com/mem9-ai/drive9/pkg/buildinfo.BuildTime=$(BUILD_TIME)
 
-.PHONY: mod test test-race test-failpoint test-podman test-object-store-bootstrap test-minio-bootstrap fmt lint gitleaks test-gitleaks-fail-closed test-gitleaks-scan-coverage build build-server build-cli build-cli-release build-migration build-migration-release build-migration-kube-plugin build-migration-kube-plugin-release run-server-local e2e-local sdk-integration-tests docker-build docker-build-migration docker-push-migration-multi
+.PHONY: mod test test-race test-failpoint test-podman test-object-store-bootstrap test-minio-bootstrap fmt lint vulncheck gitleaks test-gitleaks-fail-closed test-gitleaks-scan-coverage build build-server build-cli build-cli-release build-migration build-migration-release build-migration-kube-plugin build-migration-kube-plugin-release run-server-local e2e-local sdk-integration-tests docker-build docker-build-migration docker-push-migration-multi
 
 mod:
 	$(GO) mod tidy
@@ -146,6 +146,10 @@ fmt:
 lint:
 	python3 scripts/run_failpoint_tests.py --check
 	$(GOLANGCI_LINT) run --build-tags "$(GO_TAGS)" --timeout $(LINT_TIMEOUT)
+
+# Report known vulnerabilities in reachable dependency code.
+vulncheck:
+	$(GO_TOOL) govulncheck -tags "$(GO_TAGS)" ./...
 
 # Scan git history for committed credentials. The default covers the current
 # branch; pass GITLEAKS_LOG_OPTS for another range or "--all". Known non-secret

@@ -338,7 +338,7 @@ func TestEnqueueSemanticTaskTxRollsBackWithOuterTransaction(t *testing.T) {
 		}
 		return context.Canceled
 	})
-	if err != context.Canceled {
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("rollback error=%v, want %v", err, context.Canceled)
 	}
 	if count := countSemanticTasks(t, s); count != 0 {

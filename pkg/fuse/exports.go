@@ -270,7 +270,7 @@ func EnsureCleanMountpoint(mountPoint string) (cleaned bool, err error) {
 		}
 		forceUnmountLazy(mountPoint)
 		if stillBroken := mountStillNeedsClean(mountPoint); stillBroken {
-			return true, fmt.Errorf("force unmount did not clear broken mountpoint %s: %v", mountPoint, activeErr)
+			return true, fmt.Errorf("force unmount did not clear broken mountpoint %s: %w", mountPoint, activeErr)
 		}
 		return true, nil
 	}

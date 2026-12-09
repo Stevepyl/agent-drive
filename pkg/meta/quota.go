@@ -660,7 +660,7 @@ func (s *Store) IncrFileCount(ctx context.Context, tenantID string, delta int64)
 
 // IncrFileCountTx atomically adjusts the file_count counter inside a transaction.
 func (s *Store) IncrFileCountTx(tx *sql.Tx, tenantID string, delta int64) error {
-	res, err := tx.Exec(
+	res, err := tx.ExecContext(context.TODO(),
 		`UPDATE tenant_quota_usage SET file_count = file_count + ? WHERE tenant_id = ?`,
 		delta, tenantID)
 	if err != nil {
@@ -706,7 +706,7 @@ func (s *Store) IncrStorageBytes(ctx context.Context, tenantID string, delta int
 
 // IncrStorageBytesTx atomically adjusts the storage_bytes counter inside a transaction.
 func (s *Store) IncrStorageBytesTx(tx *sql.Tx, tenantID string, delta int64) error {
-	res, err := tx.Exec(
+	res, err := tx.ExecContext(context.TODO(),
 		`UPDATE tenant_quota_usage SET storage_bytes = storage_bytes + ? WHERE tenant_id = ?`,
 		delta, tenantID)
 	if err != nil {
@@ -732,7 +732,7 @@ func (s *Store) IncrReservedBytes(ctx context.Context, tenantID string, delta in
 
 // IncrReservedBytesTx atomically adjusts the reserved_bytes counter inside a transaction.
 func (s *Store) IncrReservedBytesTx(tx *sql.Tx, tenantID string, delta int64) error {
-	res, err := tx.Exec(
+	res, err := tx.ExecContext(context.TODO(),
 		`UPDATE tenant_quota_usage SET reserved_bytes = reserved_bytes + ? WHERE tenant_id = ?`,
 		delta, tenantID)
 	if err != nil {
@@ -758,7 +758,7 @@ func (s *Store) IncrMediaFileCount(ctx context.Context, tenantID string, delta i
 
 // IncrMediaFileCountTx atomically adjusts the media_file_count counter inside a transaction.
 func (s *Store) IncrMediaFileCountTx(tx *sql.Tx, tenantID string, delta int64) error {
-	res, err := tx.Exec(
+	res, err := tx.ExecContext(context.TODO(),
 		`UPDATE tenant_quota_usage SET media_file_count = media_file_count + ? WHERE tenant_id = ?`,
 		delta, tenantID)
 	if err != nil {
@@ -824,7 +824,7 @@ func (s *Store) GetExtentReportedBytes(ctx context.Context, tenantID string) (in
 // retried shrink must not subtract twice and leave the counters permanently
 // below the real usage.
 func (s *Store) ApplyExtentUsageRangeTx(tx *sql.Tx, tenantID string, fromTotal, toTotal int64) (bool, error) {
-	res, err := tx.Exec(
+	res, err := tx.ExecContext(context.TODO(),
 		`UPDATE tenant_quota_usage
 		 SET extent_reported_bytes = ?
 		 WHERE tenant_id = ? AND extent_reported_bytes = ?`,
@@ -841,7 +841,7 @@ func (s *Store) ApplyExtentUsageRangeTx(tx *sql.Tx, tenantID string, fromTotal, 
 
 // IncrVideoFileCountTx atomically adjusts the video_file_count counter inside a transaction.
 func (s *Store) IncrVideoFileCountTx(tx *sql.Tx, tenantID string, delta int64) error {
-	res, err := tx.Exec(
+	res, err := tx.ExecContext(context.TODO(),
 		`UPDATE tenant_quota_usage SET video_file_count = video_file_count + ? WHERE tenant_id = ?`,
 		delta, tenantID)
 	if err != nil {
@@ -869,7 +869,7 @@ func (s *Store) TransferReservedToConfirmed(ctx context.Context, tenantID string
 
 // TransferReservedToConfirmedTx atomically moves bytes from reserved to confirmed storage in a transaction.
 func (s *Store) TransferReservedToConfirmedTx(tx *sql.Tx, tenantID string, reservedDelta, storageDelta int64) error {
-	res, err := tx.Exec(
+	res, err := tx.ExecContext(context.TODO(),
 		`UPDATE tenant_quota_usage
 		 SET reserved_bytes = reserved_bytes + ?, storage_bytes = storage_bytes + ?
 		 WHERE tenant_id = ?`,
@@ -894,7 +894,7 @@ func (s *Store) IncrQuotaUsageCountersTx(tx *sql.Tx, tenantID string, storageDel
 	if storageDelta == 0 && fileDelta == 0 && mediaDelta == 0 && reservedDelta == 0 {
 		return nil
 	}
-	res, err := tx.Exec(
+	res, err := tx.ExecContext(context.TODO(),
 		`UPDATE tenant_quota_usage
 		 SET storage_bytes = storage_bytes + ?,
 		     file_count = file_count + ?,
@@ -1152,7 +1152,7 @@ func (s *Store) UpsertFileMeta(ctx context.Context, fm *FileMeta) error {
 
 // UpsertFileMetaTx creates or updates a file's quota metadata inside a transaction.
 func (s *Store) UpsertFileMetaTx(tx *sql.Tx, fm *FileMeta) error {
-	_, err := tx.Exec(
+	_, err := tx.ExecContext(context.TODO(),
 		`INSERT INTO tenant_file_meta (tenant_id, file_id, size_bytes, is_media)
 		 VALUES (?, ?, ?, ?)
 		 ON DUPLICATE KEY UPDATE
@@ -1178,7 +1178,7 @@ func (s *Store) GetFileMeta(ctx context.Context, tenantID, fileID string) (*File
 // GetFileMetaForUpdateTx returns quota-relevant file metadata and locks the row
 // for the caller's central quota transaction.
 func (s *Store) GetFileMetaForUpdateTx(tx *sql.Tx, tenantID, fileID string) (*FileMeta, error) {
-	return scanFileMeta(tx.QueryRow(
+	return scanFileMeta(tx.QueryRowContext(context.TODO(),
 		`SELECT size_bytes, is_media, created_at, updated_at
 		 FROM tenant_file_meta WHERE tenant_id = ? AND file_id = ? FOR UPDATE`,
 		tenantID, fileID,
@@ -1191,7 +1191,7 @@ func scanFileMeta(row interface {
 	fm := &FileMeta{TenantID: tenantID, FileID: fileID}
 	var isMedia int
 	err := row.Scan(&fm.SizeBytes, &isMedia, &fm.CreatedAt, &fm.UpdatedAt)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 		return nil, err
 	}
@@ -1216,7 +1216,7 @@ func (s *Store) DeleteFileMeta(ctx context.Context, tenantID, fileID string) err
 
 // DeleteFileMetaTx removes a file's metadata inside a transaction.
 func (s *Store) DeleteFileMetaTx(tx *sql.Tx, tenantID, fileID string) error {
-	_, err := tx.Exec(
+	_, err := tx.ExecContext(context.TODO(),
 		`DELETE FROM tenant_file_meta WHERE tenant_id = ? AND file_id = ?`,
 		tenantID, fileID)
 	return err
@@ -1226,7 +1226,7 @@ func (s *Store) DeleteFileMetaTx(tx *sql.Tx, tenantID, fileID string) error {
 // reports whether a row existed. Callers use the boolean to make delete-side
 // quota counter updates idempotent across task retries.
 func (s *Store) DeleteFileMetaIfExistsTx(tx *sql.Tx, tenantID, fileID string) (bool, error) {
-	res, err := tx.Exec(
+	res, err := tx.ExecContext(context.TODO(),
 		`DELETE FROM tenant_file_meta WHERE tenant_id = ? AND file_id = ?`,
 		tenantID, fileID)
 	if err != nil {
@@ -1465,7 +1465,7 @@ func (s *Store) ExpireActiveReservations(ctx context.Context) (int64, error) {
 		}
 
 		for _, tr := range releases {
-			res, err := tx.Exec(
+			res, err := tx.ExecContext(ctx,
 				`UPDATE tenant_quota_usage
 				 SET reserved_bytes = reserved_bytes + ?,
 				     file_count = GREATEST(file_count - ?, 0)
@@ -1505,7 +1505,7 @@ func (s *Store) InsertCentralLLMUsage(ctx context.Context, r *LLMUsageRecord) er
 
 // InsertCentralLLMUsageTx records a billable LLM call in the central ledger inside a transaction.
 func (s *Store) InsertCentralLLMUsageTx(tx *sql.Tx, r *LLMUsageRecord) error {
-	_, err := tx.Exec(
+	_, err := tx.ExecContext(context.TODO(),
 		`INSERT INTO tenant_llm_usage (tenant_id, task_type, task_id, cost_millicents, raw_units, raw_unit_type)
 		 VALUES (?, ?, ?, ?, ?, ?)`,
 		r.TenantID, r.TaskType, r.TaskID, r.CostMillicents, r.RawUnits, r.RawUnitType)
@@ -1532,7 +1532,7 @@ func (s *Store) IncrMonthlyLLMCost(ctx context.Context, tenantID string, costMC 
 func (s *Store) IncrMonthlyLLMCostTx(tx *sql.Tx, tenantID string, costMC int64) error {
 	now := time.Now().UTC()
 	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
-	_, err := tx.Exec(
+	_, err := tx.ExecContext(context.TODO(),
 		`INSERT INTO tenant_monthly_llm_cost (tenant_id, month_start, total_mc)
 		 VALUES (?, ?, ?)
 		 ON DUPLICATE KEY UPDATE total_mc = total_mc + VALUES(total_mc)`,
@@ -1671,7 +1671,7 @@ func (s *Store) HasPendingFileMutation(ctx context.Context, tenantID, fileID str
 // cannot both apply the same mutation: the second worker's UPDATE will affect 0 rows,
 // causing the transaction to roll back and preventing double-apply of counter mutations.
 func (s *Store) MarkMutationAppliedTx(tx *sql.Tx, id int64) error {
-	res, err := tx.Exec(
+	res, err := tx.ExecContext(context.TODO(),
 		`UPDATE quota_mutation_log SET status = 'applied', applied_at = ? WHERE id = ? AND status = 'pending'`,
 		time.Now().UTC(), id)
 	if err != nil {
@@ -1680,7 +1680,7 @@ func (s *Store) MarkMutationAppliedTx(tx *sql.Tx, id int64) error {
 	n, _ := res.RowsAffected()
 	if n == 0 {
 		var status string
-		if err := tx.QueryRow(`SELECT status FROM quota_mutation_log WHERE id = ?`, id).Scan(&status); err != nil {
+		if err := tx.QueryRowContext(context.TODO(), `SELECT status FROM quota_mutation_log WHERE id = ?`, id).Scan(&status); err != nil {
 			return fmt.Errorf("mutation %d not pending and status lookup failed: %w", id, err)
 		}
 		if status == "applied" {
@@ -1708,7 +1708,7 @@ func (s *Store) MarkMutationsAppliedTx(tx *sql.Tx, ids []int64) error {
 		placeholders[i] = "?"
 		args = append(args, id)
 	}
-	res, err := tx.Exec(
+	res, err := tx.ExecContext(context.TODO(),
 		`UPDATE quota_mutation_log SET status = 'applied', applied_at = ? WHERE id IN (`+strings.Join(placeholders, ",")+`) AND status = 'pending'`,
 		args...)
 	if err != nil {

@@ -233,7 +233,7 @@ func (w *Worker) validateSourceMount() error {
 			w.state.SetAttention(true)
 		}
 		if err != nil {
-			return fmt.Errorf("%w: %v", ErrSourceMountChanged, err)
+			return fmt.Errorf("%w: %w", ErrSourceMountChanged, err)
 		}
 		return ErrSourceMountChanged
 	}

@@ -3,6 +3,7 @@
 package mountstate
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"strconv"
@@ -15,7 +16,7 @@ func ProcessCreationTime(pid int) (uint64, error) {
 	if pid <= 0 {
 		return 0, fmt.Errorf("invalid pid %d", pid)
 	}
-	out, err := exec.Command("ps", "-o", "lstart=", "-p", strconv.Itoa(pid)).Output()
+	out, err := exec.CommandContext(context.Background(), "ps", "-o", "lstart=", "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
 		return 0, err
 	}

@@ -1683,7 +1683,7 @@ func removeFSLayerBasePathIfExists(ctx context.Context, b *backendpkg.Dat9Backen
 			// removed.
 			if errors.Is(err, datastore.ErrDirectoryNotEmpty) && ownedByCommit != nil && ownedByCommit(path) {
 				if forceErr := forceRemoveFSLayerDir(ctx, b, path); forceErr != nil {
-					return fmt.Errorf("rollback %s: %w (force remove: %v)", path, err, forceErr)
+					return fmt.Errorf("rollback %s: %w (force remove: %w)", path, err, forceErr)
 				}
 				return nil
 			}

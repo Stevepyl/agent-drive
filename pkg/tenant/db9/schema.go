@@ -187,7 +187,7 @@ func initDB9Schema(dsn string) error {
 		return err
 	}
 	defer func() { _ = db.Close() }()
-	if err := db.Ping(); err != nil {
+	if err := db.PingContext(context.TODO()); err != nil {
 		return err
 	}
 

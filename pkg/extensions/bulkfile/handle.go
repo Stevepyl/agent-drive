@@ -2,6 +2,7 @@ package bulkfile
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"sync"
@@ -270,7 +271,7 @@ func (h *streamHandle) captureReaderImage(ctx context.Context, backing fs.Handle
 		}
 		part := make([]byte, chunk)
 		n, rerr := backing.Read(ctx, off, part)
-		if int64(n) != chunk || (rerr != nil && rerr != io.EOF) {
+		if int64(n) != chunk || (rerr != nil && !errors.Is(rerr, io.EOF)) {
 			_ = tmp.Close()
 			return io.ErrUnexpectedEOF
 		}

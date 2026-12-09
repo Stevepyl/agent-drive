@@ -606,7 +606,7 @@ func (s *supervisor) healthOK() bool {
 
 func (s *supervisor) spawnWorker() error {
 	s.setState(mountstate.SupervisorStateStarting)
-	cmd := exec.Command(s.cfg.Executable, s.cfg.WorkerArgs...)
+	cmd := exec.CommandContext(context.Background(), s.cfg.Executable, s.cfg.WorkerArgs...)
 	cmd.Env = s.cfg.Env
 	if cmd.Env == nil {
 		cmd.Env = os.Environ()
@@ -779,7 +779,7 @@ func (s *supervisor) recordStopFailure(pid int, creation uint64, res exitResult)
 	if code <= 0 {
 		code = drive9fuse.ExitForceQuit
 	}
-	err := fmt.Errorf("mount worker pid %d failed during shutdown (exit %d): %v", pid, code, res.err)
+	err := fmt.Errorf("mount worker pid %d failed during shutdown (exit %d): %w", pid, code, res.err)
 	s.mu.Lock()
 	s.stopErr = errors.Join(s.stopErr, err)
 	s.mu.Unlock()

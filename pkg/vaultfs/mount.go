@@ -215,15 +215,15 @@ func probeVaultMount(opts *VaultMountOptions) (*client.Client, []string, error) 
 func forceUnmountVault(mountpoint string) {
 	var cmd *exec.Cmd
 	if runtime.GOOS == "darwin" {
-		cmd = exec.Command("diskutil", "unmount", "force", mountpoint)
+		cmd = exec.CommandContext(context.Background(), "diskutil", "unmount", "force", mountpoint)
 	} else {
 		// Prefer fusermount3 (matches canonical selection in cmd/drive9/cli/mount.go).
 		if _, err := exec.LookPath("fusermount3"); err == nil {
-			cmd = exec.Command("fusermount3", "-u", mountpoint)
+			cmd = exec.CommandContext(context.Background(), "fusermount3", "-u", mountpoint)
 		} else if _, err := exec.LookPath("fusermount"); err == nil {
-			cmd = exec.Command("fusermount", "-u", mountpoint)
+			cmd = exec.CommandContext(context.Background(), "fusermount", "-u", mountpoint)
 		} else {
-			cmd = exec.Command("umount", "-l", mountpoint)
+			cmd = exec.CommandContext(context.Background(), "umount", "-l", mountpoint)
 		}
 	}
 	cmd.Stdout = os.Stderr

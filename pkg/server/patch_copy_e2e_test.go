@@ -325,15 +325,22 @@ func assertPatchCopyE2EAbort(t *testing.T, localS3 *s3client.LocalS3Client, reco
 }
 
 type patchCopyE2EHTTPResult struct {
-	resp *http.Response
-	err  error
+	status int
+	body   []byte
+	err    error
 }
 
 func startPatchCopyE2ERequest(client *http.Client, req *http.Request) <-chan patchCopyE2EHTTPResult {
 	done := make(chan patchCopyE2EHTTPResult, 1)
 	go func() {
 		resp, err := client.Do(req)
-		done <- patchCopyE2EHTTPResult{resp: resp, err: err}
+		if err != nil {
+			done <- patchCopyE2EHTTPResult{err: err}
+			return
+		}
+		defer func() { _ = resp.Body.Close() }()
+		body, err := io.ReadAll(resp.Body)
+		done <- patchCopyE2EHTTPResult{status: resp.StatusCode, body: body, err: err}
 	}()
 	return done
 }
@@ -416,16 +423,11 @@ func TestPatchCopyE2EConcurrentRetainedPartsPreserveWholeFile(t *testing.T) {
 	if result.err != nil {
 		t.Fatalf("PATCH %s: %v", path, result.err)
 	}
-	defer func() { _ = result.resp.Body.Close() }()
-	responseBody, err := io.ReadAll(result.resp.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.resp.StatusCode != http.StatusAccepted {
-		t.Fatalf("PATCH %s = %d, want 202: %s", path, result.resp.StatusCode, responseBody)
+	if result.status != http.StatusAccepted {
+		t.Fatalf("PATCH %s = %d, want 202: %s", path, result.status, result.body)
 	}
 	var plan backend.PatchPlan
-	if err := json.Unmarshal(responseBody, &plan); err != nil {
+	if err := json.Unmarshal(result.body, &plan); err != nil {
 		t.Fatalf("decode patch plan: %v", err)
 	}
 	if !equalPatchCopyE2EParts(plan.CopiedParts, retainedParts) {
@@ -603,9 +605,6 @@ func TestPatchCopyE2ERequestCancellationAbortsAfterCopiesExit(t *testing.T) {
 	cancel()
 
 	result := waitPatchCopyE2EHTTPResult(t, patchDone)
-	if result.resp != nil {
-		_ = result.resp.Body.Close()
-	}
 	if !errors.Is(result.err, context.Canceled) {
 		t.Fatalf("PATCH cancellation error = %v, want context.Canceled", result.err)
 	}

@@ -2,6 +2,7 @@ package backend
 
 import (
 	"context"
+	"errors"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -124,7 +125,7 @@ func TestOpenAIAudioTextExtractorExtractAudioText(t *testing.T) {
 		var model, prompt, responseFormat, fileName, fileContentType, fileBody string
 		for {
 			part, err := reader.NextPart()
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				break
 			}
 			if err != nil {

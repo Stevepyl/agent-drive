@@ -215,12 +215,12 @@ func parseLocalDevKeys(path string, raw []byte) (localDevKeys, error) {
 	var keys localDevKeys
 	if err := json.Unmarshal(raw, &keys); err != nil {
 		return localDevKeys{}, fmt.Errorf(
-			"local dev key file %s is malformed (%v); delete it to generate a new pair, or set DRIVE9_MASTER_KEY and DRIVE9_TOKEN_SIGNING_KEY",
+			"local dev key file %s is malformed (%w); delete it to generate a new pair, or set DRIVE9_MASTER_KEY and DRIVE9_TOKEN_SIGNING_KEY",
 			path, err)
 	}
 	if err := keys.validate(); err != nil {
 		return localDevKeys{}, fmt.Errorf(
-			"local dev key file %s is unusable (%v); delete it to generate a new pair, or set DRIVE9_MASTER_KEY and DRIVE9_TOKEN_SIGNING_KEY",
+			"local dev key file %s is unusable (%w); delete it to generate a new pair, or set DRIVE9_MASTER_KEY and DRIVE9_TOKEN_SIGNING_KEY",
 			path, err)
 	}
 	return keys, nil

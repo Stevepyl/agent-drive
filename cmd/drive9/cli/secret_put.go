@@ -219,12 +219,12 @@ func putSecretAtomic(ctx context.Context, server, apiKey, name string, fields ma
 		"updated_by": "drive9-cli",
 	})
 	if err != nil {
-		return nil, fmt.Errorf("%w: marshal body: %v", errPreSend, err)
+		return nil, fmt.Errorf("%w: marshal body: %w", errPreSend, err)
 	}
 	target := strings.TrimRight(server, "/") + "/v1/vault/secrets/" + url.PathEscape(name)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, target, bytes.NewReader(body))
 	if err != nil {
-		return nil, fmt.Errorf("%w: build request: %v", errPreSend, err)
+		return nil, fmt.Errorf("%w: build request: %w", errPreSend, err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+apiKey)

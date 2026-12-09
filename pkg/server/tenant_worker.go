@@ -1172,7 +1172,7 @@ func (m *tenantWorkerManager) taskTypesForTarget(b *backend.Dat9Backend) []seman
 }
 
 func isContextDoneErr(err error) bool {
-	if err == context.Canceled || err == context.DeadlineExceeded {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return true
 	}
 	if errors.Is(err, sql.ErrConnDone) {

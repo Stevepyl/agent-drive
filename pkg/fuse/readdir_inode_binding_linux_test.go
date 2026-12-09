@@ -8,6 +8,7 @@ package fuse
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -309,7 +310,7 @@ func testReadDirPlusReplacedInodeKernel(t *testing.T, mode string, oldSize, newS
 	}
 	got := make([]byte, oldSize+1)
 	n, err := oldFD.ReadAt(got, 0)
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		t.Fatal(err)
 	}
 	if n != oldSize || !bytes.Equal(got[:n], oldData) {

@@ -298,7 +298,7 @@ launch:
 	if len(failures) == 1 {
 		return failures[0]
 	}
-	return fmt.Errorf("%d transfers failed (first: %v)", len(failures), failures[0])
+	return fmt.Errorf("%d transfers failed (first: %w)", len(failures), failures[0])
 }
 
 // downloadPaths extracts just the local destination paths from a slice

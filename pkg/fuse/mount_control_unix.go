@@ -37,7 +37,7 @@ func startMountControlServer(mountPoint, layer string, fs *FS) (*mountControlSer
 	}
 	_ = os.Chmod(socketDir, 0o700)
 	_ = os.Remove(socketPath)
-	ln, err := net.Listen("unix", socketPath)
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "unix", socketPath)
 	if err != nil {
 		return nil, err
 	}

@@ -2,6 +2,7 @@ package renameguard
 
 import (
 	"context"
+	"errors"
 	"net/http/httptest"
 	"syscall"
 	"testing"
@@ -46,7 +47,7 @@ func errnoIs(err error, want syscall.Errno) bool {
 	if err == nil {
 		return false
 	}
-	return syscall.Errno(want) == err || err.Error() == want.Error()
+	return errors.Is(err, want) || err.Error() == want.Error()
 }
 
 func TestRenamePreflightClassMismatches(t *testing.T) {

@@ -144,7 +144,7 @@ func Parse(data []byte) (*Index, error) {
 	}
 	var idx Index
 	if err := json.Unmarshal(data, &idx); err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrUnreadable, err)
+		return nil, fmt.Errorf("%w: %w", ErrUnreadable, err)
 	}
 	if len(idx.Workspaces) > MaxEntries {
 		return nil, fmt.Errorf("%w: exceeds maximum entry count (%d)", ErrUnreadable, MaxEntries)

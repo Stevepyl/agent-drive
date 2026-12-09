@@ -212,7 +212,7 @@ func rollbackIssuedTokenAfterSaveFailure(c *client.Client, apiKey string, saveEr
 		return fmt.Errorf("issued token but failed to save local context; no token returned for rollback: %w", saveErr)
 	}
 	if err := c.RevokeScopedTokenByAPIKey(context.Background(), apiKey); err != nil {
-		return fmt.Errorf("issued token but failed to save local context and rollback revoke failed; token=%s; save error: %w; revoke error: %v", apiKey, saveErr, err)
+		return fmt.Errorf("issued token but failed to save local context and rollback revoke failed; token=%s; save error: %w; revoke error: %w", apiKey, saveErr, err)
 	}
 	return fmt.Errorf("failed to save local token context; issued token was revoked: %w", saveErr)
 }

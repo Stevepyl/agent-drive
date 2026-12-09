@@ -2,6 +2,7 @@ package writebuffer
 
 import (
 	"bytes"
+	"errors"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -54,10 +55,10 @@ func TestSmallFileFastPathAndAccessors(t *testing.T) {
 
 func TestWriteBeyondMaxReturnsEFBIG(t *testing.T) {
 	wb := NewWriteBuffer("/f", 8, 64<<10)
-	if _, err := wb.Write(0, make([]byte, 9)); err != syscall.EFBIG {
+	if _, err := wb.Write(0, make([]byte, 9)); !errors.Is(err, syscall.EFBIG) {
 		t.Fatalf("oversized write err = %v, want EFBIG", err)
 	}
-	if err := wb.Truncate(9); err != syscall.EFBIG {
+	if err := wb.Truncate(9); !errors.Is(err, syscall.EFBIG) {
 		t.Fatalf("oversized truncate err = %v, want EFBIG", err)
 	}
 }

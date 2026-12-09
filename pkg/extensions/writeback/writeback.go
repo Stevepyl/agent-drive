@@ -2394,7 +2394,7 @@ func (h *bufferingHandle) Read(ctx context.Context, off int64, dest []byte) (int
 				gen := h.w.unlinkedShadowGeneration(h.path)
 				if gen != 0 {
 					n, rerr := h.w.opts.Staging.Shadow.ReadAtGen(gen, off, dest)
-					if rerr == nil || rerr == io.EOF {
+					if rerr == nil || errors.Is(rerr, io.EOF) {
 						return n, nil
 					}
 				} else if data, rerr := h.w.opts.Staging.Shadow.ReadAll(h.path); rerr == nil && data != nil {
@@ -2449,7 +2449,7 @@ func (h *bufferingHandle) Read(ctx context.Context, off int64, dest []byte) (int
 		if h.pendingShadowGen != 0 && h.w.opts.Staging != nil {
 			gen := h.pendingShadowGen
 			n, rerr := h.w.opts.Staging.Shadow.ReadAtGen(gen, off, dest)
-			if rerr == nil || rerr == io.EOF {
+			if rerr == nil || errors.Is(rerr, io.EOF) {
 				return n, nil
 			}
 		}
@@ -2827,7 +2827,7 @@ func (w *Writeback) conflictTransitionLocked(ctx context.Context, oldPath, newPa
 			case client.IsNotFound(serr):
 				return 0, nil // the old name stayed gone
 			default:
-				err := fmt.Errorf("writeback: rename %s -> %s could not confirm the old name stayed gone: %v", oldPath, newPath, serr)
+				err := fmt.Errorf("writeback: rename %s -> %s could not confirm the old name stayed gone: %w", oldPath, newPath, serr)
 				safeLogPrintf("%v", err)
 				w.recordTransferFailure(newPath, err)
 				return 0, err
@@ -3075,8 +3075,11 @@ func (w *Writeback) retargetQueuedImageLocked(oldPath, newPath string, fence ren
 	// leaves the old name fully intact, and the committed state leaves the
 	// destination pair durable before the old .meta dies).
 	transfer, ok, err := st.Pending.BeginConflictTransfer(oldPath, newPath, srcGen, 0, st.Shadow)
-	if err != nil || !ok {
-		return 0, fmt.Errorf("writeback: begin live-image transfer %s -> %s: ok=%v err=%v", oldPath, newPath, ok, err)
+	if err != nil {
+		return 0, fmt.Errorf("writeback: begin live-image transfer %s -> %s: %w", oldPath, newPath, err)
+	}
+	if !ok {
+		return 0, fmt.Errorf("writeback: begin live-image transfer %s -> %s: ok=false", oldPath, newPath)
 	}
 	if !transfer.MovePayload() {
 		transfer.Abort()
@@ -3086,8 +3089,11 @@ func (w *Writeback) retargetQueuedImageLocked(oldPath, newPath string, fence ren
 		return 0, fmt.Errorf("writeback: staged image of %s could not move to %s", oldPath, newPath)
 	}
 	committed, cerr := transfer.Commit()
-	if cerr != nil || !committed {
-		return 0, fmt.Errorf("writeback: committing the live-image transfer %s -> %s: committed=%v err=%v", oldPath, newPath, committed, cerr)
+	if cerr != nil {
+		return 0, fmt.Errorf("writeback: committing the live-image transfer %s -> %s: %w", oldPath, newPath, cerr)
+	}
+	if !committed {
+		return 0, fmt.Errorf("writeback: committing the live-image transfer %s -> %s: committed=false", oldPath, newPath)
 	}
 	// Re-drive the landing at the new name from the moved state.
 	entry := w.queue.recoveredEntry(newPath)
@@ -4351,7 +4357,7 @@ func (w *Writeback) captureSnapshot(h *bufferingHandle, size int64) ([]byte, *os
 		}
 		part := make([]byte, chunk)
 		n, rerr := h.inner.Read(ctx, off, part)
-		if int64(n) != chunk || (rerr != nil && rerr != io.EOF) {
+		if int64(n) != chunk || (rerr != nil && !errors.Is(rerr, io.EOF)) {
 			_ = tmp.Close()
 			if rerr != nil {
 				return nil, nil, rerr

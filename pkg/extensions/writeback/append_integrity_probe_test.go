@@ -8,6 +8,7 @@ package writeback
 
 import (
 	"context"
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"syscall"
@@ -270,10 +271,10 @@ func TestProbeAppendForeignCommitComposesAtStaging(t *testing.T) {
 	syncErr := h1.Sync(ctx)
 	_ = h1.Release(context.Background())
 	_ = wb.Drain(context.Background())
-	if writeErr != nil && writeErr != syscall.EAGAIN {
+	if writeErr != nil && !errors.Is(writeErr, syscall.EAGAIN) {
 		t.Fatalf("write B: %v", writeErr)
 	}
-	if syncErr != nil && syncErr != syscall.EAGAIN {
+	if syncErr != nil && !errors.Is(syncErr, syscall.EAGAIN) {
 		t.Fatalf("sync: %v", syncErr)
 	}
 	n, _ := b.Node("/f")

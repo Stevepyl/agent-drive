@@ -1108,7 +1108,7 @@ func (b *Dat9Backend) finalizeUpload(ctx context.Context, upload *datastore.Uplo
 
 		var existingFileID sql.NullString
 		stepStart = time.Now()
-		err := tx.QueryRow(`SELECT file_id FROM file_nodes WHERE path = ? FOR UPDATE`, upload.TargetPath).Scan(&existingFileID)
+		err := tx.QueryRowContext(ctx, `SELECT file_id FROM file_nodes WHERE path = ? FOR UPDATE`, upload.TargetPath).Scan(&existingFileID)
 		lookupExistingNodeDurationMs = uploadPhaseMs(stepStart)
 		if err == nil && existingFileID.Valid {
 			if expectedRevision == 0 {
@@ -1183,7 +1183,7 @@ func (b *Dat9Backend) finalizeUpload(ctx context.Context, upload *datastore.Uplo
 			if err := b.store.DeletePendingFileTx(tx, upload.FileID); err != nil {
 				return err
 			}
-			if _, err = tx.Exec(`UPDATE uploads SET file_id = ? WHERE upload_id = ?`,
+			if _, err = tx.ExecContext(ctx, `UPDATE uploads SET file_id = ? WHERE upload_id = ?`,
 				existingFileID.String, uploadID); err != nil {
 				return err
 			}

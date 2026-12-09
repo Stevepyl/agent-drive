@@ -321,7 +321,7 @@ func (c *Client) streamAdminMigrationEvents(ctx context.Context, req AdminMigrat
 	}
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
-		return fmt.Errorf("%w: create migration event request: %v", errPermanentMigrationStream, err)
+		return fmt.Errorf("%w: create migration event request: %w", errPermanentMigrationStream, err)
 	}
 	httpReq.Header.Set("Accept", "text/event-stream")
 	if lastEventID != nil && *lastEventID != "" {

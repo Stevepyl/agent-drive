@@ -349,7 +349,7 @@ func parseRegisteredURI(raw, scheme, _ string) (Location, error) {
 
 	u, err := url.Parse(raw)
 	if err != nil {
-		return Location{}, fmt.Errorf("%w: %s: %v", ErrInvalidLocation, raw, err)
+		return Location{}, fmt.Errorf("%w: %s: %w", ErrInvalidLocation, raw, err)
 	}
 	if u.User != nil {
 		return Location{}, fmt.Errorf("%w: userinfo is not allowed in %s", ErrInvalidLocation, raw)
@@ -428,11 +428,11 @@ func mapObjectErr(err error) error {
 	}
 	switch {
 	case errors.Is(err, objectfs.ErrNotFound):
-		return fmt.Errorf("%v: %w", err, ErrNotFound)
+		return fmt.Errorf("%w: %w", err, ErrNotFound)
 	case errors.Is(err, objectfs.ErrInvalidLocation):
-		return fmt.Errorf("%v: %w", err, ErrInvalidLocation)
+		return fmt.Errorf("%w: %w", err, ErrInvalidLocation)
 	case errors.Is(err, objectfs.ErrUnsupportedScheme):
-		return fmt.Errorf("%v: %w", err, ErrUnsupportedScheme)
+		return fmt.Errorf("%w: %w", err, ErrUnsupportedScheme)
 	default:
 		return err
 	}

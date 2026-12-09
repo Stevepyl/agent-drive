@@ -5,6 +5,7 @@ package git
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"sync"
@@ -389,7 +390,7 @@ func (h *gitHandle) ensureBufferLocked(ctx context.Context) error {
 			}
 			defer func() { _ = rc.Close() }()
 			_, err = io.ReadFull(rc, part)
-			if err == io.ErrUnexpectedEOF {
+			if errors.Is(err, io.ErrUnexpectedEOF) {
 				err = nil
 			}
 			return part, err

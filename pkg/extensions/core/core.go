@@ -670,7 +670,7 @@ func (h *SyncHandle) Read(ctx context.Context, off int64, dest []byte) (int, err
 		// a non-zero offset).
 		defer h.mu.RUnlock()
 		n, err := snap.ReadAt(dest, off)
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			err = nil
 		}
 		return n, err
@@ -1229,7 +1229,7 @@ func (c *Core) createOp(ctx context.Context, op *fs.Op) (fs.Result, error) {
 		} else {
 			probe, statErr := c.statForWrite(ctx, op.Path)
 			exists = statErr == nil && probe.Attr != nil
-			if statErr != nil && statErr != fs.ErrNotFound {
+			if statErr != nil && !errors.Is(statErr, fs.ErrNotFound) {
 				return fs.Result{}, statErr
 			}
 			if exists {
@@ -1583,7 +1583,7 @@ func (c *Core) fetchRemote(ctx context.Context, rp string, off, limit int64) ([]
 			}
 			lastErr = err
 		}
-		return nil, fmt.Errorf("%w: %s: %v", errReadRetriesExhausted, rp, lastErr)
+		return nil, fmt.Errorf("%w: %s: %w", errReadRetriesExhausted, rp, lastErr)
 	})
 	return data, err
 }

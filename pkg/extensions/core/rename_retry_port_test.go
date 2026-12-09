@@ -9,6 +9,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -247,7 +248,8 @@ func TestPortRmdirPersistentNotEmptySurfacesENOTEMPTY(t *testing.T) {
 	// The terminal's Do maps through mapErr — same mapping the facade
 	// serves: the not-empty conflict is ENOTEMPTY, not a generic EIO.
 	mapped := mapErr(err)
-	if se, ok := mapped.(*fs.StatusError); !ok {
+	var se *fs.StatusError
+	if !errors.As(mapped, &se) {
 		t.Fatalf("mapped err = %T(%v), want *fs.StatusError", mapped, mapped)
 	} else if se.Status != gofuse.Status(syscall.ENOTEMPTY) {
 		t.Fatalf("mapped status = %v (raw %v), want ENOTEMPTY", se.Status, err)

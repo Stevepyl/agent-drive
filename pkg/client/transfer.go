@@ -456,7 +456,7 @@ func (c *Client) WriteMultipartStreamConditional(ctx context.Context, path strin
 		TotalBytes: size,
 	}
 	err := c.writeStreamV2WithSummary(ctx, path, ra, size, progress, expectedRevision, summary, nil, "", "")
-	if err == errV2NotAvailable {
+	if errors.Is(err, errV2NotAvailable) {
 		err = c.writeStreamV1WithSummary(ctx, path, ra, size, progress, expectedRevision, summary, nil, "", "")
 	}
 	return err
@@ -524,7 +524,7 @@ func (c *Client) writeStreamConditionalWithSummaryAndPreCompleteCheck(ctx contex
 	// Every attempt is fresh. Prefer V2 and use V1 only when the endpoint is
 	// explicitly unavailable on an older Server.
 	err := c.writeStreamV2WithSummaryAndPreCompleteCheck(ctx, path, ra, size, progress, expectedRevision, summary, tags, description, checksumSHA256, preCompleteCheck)
-	if err == errV2NotAvailable {
+	if errors.Is(err, errV2NotAvailable) {
 		// Server doesn't support v2 — fall back to v1.
 		if err := c.writeStreamV1WithSummaryAndPreCompleteCheck(ctx, path, ra, size, progress, expectedRevision, summary, tags, description, checksumSHA256, preCompleteCheck); err != nil {
 			return nil, err
@@ -861,7 +861,7 @@ func (c *Client) uploadPartsOnly(ctx context.Context, plan UploadPlan, ra io.Rea
 			data := fullBuf[:p.Size]
 			offset := int64(p.Number-1) * stdPartSize
 			n, err := ra.ReadAt(data, offset)
-			if err != nil && err != io.EOF {
+			if err != nil && !errors.Is(err, io.EOF) {
 				select {
 				case errCh <- fmt.Errorf("read part %d: %w", p.Number, err):
 				default:
@@ -1166,7 +1166,7 @@ func (c *Client) uploadPartsV2(ctx context.Context, plan *uploadPlanV2, ra io.Re
 			data := fullBuf[:p.Size]
 			offset := int64(p.Number-1) * plan.PartSize
 			n, err := ra.ReadAt(data, offset)
-			if err != nil && err != io.EOF {
+			if err != nil && !errors.Is(err, io.EOF) {
 				select {
 				case errCh <- fmt.Errorf("read part %d: %w", p.Number, err):
 				default:
@@ -1184,7 +1184,7 @@ func (c *Client) uploadPartsV2(ctx context.Context, plan *uploadPlanV2, ra io.Re
 			}
 
 			etag, err := c.uploadOnePartV2(ctx, p, data)
-			if err == errPresignExpired {
+			if errors.Is(err, errPresignExpired) {
 				// Presigned URL expired — fetch a fresh one and retry once.
 				presignStart := time.Now()
 				fresh, presignErr := c.presignOnePart(ctx, plan.UploadID, p.Number)
@@ -1645,7 +1645,7 @@ func (c *Client) sliceBody(rc io.ReadCloser, offset, length int64) (io.ReadClose
 	if offset > 0 {
 		if _, err := io.CopyN(io.Discard, rc, offset); err != nil {
 			_ = rc.Close()
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				// Offset past end — return empty reader.
 				return io.NopCloser(strings.NewReader("")), nil
 			}
@@ -2167,7 +2167,7 @@ func (c *Client) uploadMissingParts(ctx context.Context, plan UploadPlan, r io.R
 			data := fullBuf[:p.Size]
 			offset := int64(p.Number-1) * stdPartSize
 			n, err := r.ReadAt(data, offset)
-			if err != nil && err != io.EOF {
+			if err != nil && !errors.Is(err, io.EOF) {
 				select {
 				case errCh <- fmt.Errorf("read part %d at offset %d: %w", p.Number, offset, err):
 				default:

@@ -134,7 +134,7 @@ func decodeCheckpoint(body []byte) (Checkpoint, error) {
 	decoder.DisallowUnknownFields()
 	var checkpoint Checkpoint
 	if err := decoder.Decode(&checkpoint); err != nil {
-		return Checkpoint{}, fmt.Errorf("%w: decode: %v", ErrCheckpointMismatch, err)
+		return Checkpoint{}, fmt.Errorf("%w: decode: %w", ErrCheckpointMismatch, err)
 	}
 	var trailing json.RawMessage
 	if err := decoder.Decode(&trailing); err != io.EOF {

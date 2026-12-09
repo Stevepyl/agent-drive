@@ -87,7 +87,7 @@ func TestUnlinkGuards(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(f.overlay.Root(), "repo", "node_modules", "d"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := doOp(t, f, &fs.Op{Kind: fs.OpUnlink, Path: "/repo/node_modules/d"}); err != syscall.EISDIR {
+	if _, err := doOp(t, f, &fs.Op{Kind: fs.OpUnlink, Path: "/repo/node_modules/d"}); !errors.Is(err, syscall.EISDIR) {
 		t.Fatalf("unlink of dir = %v, want EISDIR", err)
 	}
 	if _, err := doOp(t, f, &fs.Op{Kind: fs.OpUnlink, Path: "/repo/node_modules/missing.js"}); !os.IsNotExist(err) {
@@ -116,7 +116,7 @@ func TestRmdirGuards(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "repo", "node_modules", "file"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := doOp(t, f, &fs.Op{Kind: fs.OpRmdir, Path: "/repo/node_modules/file"}); err != syscall.ENOTDIR {
+	if _, err := doOp(t, f, &fs.Op{Kind: fs.OpRmdir, Path: "/repo/node_modules/file"}); !errors.Is(err, syscall.ENOTDIR) {
 		t.Fatalf("rmdir of file = %v, want ENOTDIR", err)
 	}
 	if _, err := doOp(t, f, &fs.Op{Kind: fs.OpRmdir, Path: "/repo/node_modules/full"}); !errors.Is(err, syscall.ENOTEMPTY) {

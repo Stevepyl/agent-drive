@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -144,7 +145,7 @@ func (s *Store) VerifyAndResolveGrant(
 		fmt.Sprintf(`SELECT revoked_at FROM vault_grants WHERE %s = ? AND grant_id = ?`, s.tenantCol()),
 		s.tenantArg(tenantID), claims.GrantID,
 	).Scan(&revokedAt)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("grant not found")
 	}
 	if err != nil {

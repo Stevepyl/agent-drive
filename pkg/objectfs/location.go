@@ -139,7 +139,7 @@ func Parse(s string) (Location, error) {
 	}
 	u, err := url.Parse(s)
 	if err != nil {
-		return Location{}, fmt.Errorf("%w: %s: %v", ErrInvalidLocation, s, err)
+		return Location{}, fmt.Errorf("%w: %s: %w", ErrInvalidLocation, s, err)
 	}
 	if u.User != nil {
 		return Location{}, fmt.Errorf("%w: userinfo is not allowed in %s", ErrInvalidLocation, s)
@@ -217,7 +217,7 @@ func parseObjectQuery(u *url.URL, scheme Scheme) (map[string]string, error) {
 	}
 	values, err := url.ParseQuery(u.RawQuery)
 	if err != nil {
-		return nil, fmt.Errorf("%w: query: %v", ErrInvalidLocation, err)
+		return nil, fmt.Errorf("%w: query: %w", ErrInvalidLocation, err)
 	}
 	allowed := queryKeysFor(scheme)
 	out := make(map[string]string, len(values))

@@ -291,7 +291,7 @@ func (s *Store) InTx(ctx context.Context, fn func(tx *sql.Tx) error) (err error)
 
 func (s *Store) columnExists(table, column string) bool {
 	var count int
-	err := s.db.QueryRow(
+	err := s.db.QueryRowContext(context.TODO(),
 		`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
 		table, column).Scan(&count)
 	return err == nil && count > 0
@@ -515,7 +515,7 @@ func (s *Store) RenameFileReplacingTarget(ctx context.Context, oldPath, newPath,
 		extentIno sql.NullInt64
 	}
 	var old nodeRef
-	err = tx.QueryRow(`SELECT node_id, file_id, is_directory, extent_ino FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`)+` FOR UPDATE`,
+	err = tx.QueryRowContext(ctx, `SELECT node_id, file_id, is_directory, extent_ino FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`)+` FOR UPDATE`,
 		s.scope.Args(fileNodePathHash(oldPath), oldPath)...).Scan(&old.nodeID, &old.fileID, &old.isDir, &old.extentIno)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -532,7 +532,7 @@ func (s *Store) RenameFileReplacingTarget(ctx context.Context, oldPath, newPath,
 
 	var dst nodeRef
 	hasDst := false
-	err = tx.QueryRow(`SELECT node_id, file_id, is_directory, extent_ino FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`)+` FOR UPDATE`,
+	err = tx.QueryRowContext(ctx, `SELECT node_id, file_id, is_directory, extent_ino FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`)+` FOR UPDATE`,
 		s.scope.Args(fileNodePathHash(newPath), newPath)...).Scan(&dst.nodeID, &dst.fileID, &dst.isDir, &dst.extentIno)
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -566,12 +566,12 @@ func (s *Store) RenameFileReplacingTarget(ctx context.Context, oldPath, newPath,
 				return nil, fmt.Errorf("extent rename-over-destination: %w", syscall.Errno(ueno))
 			}
 		}
-		if _, err := tx.Exec(`DELETE FROM file_nodes WHERE `+s.scope.And(`node_id = ?`), s.scope.Args(dst.nodeID)...); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM file_nodes WHERE `+s.scope.And(`node_id = ?`), s.scope.Args(dst.nodeID)...); err != nil {
 			return nil, err
 		}
 	}
 
-	res, err := tx.Exec(`UPDATE file_nodes SET path = ?, path_hash = ?, parent_path = ?, parent_path_hash = ?, name = ? WHERE `+s.scope.And(`node_id = ?`),
+	res, err := tx.ExecContext(ctx, `UPDATE file_nodes SET path = ?, path_hash = ?, parent_path = ?, parent_path_hash = ?, name = ? WHERE `+s.scope.And(`node_id = ?`),
 		append([]any{newPath, fileNodePathHash(newPath), newParentPath, fileNodePathHash(newParentPath), newName}, s.scope.Args(old.nodeID)...)...)
 	if isUniqueViolation(err) {
 		return nil, ErrPathConflict
@@ -629,21 +629,21 @@ func (s *Store) reclaimReplacedTargetTx(tx *sql.Tx, fileID string) (*File, error
 		return nil, nil
 	}
 	var count int64
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM file_nodes WHERE `+s.scope.And(`file_id = ?`)+` FOR UPDATE`, s.scope.Args(fileID)...).Scan(&count); err != nil {
+	if err := tx.QueryRowContext(context.TODO(), `SELECT COUNT(*) FROM file_nodes WHERE `+s.scope.And(`file_id = ?`)+` FOR UPDATE`, s.scope.Args(fileID)...).Scan(&count); err != nil {
 		return nil, err
 	}
 	if count != 0 {
 		return nil, nil
 	}
 	if s.useLegacyFiles {
-		if _, err := tx.Exec(`UPDATE files SET status = 'DELETED' WHERE file_id = ?`, fileID); err != nil {
+		if _, err := tx.ExecContext(context.TODO(), `UPDATE files SET status = 'DELETED' WHERE file_id = ?`, fileID); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(`UPDATE inodes SET status = 'DELETED' WHERE `+s.scope.And(`inode_id = ?`), s.scope.Args(fileID)...); err != nil {
+	if _, err := tx.ExecContext(context.TODO(), `UPDATE inodes SET status = 'DELETED' WHERE `+s.scope.And(`inode_id = ?`), s.scope.Args(fileID)...); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(`DELETE FROM file_tags WHERE `+s.scope.And(`file_id = ?`), s.scope.Args(fileID)...); err != nil {
+	if _, err := tx.ExecContext(context.TODO(), `DELETE FROM file_tags WHERE `+s.scope.And(`file_id = ?`), s.scope.Args(fileID)...); err != nil {
 		return nil, err
 	}
 	// An extent target's bytes are reclaimed by the jfs block GC (the
@@ -651,7 +651,7 @@ func (s *Store) reclaimReplacedTargetTx(tx *sql.Tx, fileID string) (*File, error
 	// chunk rows), not by the drive9 file-GC queue. Everything else goes to
 	// file GC as usual.
 	var layout string
-	_ = tx.QueryRow(`SELECT COALESCE(content_layout, '') FROM contents WHERE inode_id = ?`, fileID).Scan(&layout)
+	_ = tx.QueryRowContext(context.TODO(), `SELECT COALESCE(content_layout, '') FROM contents WHERE inode_id = ?`, fileID).Scan(&layout)
 	if ContentLayout(layout) == ContentLayoutExtent {
 		return nil, nil
 	}
@@ -785,21 +785,13 @@ func (s *Store) RenameDir(ctx context.Context, oldPrefix, newPrefix string) (cou
 	// The prefix match escapes % and _ so a directory named "a_b" cannot match
 	// sibling "axb" and rename it.
 	prefixPattern := likeLiteralPrefixPattern(oldPrefix)
-	rows, err := tx.QueryContext(ctx, `SELECT node_id, path, parent_path, name FROM file_nodes
-		WHERE `+s.andAsGrouped("", `path = ? OR path LIKE ? ESCAPE '\\'`)+` ORDER BY path FOR UPDATE`,
-		s.scope.Args(oldPrefix, prefixPattern)...)
-	if err != nil {
-		return 0, err
-	}
 	type update struct {
 		nodeID, newPath, newParent, newName string
 	}
-	var updates []update
-	for rows.Next() {
+	updates, err := queryRows(ctx, tx, func(rows *sql.Rows) (update, error) {
 		var nodeID, p, pp, name string
 		if err := rows.Scan(&nodeID, &p, &pp, &name); err != nil {
-			_ = rows.Close()
-			return 0, err
+			return update{}, err
 		}
 		newPath := newPrefix + strings.TrimPrefix(p, oldPrefix)
 		newParent := newPrefix + strings.TrimPrefix(pp, oldPrefix)
@@ -809,9 +801,13 @@ func (s *Store) RenameDir(ctx context.Context, oldPrefix, newPrefix string) (cou
 			newPath = newPrefix
 			newName = baseName(newPrefix)
 		}
-		updates = append(updates, update{nodeID, newPath, newParent, newName})
+		return update{nodeID, newPath, newParent, newName}, nil
+	}, `SELECT node_id, path, parent_path, name FROM file_nodes
+		WHERE `+s.andAsGrouped("", `path = ? OR path LIKE ? ESCAPE '\\'`)+` ORDER BY path FOR UPDATE`,
+		s.scope.Args(oldPrefix, prefixPattern)...)
+	if err != nil {
+		return 0, err
 	}
-	_ = rows.Close()
 	if len(updates) == 0 {
 		return 0, ErrNotFound
 	}
@@ -831,16 +827,13 @@ func (s *Store) RenameDir(ctx context.Context, oldPrefix, newPrefix string) (cou
 		if !dst.isDir {
 			return 0, ErrPathConflict
 		}
-		childRows, err := tx.QueryContext(ctx, `SELECT node_id FROM file_nodes WHERE `+s.scope.And(`parent_path_hash = ? AND parent_path = ?`)+` FOR UPDATE`,
+		childRows, err := queryRows(ctx, tx, func(rows *sql.Rows) (struct{}, error) { return struct{}{}, nil },
+			`SELECT node_id FROM file_nodes WHERE `+s.scope.And(`parent_path_hash = ? AND parent_path = ?`)+` FOR UPDATE`,
 			s.scope.Args(fileNodePathHash(newPrefix), newPrefix)...)
 		if err != nil {
 			return 0, err
 		}
-		hasChild := childRows.Next()
-		if closeErr := childRows.Close(); closeErr != nil {
-			return 0, closeErr
-		}
-		if hasChild {
+		if len(childRows) > 0 {
 			return 0, ErrPathConflict
 		}
 		// The overwritten destination may still own a jfs subtree; drop it
@@ -891,7 +884,7 @@ func (s *Store) RenameDir(ctx context.Context, oldPrefix, newPrefix string) (cou
 	defer func() { _ = stmt.Close() }()
 
 	for _, u := range updates {
-		if _, err := stmt.Exec(append([]any{u.newPath, fileNodePathHash(u.newPath), u.newParent, fileNodePathHash(u.newParent), u.newName}, s.scope.Args(u.nodeID)...)...); err != nil {
+		if _, err := stmt.ExecContext(ctx, append([]any{u.newPath, fileNodePathHash(u.newPath), u.newParent, fileNodePathHash(u.newParent), u.newName}, s.scope.Args(u.nodeID)...)...); err != nil {
 			if isUniqueViolation(err) {
 				return 0, ErrPathConflict
 			}
@@ -939,27 +932,21 @@ func (s *Store) RefCounts(ctx context.Context, fileIDs []string) (counts map[str
 			end = len(unique)
 		}
 		batch := unique[start:end]
-		rows, err := s.db.QueryContext(ctx,
-			`SELECT file_id, COUNT(*) FROM file_nodes WHERE `+s.scope.And(`file_id IN (`+questionPlaceholders(len(batch))+`)`)+` GROUP BY file_id`,
+		type fileCount struct {
+			fileID string
+			count  int64
+		}
+		batchCounts, err := queryRows(ctx, s.db, func(rows *sql.Rows) (fileCount, error) {
+			var c fileCount
+			err := rows.Scan(&c.fileID, &c.count)
+			return c, err
+		}, `SELECT file_id, COUNT(*) FROM file_nodes WHERE `+s.scope.And(`file_id IN (`+questionPlaceholders(len(batch))+`)`)+` GROUP BY file_id`,
 			s.scope.Args(stringsToAny(batch)...)...)
 		if err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			var fileID string
-			var count int64
-			if err := rows.Scan(&fileID, &count); err != nil {
-				_ = rows.Close()
-				return nil, err
-			}
-			counts[fileID] = count
-		}
-		if err := rows.Err(); err != nil {
-			_ = rows.Close()
-			return nil, err
-		}
-		if err := rows.Close(); err != nil {
-			return nil, err
+		for _, c := range batchCounts {
+			counts[c.fileID] = c.count
 		}
 	}
 	return counts, nil
@@ -1041,7 +1028,7 @@ func (s *Store) LinkFileNodeTx(ctx context.Context, tx *sql.Tx, srcPath, dstPath
 	if extentIno.Valid && extentIno.Int64 > 0 {
 		extentArg = uint64(extentIno.Int64)
 	}
-	_, err = tx.Exec(`INSERT INTO file_nodes (`+s.scope.InsCols(`node_id, path, path_hash, parent_path, parent_path_hash, name, is_directory, file_id, inode_id, created_at, content_layout, extent_ino`)+`)
+	_, err = tx.ExecContext(ctx, `INSERT INTO file_nodes (`+s.scope.InsCols(`node_id, path, path_hash, parent_path, parent_path_hash, name, is_directory, file_id, inode_id, created_at, content_layout, extent_ino`)+`)
 		VALUES (`+s.scope.InsVals(`?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?`)+`)`,
 		s.scope.Args(nodeID, dstPath, fileNodePathHash(dstPath), dstParentPath, fileNodePathHash(dstParentPath), dstName, fileID.String, linkInodeID, createdAt.UTC(), layoutArg, extentArg)...)
 	if isUniqueViolation(err) {
@@ -1118,7 +1105,7 @@ func (s *Store) InsertFile(ctx context.Context, f *File) (err error) {
 
 	if s.useLegacyFiles {
 		mode := fileStorageEncryptionModeForWrite(f.StorageEncryptionMode)
-		_, err = tx.Exec(`INSERT INTO files
+		_, err = tx.ExecContext(ctx, `INSERT INTO files
 			(file_id, storage_type, storage_ref, storage_ref_hash, storage_encryption_mode, storage_encryption_key_id,
 			 content_blob, content_type, size_bytes, checksum_sha256,
 			 revision, status, source_id, content_text, description, created_at, confirmed_at, expires_at)
@@ -1315,7 +1302,7 @@ func (s *Store) UpdateFileContent(ctx context.Context, fileID string, storageTyp
 		}
 		query += `, revision = revision + 1, status = 'CONFIRMED', confirmed_at = ? WHERE file_id = ?`
 		args = append(args, now, fileID)
-		res, err := tx.Exec(query, args...)
+		res, err := tx.ExecContext(ctx, query, args...)
 		if err != nil {
 			return 0, err
 		}
@@ -1323,12 +1310,12 @@ func (s *Store) UpdateFileContent(ctx context.Context, fileID string, storageTyp
 		if n == 0 {
 			return 0, ErrNotFound
 		}
-		if err := tx.QueryRow(`SELECT revision FROM files WHERE file_id = ?`, fileID).Scan(&rev); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT revision FROM files WHERE file_id = ?`, fileID).Scan(&rev); err != nil {
 			return 0, fmt.Errorf("read revision after update: %w", err)
 		}
 	} else {
 		var currentRev int64
-		if err := tx.QueryRow(`SELECT revision FROM inodes WHERE `+s.scope.And(`inode_id = ? AND status = 'CONFIRMED'`)+` FOR UPDATE`, s.scope.Args(fileID)...).Scan(&currentRev); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT revision FROM inodes WHERE `+s.scope.And(`inode_id = ? AND status = 'CONFIRMED'`)+` FOR UPDATE`, s.scope.Args(fileID)...).Scan(&currentRev); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return 0, ErrNotFound
 			}
@@ -1342,7 +1329,7 @@ func (s *Store) UpdateFileContent(ctx context.Context, fileID string, storageTyp
 		return 0, fmt.Errorf("update inode: %w", err)
 	}
 	var encryptionMode StorageEncryptionMode
-	if err := tx.QueryRow(`SELECT storage_encryption_mode FROM contents WHERE `+s.scope.And(`inode_id = ?`), s.scope.Args(fileID)...).Scan(&encryptionMode); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT storage_encryption_mode FROM contents WHERE `+s.scope.And(`inode_id = ?`), s.scope.Args(fileID)...).Scan(&encryptionMode); err != nil {
 		return 0, fmt.Errorf("read encryption mode: %w", err)
 	}
 	if err := s.UpdateContentTx(tx, fileID, storageType, storageRef, contentType, checksum, contentBlob, encryptionMode); err != nil {
@@ -2386,7 +2373,7 @@ func (s *Store) DeleteFileWithRefCheck(ctx context.Context, path string) (out *F
 		return nil, nil
 	}
 
-	if _, err := tx.Exec(`DELETE FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
+	if _, err := tx.ExecContext(ctx, `DELETE FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
 		s.scope.Args(fileNodePathHash(path), path)...); err != nil {
 		return nil, err
 	}
@@ -2469,21 +2456,11 @@ func (s *Store) DeleteDirRecursive(ctx context.Context, dirPath string) (out []*
 	// The prefix match escapes % and _ so a directory named "a_b" cannot match
 	// sibling "axb" and delete it.
 	prefixPattern := likeLiteralPrefixPattern(dirPath)
-	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT file_id FROM file_nodes
+	fileIDs, err := queryRows(ctx, tx, scanString, `SELECT DISTINCT file_id FROM file_nodes
 		WHERE `+s.scope.And(`(path = ? OR path LIKE ? ESCAPE '\\') AND file_id IS NOT NULL`), s.scope.Args(dirPath, prefixPattern)...)
 	if err != nil {
 		return nil, err
 	}
-	var fileIDs []string
-	for rows.Next() {
-		var fid string
-		if err := rows.Scan(&fid); err != nil {
-			_ = rows.Close()
-			return nil, err
-		}
-		fileIDs = append(fileIDs, fid)
-	}
-	_ = rows.Close()
 
 	if err := s.lockFileIDsForDeleteTx(ctx, tx, fileIDs); err != nil {
 		return nil, err
@@ -2682,11 +2659,7 @@ func (s *Store) scanOrphanedFilesByIDTx(ctx context.Context, tx *sql.Tx, fileIDs
 				  AND NOT EXISTS (SELECT 1 FROM file_nodes fn WHERE `+s.scope.AndAs("fn", `fn.file_id = i.inode_id`)+`)`))
 			args = append(scopeWhereArgs(s.scope, 2, s.scope.Args(args...)...), s.scope.Args()...)
 		}
-		rows, err := tx.QueryContext(ctx, query, args...)
-		if err != nil {
-			return nil, err
-		}
-		for rows.Next() {
+		files, err := queryRows(ctx, tx, func(rows *sql.Rows) (*File, error) {
 			var f *File
 			if s.useLegacyFiles {
 				var fileID, storageType, storageRef, encMode, encKeyID sql.NullString
@@ -2696,7 +2669,6 @@ func (s *Store) scanOrphanedFilesByIDTx(ctx context.Context, tx *sql.Tx, fileIDs
 				if err := rows.Scan(&fileID, &storageType, &storageRef, &encMode, &encKeyID,
 					&contentType, &sizeBytes, &checksum, &revision, &embeddingRevision,
 					&status, &sourceID, &createdAt, &confirmedAt, &expiresAt); err != nil {
-					_ = rows.Close()
 					return nil, err
 				}
 				f = fileFromLegacyGCScan(fileID.String, storageType, storageRef, encMode, encKeyID,
@@ -2707,7 +2679,6 @@ func (s *Store) scanOrphanedFilesByIDTx(ctx context.Context, tx *sql.Tx, fileIDs
 				var fileID, storageType, storageRef, contentType sql.NullString
 				var sizeBytes, embeddingRevision sql.NullInt64
 				if err := rows.Scan(&fileID, &storageType, &storageRef, &sizeBytes, &contentType, &embeddingRevision); err != nil {
-					_ = rows.Close()
 					return nil, err
 				}
 				f = &File{
@@ -2723,15 +2694,12 @@ func (s *Store) scanOrphanedFilesByIDTx(ctx context.Context, tx *sql.Tx, fileIDs
 					f.EmbeddingRevision = &rev
 				}
 			}
-			out = append(out, f)
-		}
-		if err := rows.Err(); err != nil {
-			_ = rows.Close()
+			return f, nil
+		}, query, args...)
+		if err != nil {
 			return nil, err
 		}
-		if err := rows.Close(); err != nil {
-			return nil, err
-		}
+		out = append(out, files...)
 	}
 	return out, nil
 }

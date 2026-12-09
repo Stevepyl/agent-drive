@@ -428,7 +428,7 @@ func ensureAdoptSupervisor(mp string, snap mountsupervisor.StatusSnapshot) error
 	}
 	args := adoptSupervisorCommandArgs(mp, logPath, storedServer, string(sanitizedJSON), snap.WorkerPID, workerCreation, storedKind)
 	return withEnsureCredentialEnv(storedServer, storedAPIKey, storedToken, func() error {
-		cmd := exec.Command(exe, args...)
+		cmd := exec.CommandContext(context.Background(), exe, args...)
 		cmd.Env = mountBackgroundEnv(os.Environ(), mountBackgroundRequest{
 			Server: storedServer,
 			APIKey: storedAPIKey,

@@ -205,7 +205,7 @@ func (s *Store) ensureSemanticTaskQueuedTxForce(tx *sql.Tx, task *semantic.Task,
 	}
 
 	now := time.Now().UTC()
-	row := tx.QueryRow(`SELECT task_id, task_type, resource_id, resource_version, status,
+	row := tx.QueryRowContext(context.TODO(), `SELECT task_id, task_type, resource_id, resource_version, status,
 		attempt_count, max_attempts, receipt, leased_at, lease_until, available_at,
 		payload_json, last_error, created_at, updated_at, completed_at
 		FROM semantic_tasks
@@ -231,7 +231,7 @@ func (s *Store) ensureSemanticTaskQueuedTxForce(tx *sql.Tx, task *semantic.Task,
 	if len(task.PayloadJSON) > 0 {
 		payload = task.PayloadJSON
 	}
-	_, err = tx.Exec(`UPDATE semantic_tasks SET status = ?, receipt = NULL, leased_at = NULL,
+	_, err = tx.ExecContext(context.TODO(), `UPDATE semantic_tasks SET status = ?, receipt = NULL, leased_at = NULL,
 		lease_until = NULL, available_at = ?, payload_json = ?, last_error = NULL,
 		max_attempts = ?, completed_at = NULL, updated_at = ?
 		WHERE `+s.scope.And(`task_id = ?`),

@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 )
@@ -78,7 +79,7 @@ func (sw *StreamWriter) initLocked(ctx context.Context) error {
 		return nil
 	}
 	plan, err := sw.client.initiateUploadV2(ctx, sw.path, sw.totalSize, sw.expectedRevision, sw.description)
-	if err == errV2NotAvailable {
+	if errors.Is(err, errV2NotAvailable) {
 		return fmt.Errorf("streaming upload requires v2 protocol: %w", err)
 	}
 	if err != nil {
@@ -152,7 +153,7 @@ func (sw *StreamWriter) WritePart(ctx context.Context, partNum int, data []byte)
 
 		// Upload
 		etag, err := sw.client.uploadOnePartV2(ctx, *pp, buf)
-		if err == errPresignExpired {
+		if errors.Is(err, errPresignExpired) {
 			// Retry with fresh presign
 			pp2, err2 := sw.client.presignOnePart(ctx, plan.UploadID, partNum)
 			if err2 != nil {

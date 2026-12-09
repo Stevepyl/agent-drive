@@ -68,7 +68,7 @@ func (b *Dat9Backend) processOneFileGCTask(ctx context.Context, opts FileGCWorke
 	retryAt := time.Now().UTC().Add(fileGCRetryDelay(task.AttemptCount, opts.RetryBase, opts.RetryMax))
 	if retryErr := b.store.RetryFileGCTask(ctx, task.TaskID, task.Receipt, retryAt, err.Error()); retryErr != nil {
 		b.recordTenantOperation("file_gc", "retry", metrics.ResultForError(retryErr), time.Since(start))
-		return true, fmt.Errorf("process file gc task %s: %w; update retry: %v", task.TaskID, err, retryErr)
+		return true, fmt.Errorf("process file gc task %s: %w; update retry: %w", task.TaskID, err, retryErr)
 	}
 	b.recordTenantOperation("file_gc", "process", metrics.ResultForError(err), time.Since(start))
 	return true, err

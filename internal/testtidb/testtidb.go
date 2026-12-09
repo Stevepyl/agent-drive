@@ -165,7 +165,7 @@ func ResetMetaDB(t *testing.T, db *sql.DB) {
 		"DELETE FROM tenant_outbox_cursor",
 	}
 	for _, q := range queries {
-		if _, err := db.Exec(q); err != nil {
+		if _, err := db.ExecContext(context.Background(), q); err != nil {
 			if isMissingTableError(err) {
 				continue
 			}
@@ -222,7 +222,7 @@ func ResetDBWithoutFiles(t *testing.T, db *sql.DB) {
 func execResetQueries(t *testing.T, db *sql.DB, queries []string) {
 	t.Helper()
 	for _, q := range queries {
-		if _, err := db.Exec(q); err != nil {
+		if _, err := db.ExecContext(context.Background(), q); err != nil {
 			if isMissingTableError(err) {
 				continue
 			}
@@ -233,7 +233,7 @@ func execResetQueries(t *testing.T, db *sql.DB, queries []string) {
 
 func truncateAutoIncrementTable(t *testing.T, db *sql.DB, table string) {
 	t.Helper()
-	if _, err := db.Exec("TRUNCATE TABLE `" + table + "`"); err != nil {
+	if _, err := db.ExecContext(context.Background(), "TRUNCATE TABLE `"+table+"`"); err != nil {
 		if isMissingTableError(err) {
 			return
 		}

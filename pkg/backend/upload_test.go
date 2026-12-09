@@ -832,7 +832,7 @@ func TestPresignExpiredUpload(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for expired upload")
 	}
-	if err != datastore.ErrUploadExpired {
+	if !errors.Is(err, datastore.ErrUploadExpired) {
 		t.Errorf("expected ErrUploadExpired, got: %v", err)
 	}
 
@@ -850,7 +850,7 @@ func TestPresignExpiredUpload(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for expired upload batch")
 	}
-	if err != datastore.ErrUploadExpired {
+	if !errors.Is(err, datastore.ErrUploadExpired) {
 		t.Errorf("expected ErrUploadExpired, got: %v", err)
 	}
 }

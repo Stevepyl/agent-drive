@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -181,19 +180,13 @@ func (rt *vaultGrantReadRuntime) createSecret(t *testing.T) {
 	}
 }
 
-func doVaultGrantRead(t *testing.T, srv *Server, token, path string) (*http.Response, []byte) {
+func doVaultGrantRead(t *testing.T, srv *Server, token, path string) (*httptest.ResponseRecorder, []byte) {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
-	resp := rec.Result()
-	body, err := io.ReadAll(resp.Body)
-	_ = resp.Body.Close()
-	if err != nil {
-		t.Fatalf("read response body: %v", err)
-	}
-	return resp, body
+	return rec, rec.Body.Bytes()
 }
 
 // readServerMetrics renders the Prometheus export directly. /metrics is not
@@ -243,10 +236,10 @@ func TestVaultGrantReadTokenSuccessResponseShape(t *testing.T) {
 	tok, _ := rt.issueGrant(t, []string{"test3"}, vault.GrantPermRead)
 
 	resp, body := doVaultGrantRead(t, rt.server, tok, "/v1/vault/read/test3?format=json")
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("whole secret status=%d body=%s", resp.StatusCode, body)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("whole secret status=%d body=%s", resp.Code, body)
 	}
-	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+	if ct := resp.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
 		t.Fatalf("whole secret content-type = %q, want application/json", ct)
 	}
 	var fields map[string]string
@@ -258,10 +251,10 @@ func TestVaultGrantReadTokenSuccessResponseShape(t *testing.T) {
 	}
 
 	resp, body = doVaultGrantRead(t, rt.server, tok, "/v1/vault/read/test3/k1")
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("field status=%d body=%s", resp.StatusCode, body)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("field status=%d body=%s", resp.Code, body)
 	}
-	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/plain") {
+	if ct := resp.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/plain") {
 		t.Fatalf("field content-type = %q, want text/plain", ct)
 	}
 	if string(body) != "value1" {
@@ -276,8 +269,8 @@ func TestVaultGrantReadScopeDenied(t *testing.T) {
 	tok, _ := rt.issueGrant(t, []string{"test3/k2"}, vault.GrantPermRead)
 
 	resp, body := doVaultGrantRead(t, rt.server, tok, "/v1/vault/read/test3/k1")
-	if resp.StatusCode != http.StatusNotFound {
-		t.Fatalf("status=%d body=%s, want 404", resp.StatusCode, body)
+	if resp.Code != http.StatusNotFound {
+		t.Fatalf("status=%d body=%s, want 404", resp.Code, body)
 	}
 }
 
@@ -291,8 +284,8 @@ func TestVaultGrantReadRevoked(t *testing.T) {
 	}
 
 	resp, body := doVaultGrantRead(t, rt.server, tok, "/v1/vault/read/test3/k1")
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status=%d body=%s, want 401", resp.StatusCode, body)
+	if resp.Code != http.StatusUnauthorized {
+		t.Fatalf("status=%d body=%s, want 401", resp.Code, body)
 	}
 	if !bytes.Contains(body, []byte("token revoked")) {
 		t.Fatalf("body=%s, want token revoked", body)
@@ -317,8 +310,8 @@ func TestVaultGrantReadTamperedTenantIDFailsNoFallback(t *testing.T) {
 	}
 
 	resp, body := doVaultGrantRead(t, rt.server, tampered, "/v1/vault/read/test3/k1")
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status=%d body=%s, want 401", resp.StatusCode, body)
+	if resp.Code != http.StatusUnauthorized {
+		t.Fatalf("status=%d body=%s, want 401", resp.Code, body)
 	}
 	if bytes.Contains(body, []byte("value1")) {
 		t.Fatalf("tampered tenant_id unexpectedly read secret: %s", body)
@@ -339,8 +332,8 @@ func TestVaultGrantReadRejectsWritePermAfterVerify(t *testing.T) {
 	}
 
 	resp, body := doVaultGrantRead(t, rt.server, tok, "/v1/vault/read/test3/k1")
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status=%d body=%s, want 401", resp.StatusCode, body)
+	if resp.Code != http.StatusUnauthorized {
+		t.Fatalf("status=%d body=%s, want 401", resp.Code, body)
 	}
 }
 
@@ -351,8 +344,8 @@ func TestVaultMetricsExposed(t *testing.T) {
 	tok, _ := rt.issueGrant(t, []string{"test3"}, vault.GrantPermRead)
 
 	resp, body := doVaultGrantRead(t, rt.server, tok, "/v1/vault/read/test3?format=json")
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status=%d body=%s, want 200", resp.StatusCode, body)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s, want 200", resp.Code, body)
 	}
 
 	metricsText := readServerMetrics(t, rt.server)

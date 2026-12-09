@@ -820,7 +820,7 @@ func (a *LocalClustersAPI) runtimeCmd(ctx context.Context, args ...string) *exec
 }
 
 func pickLocalPort() (int, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		return 0, err
 	}

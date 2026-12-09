@@ -67,7 +67,7 @@ func (rt *Runtime) openSymlinkRead(ctx jfsmeta.Context, ino uint64, offset, limi
 		if st := rt.Meta.ReadLink(ctx, jfsmeta.Ino(ino), &raw); st == 0 {
 			target = raw
 		} else if st != syscall.ENOSYS && st != 0 {
-			return nil, fmt.Errorf("extent readlink: %v", st)
+			return nil, fmt.Errorf("extent readlink: %w", st)
 		}
 	}
 	if offset > uint64(len(target)) {
@@ -106,7 +106,7 @@ func (e *extentReadCloser) Read(p []byte) (int, error) {
 	}
 	n, st := e.r.Read(e.ctx, e.off, p[:want])
 	if st != 0 {
-		return n, fmt.Errorf("extent read: %v", st)
+		return n, fmt.Errorf("extent read: %w", st)
 	}
 	if n == 0 {
 		return 0, io.EOF

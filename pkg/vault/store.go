@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -55,7 +56,7 @@ func (s *Store) GetOrCreateDEK(ctx context.Context, tenantID string) ([]byte, er
 	if err == nil {
 		return s.mk.UnwrapDEK(wrappedDEK)
 	}
-	if err != sql.ErrNoRows {
+	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("query DEK: %w", err)
 	}
 
@@ -221,7 +222,7 @@ func (s *Store) UpdateSecret(ctx context.Context, tenantID, name, updatedBy stri
 		 FOR UPDATE`, s.tenantCol()),
 		s.tenantArg(tenantID), name,
 	).Scan(&secretID, &revision)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
@@ -301,7 +302,7 @@ func (s *Store) DeleteSecret(ctx context.Context, tenantID, name string) error {
 		fmt.Sprintf(`SELECT secret_id FROM vault_secrets WHERE %s = ? AND name = ?`, s.tenantCol()),
 		s.tenantArg(tenantID), name,
 	).Scan(&secretID)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
 	if err != nil {
@@ -375,7 +376,7 @@ func (s *Store) ReadSecretField(ctx context.Context, tenantID, name, fieldName s
 		fmt.Sprintf(`SELECT encrypted_value, nonce FROM vault_secret_fields WHERE %s`, s.scope.And("secret_id = ? AND field_name = ?")),
 		s.scope.Args(sec.SecretID, fieldName)...,
 	).Scan(&ciphertext, &nonce)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrFieldNotFound
 	}
 	if err != nil {
@@ -450,7 +451,7 @@ func (s *Store) VerifyAndResolveCapToken(ctx context.Context, tenantID, raw stri
 		fmt.Sprintf(`SELECT revoked_at FROM vault_tokens WHERE %s = ? AND token_id = ?`, s.tenantCol()),
 		s.tenantArg(tenantID), claims.TokenID,
 	).Scan(&revokedAt)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("token not found")
 	}
 	if err != nil {

@@ -505,7 +505,7 @@ func (u *WriteBackUploader) uploadSyncWithMetadata(ctx context.Context, localPat
 			u.perf.uploaderFailure.add(1)
 		}
 		if _, markErr := u.cache.MarkChmodPending(localPath, gen); markErr != nil {
-			return 0, nil, fmt.Errorf("%w; mark chmod pending: %v", err, markErr)
+			return 0, nil, fmt.Errorf("%w; mark chmod pending: %w", err, markErr)
 		}
 		if u.OnSuccess != nil {
 			u.OnSuccess(*meta, committedRev, StagingGens{WriteBackGen: gen})

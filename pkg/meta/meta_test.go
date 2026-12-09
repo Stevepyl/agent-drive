@@ -203,10 +203,10 @@ func TestInsertAndResolveByAPIKeyHash(t *testing.T) {
 	if revoked.APIKey.Status != APIKeyRevoked || revoked.APIKey.RevokedAt == nil {
 		t.Fatalf("revoked API key = status %s revoked_at %v, want revoked timestamp", revoked.APIKey.Status, revoked.APIKey.RevokedAt)
 	}
-	if err := s.RevokeAPIKey(context.Background(), tenant.ID, key.ID); err != ErrNotFound {
+	if err := s.RevokeAPIKey(context.Background(), tenant.ID, key.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("RevokeAPIKey already revoked error = %v, want ErrNotFound", err)
 	}
-	if err := s.RevokeAPIKey(context.Background(), "wrong-tenant", key.ID); err != ErrNotFound {
+	if err := s.RevokeAPIKey(context.Background(), "wrong-tenant", key.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("RevokeAPIKey wrong tenant error = %v, want ErrNotFound", err)
 	}
 

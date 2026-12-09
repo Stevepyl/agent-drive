@@ -150,7 +150,7 @@ func (s *Store) jfsSetAttrTx(tx *sql.Tx, ino uint64, set uint16, patch ExtentAtt
 	atime, asec := jfsSplitTime(attr.Atime*1e9 + int64(attr.Atimensec))
 	mtime, msec := jfsSplitTime(attr.Mtime*1e9 + int64(attr.Mtimensec))
 	ctime, csec := jfsSplitTime(now)
-	if _, err := tx.Exec(`UPDATE jfs_node SET mode=?, uid=?, gid=?, length=?, atime=?, mtime=?, ctime=?, atimensec=?, mtimensec=?, ctimensec=? WHERE inode=?`,
+	if _, err := tx.ExecContext(context.TODO(), `UPDATE jfs_node SET mode=?, uid=?, gid=?, length=?, atime=?, mtime=?, ctime=?, atimensec=?, mtimensec=?, ctimensec=? WHERE inode=?`,
 		attr.Mode, attr.Uid, attr.Gid, attr.Length, atime, mtime, ctime, asec, msec, csec, ino); err != nil {
 		return nil, 0, err
 	}
@@ -167,7 +167,7 @@ func (s *Store) jfsSetAttrTx(tx *sql.Tx, ino uint64, set uint16, patch ExtentAtt
 // child edge could appear just after the directory's node was deleted).
 func (s *Store) jfsRequireDirTx(tx *sql.Tx, ino uint64) (int, error) {
 	var typ uint8
-	err := tx.QueryRow(`SELECT type FROM jfs_node WHERE inode = ? FOR UPDATE`, ino).Scan(&typ)
+	err := tx.QueryRowContext(context.TODO(), `SELECT type FROM jfs_node WHERE inode = ? FOR UPDATE`, ino).Scan(&typ)
 	if errors.Is(err, sql.ErrNoRows) {
 		return int(syscall.ENOENT), nil
 	}
@@ -226,7 +226,7 @@ func (s *Store) jfsMknodTx(ctx context.Context, tx *sql.Tx, parent uint64, name 
 		}
 	}
 	var exist uint64
-	err := tx.QueryRow(`SELECT inode FROM jfs_edge WHERE parent = ? AND name = ?`, parent, []byte(name)).Scan(&exist)
+	err := tx.QueryRowContext(ctx, `SELECT inode FROM jfs_edge WHERE parent = ? AND name = ?`, parent, []byte(name)).Scan(&exist)
 	if err == nil {
 		a, _, gerr := s.jfsGetAttrTx(tx, exist)
 		return exist, a, int(syscall.EEXIST), gerr
@@ -262,18 +262,18 @@ func (s *Store) jfsMknodTx(ctx context.Context, tx *sql.Tx, parent uint64, name 
 	if attr.Gid == 0 {
 		attr.Gid = gid
 	}
-	if _, err := tx.Exec(`INSERT INTO jfs_node
+	if _, err := tx.ExecContext(ctx, `INSERT INTO jfs_node
 		(inode, type, flags, mode, uid, gid, atime, mtime, ctime, atimensec, mtimensec, ctimensec, nlink, length, rdev, parent)
 		VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		inode, typ, mode, attr.Uid, attr.Gid, atime, atime, atime, asec, asec, asec, nlink, length, attr.Rdev, parent); err != nil {
 		return 0, nil, 0, err
 	}
-	if _, err := tx.Exec(`INSERT INTO jfs_edge (parent, name, inode, type) VALUES (?, ?, ?, ?)`,
+	if _, err := tx.ExecContext(ctx, `INSERT INTO jfs_edge (parent, name, inode, type) VALUES (?, ?, ?, ?)`,
 		parent, []byte(name), inode, typ); err != nil {
 		return 0, nil, 0, err
 	}
 	if typ == jfsTypeSymlink {
-		if _, err := tx.Exec(`INSERT INTO jfs_symlink (inode, target) VALUES (?, ?)`, inode, []byte(symlinkTarget)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO jfs_symlink (inode, target) VALUES (?, ?)`, inode, []byte(symlinkTarget)); err != nil {
 			return 0, nil, 0, err
 		}
 	}
@@ -310,7 +310,7 @@ func (s *Store) jfsMknodTx(ctx context.Context, tx *sql.Tx, parent uint64, name 
 			}
 		}
 		// Keep legacy mknod update-only unless projection creation was requested.
-		if _, err := tx.Exec(`UPDATE file_nodes SET extent_ino = ? WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
+		if _, err := tx.ExecContext(ctx, `UPDATE file_nodes SET extent_ino = ? WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
 			append([]any{inode}, s.scope.Args(fileNodePathHash(dirPath), dirPath)...)...); err != nil {
 			return 0, nil, 0, err
 		}
@@ -337,7 +337,7 @@ func (s *Store) jfsEnsureParentsTx(tx *sql.Tx, filePath string, uid, gid uint32)
 		acc += "/" + p
 		dirPath := acc + "/"
 		var exist uint64
-		err := tx.QueryRow(`SELECT inode FROM jfs_edge WHERE parent = ? AND name = ?`, parent, []byte(p)).Scan(&exist)
+		err := tx.QueryRowContext(context.TODO(), `SELECT inode FROM jfs_edge WHERE parent = ? AND name = ?`, parent, []byte(p)).Scan(&exist)
 		if err == nil {
 			// A name that exists but is not a directory cannot be a path
 			// component. Without this the walk would adopt a file as the
@@ -369,17 +369,17 @@ func (s *Store) jfsEnsureParentsTx(tx *sql.Tx, filePath string, uid, gid uint32)
 		// server-side rename path has no FUSE caller to take a uid/gid from,
 		// which used to leave root-owned 0755 directories that a non-root
 		// mount could not create files in.
-		if _, err := tx.Exec(`INSERT INTO jfs_node
+		if _, err := tx.ExecContext(context.TODO(), `INSERT INTO jfs_node
 			(inode, type, flags, mode, uid, gid, atime, mtime, ctime, atimensec, mtimensec, ctimensec, nlink, length, rdev, parent)
 			VALUES (?, ?, 0, 0777, ?, ?, ?, ?, ?, ?, ?, ?, 2, 4096, 0, ?)`,
 			ino, jfsTypeDir, uid, gid, atime, atime, atime, asec, asec, asec, parent); err != nil {
 			return 0, err
 		}
-		if _, err := tx.Exec(`INSERT INTO jfs_edge (parent, name, inode, type) VALUES (?, ?, ?, ?)`,
+		if _, err := tx.ExecContext(context.TODO(), `INSERT INTO jfs_edge (parent, name, inode, type) VALUES (?, ?, ?, ?)`,
 			parent, []byte(p), ino, jfsTypeDir); err != nil {
 			return 0, err
 		}
-		if _, err := tx.Exec(`UPDATE file_nodes SET extent_ino = ? WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
+		if _, err := tx.ExecContext(context.TODO(), `UPDATE file_nodes SET extent_ino = ? WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
 			append([]any{ino}, s.scope.Args(fileNodePathHash(dirPath), dirPath)...)...); err != nil {
 			return 0, err
 		}
@@ -393,7 +393,7 @@ func (s *Store) insertExtentProjectionTx(tx *sql.Tx, path string, extentIno uint
 	nodeID := strings.ToLower(ulid.Make().String())
 	parent := pathutil.ParentPath(path)
 	name := pathutil.BaseName(path)
-	if _, err := tx.Exec(`INSERT INTO inodes (`+s.scope.InsCols(`inode_id, size_bytes, revision, mode, status, created_at, mtime, confirmed_at`)+`)
+	if _, err := tx.ExecContext(context.TODO(), `INSERT INTO inodes (`+s.scope.InsCols(`inode_id, size_bytes, revision, mode, status, created_at, mtime, confirmed_at`)+`)
 		VALUES (`+s.scope.InsVals(`?, 0, 1, ?, ?, ?, ?, ?`)+`)`,
 		s.scope.Args(inodeID, uint32(mode), StatusConfirmed, now, now, now)...); err != nil {
 		return err
@@ -405,7 +405,7 @@ func (s *Store) insertExtentProjectionTx(tx *sql.Tx, path string, extentIno uint
 	// requested. It deliberately does not say "unencrypted", because a
 	// bucket-default rule still applies server-side and is not observable from
 	// here (see StorageEncryptionBucketDefault).
-	if _, err := tx.Exec(`INSERT INTO contents (`+s.scope.InsCols(`inode_id, storage_type, storage_ref, storage_ref_hash, storage_encryption_mode, storage_encryption_key_id, content_layout`)+`)
+	if _, err := tx.ExecContext(context.TODO(), `INSERT INTO contents (`+s.scope.InsCols(`inode_id, storage_type, storage_ref, storage_ref_hash, storage_encryption_mode, storage_encryption_key_id, content_layout`)+`)
 		VALUES (`+s.scope.InsVals(`?, ?, '', '', ?, '', ?`)+`)`,
 		s.scope.Args(inodeID, StorageExtent, string(StorageEncryptionBucketDefault), string(ContentLayoutExtent))...); err != nil {
 		return fmt.Errorf("insert extent contents: %w", err)
@@ -417,7 +417,7 @@ func (s *Store) insertExtentProjectionTx(tx *sql.Tx, path string, extentIno uint
 	if err := s.InsertSemanticTx(tx, &Semantic{InodeID: inodeID}); err != nil {
 		return fmt.Errorf("insert extent semantic: %w", err)
 	}
-	_, err := tx.Exec(`INSERT INTO file_nodes (`+s.scope.InsCols(`node_id, path, path_hash, parent_path, parent_path_hash, name, is_directory, file_id, inode_id, created_at, content_layout, extent_ino`)+`)
+	_, err := tx.ExecContext(context.TODO(), `INSERT INTO file_nodes (`+s.scope.InsCols(`node_id, path, path_hash, parent_path, parent_path_hash, name, is_directory, file_id, inode_id, created_at, content_layout, extent_ino`)+`)
 		VALUES (`+s.scope.InsVals(`?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?`)+`)`,
 		s.scope.Args(nodeID, path, fileNodePathHash(path), parent, fileNodePathHash(parent),
 			name, inodeID, inodeID, now, string(ContentLayoutExtent), extentIno)...)
@@ -436,7 +436,7 @@ func (s *Store) jfsParentInoForPathTx(tx *sql.Tx, filePath string) (uint64, erro
 		dirPath += "/"
 	}
 	var ino sql.NullInt64
-	err := tx.QueryRow(`SELECT extent_ino FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
+	err := tx.QueryRowContext(context.TODO(), `SELECT extent_ino FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
 		s.scope.Args(fileNodePathHash(dirPath), dirPath)...).Scan(&ino)
 	if err == nil && ino.Valid && ino.Int64 > 0 {
 		// The projection says this directory is mirrored, but the column is not
@@ -461,7 +461,7 @@ func (s *Store) jfsLinkEdgeTx(tx *sql.Tx, dstPath string, ino uint64) error {
 	}
 	name := pathutil.BaseName(dstPath)
 	var exist uint64
-	err = tx.QueryRow(`SELECT inode FROM jfs_edge WHERE parent = ? AND name = ?`, parent, []byte(name)).Scan(&exist)
+	err = tx.QueryRowContext(context.TODO(), `SELECT inode FROM jfs_edge WHERE parent = ? AND name = ?`, parent, []byte(name)).Scan(&exist)
 	if err == nil {
 		return ErrPathConflict
 	}
@@ -469,10 +469,10 @@ func (s *Store) jfsLinkEdgeTx(tx *sql.Tx, dstPath string, ino uint64) error {
 		return err
 	}
 	var typ uint8
-	if err := tx.QueryRow(`SELECT type FROM jfs_node WHERE inode = ?`, ino).Scan(&typ); err != nil {
+	if err := tx.QueryRowContext(context.TODO(), `SELECT type FROM jfs_node WHERE inode = ?`, ino).Scan(&typ); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`INSERT INTO jfs_edge (parent, name, inode, type) VALUES (?, ?, ?, ?)`,
+	if _, err := tx.ExecContext(context.TODO(), `INSERT INTO jfs_edge (parent, name, inode, type) VALUES (?, ?, ?, ?)`,
 		parent, []byte(name), ino, typ); err != nil {
 		if isUniqueViolation(err) {
 			// Another transaction used this name first; a link onto an
@@ -483,7 +483,7 @@ func (s *Store) jfsLinkEdgeTx(tx *sql.Tx, dstPath string, ino uint64) error {
 	}
 	now := time.Now().UnixNano()
 	ctime, csec := jfsSplitTime(now)
-	_, err = tx.Exec(`UPDATE jfs_node SET nlink = nlink + 1, ctime = ?, ctimensec = ? WHERE inode = ?`, ctime, csec, ino)
+	_, err = tx.ExecContext(context.TODO(), `UPDATE jfs_node SET nlink = nlink + 1, ctime = ?, ctimensec = ? WHERE inode = ?`, ctime, csec, ino)
 	return err
 }
 
@@ -504,14 +504,14 @@ func (s *Store) jfsOpenRefTx(tx *sql.Tx, sid, ino uint64) (int, error) {
 		return int(syscall.EINVAL), nil
 	}
 	var nlink uint32
-	err := tx.QueryRow(`SELECT nlink FROM jfs_node WHERE inode = ? FOR UPDATE`, ino).Scan(&nlink)
+	err := tx.QueryRowContext(context.TODO(), `SELECT nlink FROM jfs_node WHERE inode = ? FOR UPDATE`, ino).Scan(&nlink)
 	if errors.Is(err, sql.ErrNoRows) {
 		return int(syscall.ENOENT), nil
 	}
 	if err != nil {
 		return 0, err
 	}
-	if _, err := tx.Exec(`INSERT IGNORE INTO jfs_sustained (sid, inode) VALUES (?, ?)`, sid, ino); err != nil {
+	if _, err := tx.ExecContext(context.TODO(), `INSERT IGNORE INTO jfs_sustained (sid, inode) VALUES (?, ?)`, sid, ino); err != nil {
 		return 0, err
 	}
 	return 0, nil
@@ -537,7 +537,7 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 	// last-reference branch, deleting the node and queueing the blocks of a
 	// file whose other name is still live. With the lock the loser sees no row
 	// and returns ENOENT, which is what an already-deleted path means.
-	err := tx.QueryRow(`SELECT inode, type FROM jfs_edge WHERE parent = ? AND name = ? FOR UPDATE`,
+	err := tx.QueryRowContext(ctx, `SELECT inode, type FROM jfs_edge WHERE parent = ? AND name = ? FOR UPDATE`,
 		parent, []byte(name)).Scan(&ino, &typ)
 	if errors.Is(err, sql.ErrNoRows) {
 		if projPath != "" {
@@ -553,7 +553,7 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 			// on whatever the other transaction had just moved here.
 			var driveInodeID sql.NullString
 			var orphanExtentIno sql.NullInt64
-			serr := tx.QueryRow(`SELECT COALESCE(inode_id, file_id), extent_ino FROM file_nodes WHERE `+
+			serr := tx.QueryRowContext(ctx, `SELECT COALESCE(inode_id, file_id), extent_ino FROM file_nodes WHERE `+
 				s.scope.And(`path_hash = ? AND path = ?`)+` FOR UPDATE`,
 				s.scope.Args(fileNodePathHash(projPath), projPath)...).Scan(&driveInodeID, &orphanExtentIno)
 			if serr != nil && !errors.Is(serr, sql.ErrNoRows) {
@@ -565,7 +565,7 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 			// jfs edge stays, so no block or tag is lost, but the file loses its
 			// path row until the next mutation rebuilds it).
 			var claimed uint64
-			cerr := tx.QueryRow(`SELECT inode FROM jfs_edge WHERE parent = ? AND name = ? FOR UPDATE`,
+			cerr := tx.QueryRowContext(ctx, `SELECT inode FROM jfs_edge WHERE parent = ? AND name = ? FOR UPDATE`,
 				parent, []byte(name)).Scan(&claimed)
 			if cerr != nil && !errors.Is(cerr, sql.ErrNoRows) {
 				return nil, 0, cerr
@@ -573,7 +573,7 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 			if cerr == nil {
 				return nil, int(syscall.ENOENT), nil
 			}
-			if _, derr := tx.Exec(`DELETE FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
+			if _, derr := tx.ExecContext(ctx, `DELETE FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
 				s.scope.Args(fileNodePathHash(projPath), projPath)...); derr != nil {
 				return nil, 0, derr
 			}
@@ -596,7 +596,7 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 				// row and refuse to release the entity. The locked count is the
 				// same shape DeleteFileWithRefCheck uses.
 				var remaining int
-				if cerr := tx.QueryRow(`SELECT COUNT(*) FROM file_nodes WHERE `+
+				if cerr := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM file_nodes WHERE `+
 					s.scope.And(`COALESCE(inode_id, file_id) = ?`)+` FOR UPDATE`,
 					s.scope.Args(driveInodeID.String)...).Scan(&remaining); cerr != nil {
 					return nil, 0, cerr
@@ -637,7 +637,7 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 	if err != nil || eno != 0 {
 		return attr, eno, err
 	}
-	if _, err := tx.Exec(`DELETE FROM jfs_edge WHERE parent = ? AND name = ?`, parent, []byte(name)); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM jfs_edge WHERE parent = ? AND name = ?`, parent, []byte(name)); err != nil {
 		return nil, 0, err
 	}
 	path := projPath
@@ -648,12 +648,12 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 	// last-reference branch below has to mark it deleted.
 	var driveInodeID sql.NullString
 	if path != "" {
-		if serr := tx.QueryRow(`SELECT COALESCE(inode_id, file_id) FROM file_nodes WHERE `+
+		if serr := tx.QueryRowContext(ctx, `SELECT COALESCE(inode_id, file_id) FROM file_nodes WHERE `+
 			s.scope.And(`path_hash = ? AND path = ?`),
 			s.scope.Args(fileNodePathHash(path), path)...).Scan(&driveInodeID); serr != nil && !errors.Is(serr, sql.ErrNoRows) {
 			return nil, 0, serr
 		}
-		if _, err := tx.Exec(`DELETE FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
+		if _, err := tx.ExecContext(ctx, `DELETE FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
 			s.scope.Args(fileNodePathHash(path), path)...); err != nil {
 			return nil, 0, err
 		}
@@ -662,7 +662,7 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 	now := time.Now().UnixNano()
 	ctime, csec := jfsSplitTime(now)
 	if attr.Nlink > 0 {
-		_, err = tx.Exec(`UPDATE jfs_node SET nlink = ?, ctime = ?, ctimensec = ? WHERE inode = ?`, attr.Nlink, ctime, csec, ino)
+		_, err = tx.ExecContext(ctx, `UPDATE jfs_node SET nlink = ?, ctime = ?, ctimensec = ? WHERE inode = ?`, attr.Nlink, ctime, csec, ino)
 		return attr, 0, err
 	}
 	// The drive9 entity goes now, on both branches. The projection row is
@@ -691,7 +691,7 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 	foreignHeld := false
 	if !opened {
 		var holders int
-		if err := tx.QueryRow(`SELECT COUNT(*) FROM jfs_sustained WHERE inode = ? FOR UPDATE`, ino).Scan(&holders); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jfs_sustained WHERE inode = ? FOR UPDATE`, ino).Scan(&holders); err != nil {
 			return nil, 0, err
 		}
 		foreignHeld = holders > 0
@@ -709,22 +709,22 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 		// sid would pin the inode past the real holders' closes until the
 		// unlinker's own session ends.
 		if !foreignHeld {
-			if _, err := tx.Exec(`INSERT IGNORE INTO jfs_sustained (sid, inode) VALUES (?, ?)`, sid, ino); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT IGNORE INTO jfs_sustained (sid, inode) VALUES (?, ?)`, sid, ino); err != nil {
 				return nil, 0, err
 			}
 		}
-		_, err = tx.Exec(`UPDATE jfs_node SET nlink = 0, ctime = ?, ctimensec = ? WHERE inode = ?`, ctime, csec, ino)
+		_, err = tx.ExecContext(ctx, `UPDATE jfs_node SET nlink = 0, ctime = ?, ctimensec = ? WHERE inode = ?`, ctime, csec, ino)
 		return attr, 0, err
 	}
 	if err := s.jfsEnqueueFileGCTx(tx, ino, attr.Length); err != nil {
 		return nil, 0, err
 	}
 	if attr.Typ == jfsTypeSymlink {
-		if _, err := tx.Exec(`DELETE FROM jfs_symlink WHERE inode = ?`, ino); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM jfs_symlink WHERE inode = ?`, ino); err != nil {
 			return nil, 0, err
 		}
 	}
-	if _, err := tx.Exec(`DELETE FROM jfs_node WHERE inode = ?`, ino); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM jfs_node WHERE inode = ?`, ino); err != nil {
 		return nil, 0, err
 	}
 	return attr, 0, nil
@@ -745,7 +745,7 @@ func (s *Store) jfsProjectionPathTx(tx *sql.Tx, parent uint64, name string) (str
 		return "/" + name, nil
 	}
 	var p sql.NullString
-	err := tx.QueryRow(`SELECT path FROM file_nodes WHERE extent_ino = ? AND is_directory = 1 LIMIT 1`, parent).Scan(&p)
+	err := tx.QueryRowContext(context.TODO(), `SELECT path FROM file_nodes WHERE extent_ino = ? AND is_directory = 1 LIMIT 1`, parent).Scan(&p)
 	if err != nil || !p.Valid {
 		return "", err
 	}
@@ -812,7 +812,7 @@ func (s *Store) jfsRmdirTx(ctx context.Context, tx *sql.Tx, parent uint64, name,
 	var typ uint8
 	// Locking read, matching jfsUnlinkTx: one dentry can be addressed by two
 	// concurrent removals, and the loser must see that it is already gone.
-	err := tx.QueryRow(`SELECT inode, type FROM jfs_edge WHERE parent = ? AND name = ? FOR UPDATE`,
+	err := tx.QueryRowContext(ctx, `SELECT inode, type FROM jfs_edge WHERE parent = ? AND name = ? FOR UPDATE`,
 		parent, []byte(name)).Scan(&ino, &typ)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil, int(syscall.ENOENT), nil
@@ -833,7 +833,7 @@ func (s *Store) jfsRmdirTx(ctx context.Context, tx *sql.Tx, parent uint64, name,
 		return 0, nil, eno, derr
 	}
 	var children int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM jfs_edge WHERE parent = ? FOR UPDATE`, ino).Scan(&children); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jfs_edge WHERE parent = ? FOR UPDATE`, ino).Scan(&children); err != nil {
 		return 0, nil, 0, err
 	}
 	if children > 0 {
@@ -856,16 +856,16 @@ func (s *Store) jfsRmdirTx(ctx context.Context, tx *sql.Tx, parent uint64, name,
 	if err != nil {
 		return 0, nil, 0, err
 	}
-	if _, err := tx.Exec(`DELETE FROM jfs_edge WHERE parent = ? AND name = ?`, parent, []byte(name)); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM jfs_edge WHERE parent = ? AND name = ?`, parent, []byte(name)); err != nil {
 		return 0, nil, 0, err
 	}
 	// The projection must disappear in the same transaction as the extent edge.
 	if path != "" {
-		if _, err := tx.Exec(`DELETE FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`), s.scope.Args(fileNodePathHash(path), path)...); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`), s.scope.Args(fileNodePathHash(path), path)...); err != nil {
 			return 0, nil, 0, err
 		}
 	}
-	if _, err := tx.Exec(`DELETE FROM jfs_node WHERE inode = ?`, ino); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM jfs_node WHERE inode = ?`, ino); err != nil {
 		return 0, nil, 0, err
 	}
 	return ino, attr, 0, nil
@@ -953,7 +953,7 @@ func (s *Store) jfsRenameTx(ctx context.Context, tx *sql.Tx, srcParent uint64, s
 	// "nothing to replace" (which POSIX and upstream doRename also do) rather
 	// than racing this transaction into a spurious ENOENT.
 	var exist uint64
-	err = tx.QueryRow(`SELECT inode FROM jfs_edge WHERE parent = ? AND name = ? FOR UPDATE`,
+	err = tx.QueryRowContext(ctx, `SELECT inode FROM jfs_edge WHERE parent = ? AND name = ? FOR UPDATE`,
 		dstParent, []byte(dstName)).Scan(&exist)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, 0, nil, nil, 0, err
@@ -1015,7 +1015,7 @@ func (s *Store) jfsRenameTx(ctx context.Context, tx *sql.Tx, srcParent uint64, s
 	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, 0, nil, nil, 0, err
 	}
-	res, err := tx.Exec(`DELETE FROM jfs_edge WHERE parent = ? AND name = ?`, srcParent, []byte(srcName))
+	res, err := tx.ExecContext(ctx, `DELETE FROM jfs_edge WHERE parent = ? AND name = ?`, srcParent, []byte(srcName))
 	if err != nil {
 		return 0, 0, nil, nil, 0, err
 	}
@@ -1036,14 +1036,14 @@ func (s *Store) jfsRenameTx(ctx context.Context, tx *sql.Tx, srcParent uint64, s
 	// duplicate, RunExtentMetaOp's retry loop re-enters, and this time the
 	// locked destination read sees the new edge and replaces it through
 	// jfsUnlinkTx with full cleanup.
-	if _, err := tx.Exec(`INSERT INTO jfs_edge (parent, name, inode, type) VALUES (?, ?, ?, ?)`,
+	if _, err := tx.ExecContext(ctx, `INSERT INTO jfs_edge (parent, name, inode, type) VALUES (?, ?, ?, ?)`,
 		dstParent, []byte(dstName), ino, attr.Typ); err != nil {
 		return 0, 0, nil, nil, 0, err
 	}
 	// Same rule as jfsMoveEdgeTx: a hardlinked inode keeps the parent of an edge
 	// that is still present, so only move it when this was its last edge under
 	// the source directory. One invariant, one statement.
-	if _, err := tx.Exec(`UPDATE jfs_node SET parent = ? WHERE inode = ? AND NOT EXISTS (
+	if _, err := tx.ExecContext(ctx, `UPDATE jfs_node SET parent = ? WHERE inode = ? AND NOT EXISTS (
 		SELECT 1 FROM jfs_edge WHERE inode = ? AND parent = ?)`, dstParent, ino, ino, srcParent); err != nil {
 		return 0, 0, nil, nil, 0, err
 	}
@@ -1110,7 +1110,7 @@ func (s *Store) jfsMoveProjectionTx(tx *sql.Tx, extentIno uint64, srcPath, srcNa
 	try := func(where string, whereArgs []any) (int64, error) {
 		q := `UPDATE file_nodes SET path = ?, path_hash = ?, parent_path = ?, parent_path_hash = ?, name = ? WHERE ` + s.scope.And(where)
 		args := append(append([]any{}, setArgs...), s.scope.Args(whereArgs...)...)
-		res, err := tx.Exec(q, args...)
+		res, err := tx.ExecContext(context.TODO(), q, args...)
 		if isUniqueViolation(err) {
 			// An extent file renamed over a single-layout file: the target has
 			// no jfs edge, so jfsRenameTx did not unlink it. Drop its dentry
@@ -1120,9 +1120,9 @@ func (s *Store) jfsMoveProjectionTx(tx *sql.Tx, extentIno uint64, srcPath, srcNa
 			// storage and permanently consume quota.
 			var dstFileID sql.NullString
 			var dstExtentIno sql.NullInt64
-			_ = tx.QueryRow(`SELECT COALESCE(file_id, inode_id), extent_ino FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`)+` FOR UPDATE`,
+			_ = tx.QueryRowContext(context.TODO(), `SELECT COALESCE(file_id, inode_id), extent_ino FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`)+` FOR UPDATE`,
 				s.scope.Args(fileNodePathHash(dstPath), dstPath)...).Scan(&dstFileID, &dstExtentIno)
-			if _, derr := tx.Exec(`DELETE FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
+			if _, derr := tx.ExecContext(context.TODO(), `DELETE FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ?`),
 				s.scope.Args(fileNodePathHash(dstPath), dstPath)...); derr != nil {
 				return 0, derr
 			}
@@ -1140,7 +1140,7 @@ func (s *Store) jfsMoveProjectionTx(tx *sql.Tx, extentIno uint64, srcPath, srcNa
 					return 0, derr
 				}
 			}
-			res, err = tx.Exec(q, args...)
+			res, err = tx.ExecContext(context.TODO(), q, args...)
 		}
 		if err != nil {
 			return 0, err
@@ -1180,30 +1180,15 @@ func (s *Store) jfsMoveProjectionSubtreeTx(tx *sql.Tx, srcPath, dstPath string) 
 	// exactly, even when file_nodes.path inherits a case/accent-insensitive
 	// collation, and treat wildcard characters in directory names literally.
 	predicate, args := pathPrefixPredicate("path", oldPrefix)
-	rows, err := tx.Query(`SELECT path FROM file_nodes WHERE `+
+	paths, err := queryRows(context.TODO(), tx, scanString, `SELECT path FROM file_nodes WHERE `+
 		s.scope.And(predicate)+` ORDER BY path FOR UPDATE`, s.scope.Args(args...)...)
 	if err != nil {
-		return err
-	}
-	var paths []string
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		paths = append(paths, p)
-	}
-	if err := rows.Close(); err != nil {
-		return err
-	}
-	if err := rows.Err(); err != nil {
 		return err
 	}
 	for _, p := range paths {
 		np := newPrefix + strings.TrimPrefix(p, oldPrefix)
 		setArgs := []any{np, fileNodePathHash(np), pathutil.ParentPath(np), fileNodePathHash(pathutil.ParentPath(np)), pathutil.BaseName(np)}
-		if _, err := tx.Exec(`UPDATE file_nodes SET path = ?, path_hash = ?, parent_path = ?, parent_path_hash = ?, name = ? WHERE `+
+		if _, err := tx.ExecContext(context.TODO(), `UPDATE file_nodes SET path = ?, path_hash = ?, parent_path = ?, parent_path_hash = ?, name = ? WHERE `+
 			s.scope.And(`path_hash = ? AND path = ?`),
 			append(setArgs, s.scope.Args(fileNodePathHash(p), p)...)...); err != nil {
 			return err
@@ -1256,7 +1241,7 @@ func (s *Store) jfsReaddirTx(db execer, ino uint64, limit int) ([]map[string]any
 func (s *Store) jfsEdgeOfTx(tx *sql.Tx, ino uint64) (uint64, []byte, bool, error) {
 	var parent uint64
 	var name []byte
-	err := tx.QueryRow(`SELECT parent, name FROM jfs_edge WHERE inode = ? LIMIT 1`, ino).Scan(&parent, &name)
+	err := tx.QueryRowContext(context.TODO(), `SELECT parent, name FROM jfs_edge WHERE inode = ? LIMIT 1`, ino).Scan(&parent, &name)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil, false, nil
 	}
@@ -1283,10 +1268,10 @@ func (s *Store) jfsMoveEdgeTx(tx *sql.Tx, edgeParent uint64, edgeName string, in
 	}
 	// Drop any edge already sitting on the destination name (replacing it),
 	// then move this one.
-	if _, err := tx.Exec(`DELETE FROM jfs_edge WHERE parent = ? AND name = ?`, newParent, []byte(newName)); err != nil {
+	if _, err := tx.ExecContext(context.TODO(), `DELETE FROM jfs_edge WHERE parent = ? AND name = ?`, newParent, []byte(newName)); err != nil {
 		return err
 	}
-	res, err := tx.Exec(`UPDATE jfs_edge SET parent = ?, name = ? WHERE parent = ? AND name = ?`,
+	res, err := tx.ExecContext(context.TODO(), `UPDATE jfs_edge SET parent = ?, name = ? WHERE parent = ? AND name = ?`,
 		newParent, []byte(newName), edgeParent, []byte(edgeName))
 	if err != nil {
 		return err
@@ -1300,11 +1285,11 @@ func (s *Store) jfsMoveEdgeTx(tx *sql.Tx, edgeParent uint64, edgeName string, in
 		// is exact, so it must be a current read. A plain COUNT would answer
 		// from this transaction's snapshot and could still report one edge for
 		// an inode that has just been given a second alias.
-		if cerr := tx.QueryRow(`SELECT COUNT(*) FROM jfs_edge WHERE inode = ? FOR UPDATE`, ino).Scan(&edges); cerr != nil {
+		if cerr := tx.QueryRowContext(context.TODO(), `SELECT COUNT(*) FROM jfs_edge WHERE inode = ? FOR UPDATE`, ino).Scan(&edges); cerr != nil {
 			return cerr
 		}
 		if edges == 1 {
-			if _, uerr := tx.Exec(`UPDATE jfs_edge SET parent = ?, name = ? WHERE inode = ?`, newParent, []byte(newName), ino); uerr != nil {
+			if _, uerr := tx.ExecContext(context.TODO(), `UPDATE jfs_edge SET parent = ?, name = ? WHERE inode = ?`, newParent, []byte(newName), ino); uerr != nil {
 				return uerr
 			}
 		} else if edges > 1 {
@@ -1314,7 +1299,7 @@ func (s *Store) jfsMoveEdgeTx(tx *sql.Tx, edgeParent uint64, edgeName string, in
 	// The node's parent must follow the edge. A hardlinked alias keeps the
 	// parent of the edge that is still there, so only move it when this was the
 	// inode's last edge on the old parent.
-	_, err = tx.Exec(`UPDATE jfs_node SET parent = ? WHERE inode = ? AND NOT EXISTS (
+	_, err = tx.ExecContext(context.TODO(), `UPDATE jfs_node SET parent = ? WHERE inode = ? AND NOT EXISTS (
 		SELECT 1 FROM jfs_edge WHERE inode = ? AND parent = ?)`, newParent, ino, ino, edgeParent)
 	return err
 }
@@ -1339,7 +1324,7 @@ func (s *Store) unlinkExtentPathTx(ctx context.Context, tx *sql.Tx, path string,
 	// it under the lock (and re-checking the condition that made it an orphan)
 	// keeps that DELETE from landing on the rename's fresh row; same rule as
 	// jfsUnlinkTx's orphan branch.
-	err := tx.QueryRow(`SELECT content_layout, extent_ino FROM file_nodes WHERE `+
+	err := tx.QueryRowContext(ctx, `SELECT content_layout, extent_ino FROM file_nodes WHERE `+
 		s.scope.And(`path_hash = ? AND path = ?`)+` FOR UPDATE`,
 		s.scope.Args(fileNodePathHash(path), path)...).Scan(&layout, &ino)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -1361,7 +1346,7 @@ func (s *Store) unlinkExtentPathTx(ctx context.Context, tx *sql.Tx, path string,
 		// waited for the lock would otherwise have that row deleted under it.
 		// Matching extent_ino is exact here — this inode's jfs node is gone, so
 		// no rename can be moving a row for it.
-		_, err = tx.Exec(`DELETE FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ? AND extent_ino = ?`),
+		_, err = tx.ExecContext(ctx, `DELETE FROM file_nodes WHERE `+s.scope.And(`path_hash = ? AND path = ? AND extent_ino = ?`),
 			append(s.scope.Args(fileNodePathHash(path), path), uint64(ino.Int64))...)
 		return err
 	}

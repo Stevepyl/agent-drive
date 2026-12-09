@@ -75,7 +75,7 @@ func Plan(ctx context.Context, startup *RuntimeStartup) (PlanResult, error) {
 		EBSRoot: startup.Source.Root, Jobs: make([]PlanJobResult, 0, len(startup.Jobs)),
 	}
 	if err := ValidateMappings(startup.Config); err != nil {
-		return result, fmt.Errorf("%w: static mapping: %v", ErrPreflight, err)
+		return result, fmt.Errorf("%w: static mapping: %w", ErrPreflight, err)
 	}
 	if err := validateAuthenticatedTargets(ctx, startup); err != nil {
 		message := boundedRuntimeError(err)
@@ -118,7 +118,7 @@ func validateAuthenticatedTargets(ctx context.Context, startup *RuntimeStartup) 
 		return fmt.Errorf("%w: missing runtime startup", ErrPreflight)
 	}
 	if err := ValidateMappings(startup.Config); err != nil {
-		return fmt.Errorf("%w: static mapping: %v", ErrPreflight, err)
+		return fmt.Errorf("%w: static mapping: %w", ErrPreflight, err)
 	}
 	resolved := make(map[string]string, len(startup.targetCredentials))
 	for _, job := range startup.Config.Jobs {
@@ -256,7 +256,7 @@ func preflightWithProbeValidation(ctx context.Context, startup *Startup, probe f
 	}
 	if validateMappings {
 		if err := ValidateMappings(startup.Config); err != nil {
-			return PreflightResult{}, fmt.Errorf("%w: static mapping: %v", ErrPreflight, err)
+			return PreflightResult{}, fmt.Errorf("%w: static mapping: %w", ErrPreflight, err)
 		}
 	}
 	initialMountIdentity, err := observeJobSource(startup, probe)
@@ -265,7 +265,7 @@ func preflightWithProbeValidation(ctx context.Context, startup *Startup, probe f
 	}
 	scanner, err := NewScanner(startup.Job.Source.Root)
 	if err != nil {
-		return PreflightResult{}, fmt.Errorf("%w: source: %v", ErrPreflight, err)
+		return PreflightResult{}, fmt.Errorf("%w: source: %w", ErrPreflight, err)
 	}
 	if openFile != nil {
 		scanner.openFile = openFile

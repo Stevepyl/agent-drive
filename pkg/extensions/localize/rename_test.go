@@ -2,6 +2,7 @@ package localize
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -74,10 +75,10 @@ func TestRenameCrossPlaneRefused(t *testing.T) {
 	f := newTestRouter(t, []string{"**/node_modules/**"}, nil)
 	writeBacking(t, f, "repo/node_modules/x.js", "x")
 	view := &stubView{}
-	if err := doRename(t, f, view, "/repo/node_modules/x.js", "/repo/lib.js"); err != syscall.EXDEV {
+	if err := doRename(t, f, view, "/repo/node_modules/x.js", "/repo/lib.js"); !errors.Is(err, syscall.EXDEV) {
 		t.Fatalf("local->remote rename = %v, want EXDEV", err)
 	}
-	if err := doRename(t, f, view, "/repo/lib.js", "/repo/node_modules/x.js"); err != syscall.EXDEV {
+	if err := doRename(t, f, view, "/repo/lib.js", "/repo/node_modules/x.js"); !errors.Is(err, syscall.EXDEV) {
 		t.Fatalf("remote->local rename = %v, want EXDEV", err)
 	}
 	if len(view.renames) != 0 {
@@ -128,7 +129,7 @@ func TestRemoteRenameRejectsLocalDestContent(t *testing.T) {
 	writeBacking(t, f, "repo/dst/node_modules/keep.js", "keep")
 	view := &stubView{attrs: map[string]fs.Attr{"/repo/src": {Kind: fs.KindDir}}}
 	err := doRename(t, f, view, "/repo/src", "/repo/dst")
-	if err != syscall.ENOTEMPTY {
+	if !errors.Is(err, syscall.ENOTEMPTY) {
 		t.Fatalf("rename onto local content = %v, want ENOTEMPTY", err)
 	}
 	if len(view.renames) != 0 {
@@ -159,10 +160,10 @@ func TestLinkCrossPlaneRefused(t *testing.T) {
 	f := newTestRouter(t, []string{"**/node_modules/**"}, nil)
 	writeBacking(t, f, "repo/node_modules/x.js", "x")
 	view := &stubView{}
-	if _, err := f.Do(context.Background(), &fs.Op{Kind: fs.OpLink, Path: "/repo/node_modules/x.js", Path2: "/repo/hard.js"}, view.dispatch); err != syscall.EXDEV {
+	if _, err := f.Do(context.Background(), &fs.Op{Kind: fs.OpLink, Path: "/repo/node_modules/x.js", Path2: "/repo/hard.js"}, view.dispatch); !errors.Is(err, syscall.EXDEV) {
 		t.Fatalf("local->remote link = %v, want EXDEV", err)
 	}
-	if _, err := f.Do(context.Background(), &fs.Op{Kind: fs.OpLink, Path: "/repo/remote.js", Path2: "/repo/node_modules/hard.js"}, view.dispatch); err != syscall.EXDEV {
+	if _, err := f.Do(context.Background(), &fs.Op{Kind: fs.OpLink, Path: "/repo/remote.js", Path2: "/repo/node_modules/hard.js"}, view.dispatch); !errors.Is(err, syscall.EXDEV) {
 		t.Fatalf("remote->local link = %v, want EXDEV", err)
 	}
 }

@@ -545,12 +545,12 @@ func readBoundedRuntimeLine(reader *bufio.Reader) ([]byte, bool, error) {
 			return nil, false, errRuntimeFrameTooLarge
 		}
 		line = append(line, fragment...)
-		switch err {
-		case nil:
+		switch {
+		case err == nil:
 			return bytes.TrimSuffix(line, []byte{'\n'}), false, nil
-		case bufio.ErrBufferFull:
+		case errors.Is(err, bufio.ErrBufferFull):
 			continue
-		case io.EOF:
+		case errors.Is(err, io.EOF):
 			return line, true, nil
 		default:
 			return nil, false, fmt.Errorf("read exec frame: %w", err)

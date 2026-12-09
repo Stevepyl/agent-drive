@@ -2,6 +2,7 @@ package tidbcloudnative
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -100,14 +101,7 @@ func mapQuotaAPIError(op string, err error) error {
 }
 
 func asAPIStatus(err error, target **apiStatusError) bool {
-	if err == nil {
-		return false
-	}
-	if se, ok := err.(*apiStatusError); ok {
-		*target = se
-		return true
-	}
-	return false
+	return errors.As(err, target)
 }
 
 func requireCreds(publicKey, privateKey string) error {

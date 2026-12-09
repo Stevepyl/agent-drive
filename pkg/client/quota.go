@@ -78,6 +78,7 @@ func (c *Client) GetQuota(ctx context.Context, query QuotaRequest) (*QuotaRespon
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = resp.Body.Close() }()
 	return decodeQuotaResponse(resp, "quota get")
 }
 
@@ -138,11 +139,11 @@ func (c *Client) postQuota(ctx context.Context, path string, body any, action st
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = resp.Body.Close() }()
 	return decodeQuotaResponse(resp, action)
 }
 
 func decodeQuotaResponse(resp *http.Response, action string) (*QuotaResponse, error) {
-	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 {
 		return nil, readError(resp)
 	}

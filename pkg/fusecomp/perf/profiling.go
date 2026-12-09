@@ -94,7 +94,7 @@ func StartProfiler(opts ProfilingOptions) (*Profiler, error) {
 		go p.heapLoop()
 	}
 	if opts.PprofAddr != "" {
-		ln, err := net.Listen("tcp", opts.PprofAddr)
+		ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", opts.PprofAddr)
 		if err != nil {
 			p.Stop()
 			return nil, fmt.Errorf("listen pprof %s: %w", opts.PprofAddr, err)
