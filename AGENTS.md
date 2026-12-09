@@ -3,6 +3,9 @@
 drive9 is a Go network filesystem for agents. Metadata lives in TiDB/MySQL,
 large files in S3, and small files plus embeddings in db9. No CI runs lint or tests.
 Run `make lint` and `make test` before you finish. `mise install` points `core.hooksPath` at `.githooks`, so `git push` runs both (`git push --no-verify` skips them).
+Pin runtimes, non-Go tools, golangci-lint and goreleaser in `mise.toml`, other
+Go tools in `tools.mod` (`go tool -modfile=tools.mod <name>`), never in both.
+Run Python through `uv run`.
 
 ## Tests
 
@@ -15,6 +18,9 @@ Run `make lint` and `make test` before you finish. `mise install` points `core.h
   transitions. Run them with `make test-failpoint`, and never in parallel with
   `go test` or `make lint`, because `failpoint-ctl` rewrites source files
   while it runs.
+- To wait until a goroutine reaches a point, prefer a channel gate or
+  `testing/synctest` over scanning `runtime.Stack`. Add concurrency-heavy
+  packages that need no TiDB to `RACE_PKGS` for `make test-race`.
 - Scripts in `e2e/` need a live server. Read `e2e/AGENTS.md` before you touch
   them.
 
