@@ -102,7 +102,7 @@ func TestSSEInvalidationDuringSynchronousCacheUpload(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				wb, err := New(Options{Policy: policy, Client: cl, Events: bus, WriteCache: cache})
+				wb, err := newWriteback(t, Options{Policy: policy, Client: cl, Events: bus, WriteCache: cache})
 				if err != nil {
 					t.Fatal(err)
 				}

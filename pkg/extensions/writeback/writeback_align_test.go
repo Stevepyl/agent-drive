@@ -91,7 +91,7 @@ func TestCreateNoWritePublishesEmptyAtFlush(t *testing.T) {
 					}
 					opts.WriteCache = cache
 				}
-				wb, err := New(opts)
+				wb, err := newWriteback(t, opts)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -138,7 +138,7 @@ func TestRmdirSeesEmptyDirAfterEmptyCreateUnlink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, WriteCache: cache})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, WriteCache: cache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestSyncOpenFlagForcesPerWriteCommit(t *testing.T) {
 	ts := httptest.NewServer(b)
 	defer ts.Close()
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestSyncOpenFlagForcesPerWriteCommit(t *testing.T) {
 }
 
 func TestFlushDebounceNegativeMeansDefault(t *testing.T) {
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: client.New("http://x", ""), FlushDebounce: -1})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: client.New("http://x", ""), FlushDebounce: -1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestFlushDebounceNegativeMeansDefault(t *testing.T) {
 	if wb.debounce.Delay() != debounce.DefaultFlushDebounce {
 		t.Fatalf("debounce delay = %v, want %v", wb.debounce.Delay(), debounce.DefaultFlushDebounce)
 	}
-	wb2, err := New(Options{Policy: PolicyWriteBack, Client: client.New("http://x", ""), FlushDebounce: 0})
+	wb2, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: client.New("http://x", ""), FlushDebounce: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +334,7 @@ func TestInteractiveSyncStagesWithoutQueueWait(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(ledger.Close)
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger, SyncMode: "interactive"})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger, SyncMode: "interactive"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +381,7 @@ func TestStrictSyncWaitsForRemote(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(ledger.Close)
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger, SyncMode: "strict"})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger, SyncMode: "strict"})
 	if err != nil {
 		t.Fatal(err)
 	}

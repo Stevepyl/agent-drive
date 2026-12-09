@@ -114,7 +114,7 @@ func newModeStack(t *testing.T, rec *methodRecorder) (*fs.Chain, *testbackend.Ba
 	ts := httptest.NewServer(rec.wrap(b))
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +264,7 @@ func TestPortCloseSyncEmptyCreatePrefersCreateEndpoint(t *testing.T) {
 			})))
 			t.Cleanup(ts.Close)
 			cl := client.New(ts.URL, "")
-			wb, err := New(Options{Policy: PolicyCloseSync, Client: cl})
+			wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -324,7 +324,7 @@ func TestPortCloseSyncModeFailureKeepsCommittedContent(t *testing.T) {
 	})))
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,7 +403,7 @@ func TestPortCloseSyncConcurrentChmodDuringUpload(t *testing.T) {
 			})))
 			t.Cleanup(ts.Close)
 			cl := client.New(ts.URL, "")
-			wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, RemoteCommitWaitTimeout: 10 * time.Millisecond})
+			wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, RemoteCommitWaitTimeout: 10 * time.Millisecond})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -500,7 +500,7 @@ func TestPortCloseSyncCommitFailureKeepsDirtyForRetry(t *testing.T) {
 	}))
 	defer ts.Close()
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -592,7 +592,7 @@ func TestPortCloseSyncLostAckRetryLandsSameImage(t *testing.T) {
 	}))
 	defer ts.Close()
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -662,7 +662,7 @@ func TestPortCloseSyncThresholdRoutesInlineVsMultipart(t *testing.T) {
 			defer ts.Close()
 			cl := newTestClient(ts.URL)
 			cl.SetSmallFileThresholdForTests(tc.threshold)
-			wb, err := New(Options{Policy: PolicyCloseSync, Client: cl})
+			wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -722,7 +722,7 @@ func TestPortCloseSyncLargeFileLocalBarrierBeforeRemote(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(ledger.Close)
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: ledger})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: ledger})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -789,7 +789,7 @@ func TestPortCloseSyncLargeFileSpillsAndWaitsOwnLanding(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(ledger.Close)
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: ledger})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: ledger})
 	if err != nil {
 		t.Fatal(err)
 	}

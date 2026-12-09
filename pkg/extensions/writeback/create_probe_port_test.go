@@ -37,7 +37,7 @@ func TestPortKernelCreateSkipsExistenceProbe(t *testing.T) {
 	}))
 	defer ts.Close()
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestPortWritableReopenServesPendingImage(t *testing.T) {
 	if err := wbcache.PutWithBaseRevAndMode("/f", []byte("abc"), 3, staging.PendingNew, 0, 0o644, true); err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestPortZeroBytePendingAppend(t *testing.T) {
 	if err := wbcache.PutWithBaseRevAndMode("/f", nil, 0, staging.PendingNew, 0, 0o644, true); err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func TestPortPendingOverwriteAppendAdoptsUploadRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +320,7 @@ func TestPortPendingOverwriteAppendRebasesNewerStage(t *testing.T) {
 	if !wbcache.MarkCacheLineage("/f", gen1, gen2) {
 		t.Fatal("mark cache lineage failed")
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +346,7 @@ func TestPortAckIgnoresMatchingNumberFromOtherTrack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +383,7 @@ func TestPortKernelCreateReconcilesExistingNonexclusive(t *testing.T) {
 	}))
 	defer ts.Close()
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -430,7 +430,7 @@ func TestPortPendingAppendAckReachesDescendantHandle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -488,7 +488,7 @@ func TestPortKernelCreateExclusiveChecksServer(t *testing.T) {
 	ts := httptest.NewServer(b)
 	defer ts.Close()
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -527,7 +527,7 @@ func TestPortCacheStageKeepsGenerationSpacesSeparate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -566,7 +566,7 @@ func TestPortQueueHandleIgnoresCacheGenerationCollision(t *testing.T) {
 	b := testbackend.NewBackend()
 	ts := httptest.NewServer(b)
 	defer ts.Close()
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: client.New(ts.URL, "")})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: client.New(ts.URL, "")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -596,7 +596,7 @@ func TestPortPendingOverwriteOpenWaitsForInflightUpload(t *testing.T) {
 	if _, _, err := wbcache.PutWithBaseRevAndModeTimings("/f", []byte("base"), 4, staging.PendingOverwrite, 1, 0o644, true); err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -614,7 +614,7 @@ func TestPortQueueHandleAcksItsOwnLaterCacheStage(t *testing.T) {
 	b := testbackend.NewBackend()
 	ts := httptest.NewServer(b)
 	defer ts.Close()
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: client.New(ts.URL, "")})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: client.New(ts.URL, "")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -641,7 +641,7 @@ func TestPortQueueStageInstallsCacheLineage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: client.New(ts.URL, ""), WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: client.New(ts.URL, ""), WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -696,7 +696,7 @@ func TestPortAncestorAckSurvivesCacheRemoval(t *testing.T) {
 	if !wbcache.MarkCacheLineage("/f", gen1, gen2) {
 		t.Fatal("mark lineage")
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: client.New(ts.URL, ""), WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: client.New(ts.URL, ""), WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}

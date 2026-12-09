@@ -45,6 +45,7 @@ func TestUploadAcknowledgesNewCreateAcrossHandles(t *testing.T) {
 				}
 				backend.ServeHTTP(w, r)
 			}), nil)
+			landing := watchSyncLanding(wb, "/f")
 			h1, want := stageReviewDrainFile(t, ctx, chain)
 			var h2 fs.Handle
 			type opened struct {
@@ -67,8 +68,13 @@ func TestUploadAcknowledgesNewCreateAcrossHandles(t *testing.T) {
 				t.Fatal("winning consumer did not enter its PUT")
 			}
 			synced := make(chan error, 1)
+			reached := landing.next()
 			go func() { synced <- h1.Sync(ctx) }()
-			waitForUploadGate(t, ctx, "Sync")
+			select {
+			case <-reached:
+			case <-ctx.Done():
+				t.Fatal("losing Sync did not reach the upload gate")
+			}
 			unblock()
 			select {
 			case err := <-synced:
@@ -468,7 +474,7 @@ func TestReleaseStagesAfterWinningUploadConsumesCache(t *testing.T) {
 	defer releasePath()
 	released := make(chan error, 1)
 	go func() { released <- h.Release(ctx) }()
-	waitForUploadGate(t, ctx, "Release")
+	waitForReleaseAtUploadGate(t, ctx)
 	if _, registered := wb.liveSet.Load(h); !registered {
 		t.Error("closing handle disappeared before its durability boundary")
 	}

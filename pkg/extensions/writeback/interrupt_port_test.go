@@ -25,14 +25,14 @@ import (
 // commits from the caller's cancel channel; the legacy flag keeps them
 // bound.
 func TestPortCommitContextPolicy(t *testing.T) {
-	wbSafe, err := New(Options{Policy: PolicyCloseSync, Client: client.New("http://127.0.0.1:1", "")})
+	wbSafe, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: client.New("http://127.0.0.1:1", "")})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if wbSafe.opts.InterruptibleCommits {
 		t.Fatal("interrupt-safe default flipped")
 	}
-	wbLegacy, err := New(Options{Policy: PolicyCloseSync, Client: client.New("http://127.0.0.1:1", ""), InterruptibleCommits: true})
+	wbLegacy, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: client.New("http://127.0.0.1:1", ""), InterruptibleCommits: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestPortCloseSyncFlushThroughInterrupt(t *testing.T) {
 
 			cl := client.New(ts.URL, "")
 			cl.SetSmallFileThresholdForTests(1 << 20)
-			wb, err := New(Options{Policy: PolicyCloseSync, Client: cl,
+			wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl,
 				WriteCacheDir: t.TempDir(), InterruptibleCommits: tc.legacy})
 			if err != nil {
 				t.Fatal(err)

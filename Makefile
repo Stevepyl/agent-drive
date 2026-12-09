@@ -111,12 +111,16 @@ test:
 	fi; \
 	$(GO) test $$test_p_flag $$test_run_flag -tags "$(GO_TAGS)" -v -timeout $(TEST_TIMEOUT) $(TEST_PKGS)
 
-# Race-detector run for the extent lifecycle: teardown ordering and the
-# in-flight-holder guards are only observable under -race. Scoped to the extent
-# tests because pkg/fuse has pre-existing unrelated races elsewhere
-# (kernel_cache_bypass) that are not this change's concern.
+# Race-detector run over the concurrency-heavy packages that need no TiDB.
+# pkg/fuse is scoped to the extent tests because it has pre-existing races
+# elsewhere (kernel_cache_bypass).
+RACE_PKGS = ./pkg/extent/... ./pkg/extensions/writeback/... ./pkg/fusecomp/staging/... \
+	./pkg/extensions/cache/... ./pkg/extensions/appendlog/... ./pkg/extensions/layer/... \
+	./pkg/extensions/extent/... ./pkg/extensions/core/... ./pkg/objectfs/... \
+	./pkg/fusecomp/singleflight/... ./pkg/fusecomp/debounce/... ./internal/migration/...
+
 test-race:
-	$(GO) test -race -count=1 -tags "$(GO_TAGS)" -timeout $(TEST_TIMEOUT) ./pkg/extent/...
+	$(GO) test -race -count=1 -tags "$(GO_TAGS)" -timeout $(TEST_TIMEOUT) $(RACE_PKGS)
 	$(GO) test -race -count=1 -tags "$(GO_TAGS)" -timeout $(TEST_TIMEOUT) ./pkg/fuse/ -run 'TestExtent|TestEnsureExtent|TestCloseExtentRuntime'
 
 # Run only failpoint-tagged tests through repository-wide instrumentation.

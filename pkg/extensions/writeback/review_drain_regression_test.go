@@ -33,7 +33,7 @@ func newReviewDrainStack(t *testing.T, handler http.Handler, cache *staging.Writ
 			t.Fatal(err)
 		}
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: cache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: cache})
 	if err != nil {
 		t.Fatal(err)
 	}

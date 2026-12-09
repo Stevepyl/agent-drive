@@ -55,6 +55,7 @@ func TestPortFenceRejectsPayloadOlderThanDurableWatermark(t *testing.T) {
 	c := newTestClient(ts.URL)
 	c.SetSmallFileThresholdForTests(50000)
 	cq := NewCommitQueue(c, shadow, pending, nil, 1, 8)
+	t.Cleanup(cq.DrainAll)
 	entry := &CommitEntry{
 		Path:                  path,
 		BaseRev:               3,
@@ -207,6 +208,7 @@ func TestPortFenceConflictDoesNotLWWRebaseOldPayload(t *testing.T) {
 	c := newTestClient(ts.URL)
 	c.SetSmallFileThresholdForTests(50000)
 	cq := NewCommitQueue(c, shadow, pending, nil, 1, 8)
+	t.Cleanup(cq.DrainAll)
 	entry := &CommitEntry{
 		Path:                  path,
 		BaseRev:               2,
@@ -271,6 +273,7 @@ func TestPortFenceDirtySiblingKeepsOriginalStagingBase(t *testing.T) {
 	c := newTestClient(ts.URL)
 	c.SetSmallFileThresholdForTests(50000)
 	cq := NewCommitQueue(c, shadow, pending, nil, 1, 8)
+	t.Cleanup(cq.DrainAll)
 	// The sibling's commit advanced the durable watermark past the dirty
 	// handle's payload base: the fence rejects without touching the server.
 	err = cq.CommitNow(context.Background(), &CommitEntry{

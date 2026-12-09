@@ -41,7 +41,7 @@ func TestPortFsyncInteractiveStagesWithoutInlineCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, SyncMode: "interactive", Client: cl, Staging: ledger})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, SyncMode: "interactive", Client: cl, Staging: ledger})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestPortFsyncThenWriteLandsFinalImage(t *testing.T) {
 	defer ts.Close()
 	cl := client.New(ts.URL, "")
 	cl.SetSmallFileThresholdForTests(1 << 20)
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, WriteCacheDir: t.TempDir()})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, WriteCacheDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}

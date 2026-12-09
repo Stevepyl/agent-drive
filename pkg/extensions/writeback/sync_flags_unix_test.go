@@ -69,7 +69,7 @@ func TestSyncOpenFlagsPromotePoliciesToPerWriteCommits(t *testing.T) {
 			}))
 			defer ts.Close()
 			cl := client.New(ts.URL, "")
-			wb, err := New(Options{Policy: tc.policy, Client: cl})
+			wb, err := newWriteback(t, Options{Policy: tc.policy, Client: cl})
 			if err != nil {
 				t.Fatal(err)
 			}

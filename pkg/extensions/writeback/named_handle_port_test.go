@@ -30,7 +30,7 @@ func TestPortNamedHandleTruncateTargetsOwnBuffer(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestPortFlushCompletionKeepsInFlightWrite(t *testing.T) {
 	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }); ts.Close() })
 	cl := client.New(ts.URL, "")
 	wbcache, _ := staging.NewWriteBackCache(t.TempDir())
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestPortCombinedSetAttrAppliesModeAndSize(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestPortNamedHandleChmodTargetsOwnObject(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, _ := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
+	wb, _ := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
 	terminal, _ := core.New(cl, core.Options{})
 	ch, _ := fs.NewChain(wb, terminal)
 	ctx := context.Background()
@@ -207,7 +207,7 @@ func TestPortReleaseKeepsSurvivingWriterIndexed(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, _ := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
+	wb, _ := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
 	terminal, _ := core.New(cl, core.Options{})
 	ch, _ := fs.NewChain(wb, terminal)
 	ctx := context.Background()
@@ -250,7 +250,7 @@ func TestPortZeroModeChmodPublishes(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, _ := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
+	wb, _ := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
 	terminal, _ := core.New(cl, core.Options{})
 	ch, _ := fs.NewChain(wb, terminal)
 	ctx := context.Background()
@@ -293,7 +293,7 @@ func TestPortStagingRaceKeepsInFlightWrite(t *testing.T) {
 	}))
 	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }); ts.Close() })
 	cl := client.New(ts.URL, "")
-	wb, _ := New(Options{Policy: PolicyCloseSync, Client: cl})
+	wb, _ := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 	terminal, _ := core.New(cl, core.Options{})
 	ch, _ := fs.NewChain(wb, terminal)
 	ctx := context.Background()
@@ -340,7 +340,7 @@ func TestPortDrainFlushRaceKeepsInFlightWrite(t *testing.T) {
 	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }); ts.Close() })
 	cl := client.New(ts.URL, "")
 	wbcache, _ := staging.NewWriteBackCache(t.TempDir())
-	wb, _ := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
+	wb, _ := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
 	terminal, _ := core.New(cl, core.Options{})
 	ch, _ := fs.NewChain(wb, terminal)
 	ctx := context.Background()

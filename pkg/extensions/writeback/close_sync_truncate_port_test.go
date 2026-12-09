@@ -214,7 +214,7 @@ func TestPortPathTruncateRefreshesCleanHardlinkHandle(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestPortPathTruncateWaitsForRemoteWithCleanHandle(t *testing.T) {
 				}
 			})
 			cl := client.New(ts.URL, "")
-			wb, err := New(Options{Policy: PolicyCloseSync, Client: cl})
+			wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -390,7 +390,7 @@ func TestPortQueuedImageLandsBeforeCleanTruncate(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(ledger.Close)
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -470,7 +470,7 @@ func TestPortPathTruncateResetsStreamedParts(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, PreloadLimit: 1 << 20})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, PreloadLimit: 1 << 20})
 	if err != nil {
 		t.Fatal(err)
 	}

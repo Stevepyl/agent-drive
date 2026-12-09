@@ -21,7 +21,7 @@ func newPatchStack(t *testing.T, b *testbackend.Backend) (*Writeback, *client.Cl
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
 	cl.Warm(context.Background())
-	w, err := New(Options{Policy: PolicyCloseSync, Client: cl})
+	w, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestWriteSyncPerWriteEditsPatch(t *testing.T) {
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
 	cl.Warm(context.Background())
-	w, err := New(Options{Policy: PolicyWriteSync, Client: cl})
+	w, err := newWriteback(t, Options{Policy: PolicyWriteSync, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -126,7 +126,7 @@ func newUnlinkWindowStack(t *testing.T, holdPath string) *unlinkWindowStack {
 		t.Fatal(err)
 	}
 	s.ledger = ledger
-	wb, err := New(Options{
+	wb, err := newWriteback(t, Options{
 		Policy:   PolicyWriteBack,
 		SyncMode: "interactive",
 		Client:   cl,
@@ -407,7 +407,7 @@ func TestUnlinkMarkerFailureDropsPreservedState(t *testing.T) {
 	}
 	cl := client.New(s.ts.URL, "")
 	cl.SetSmallFileThresholdForTests(1 << 20)
-	wb2, err := New(Options{Policy: PolicyWriteBack, SyncMode: "interactive", Client: cl, Staging: recovered})
+	wb2, err := newWriteback(t, Options{Policy: PolicyWriteBack, SyncMode: "interactive", Client: cl, Staging: recovered})
 	if err != nil {
 		t.Fatal(err)
 	}

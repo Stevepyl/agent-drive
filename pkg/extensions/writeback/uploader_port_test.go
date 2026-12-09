@@ -760,6 +760,7 @@ func TestWriteBackUploader_UploadSyncPendingChmodWithMissingDat(t *testing.T) {
 	cache, _ := staging.NewWriteBackCache(dir)
 	c := newTestClient(ts.URL)
 	uploader := NewWriteBackUploader(c, cache, 1)
+	t.Cleanup(uploader.DrainAll)
 
 	_ = cache.PutWithBaseRevAndMode("/sync-chmod-no-dat.txt", []byte("data"), 4, staging.PendingNew, 0, 0o755, true)
 	gen := cache.MetaGeneration("/sync-chmod-no-dat.txt")
@@ -1094,6 +1095,7 @@ func TestWriteBackUploader_UploadSyncLegacyOverwriteFallsBackToUnconditional(t *
 	cache, _ := staging.NewWriteBackCache(dir)
 	c := newTestClient(ts.URL)
 	uploader := NewWriteBackUploader(c, cache, 1)
+	t.Cleanup(uploader.DrainAll)
 
 	_ = cache.Put("/legacy-sync.txt", []byte("edit"), 4, staging.PendingOverwrite)
 	committedRev, err := uploader.UploadSyncWithRevision(context.Background(), "/legacy-sync.txt")

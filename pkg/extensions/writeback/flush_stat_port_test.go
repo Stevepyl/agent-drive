@@ -32,7 +32,7 @@ func TestPortExternalChangeDropsLandedWatermark(t *testing.T) {
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
 	bus := fs.NewEventBus()
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir(), Events: bus})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir(), Events: bus})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestPortWriteBackFlushStagesWithoutRemoteStat(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir()})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestPortWriteBackFlushAdoptsOwnLandedRevision(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir()})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +311,7 @@ func TestPortUnverifiedStreamSuspendsWatermarkAdoption(t *testing.T) {
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
 	bus := fs.NewEventBus()
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir(), Events: bus})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir(), Events: bus})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -457,7 +457,7 @@ func TestPortMissingLineageDiscoversBase(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir()})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -519,7 +519,7 @@ func TestPortDivergentBufferNotAdopted(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir()})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -636,7 +636,7 @@ func TestPortFailedDiscoveryDoesNotStage(t *testing.T) {
 	}))
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, WriteCacheDir: t.TempDir()})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, WriteCacheDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -693,7 +693,7 @@ func TestPortLandedBytesAccountingOnReplacement(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir()})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCacheDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -753,7 +753,7 @@ func TestPortStreamedCommitContinuesOnSameHandle(t *testing.T) {
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
 	cl.SetSmallFileThresholdForTests(1 << 20)
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, WriteCacheDir: t.TempDir()})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, WriteCacheDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}

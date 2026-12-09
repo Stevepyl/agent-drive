@@ -38,7 +38,7 @@ func TestProbePendingNewRenameWriteBackCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: cache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: cache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestProbePendingNewRenameCloseSyncStaging(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(ledger.Close)
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: ledger})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: ledger})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestProbeDirtyExistingRenameWriteBackCache(t *testing.T) {
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
 	cache, _ := staging.NewWriteBackCache(t.TempDir())
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: cache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: cache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestProbePendingNewRenameTargetExists(t *testing.T) {
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
 	cache, _ := staging.NewWriteBackCache(t.TempDir())
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: cache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: cache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestProbePendingNewRenameCloseSyncFailure(t *testing.T) {
 	cl := client.New(ts.URL, "")
 	ledger, _ := staging.NewStaging(t.TempDir())
 	t.Cleanup(ledger.Close)
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: ledger})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: ledger})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func TestProbePendingNewRenameAllPutsFail(t *testing.T) {
 	cl := client.New(ts.URL, "")
 	ledger, _ := staging.NewStaging(t.TempDir())
 	t.Cleanup(ledger.Close)
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: ledger})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: ledger})
 	if err != nil {
 		t.Fatal(err)
 	}

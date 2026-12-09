@@ -103,7 +103,7 @@ func TestPortFsyncUploadsExactlyOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, WriteCache: cache})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, WriteCache: cache})
 	if err != nil {
 		t.Fatal(err)
 	}

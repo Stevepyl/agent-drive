@@ -39,7 +39,7 @@ func newWriteCacheStack(t *testing.T, policy Policy, b *testbackend.Backend) (*f
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: policy, Client: cl, WriteCache: cache})
+	wb, err := newWriteback(t, Options{Policy: policy, Client: cl, WriteCache: cache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +259,7 @@ func TestPortFlushDebounceCoalescesRapidFlushes(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(ledger.Close)
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger, FlushDebounce: 150 * time.Millisecond})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger, FlushDebounce: 150 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +319,7 @@ func TestPortReleaseCancelsPendingDebounce(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(ledger.Close)
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger, FlushDebounce: time.Second})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger, FlushDebounce: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +375,7 @@ func TestPortDebounceFiredAfterForcedCommitSkips(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(ledger.Close)
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger, FlushDebounce: 40 * time.Millisecond})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger, FlushDebounce: 40 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}

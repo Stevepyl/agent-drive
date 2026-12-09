@@ -53,7 +53,7 @@ func newUploadStack(t *testing.T, handler http.Handler, opts Options) (*fs.Chain
 		t.Cleanup(ledger.Close)
 		opts.Staging = ledger
 	}
-	wb, err := New(opts)
+	wb, err := newWriteback(t, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestPortCloseSyncFlushWaitsForRemoteAck(t *testing.T) {
 		}
 	})
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +325,7 @@ func TestPortCloseSyncStrictFsyncBarrierIsRemote(t *testing.T) {
 	}))
 	defer ts.Close()
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +377,7 @@ func TestPortCloseSyncCommitHasNoRecoveryUpload(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: ledger})
+			wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: ledger})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -427,7 +427,7 @@ func TestPortCloseSyncCommitHasNoRecoveryUpload(t *testing.T) {
 			if err := reopened.Recover(); err != nil { // mount wiring: journal replay
 				t.Fatal(err)
 			}
-			wb2, err := New(Options{Policy: PolicyCloseSync, Client: client.New(ts.URL, ""), Staging: reopened})
+			wb2, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: client.New(ts.URL, ""), Staging: reopened})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -464,7 +464,7 @@ func TestPortCloseSyncEmptyAndMultipartRouting(t *testing.T) {
 			defer ts.Close()
 			cl := newTestClient(ts.URL)
 			cl.SetSmallFileThresholdForTests(128 * 1024)
-			wb, err := New(Options{Policy: PolicyCloseSync, Client: cl})
+			wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 			if err != nil {
 				t.Fatal(err)
 			}

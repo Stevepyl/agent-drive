@@ -29,7 +29,7 @@ func TestPortRetargetRebindsWrappedReadHandle(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestPortRetargetIsolatesRecycledName(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestPortRetargetCoversCachedChain(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Staging: mustStaging(t)})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Staging: mustStaging(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestPortListingIgnoresCleanSyncedBuffer(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

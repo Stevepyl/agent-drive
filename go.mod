@@ -24,6 +24,7 @@ require (
 	github.com/rclone/rclone v1.75.2
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/sts v1.1.11
 	github.com/testcontainers/testcontainers-go v0.41.0
+	go.uber.org/goleak v1.3.0
 	go.uber.org/zap v1.27.0
 	golang.org/x/net v0.60.0
 	golang.org/x/oauth2 v0.36.0

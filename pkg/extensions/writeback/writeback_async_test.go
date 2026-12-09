@@ -29,7 +29,7 @@ func asyncStack(t *testing.T, b *testbackend.Backend) (*fs.Chain, *Writeback) {
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Events: fs.NewEventBus(), Staging: st})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Events: fs.NewEventBus(), Staging: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestLandedEventCarriesRevisionAndSize(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Events: bus, Staging: st})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Events: bus, Staging: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestLandedLineageDiscardsExactAncestor(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Staging: st})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Staging: st})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -72,7 +72,7 @@ func newStagedHandlerStack(t *testing.T, s *controlledServer) (*fs.Chain, *Write
 		t.Fatal(err)
 	}
 	t.Cleanup(ledger.Close)
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger})
 	if err != nil {
 		t.Fatal(err)
 	}

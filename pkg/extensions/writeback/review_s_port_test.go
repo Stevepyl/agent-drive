@@ -78,7 +78,7 @@ func testPortCheckoutSweepAndDirtyCountUseHandleKeys(t *testing.T, event fs.Even
 	bus := fs.NewEventBus()
 	// Write-back policy: the write stays dirty in the buffer (no inline
 	// commit clearing it before the accounting check).
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Events: bus})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Events: bus})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestUnverifiedDropsCleanBuffer(t *testing.T) {
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
 	bus := fs.NewEventBus()
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Events: bus})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Events: bus})
 	if err != nil {
 		t.Fatal(err)
 	}

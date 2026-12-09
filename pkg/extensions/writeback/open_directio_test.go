@@ -20,7 +20,7 @@ import (
 // kernel-warm re-read of a 1 GiB file went through FUSE. O_TRUNC alone does
 // not select DIRECT_IO (unchanged from the port).
 func TestOpenDirectIOGatesSizeRuleOnWritableOpens(t *testing.T) {
-	w, err := New(Options{Policy: PolicyWriteBack, Client: client.New("http://127.0.0.1:1", "")})
+	w, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: client.New("http://127.0.0.1:1", "")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestOpenReadOnlyLargeBaseKeepsKernelCache(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}

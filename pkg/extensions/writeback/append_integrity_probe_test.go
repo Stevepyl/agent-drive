@@ -24,7 +24,7 @@ import (
 func appendIntegrityStack(t *testing.T, ts *httptest.Server) (*Writeback, *fs.Chain) {
 	t.Helper()
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestProbeAppendAcrossHardlinkAliases(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestProbeAppendWritebackPolicyComposition(t *testing.T) {
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
 	wbcache, _ := staging.NewWriteBackCache(t.TempDir())
-	wb, _ := New(Options{Policy: PolicyWriteBack, Client: cl, Staging: mustStaging(t), WriteCache: wbcache})
+	wb, _ := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Staging: mustStaging(t), WriteCache: wbcache})
 	terminal, _ := core.New(cl, core.Options{})
 	ch, _ := fs.NewChain(wb, terminal)
 	ctx := context.Background()
@@ -243,7 +243,7 @@ func TestProbeAppendForeignCommitComposesAtStaging(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, _ := New(Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
+	wb, _ := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, Staging: mustStaging(t)})
 	terminal, _ := core.New(cl, core.Options{})
 	ch, _ := fs.NewChain(wb, terminal)
 	ctx := context.Background()

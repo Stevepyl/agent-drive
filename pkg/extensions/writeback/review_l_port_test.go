@@ -40,7 +40,7 @@ func TestPortUnlinkFailureKeepsStagedOverwrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestPortPendingOverwriteServesSizeWithRemoteMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,7 +20,7 @@ func newStack(t *testing.T, policy Policy, b *testbackend.Backend) (*fs.Chain, *
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: policy, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: policy, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestReadCacheInvalidatedByCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteSync, Client: cl, Events: bus})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteSync, Client: cl, Events: bus})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -415,7 +415,7 @@ func TestAppendWritesTrackBufferTail(t *testing.T) {
 	ts := httptest.NewServer(b)
 	defer ts.Close()
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl})
 	if err != nil {
 		t.Fatal(err)
 	}

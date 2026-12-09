@@ -33,7 +33,7 @@ func TestPortReadOnlyReopenServesPendingSpill(t *testing.T) {
 		t.Fatal(lerr)
 	}
 	t.Cleanup(func() { ledger.Close() })
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache, Staging: ledger})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache, Staging: ledger})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestPortSpillStaysSparseUnderQuota(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestPortReadOnlyReopenServesPendingOverwrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestPortUnlinkOfPendingOverlayHandle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: wbcache})
 	if err != nil {
 		t.Fatal(err)
 	}

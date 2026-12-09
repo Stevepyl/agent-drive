@@ -410,6 +410,7 @@ func TestPathTerminalFailureEvictionKeepsUnresolvedRecords(t *testing.T) {
 	}
 	boom := errors.New("boom")
 	cq := NewCommitQueue(nil, nil, pending, nil, 1, 8)
+	t.Cleanup(cq.DrainAll)
 
 	// Evictable records first (older seqs): a conflict-backed one and stale
 	// ones with no pending state left.
@@ -469,6 +470,7 @@ func TestTerminalFailureClearGuards(t *testing.T) {
 	}
 	boom := errors.New("boom")
 	cq := NewCommitQueue(nil, nil, pending, nil, 1, 8)
+	t.Cleanup(cq.DrainAll)
 
 	// Seq fence.
 	if _, err := pending.PutWithBaseRev("/seq.txt", 3, staging.PendingNew, 0); err != nil {
@@ -762,6 +764,7 @@ func TestStandaloneTransferFailuresAreNeverEvicted(t *testing.T) {
 	}
 	boom := errors.New("boom")
 	cq := NewCommitQueue(nil, nil, pending, nil, 1, 8)
+	t.Cleanup(cq.DrainAll)
 
 	// Marker-backed standalone record: the durable fallback re-derives it.
 	if _, err := pending.PutWithBaseRev("/marker.txt", 3, staging.PendingNew, 0); err != nil {
@@ -2056,6 +2059,7 @@ func TestRecoveryKeepsShadowlessConflictWitness(t *testing.T) {
 	}
 	t.Cleanup(shadows.Close)
 	cq := NewCommitQueue(nil, shadows, pending, nil, 1, 8)
+	t.Cleanup(cq.DrainAll)
 	cq.RecoverPending()
 
 	if !pending.HasPending("/witness.txt") {
@@ -2223,7 +2227,7 @@ func TestSettleOldPrefixWithoutLedger(t *testing.T) {
 	t.Cleanup(ts.Close)
 	c := newTestClient(ts.URL)
 	c.Warm(context.Background())
-	wb, err := New(Options{Policy: PolicyWriteSync, Client: c})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteSync, Client: c})
 	if err != nil {
 		t.Fatal(err)
 	}

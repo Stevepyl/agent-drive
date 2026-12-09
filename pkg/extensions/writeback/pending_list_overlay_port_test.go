@@ -30,7 +30,7 @@ func TestPortListingServesPendingSpillAttrs(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { ledger.Close() })
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Staging: ledger})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestPortListingServesLiveWriterSize(t *testing.T) {
 	ts := httptest.NewServer(b)
 	t.Cleanup(ts.Close)
 	cl := client.New(ts.URL, "")
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Staging: mustStaging(t)})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Staging: mustStaging(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

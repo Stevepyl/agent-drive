@@ -28,7 +28,7 @@ func newSSEDrainStack(t *testing.T, handler http.Handler) (*fs.Chain, *Writeback
 		t.Fatal(err)
 	}
 	bus := fs.NewEventBus()
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, Events: bus, WriteCache: cache, Staging: mustStaging(t)})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, Events: bus, WriteCache: cache, Staging: mustStaging(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

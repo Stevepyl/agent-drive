@@ -367,7 +367,7 @@ func TestLookupFindsPendingWriteBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, WriteCache: cache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, WriteCache: cache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,7 +414,7 @@ func TestOpenWritable_PreloadsFromWriteBackCache(t *testing.T) {
 	dir := t.TempDir()
 	cache, _ := staging.NewWriteBackCache(dir)
 	cl := newTestClient(ts.URL)
-	wb, err := New(Options{Policy: PolicyCloseSync, Client: cl, WriteCache: cache})
+	wb, err := newWriteback(t, Options{Policy: PolicyCloseSync, Client: cl, WriteCache: cache})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -660,7 +660,7 @@ func TestRename_PendingOverwrite_UsesSlowPath(t *testing.T) {
 	dir := t.TempDir()
 	cache, _ := staging.NewWriteBackCache(dir)
 	c := newTestClient(ts.URL)
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: c, WriteCache: cache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: c, WriteCache: cache})
 	if err != nil {
 		t.Fatal(err)
 	}

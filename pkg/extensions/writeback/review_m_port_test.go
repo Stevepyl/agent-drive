@@ -33,7 +33,7 @@ func newWriteCacheClientStack(t *testing.T, policy Policy, b *testbackend.Backen
 		}
 		opts.WriteCache = cache
 	}
-	wb, err := New(opts)
+	wb, err := newWriteback(t, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestPortPendingChmodUsesLocalKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wb, err := New(Options{Policy: PolicyWriteBack, Client: cl, RemoteRoot: "/team", WriteCache: cache})
+	wb, err := newWriteback(t, Options{Policy: PolicyWriteBack, Client: cl, RemoteRoot: "/team", WriteCache: cache})
 	if err != nil {
 		t.Fatal(err)
 	}

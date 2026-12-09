@@ -25,6 +25,7 @@ func TestSyncUsesUploadedMetadataAfterRestage(t *testing.T) {
 	b.Seed("/f", []byte("remote"))
 	chain, wb, _ := newWriteCacheClientStack(t, PolicyWriteBack, b, Options{})
 	stopSSETestWriteback(t, wb)
+	landing := watchSyncLanding(wb, "/f")
 	h1 := dispatchOpen(t, chain, "/f", uint32(syscall.O_RDWR))
 	first := bytes.Repeat([]byte("a"), 65536)
 	if err := h1.Write(ctx, 0, first); err != nil {
@@ -46,8 +47,13 @@ func TestSyncUsesUploadedMetadataAfterRestage(t *testing.T) {
 	release := func() { once.Do(unlock) }
 	t.Cleanup(release)
 	done := make(chan error, 1)
+	reached := landing.next()
 	go func() { done <- h1.Sync(ctx) }()
-	waitForUploadGate(t, ctx, "Sync")
+	select {
+	case <-reached:
+	case <-ctx.Done():
+		t.Fatal("Sync did not reach the held upload gate")
+	}
 	// A separate handle may replace the path's staged image while this
 	// descriptor waits for an upload, without racing operations on one FH.
 	want := append(append([]byte(nil), first...), []byte("0123456789abcdef")...)
@@ -76,15 +82,44 @@ func TestSyncUsesUploadedMetadataAfterRestage(t *testing.T) {
 	}
 }
 
-func waitForUploadGate(t *testing.T, ctx context.Context, method string) {
+// syncLandingGate observes the uploader's ledger-ownership check. A
+// synchronous landing runs that check after it has captured its pre-gate
+// state and immediately before it queues on the uploader's path gate.
+type syncLandingGate struct {
+	armed atomic.Pointer[chan struct{}]
+}
+
+// watchSyncLanding must run before the path's first operation, so no
+// landing reads the replaced callback concurrently.
+func watchSyncLanding(wb *Writeback, path string) *syncLandingGate {
+	g := &syncLandingGate{}
+	owned := wb.uploader.LedgerOwned
+	wb.uploader.LedgerOwned = func(p string) bool {
+		if p == path {
+			if ch := g.armed.Swap(nil); ch != nil {
+				close(*ch)
+			}
+		}
+		return owned != nil && owned(p)
+	}
+	return g
+}
+
+// next returns a channel closed when the next synchronous landing of the
+// path reaches the gate.
+func (g *syncLandingGate) next() <-chan struct{} {
+	ch := make(chan struct{})
+	g.armed.Store(&ch)
+	return ch
+}
+
+// waitForReleaseAtUploadGate scans goroutine stacks: Release queues on the
+// uploader's path gate without passing any callback a test could observe.
+func waitForReleaseAtUploadGate(t *testing.T, ctx context.Context) {
 	t.Helper()
 	testName, _, _ := strings.Cut(t.Name(), "/")
 	testFrame := testName + ".func"
-	handleFrame := "(*bufferingHandle)." + method + "("
-	// Grow the dump buffer until it holds every goroutine: later tests in
-	// the package leak workers (retry backoffs, parked dispatches), and a
-	// truncated dump can simply not contain the frame this waits for —
-	// which reads as "the handle never reached the gate".
+	handleFrame := "(*bufferingHandle).Release("
 	stack := make([]byte, 1<<20)
 	ticker := time.NewTicker(time.Millisecond)
 	defer ticker.Stop()
@@ -104,7 +139,7 @@ func waitForUploadGate(t *testing.T, ctx context.Context, method string) {
 		select {
 		case <-ticker.C:
 		case <-ctx.Done():
-			t.Fatalf("%s did not reach the held upload gate", method)
+			t.Fatal("Release did not reach the held upload gate")
 		}
 	}
 }

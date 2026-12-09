@@ -601,6 +601,7 @@ func TestCommitQueueLayerEntryShadowSpillUploadsObject(t *testing.T) {
 		t.Fatal(err)
 	}
 	cq := NewCommitQueue(newTestClient(ts.URL), shadow, nil, nil, 1, 8)
+	t.Cleanup(cq.DrainAll)
 	_, err = cq.uploadLayerEntry(context.Background(), "layer-1", &CommitEntry{
 		Path:        "/spill.bin",
 		BaseRev:     7,
