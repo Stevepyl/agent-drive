@@ -1,0 +1,49 @@
+version: 2
+
+project_name: drive9
+
+snapshot:
+  version_template: '{{ if isEnvSet "VERSION" }}{{ .Env.VERSION }}{{ else }}dev{{ end }}'
+
+builds:
+  - id: drive9
+    main: ./cmd/drive9
+    binary: "drive9-{{ .Os }}-{{ .Arch }}"
+    no_unique_dist_dir: true
+    env: &env
+      - CGO_ENABLED=0
+    tags: &tags
+      - "{{ .Env.GO_TAGS }}"
+    ldflags: &ldflags
+      - -X github.com/mem9-ai/drive9/pkg/buildinfo.Version={{ .Version }}
+      - -X github.com/mem9-ai/drive9/pkg/buildinfo.GitHash={{ .FullCommit }}
+      - -X github.com/mem9-ai/drive9/pkg/buildinfo.GitBranch={{ .Branch }}
+      - -X github.com/mem9-ai/drive9/pkg/buildinfo.BuildTime={{ .Date }}
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+
+  - id: drive9-migration
+    main: ./cmd/drive9-migration
+    binary: "drive9-migration-{{ .Os }}-{{ .Arch }}"
+    no_unique_dist_dir: true
+    env: *env
+    tags: *tags
+    ldflags: *ldflags
+    goos: [linux]
+    goarch: [amd64, arm64]
+
+  - id: kubectl-drive9-migration
+    main: ./cmd/kubectl-drive9-migration
+    binary: "kubectl-drive9-migration-{{ .Os }}-{{ .Arch }}"
+    no_unique_dist_dir: true
+    env: *env
+    ldflags: *ldflags
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+
+archives:
+  - formats: [binary]
+    name_template: "{{ .Binary }}"
+
+checksum:
+  name_template: checksums.txt

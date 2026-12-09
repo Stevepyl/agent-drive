@@ -5,6 +5,8 @@
 !cmd/
 !cmd/drive9-migration/
 !cmd/drive9-migration/**
+!cmd/drive9-server/
+!cmd/drive9-server/**
 !internal/
 !internal/**
 !pkg/

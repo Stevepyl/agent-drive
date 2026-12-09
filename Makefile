@@ -16,7 +16,6 @@ MIGRATION_NAME ?= drive9-migration
 KUBE_PLUGIN_NAME ?= kubectl-drive9-migration
 
 BIN_DIR ?= bin
-DIST_DIR ?= dist
 SERVER_BIN ?= $(BIN_DIR)/$(APP_NAME)
 CLI_BIN ?= $(BIN_DIR)/$(CLI_NAME)
 MIGRATION_BIN ?= $(BIN_DIR)/$(MIGRATION_NAME)
@@ -27,15 +26,13 @@ GIT_HASH ?= $(shell git rev-parse --verify HEAD 2>/dev/null || echo unknown)
 GIT_BRANCH ?= $(shell git rev-parse --abbrev-ref --verify HEAD 2>/dev/null || echo unknown)
 BUILD_TIME ?= $(shell date -u '+%Y-%m-%dT%H:%M:%SZ')
 
-CLI_TARGETS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
-MIGRATION_TARGETS ?= linux/amd64 linux/arm64
-KUBE_PLUGIN_TARGETS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
-
 GOLANGCI_LINT ?= golangci-lint
+GORELEASER ?= goreleaser
 
 # Go-written dev tools are pinned in tools.mod/tools.sum, apart from go.mod.
 GO_TOOL = $(GO) tool -modfile=tools.mod
 GITLEAKS ?= $(GO_TOOL) gitleaks
+BAKE_ARGS ?=
 # Optional `git log` range for the local `gitleaks` target (`main..HEAD`,
 # `--all`, ...). Empty scans the current branch.
 GITLEAKS_LOG_OPTS ?=
@@ -81,7 +78,7 @@ BUILDINFO_LDFLAGS = -X github.com/mem9-ai/drive9/pkg/buildinfo.Version=$(if $(VE
 	-X github.com/mem9-ai/drive9/pkg/buildinfo.GitBranch=$(GIT_BRANCH) \
 	-X github.com/mem9-ai/drive9/pkg/buildinfo.BuildTime=$(BUILD_TIME)
 
-.PHONY: mod test test-race test-failpoint test-podman test-object-store-bootstrap test-minio-bootstrap fmt lint lint-js vulncheck gitleaks test-gitleaks-fail-closed test-gitleaks-scan-coverage build build-server build-cli build-cli-release build-migration build-migration-release build-migration-kube-plugin build-migration-kube-plugin-release run-server-local e2e-local sdk-integration-tests docker-build docker-build-migration docker-push-migration-multi
+.PHONY: mod test test-race test-failpoint test-podman test-object-store-bootstrap test-minio-bootstrap fmt lint lint-js vulncheck gitleaks test-gitleaks-fail-closed test-gitleaks-scan-coverage build build-server build-cli build-migration build-migration-kube-plugin release run-server-local e2e-local sdk-integration-tests docker-build docker-build-migration docker-push-migration-multi
 
 mod:
 	$(GO) mod tidy
@@ -251,63 +248,27 @@ build-cli:
 
 build-migration:
 	mkdir -p $(dir $(MIGRATION_BIN))
-	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) $(GO) build -ldflags "$(BUILDINFO_LDFLAGS)" -o $(MIGRATION_BIN) ./cmd/drive9-migration
+	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) $(GO) build -tags "$(GO_TAGS)" -ldflags "$(BUILDINFO_LDFLAGS)" -o $(MIGRATION_BIN) ./cmd/drive9-migration
 
 build-migration-kube-plugin:
 	mkdir -p $(dir $(KUBE_PLUGIN_BIN))
 	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) $(GO) build -ldflags "$(BUILDINFO_LDFLAGS)" -o $(KUBE_PLUGIN_BIN) ./cmd/kubectl-drive9-migration
 
-build-migration-release:
-	@set -euo pipefail; \
-	mkdir -p $(DIST_DIR); \
-	for target in $(MIGRATION_TARGETS); do \
-		os="$${target%/*}"; \
-		arch="$${target#*/}"; \
-		out="$(DIST_DIR)/$(MIGRATION_NAME)-$${os}-$${arch}"; \
-		echo "Building $$(basename "$$out")..."; \
-		$(MAKE) --no-print-directory build-migration GOOS="$$os" GOARCH="$$arch" MIGRATION_BIN="$$out" VERSION="$(VERSION)"; \
-	done; \
-	cd $(DIST_DIR) && sha256sum $(MIGRATION_NAME)-* > migration-checksums.txt
+# Release binaries and checksums.txt for the CLI, migration worker and kubectl
+# plugin, written to dist/ by GoReleaser.
+release:
+	GO_TAGS="$(GO_TAGS)" VERSION="$(VERSION)" $(GORELEASER) release --snapshot --clean
+	printf '%s\n' "$(VERSION)" > dist/version
 
-build-migration-kube-plugin-release:
-	@set -euo pipefail; \
-	mkdir -p $(DIST_DIR); \
-	for target in $(KUBE_PLUGIN_TARGETS); do \
-		os="$${target%/*}"; \
-		arch="$${target#*/}"; \
-		out="$(DIST_DIR)/$(KUBE_PLUGIN_NAME)-$${os}-$${arch}"; \
-		echo "Building $$(basename "$$out")..."; \
-		$(MAKE) --no-print-directory build-migration-kube-plugin GOOS="$$os" GOARCH="$$arch" KUBE_PLUGIN_BIN="$$out" VERSION="$(VERSION)"; \
-	done; \
-	cd $(DIST_DIR) && sha256sum $(KUBE_PLUGIN_NAME)-* > migration-kube-plugin-checksums.txt
+BAKE = VERSION="$(if $(VERSION),$(VERSION),dev)" GIT_HASH="$(GIT_HASH)" GIT_BRANCH="$(GIT_BRANCH)" \
+	BUILD_TIME="$(BUILD_TIME)" IMAGE="$(IMAGE)" MIGRATION_IMAGE="$(MIGRATION_IMAGE)" \
+	MIGRATION_PLATFORMS="$(MIGRATION_PLATFORMS)" $(DOCKER) buildx bake $(BAKE_ARGS)
 
-build-cli-release:
-	@set -euo pipefail; \
-	mkdir -p $(DIST_DIR); \
-	for target in $(CLI_TARGETS); do \
-		os="$${target%/*}"; \
-		arch="$${target#*/}"; \
-		out="$(DIST_DIR)/$(CLI_NAME)-$${os}-$${arch}"; \
-		echo "Building $$(basename "$$out")..."; \
-		$(MAKE) --no-print-directory build-cli GOOS="$$os" GOARCH="$$arch" CLI_BIN="$$out" VERSION="$(VERSION)"; \
-	done; \
-	cd $(DIST_DIR) && sha256sum $(CLI_NAME)-* > checksums.txt && printf '%s\n' "$(VERSION)" > version
-
-DOCKER_BUILD_ARGS ?=
-MIGRATION_DOCKER_BUILD_ARGS ?=
-
-docker-build: build-server
-	$(DOCKER) build $(DOCKER_BUILD_ARGS) -t $(IMAGE) .
+docker-build:
+	$(BAKE) --load server
 
 docker-build-migration:
-	$(DOCKER) build $(MIGRATION_DOCKER_BUILD_ARGS) \
-		--platform $(MIGRATION_PLATFORM) \
-		--build-arg VERSION="$(if $(VERSION),$(VERSION),dev)" \
-		--build-arg GIT_HASH="$(GIT_HASH)" \
-		--build-arg GIT_BRANCH="$(GIT_BRANCH)" \
-		--build-arg BUILD_TIME="$(BUILD_TIME)" \
-		-f Dockerfile.migration \
-		-t $(MIGRATION_IMAGE) .
+	$(BAKE) --load --set migration.platform=$(MIGRATION_PLATFORM) migration
 
 docker-push-migration-multi:
 	@image="$(MIGRATION_IMAGE)"; \
@@ -318,12 +279,4 @@ docker-push-migration-multi:
 		echo "MIGRATION_IMAGE must use an explicit non-local, non-latest tag" >&2; \
 		exit 1; \
 	fi
-	$(DOCKER) buildx build $(MIGRATION_DOCKER_BUILD_ARGS) \
-		--platform $(MIGRATION_PLATFORMS) \
-		--build-arg VERSION="$(if $(VERSION),$(VERSION),dev)" \
-		--build-arg GIT_HASH="$(GIT_HASH)" \
-		--build-arg GIT_BRANCH="$(GIT_BRANCH)" \
-		--build-arg BUILD_TIME="$(BUILD_TIME)" \
-		-f Dockerfile.migration \
-		-t $(MIGRATION_IMAGE) \
-		--push .
+	$(BAKE) --push migration-multi
