@@ -143,6 +143,7 @@ discovery metadata.
 # suits/mygroup/mymodule/module.py
 from harness.module_base import BaseModule
 
+
 class MyModule(BaseModule):
     id = "mygroup.mymodule"
     category = "mygroup"
