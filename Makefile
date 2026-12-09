@@ -16,9 +16,6 @@ MIGRATION_NAME ?= drive9-migration
 KUBE_PLUGIN_NAME ?= kubectl-drive9-migration
 
 BIN_DIR ?= bin
-# Use an absolute GOBIN for tool installation; `go install` is more predictable
-# with an absolute path than a repo-relative bin dir.
-BIN_DIR_ABS := $(abspath $(BIN_DIR))
 DIST_DIR ?= dist
 SERVER_BIN ?= $(BIN_DIR)/$(APP_NAME)
 CLI_BIN ?= $(BIN_DIR)/$(CLI_NAME)
@@ -36,8 +33,9 @@ KUBE_PLUGIN_TARGETS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
 
 GOLANGCI_LINT ?= golangci-lint
 
-GITLEAKS_VERSION ?= v8.30.1
-GITLEAKS_BIN ?= $(BIN_DIR)/gitleaks
+# Go-written dev tools are pinned in tools.mod/tools.sum, apart from go.mod.
+GO_TOOL = $(GO) tool -modfile=tools.mod
+GITLEAKS ?= $(GO_TOOL) gitleaks
 # Optional `git log` range for the local `gitleaks` target (`main..HEAD`,
 # `--all`, ...). Empty scans the current branch.
 GITLEAKS_LOG_OPTS ?=
@@ -83,7 +81,7 @@ BUILDINFO_LDFLAGS = -X github.com/mem9-ai/drive9/pkg/buildinfo.Version=$(if $(VE
 	-X github.com/mem9-ai/drive9/pkg/buildinfo.GitBranch=$(GIT_BRANCH) \
 	-X github.com/mem9-ai/drive9/pkg/buildinfo.BuildTime=$(BUILD_TIME)
 
-.PHONY: mod test test-race test-failpoint test-podman test-object-store-bootstrap test-minio-bootstrap fmt lint gitleaks install-gitleaks test-gitleaks-fail-closed test-gitleaks-scan-coverage build build-server build-cli build-cli-release build-migration build-migration-release build-migration-kube-plugin build-migration-kube-plugin-release run-server-local e2e-local sdk-integration-tests docker-build docker-build-migration docker-push-migration-multi
+.PHONY: mod test test-race test-failpoint test-podman test-object-store-bootstrap test-minio-bootstrap fmt lint gitleaks test-gitleaks-fail-closed test-gitleaks-scan-coverage build build-server build-cli build-cli-release build-migration build-migration-release build-migration-kube-plugin build-migration-kube-plugin-release run-server-local e2e-local sdk-integration-tests docker-build docker-build-migration docker-push-migration-multi
 
 mod:
 	$(GO) mod tidy
@@ -165,7 +163,7 @@ lint:
 # CI does not run this target: the workflow installs its own pinned scanner and
 # reads the allowlist from the pull request's merge base, so a pull request
 # cannot excuse the finding it is adding.
-gitleaks: install-gitleaks
+gitleaks:
 	@set -euo pipefail; \
 	if ! git log -p -U0 $(GITLEAKS_RANGE) $(GITLEAKS_DIFF_OPTS) >/dev/null 2>&1; then \
 		echo "gitleaks: cannot read the full history of '$(GITLEAKS_RANGE)'" >&2; \
@@ -179,26 +177,16 @@ gitleaks: install-gitleaks
 		echo "gitleaks: re-create the merge with two parents, or review its result manually" >&2; \
 		exit 1; \
 	fi; \
-	$(GITLEAKS_BIN) git . --no-banner --redact -v --log-opts="$(GITLEAKS_RANGE) $(GITLEAKS_DIFF_OPTS)"
+	$(GITLEAKS) git . --no-banner --redact -v --log-opts="$(GITLEAKS_RANGE) $(GITLEAKS_DIFF_OPTS)"
 
 # Local regression for the fail-closed behaviour of the target above.
-test-gitleaks-fail-closed: install-gitleaks
+test-gitleaks-fail-closed:
 	./scripts/test-gitleaks-fail-closed.sh
 
 # Regression for the scan-coverage guards (`--text`, `-m`).
-test-gitleaks-scan-coverage: install-gitleaks
+test-gitleaks-scan-coverage:
 	./scripts/test-gitleaks-scan-coverage.sh
 
-install-gitleaks:
-	@echo "Checking for gitleaks..."
-	@current="$$($(GO) version -m "$(GITLEAKS_BIN)" 2>/dev/null | awk '$$1 == "mod" { print $$3 }')"; \
-	if [ ! -x "$(GITLEAKS_BIN)" ] || [ "$$current" != "$(GITLEAKS_VERSION)" ]; then \
-		echo "Installing gitleaks $(GITLEAKS_VERSION) to $(BIN_DIR)..."; \
-		mkdir -p "$(BIN_DIR)"; \
-		GOBIN="$(BIN_DIR_ABS)" $(GO) install github.com/zricethezav/gitleaks/v8@$(GITLEAKS_VERSION); \
-	else \
-		echo "gitleaks already installed at $(GITLEAKS_BIN)"; \
-	fi
 
 build: build-server build-cli
 

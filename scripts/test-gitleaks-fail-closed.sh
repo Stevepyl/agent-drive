@@ -13,16 +13,16 @@
 # test, and a full-history scan would then always fail.
 #
 # Usage: scripts/test-gitleaks-fail-closed.sh
-# Requires gitleaks (default: bin/gitleaks, override with GITLEAKS_BIN).
+# Requires gitleaks (default: the tools.mod build, override with GITLEAKS_BIN).
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GITLEAKS_BIN="${GITLEAKS_BIN:-$REPO_ROOT/bin/gitleaks}"
+GITLEAKS_BIN="${GITLEAKS_BIN:-$(cd "$REPO_ROOT" && go tool -n -modfile=tools.mod gitleaks)}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-[[ -x "$GITLEAKS_BIN" ]] || { echo "gitleaks not found at $GITLEAKS_BIN (run: make install-gitleaks)" >&2; exit 1; }
+[[ -x "$GITLEAKS_BIN" ]] || { echo "gitleaks not found at $GITLEAKS_BIN" >&2; exit 1; }
 GITLEAKS_BIN="$(cd "$(dirname "$GITLEAKS_BIN")" && pwd)/$(basename "$GITLEAKS_BIN")"
 
 # A credential-shaped value that never appears as such in this file.
@@ -86,7 +86,7 @@ echo "   ok: raw gitleaks exits 0 and reports 0 commits scanned"
 
 echo "== 2. make gitleaks on the same range (must fail closed)"
 set +e
-(cd "$WORK/partial" && make gitleaks GITLEAKS_BIN="$GITLEAKS_BIN" GITLEAKS_LOG_OPTS="$FIRST") \
+(cd "$WORK/partial" && make gitleaks GITLEAKS="$GITLEAKS_BIN" GITLEAKS_LOG_OPTS="$FIRST") \
   >"$WORK/target.log" 2>&1
 target_status=$?
 set -e

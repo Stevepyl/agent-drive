@@ -18,6 +18,8 @@ import sys
 import os
 from collections import defaultdict
 
+FAILPOINT_CTL = ["go", "tool", "-modfile=tools.mod", "failpoint-ctl"]
+
 
 def main() -> int:
     repo_root = pathlib.Path(__file__).resolve().parent.parent
@@ -27,15 +29,6 @@ def main() -> int:
         return check_failpoint_files(repo_root)
 
     env = os.environ.copy()
-    failpoint_ctl = resolve_failpoint_ctl_path(env)
-    if not failpoint_ctl.exists():
-        print(f"failpoint-ctl not found at {failpoint_ctl}", file=sys.stderr)
-        print(
-            "Install it with: go install github.com/pingcap/failpoint/failpoint-ctl@latest",
-            file=sys.stderr,
-        )
-        return 1
-
     tests_by_pkg = collect_failpoint_tests(repo_root)
     if not tests_by_pkg:
         print("no *_failpoint_test.go files found", file=sys.stderr)
@@ -45,7 +38,7 @@ def main() -> int:
     try:
         if not env.get("DRIVE9_TEST_TIDB_DSN") and command_exists("podman"):
             env = load_podman_test_env(repo_root, env)
-        run([str(failpoint_ctl), "enable", "."], cwd=repo_root, env=env)
+        run([*FAILPOINT_CTL, "enable", "."], cwd=repo_root, env=env)
         for pkg, tests in sorted(tests_by_pkg.items()):
             pattern = "^(%s)$" % "|".join(sorted(tests))
             run(
@@ -57,7 +50,7 @@ def main() -> int:
         exit_code = exc.returncode or 1
     finally:
         disable = subprocess.run(
-            [str(failpoint_ctl), "disable", "."],
+            [*FAILPOINT_CTL, "disable", "."],
             cwd=repo_root,
             check=False,
             capture_output=True,
@@ -112,16 +105,6 @@ def collect_failpoint_tests(repo_root: pathlib.Path) -> dict[str, set[str]]:
                 tests_by_pkg[pkg].add(match.group(1))
 
     return tests_by_pkg
-
-
-def resolve_failpoint_ctl_path(env: dict[str, str]) -> pathlib.Path:
-    gobin = subprocess.check_output(["go", "env", "GOBIN"], text=True, env=env).strip()
-    if gobin:
-        return pathlib.Path(gobin) / "failpoint-ctl"
-
-    gopath = subprocess.check_output(["go", "env", "GOPATH"], text=True, env=env).strip()
-    first_gopath = next((entry for entry in gopath.split(os.pathsep) if entry), "")
-    return pathlib.Path(first_gopath) / "bin" / "failpoint-ctl"
 
 
 def load_podman_test_env(repo_root: pathlib.Path, env: dict[str, str]) -> dict[str, str]:

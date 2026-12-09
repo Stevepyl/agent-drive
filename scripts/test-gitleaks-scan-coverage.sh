@@ -13,16 +13,16 @@
 # direction fails this test.
 #
 # Usage: scripts/test-gitleaks-scan-coverage.sh
-# Requires gitleaks (default: bin/gitleaks, override with GITLEAKS_BIN).
+# Requires gitleaks (default: the tools.mod build, override with GITLEAKS_BIN).
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GITLEAKS_BIN="${GITLEAKS_BIN:-$REPO_ROOT/bin/gitleaks}"
+GITLEAKS_BIN="${GITLEAKS_BIN:-$(cd "$REPO_ROOT" && go tool -n -modfile=tools.mod gitleaks)}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-[[ -x "$GITLEAKS_BIN" ]] || { echo "gitleaks not found at $GITLEAKS_BIN (run: make install-gitleaks)" >&2; exit 1; }
+[[ -x "$GITLEAKS_BIN" ]] || { echo "gitleaks not found at $GITLEAKS_BIN" >&2; exit 1; }
 GITLEAKS_BIN="$(cd "$(dirname "$GITLEAKS_BIN")" && pwd)/$(basename "$GITLEAKS_BIN")"
 
 # Credential-shaped value that never appears as such in this file.
@@ -52,7 +52,7 @@ raw_scan() { # repo, log-opts -> exit status of an unguarded gitleaks run
 target_scan() { # repo, log-opts -> exit status of `make gitleaks`
   local repo="$1" opts="$2" status
   set +e
-  (cd "$repo" && make gitleaks GITLEAKS_BIN="$GITLEAKS_BIN" GITLEAKS_LOG_OPTS="$opts") \
+  (cd "$repo" && make gitleaks GITLEAKS="$GITLEAKS_BIN" GITLEAKS_LOG_OPTS="$opts") \
     >"$WORK/target.log" 2>&1
   status=$?
   set -e
