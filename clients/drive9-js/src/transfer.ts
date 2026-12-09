@@ -1,4 +1,4 @@
-import { Client } from "./client.js";
+import type { Client } from "./client.js";
 import { bodyInit } from "./compat.js";
 import { Drive9Error, StatusError, checkError } from "./error.js";
 import type { CompletePart, PresignedPart, UploadMeta, UploadPlan, UploadPlanV2, UploadSummary, WriteOptions } from "./models.js";
@@ -27,7 +27,7 @@ const CRC32C_TABLE = new Int32Array(256);
 
 function bytesToBase64(bytes: Uint8Array): string {
   const binString = Array.from(bytes, (b) => String.fromCharCode(b)).join("");
-  return (globalThis as any).btoa(binString);
+  return btoa(binString);
 }
 
 export function computeCrc32c(data: Uint8Array): string {
@@ -443,7 +443,7 @@ async function uploadPartsV2(client: Client, plan: UploadPlanV2, data: Uint8Arra
   const parallelism = uploadParallelism(psize);
   const semaphore = new Semaphore(parallelism);
   const tasks: Promise<CompletePart>[] = [];
-  const results: (CompletePart | undefined)[] = new Array(totalParts).fill(undefined);
+  const results = Array.from<CompletePart | undefined>({ length: totalParts });
 
   for (let i = 1; i <= totalParts; i++) {
     const num = i;

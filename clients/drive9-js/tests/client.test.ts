@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Client, ConflictError, Drive9Error, StatusError } from "../src/index.js";
+import { Client, ConflictError, StatusError } from "../src/index.js";
 import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
 
@@ -130,8 +130,8 @@ describe("Client basic ops", () => {
       http.post("http://localhost:9009/v1/fs/dir/?mkdir", () => HttpResponse.text("ok"))
     );
     const client = new Client("http://localhost:9009", "test-key");
-    await client.delete("/del.txt");
-    await client.mkdir("/dir/");
+    await expect(client.delete("/del.txt")).resolves.toBeUndefined();
+    await expect(client.mkdir("/dir/")).resolves.toBeUndefined();
   });
 
   it("sql, grep, find", async () => {

@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
 
+import type {
+  ConflictError} from "../src/index.js";
 import {
   Client,
-  ConflictError,
   FSLayerCommitConflictError,
   MaxBatchReadSmallPaths,
   MaxBatchStatPaths,
@@ -183,7 +184,7 @@ describe("TypeScript SDK parity surface", () => {
         fullReadCalled = true;
         return HttpResponse.text("unexpected full read", { status: 500 });
       }),
-      http.put("http://localhost:9009/v1/fs/log.txt", async ({ request }) => {
+      http.put("http://localhost:9009/v1/fs/log.txt", async () => {
         rewritePutCalled = true;
         return HttpResponse.text("unexpected rewrite", { status: 500 });
       })
@@ -484,15 +485,11 @@ describe("TypeScript SDK parity surface", () => {
     );
 
     const client = new Client("http://localhost:9009", "key");
-    try {
-      await client.commitFSLayer("layer_1");
-      throw new Error("commit should have failed");
-    } catch (err) {
-      expect(err).toBeInstanceOf(FSLayerCommitConflictError);
-      const conflict = err as FSLayerCommitConflictError;
-      expect(conflict.commit.status).toBe("conflicted");
-      expect(conflict.commit.conflicts?.[0].path).toBe("/a.txt");
-    }
+    const commit = client.commitFSLayer("layer_1");
+    await expect(commit).rejects.toBeInstanceOf(FSLayerCommitConflictError);
+    await expect(commit).rejects.toMatchObject({
+      commit: { status: "conflicted", conflicts: [{ path: "/a.txt" }] },
+    });
   });
 
   it("covers git workspace API endpoint shapes", async () => {
@@ -572,7 +569,7 @@ describe("TypeScript SDK parity surface", () => {
 
 function restoreEnv(name: string, value: string | undefined): void {
   if (value === undefined) {
-    delete process.env[name];
+    Reflect.deleteProperty(process.env, name);
   } else {
     process.env[name] = value;
   }

@@ -1,4 +1,4 @@
-import { Client } from "./client.js";
+import type { Client } from "./client.js";
 import { bodyInit } from "./compat.js";
 import { checkError, Drive9Error } from "./error.js";
 import type { CompletePart, PresignedPart, UploadPlanV2, WriteOptions } from "./models.js";
@@ -64,9 +64,10 @@ export class StreamWriter {
     if (partNum < 1) {
       throw new Drive9Error("part number must be >= 1");
     }
-    if (!this.state.started) {
+    let plan = this.state.plan;
+    if (plan === undefined) {
       try {
-        const plan = await this.initiate();
+        plan = await this.initiate();
         this.state.plan = plan;
         this.state.started = true;
       } catch (e) {
@@ -90,7 +91,6 @@ export class StreamWriter {
       throw new Drive9Error("stream writer is closing");
     }
 
-    const plan = this.state.plan!;
     if (plan.total_parts && partNum > plan.total_parts) {
       throw new Drive9Error(
         `part number ${partNum} exceeds total_parts ${plan.total_parts}`

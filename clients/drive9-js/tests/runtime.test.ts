@@ -71,12 +71,9 @@ describe("runtime exec", () => {
       `{"type":"stdout","execution_id":"rex_12345678","data_base64":"***"}`,
       "",
     ].join("\n"), { headers: { "Content-Type": "application/x-ndjson" } })));
-    try {
-      await new Client("http://localhost:9009", "test-key").exec({ argv: ["true"], workspace: { root: "/" } });
-      throw new Error("expected runtime failure");
-    } catch (error) {
-      expect(isRuntimeOutcomeUnknown(error)).toBe(true);
-    }
+    await expect(
+      new Client("http://localhost:9009", "test-key").exec({ argv: ["true"], workspace: { root: "/" } })
+    ).rejects.toSatisfy(isRuntimeOutcomeUnknown);
   });
 
   it.each([

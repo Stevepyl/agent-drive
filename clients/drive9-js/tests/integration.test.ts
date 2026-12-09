@@ -18,7 +18,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as zlib from "node:zlib";
 import { execSync } from "node:child_process";
-import { Client, StreamWriter, ConflictError } from "../src/index.js";
+import { Client, ConflictError } from "../src/index.js";
 
 const ENABLED = !!process.env.DRIVE9_INTEGRATION;
 const BASE = (process.env.DRIVE9_SERVER ?? "http://127.0.0.1:9009").replace(/\/$/, "");
@@ -219,7 +219,7 @@ describeIntegration("TypeScript SDK integration", () => {
     const newp = prefix + "rn-new.txt";
     await c.write(oldp, enc.encode("rename-me"));
     await c.rename(oldp, newp);
-    await expect(c.read(oldp)).rejects.toThrow();
+    await expect(c.read(oldp)).rejects.toMatchObject({ statusCode: 404 });
 
     // delete / deleteFile / deleteDir
     const f1 = prefix + "d1.txt";
@@ -235,7 +235,7 @@ describeIntegration("TypeScript SDK integration", () => {
     await c.mkdir(rmDir + "/deep");
     await c.write(rmDir + "/deep/a.txt", enc.encode("a"));
     await c.removeAll(rmDir);
-    await expect(c.stat(rmDir)).rejects.toThrow();
+    await expect(c.stat(rmDir)).rejects.toThrow("not found");
   });
 
   // ---------------------------------------------------------------------------
@@ -340,7 +340,7 @@ describeIntegration("TypeScript SDK integration", () => {
     // Try to resume; tolerate no in-progress upload.
     try {
       await c.resumeUpload(large, ldata);
-    } catch (e) {
+    } catch {
       // non-fatal
     }
   });
@@ -500,7 +500,7 @@ describeIntegration("TypeScript SDK integration", () => {
     let seen = false;
     // Pass the abort signal into watchEvents so ctrl.abort() actually stops
     // the SSE loop (otherwise the watcher keeps reconnecting after the test).
-    const promise = c.watchEvents("it-ts-actor", (change, reset) => {
+    const promise = c.watchEvents("it-ts-actor", (change) => {
       if (change && change.path.startsWith(prefix)) {
         seen = true;
         ctrl.abort();
@@ -530,7 +530,7 @@ describeIntegration("TypeScript SDK integration", () => {
         ttl_seconds: 3600,
         scopes: [{ prefix: "/", ops: ["read"] }],
       });
-    } catch (e) {
+    } catch {
       // token management may be disabled on local drive9-server
       return;
     }
@@ -736,12 +736,12 @@ describeIntegration("TypeScript SDK integration", () => {
     expect(fs.readFileSync(path.join(dest, "sub", "nested", "c.txt"), "utf8")).toBe("ccc");
 
     // downloadDir refuses to overwrite an existing destination.
-    await expect(c.downloadDir(root, dest)).rejects.toThrow();
+    await expect(c.downloadDir(root, dest)).rejects.toThrow("refuses to overwrite");
 
     // downloadDir rejects a file source (not a directory).
     const fileSrc = prefix + "dl-file.txt";
     await c.write(fileSrc, enc.encode("x"));
-    await expect(c.downloadDir(fileSrc, path.join(tmp, "notdir"))).rejects.toThrow();
+    await expect(c.downloadDir(fileSrc, path.join(tmp, "notdir"))).rejects.toThrow("requires a directory source");
 
     fs.rmSync(tmp, { recursive: true, force: true });
   });
@@ -766,7 +766,7 @@ describeIntegration("TypeScript SDK integration", () => {
     // archive() returns a streaming tar.gz; collect it and inspect entries.
     const stream = await c.archive(root);
     const chunks: Buffer[] = [];
-    for await (const chunk of stream as any) {
+    for await (const chunk of stream) {
       chunks.push(Buffer.from(chunk));
     }
     const tarGz = Buffer.concat(chunks);

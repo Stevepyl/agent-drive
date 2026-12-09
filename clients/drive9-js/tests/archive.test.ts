@@ -231,7 +231,6 @@ describe("archive", () => {
     const out = `/tmp/drive9-ts-zip-${Date.now()}.zip`;
     await client.archiveToFile("/proj", out, { format: "zip" });
     const fs = await import("node:fs");
-    const data = fs.readFileSync(out);
     // Validate the zip is well-formed and has the expected entries.
     const { execSync } = await import("node:child_process");
     const list = execSync(`python3 -c 'import zipfile,sys; print("\\n".join(sorted(zipfile.ZipFile(sys.argv[1]).namelist())))' ${out}`, { encoding: "utf8" });

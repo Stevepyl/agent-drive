@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { Client } from "./client.js";
 import { bodyInit } from "./compat.js";
-import { checkError, Drive9Error } from "./error.js";
+import { checkError } from "./error.js";
 import type { PatchPartURL, PatchPlan } from "./models.js";
 import { Semaphore } from "./utils.js";
 

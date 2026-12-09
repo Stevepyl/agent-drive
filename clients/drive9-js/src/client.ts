@@ -1,5 +1,5 @@
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
 
 import { appendStreamImpl } from "./append.js";
 import { bodyInit } from "./compat.js";
@@ -88,9 +88,12 @@ import type {
   StatResult,
   TenantStatus,
   UploadSummary,
+  VaultAuditEvent,
   VaultGrantIssueRequest,
   VaultGrantIssueResponse,
   VaultGrantRevokeRequest,
+  VaultSecret,
+  VaultTokenIssueResponse,
   WatchEventsOptions,
   WriteOptions,
 } from "./models.js";
@@ -755,8 +758,7 @@ export class Client {
     const dirs: string[] = []; // relative (slash-separated) dir paths
     const files: { remote: string; rel: string }[] = []; // relative file paths
     const queue: string[] = [""]; // relative paths to expand; "" = root
-    while (queue.length > 0) {
-      const rel = queue.shift()!;
+    for (const rel of queue) {
       const absDir = rel === "" ? remotePath : `${remotePath}/${rel}`;
       const entries = await this.list(absDir);
       for (const e of entries) {
@@ -764,7 +766,7 @@ export class Client {
         // Reject entry names that could escape localPath.
         joinLocalSafe(localPath, childRel);
         // Reject symlinks — same as the Go SDK's remoteInfoIsSymlink.
-        if (e.hasMode && (e.mode! & 0o170000) === 0o120000) {
+        if (e.hasMode && ((e.mode ?? 0) & 0o170000) === 0o120000) {
           throw new Drive9Error(`downloadDir does not support symlinks (path: ${childRel})`);
         }
         if (e.isDir) {
@@ -870,11 +872,11 @@ export class Client {
     return revokeScopedTokenByAPIKey(this, apiKey);
   }
 
-  async createVaultSecret(name: string, fields: Record<string, unknown>): Promise<import("./models.js").VaultSecret> {
+  async createVaultSecret(name: string, fields: Record<string, unknown>): Promise<VaultSecret> {
     return createVaultSecret(this, name, fields);
   }
 
-  async updateVaultSecret(name: string, fields: Record<string, unknown>): Promise<import("./models.js").VaultSecret> {
+  async updateVaultSecret(name: string, fields: Record<string, unknown>): Promise<VaultSecret> {
     return updateVaultSecret(this, name, fields);
   }
 
@@ -882,11 +884,11 @@ export class Client {
     return deleteVaultSecret(this, name);
   }
 
-  async listVaultSecrets(): Promise<import("./models.js").VaultSecret[]> {
+  async listVaultSecrets(): Promise<VaultSecret[]> {
     return listVaultSecrets(this);
   }
 
-  async issueVaultToken(agentId: string, taskId: string, scope: string[], ttlSeconds: number): Promise<import("./models.js").VaultTokenIssueResponse> {
+  async issueVaultToken(agentId: string, taskId: string, scope: string[], ttlSeconds: number): Promise<VaultTokenIssueResponse> {
     return issueVaultToken(this, agentId, taskId, scope, ttlSeconds);
   }
 
@@ -902,7 +904,7 @@ export class Client {
     return revokeVaultGrant(this, grantId, req);
   }
 
-  async queryVaultAudit(secretName?: string, limit?: number): Promise<import("./models.js").VaultAuditEvent[]> {
+  async queryVaultAudit(secretName?: string, limit?: number): Promise<VaultAuditEvent[]> {
     return queryVaultAudit(this, secretName, limit);
   }
 

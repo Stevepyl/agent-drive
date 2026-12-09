@@ -152,7 +152,7 @@ export function compile(raw: string): Pattern {
     if (rest !== "") {
       const subpath = splitSegments(rest);
       const subpathEndOnly = !cleaned.endsWith("/**") &&
-        subpath.some((segment) => /[*?\[]/.test(segment) && compileGlob(segment) !== null);
+        subpath.some((segment) => /[*?[]/.test(segment) && compileGlob(segment) !== null);
       return { raw, kind: "subpath", subpath, subpathEndOnly };
     }
   }

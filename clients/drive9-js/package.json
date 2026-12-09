@@ -27,7 +27,7 @@
     "test": "vitest run && npm run test:package",
     "test:package": "npm run build && node --test tests/package-smoke.mjs",
     "test:watch": "vitest",
-    "lint": "tsc --noEmit"
+    "lint": "oxlint && tsc --noEmit"
   },
   "keywords": [
     "drive9",
@@ -47,6 +47,7 @@
     "@types/node": "^25.6.0",
     "just-bash": "3.6.0",
     "msw": "^2.7",
+    "oxlint": "1.97.0",
     "tsup": "^8.4",
     "typescript": "^5.8",
     "vitest": "^3.1"

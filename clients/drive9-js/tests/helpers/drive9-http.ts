@@ -117,7 +117,7 @@ export function drive9HTTP() {
           const original = nodes.get(src);
           if (!original) return error(404, "not found");
           parents(path);
-          for (const [key, value] of [...nodes]) {
+          for (const [key, value] of Array.from(nodes)) {
             if (key === src || key.startsWith(src + "/")) {
               nodes.set(path + key.slice(src.length), value);
               nodes.delete(key);

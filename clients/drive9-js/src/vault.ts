@@ -1,5 +1,5 @@
-import { Client } from "./client.js";
-import { checkError, Drive9Error } from "./error.js";
+import type { Client } from "./client.js";
+import { checkError } from "./error.js";
 import type {
   VaultAuditEvent,
   VaultGrantIssueRequest,

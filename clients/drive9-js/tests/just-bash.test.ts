@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
+import type * as JustBash from "just-bash";
 
 import { Client } from "../src/index.js";
 import { Drive9Fs } from "../src/just-bash.js";
@@ -342,7 +343,7 @@ const [major, minor] = process.versions.node.split(".").map(Number);
 const supportsJustBash = major > 20 || (major === 20 && minor >= 19);
 
 describe.skipIf(!supportsJustBash)("Just Bash commands over Drive9 HTTP (Node >=20.19)", () => {
-  let runtime: typeof import("just-bash");
+  let runtime: typeof JustBash;
   beforeAll(async () => { runtime = await import("just-bash"); });
   const shell = () => {
     const mounts = new runtime.MountableFs({ base: new runtime.InMemoryFs() });

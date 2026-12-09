@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type * as JustBash from "just-bash";
 
 import { Client } from "../src/index.js";
 import { Drive9Fs } from "../src/just-bash.js";
@@ -13,7 +14,7 @@ const liveTimeout = 120_000;
 
 // Included in scripts/sdk-integration-tests.sh alongside the existing SDK suite.
 describe.skipIf(!enabled)("Just Bash against a live Drive9 server", () => {
-  let runtime: typeof import("just-bash");
+  let runtime: typeof JustBash;
   let client: Client;
   let root: string;
   let fs: Drive9Fs;

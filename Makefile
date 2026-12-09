@@ -81,7 +81,7 @@ BUILDINFO_LDFLAGS = -X github.com/mem9-ai/drive9/pkg/buildinfo.Version=$(if $(VE
 	-X github.com/mem9-ai/drive9/pkg/buildinfo.GitBranch=$(GIT_BRANCH) \
 	-X github.com/mem9-ai/drive9/pkg/buildinfo.BuildTime=$(BUILD_TIME)
 
-.PHONY: mod test test-race test-failpoint test-podman test-object-store-bootstrap test-minio-bootstrap fmt lint vulncheck gitleaks test-gitleaks-fail-closed test-gitleaks-scan-coverage build build-server build-cli build-cli-release build-migration build-migration-release build-migration-kube-plugin build-migration-kube-plugin-release run-server-local e2e-local sdk-integration-tests docker-build docker-build-migration docker-push-migration-multi
+.PHONY: mod test test-race test-failpoint test-podman test-object-store-bootstrap test-minio-bootstrap fmt lint lint-js vulncheck gitleaks test-gitleaks-fail-closed test-gitleaks-scan-coverage build build-server build-cli build-cli-release build-migration build-migration-release build-migration-kube-plugin build-migration-kube-plugin-release run-server-local e2e-local sdk-integration-tests docker-build docker-build-migration docker-push-migration-multi
 
 mod:
 	$(GO) mod tidy
@@ -143,11 +143,18 @@ test-minio-bootstrap: test-object-store-bootstrap
 fmt:
 	$(GOLANGCI_LINT) fmt ./...
 
-lint:
+lint: lint-js
 	uv run scripts/run_failpoint_tests.py --check
 	ruff check .
 	ruff format --check .
 	$(GOLANGCI_LINT) run --build-tags "$(GO_TAGS)" --timeout $(LINT_TIMEOUT)
+
+lint-js: clients/drive9-js/node_modules
+	npm --prefix clients/drive9-js run lint
+
+clients/drive9-js/node_modules: clients/drive9-js/package.json
+	npm --prefix clients/drive9-js install --no-audit --no-fund
+	touch $@
 
 # Report known vulnerabilities in reachable dependency code.
 vulncheck:

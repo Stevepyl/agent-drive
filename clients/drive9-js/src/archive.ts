@@ -9,9 +9,9 @@
 // child path. For now zip is supported through archiveToFile using the
 // `zlib` deflate + a minimal zip writer.
 
-import { Client } from "./client.js";
+import type { Client } from "./client.js";
 import type { FileInfo } from "./models.js";
-import { match, matchExcluded, newMatcher, hasInclude, type Matcher, type MatcherOptions } from "./pathfilter.js";
+import { match, matchExcluded, newMatcher, hasInclude, type Matcher } from "./pathfilter.js";
 
 const DEFAULT_JOBS = 16;
 
@@ -71,7 +71,7 @@ function writeString(buf: Uint8Array, offset: number, text: string, maxLen: numb
   for (let i = 0; i < len; i++) buf[offset + i] = encoded[i];
 }
 
-function buildTarHeader(name: string, size: number, typeflag: "0" | "5" | "x", mode: number, mtime: number): Uint8Array {
+function buildTarHeader(name: string, size: number, typeflag: "0" | "5" | "x", mode: number, mtime: number): Uint8Array<ArrayBuffer> {
   const header = new Uint8Array(TAR_BLOCK);
   writeString(header, 0, name, 100);
   writeString(header, 100, encodeOctal(mode, 7) + "\0", 8);
@@ -145,7 +145,7 @@ function padToBlock(size: number): Uint8Array {
   return new Uint8Array(TAR_BLOCK - remainder);
 }
 
-function concat3(a: Uint8Array, b: Uint8Array, c: Uint8Array): Uint8Array {
+function concat3(a: Uint8Array, b: Uint8Array, c: Uint8Array): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(a.length + b.length + c.length);
   out.set(a, 0);
   out.set(b, a.length);
@@ -153,7 +153,7 @@ function concat3(a: Uint8Array, b: Uint8Array, c: Uint8Array): Uint8Array {
   return out;
 }
 
-function concat4(a: Uint8Array, b: Uint8Array, c: Uint8Array, d: Uint8Array): Uint8Array {
+function concat4(a: Uint8Array, b: Uint8Array, c: Uint8Array, d: Uint8Array): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(a.length + b.length + c.length + d.length);
   let off = 0;
   out.set(a, off); off += a.length;
@@ -184,7 +184,7 @@ export async function archiveImpl(
   const { dirs, files } = await collectArchiveTree(client, root, archiveRoot, matcher, flat, signal);
 
   // gzip via the Web CompressionStream API when available (Node 18+).
-  const gzip = new (globalThis as any).CompressionStream("gzip");
+  const gzip = new CompressionStream("gzip");
   const writer = gzip.writable.getWriter();
   const output = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -237,7 +237,7 @@ export async function archiveImpl(
           const mode = e.mode ?? 0o644;
           const fileNow = mtimeNow();
           const pad = padToBlock(e.size);
-          let entry: Uint8Array;
+          let entry: Uint8Array<ArrayBuffer>;
           if (!nameFitsUstar(name)) {
             const pax = buildPAXLongNameEntry(name, mode, fileNow);
             const regHeader = buildTarHeader(name, e.size, "0", mode, fileNow);
@@ -451,16 +451,16 @@ function basename(p: string): string {
   return base === "" ? "root" : base;
 }
 
-function archiveName(root: string, rel: string, flat: boolean): string {
-  rel = rel.replace(/^\/+/, "");
+function archiveName(root: string, relPath: string, flat: boolean): string {
+  const rel = relPath.replace(/^\/+/, "");
   if (rel === "") return "";
   if (flat) return rel.split("/").pop() ?? "";
   return `${root}/${rel}`;
 }
 
-function archiveDirName(root: string, rel: string, flat: boolean): string {
+function archiveDirName(root: string, relPath: string, flat: boolean): string {
   if (flat) return "";
-  rel = rel.replace(/^\/+/, "");
+  const rel = relPath.replace(/^\/+/, "");
   if (rel === "") return `${root}/`;
   return `${root}/${rel}/`;
 }
@@ -545,8 +545,7 @@ async function walkRemoteTreeBFS(
   visit: (rel: string, info: FileInfo) => boolean
 ): Promise<void> {
   const queue: string[] = [""];
-  while (queue.length > 0) {
-    const rel = queue.shift()!;
+  for (const rel of queue) {
     const absDir = rel === "" ? root : joinRemote(root, rel);
     if (signal?.aborted) throw new Error("archive aborted");
     const entries = await client.list(absDir);
@@ -595,7 +594,7 @@ async function parallelMap<T>(
 
 async function buildMatcher(client: Client, opts: ArchiveOptions): Promise<Matcher> {
   let exclude = opts.exclude ?? [];
-  let override: string[] = [];
+  const override: string[] = [];
   if (opts.profile && opts.profile.trim() !== "") {
     // The TS SDK does not ship a profile loader (profiles are a CLI-side
     // convenience). Callers using --profile should pre-resolve the profile

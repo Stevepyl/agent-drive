@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { Client, Drive9Error } from "../src/index.js";
+import { Client } from "../src/index.js";
 import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
-import * as fs from "fs";
-import * as os from "os";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 
 const server = setupServer();
 server.listen({ onUnhandledRequest: "error" });

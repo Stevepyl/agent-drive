@@ -65,7 +65,7 @@ export class Drive9Fs implements IFileSystem {
 
   async readFileBuffer(path: string): Promise<Uint8Array> {
     const resolved = await this.resolve(path);
-    this.requireFile(resolved.info!, path);
+    this.requireFile(resolved.info, path);
     return this.io(path, async () => {
       const stream = await this.client.readStream(this.remote(resolved.path));
       return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -100,12 +100,12 @@ export class Drive9Fs implements IFileSystem {
 
   async stat(path: string): Promise<FsStat> {
     const resolved = await this.resolve(path);
-    return this.toStat(resolved.info!);
+    return this.toStat(resolved.info);
   }
 
   async lstat(path: string): Promise<FsStat> {
     const resolved = await this.resolve(path, false);
-    return this.toStat(resolved.info!);
+    return this.toStat(resolved.info);
   }
 
   async realpath(path: string): Promise<string> {
@@ -145,7 +145,7 @@ export class Drive9Fs implements IFileSystem {
 
   async readdirWithFileTypes(path: string): Promise<Dirent[]> {
     const resolved = await this.resolve(path);
-    if (!resolved.info!.isDir) throw new Drive9FsError("ENOTDIR", `not a directory '${path}'`);
+    if (!resolved.info.isDir) throw new Drive9FsError("ENOTDIR", `not a directory '${path}'`);
     const entries = await this.io(path, () => this.client.list(this.remote(resolved.path, true)));
     return entries.map((entry) => {
       // Never let a malformed listing turn a recursive copy into a traversal.
@@ -160,23 +160,23 @@ export class Drive9Fs implements IFileSystem {
         isDirectory: entry.isDir,
         isSymbolicLink,
       };
-    }).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    }).sort((a, b) => Number(a.name > b.name) - Number(a.name < b.name));
   }
 
   async rm(path: string, options?: RmOptions): Promise<void> {
     this.writable(path);
     this.notRoot(path);
-    let resolved: Resolved;
+    let resolved: ExistingResolved;
     try {
       resolved = await this.resolve(path, false);
     } catch (error) {
       if (options?.force && isCode(error, "ENOENT")) return;
       throw error;
     }
-    const remote = this.remote(resolved.path, resolved.info!.isDir);
+    const remote = this.remote(resolved.path, resolved.info.isDir);
     await this.io(path, async () => {
       try {
-        if (resolved.info!.isDir) {
+        if (resolved.info.isDir) {
           if (options?.recursive) await this.client.removeAll(remote);
           else {
             if ((await this.readdir(path)).length) {
@@ -205,23 +205,23 @@ export class Drive9Fs implements IFileSystem {
     this.writable(dest);
     const source = await this.resolve(src, false);
     const target = await this.resolve(dest, false, true);
-    if (source.path === target.path || (source.info!.isDir && within(source.path, target.path))) {
+    if (source.path === target.path || (source.info.isDir && within(source.path, target.path))) {
       throw new Drive9FsError("EINVAL", `cannot copy '${src}' into itself '${dest}'`);
     }
-    if (source.info!.resource_id && source.info!.resource_id === target.info?.resource_id) {
+    if (source.info.resource_id && source.info.resource_id === target.info?.resource_id) {
       throw new Drive9FsError("EINVAL", `source and destination are the same file '${dest}'`);
     }
-    if (source.info!.isDir) {
+    if (source.info.isDir) {
       if (!options?.recursive) throw new Drive9FsError("EISDIR", `recursive copy required '${src}'`);
       if (target.info && !target.info.isDir) throw new Drive9FsError("ENOTDIR", `not a directory '${dest}'`);
       await this.mkdir(target.path, { recursive: true });
       for (const name of await this.readdir(source.path)) {
         await this.cp(posix.join(source.path, name), posix.join(target.path, name), options);
       }
-      if (!target.info && source.info!.mode !== undefined && (source.info!.mode & 0o7777) !== 0o755) {
-        await this.chmod(target.path, source.info!.mode);
+      if (!target.info && source.info.mode !== undefined && (source.info.mode & 0o7777) !== 0o755) {
+        await this.chmod(target.path, source.info.mode);
       }
-    } else if (isSymlink(source.info!)) {
+    } else if (isSymlink(source.info)) {
       if (target.info?.isDir) throw new Drive9FsError("EISDIR", `is a directory '${dest}'`);
       const link = await this.readlink(source.path);
       // Validate before removing an existing destination, without following it.
@@ -230,14 +230,14 @@ export class Drive9Fs implements IFileSystem {
       await this.symlink(link, target.path);
     } else {
       const fileTarget = await this.resolve(dest, true, true);
-      if (source.info!.resource_id && source.info!.resource_id === fileTarget.info?.resource_id) {
+      if (source.info.resource_id && source.info.resource_id === fileTarget.info?.resource_id) {
         throw new Drive9FsError("EINVAL", `source and destination are the same file '${dest}'`);
       }
       // Drive9's ?copy creates an alias sharing the source entity. A shell copy
       // must be independent, so transfer the bytes instead.
       await this.writeFile(fileTarget.path, await this.readFileBuffer(source.path));
-      if (!fileTarget.info && source.info!.mode !== undefined && (source.info!.mode & 0o7777) !== 0o644) {
-        await this.chmod(fileTarget.path, source.info!.mode);
+      if (!fileTarget.info && source.info.mode !== undefined && (source.info.mode & 0o7777) !== 0o644) {
+        await this.chmod(fileTarget.path, source.info.mode);
       }
     }
   }
@@ -249,10 +249,10 @@ export class Drive9Fs implements IFileSystem {
     const source = await this.resolve(src, false);
     const target = await this.resolve(dest, false, true);
     if (source.path === target.path) return;
-    if (source.info!.isDir && within(source.path, target.path)) {
+    if (source.info.isDir && within(source.path, target.path)) {
       throw new Drive9FsError("EINVAL", `cannot move '${src}' into itself '${dest}'`);
     }
-    if (target.info && source.info!.isDir !== target.info.isDir) {
+    if (target.info && source.info.isDir !== target.info.isDir) {
       throw new Drive9FsError(target.info.isDir ? "EISDIR" : "ENOTDIR", `incompatible destination '${dest}'`);
     }
     if (target.info?.isDir) {
@@ -260,8 +260,8 @@ export class Drive9Fs implements IFileSystem {
       throw new Drive9FsError("EEXIST", `directory destination exists '${dest}'`);
     }
     await this.io(dest, () => this.client.rename(
-      this.remote(source.path, source.info!.isDir),
-      this.remote(target.path, source.info!.isDir),
+      this.remote(source.path, source.info.isDir),
+      this.remote(target.path, source.info.isDir),
     ));
   }
 
@@ -269,7 +269,7 @@ export class Drive9Fs implements IFileSystem {
     this.writable(path);
     if (!Number.isInteger(mode) || mode < 0) throw new Drive9FsError("EINVAL", "invalid mode");
     const resolved = await this.resolve(path);
-    await this.io(path, () => this.client.chmod(this.remote(resolved.path, resolved.info!.isDir), mode & 0o7777));
+    await this.io(path, () => this.client.chmod(this.remote(resolved.path, resolved.info.isDir), mode & 0o7777));
   }
 
   async symlink(target: string, linkPath: string): Promise<void> {
@@ -283,8 +283,8 @@ export class Drive9Fs implements IFileSystem {
   async link(existingPath: string, newPath: string): Promise<void> {
     this.writable(newPath);
     const source = await this.resolve(existingPath, false);
-    this.requireFile(source.info!, existingPath);
-    if (isSymlink(source.info!)) throw new Drive9FsError("EPERM", `cannot hardlink a symbolic link '${existingPath}'`);
+    this.requireFile(source.info, existingPath);
+    if (isSymlink(source.info)) throw new Drive9FsError("EPERM", `cannot hardlink a symbolic link '${existingPath}'`);
     const target = await this.resolve(newPath, false, true);
     if (target.info) throw new Drive9FsError("EEXIST", `path already exists '${newPath}'`);
     await this.io(newPath, () => this.client.hardlink(this.remote(source.path), this.remote(target.path)));
@@ -292,7 +292,7 @@ export class Drive9Fs implements IFileSystem {
 
   async readlink(path: string): Promise<string> {
     const resolved = await this.resolve(path, false);
-    if (!isSymlink(resolved.info!)) throw new Drive9FsError("EINVAL", `not a symbolic link '${path}'`);
+    if (!isSymlink(resolved.info)) throw new Drive9FsError("EINVAL", `not a symbolic link '${path}'`);
     return this.rawLink(resolved.path);
   }
 
@@ -371,6 +371,8 @@ export class Drive9Fs implements IFileSystem {
   }
 
   /** Resolve parents and optionally the last link, never leaving the virtual root. */
+  private resolve(path: string, follow?: boolean, allowMissing?: false): Promise<ExistingResolved>;
+  private resolve(path: string, follow: boolean, allowMissing: boolean, depth?: number): Promise<Resolved>;
   private async resolve(path: string, follow = true, allowMissing = false, depth = 0): Promise<Resolved> {
     if (depth > 40) throw new Drive9FsError("ELOOP", `too many symbolic links '${path}'`);
     const normalized = this.normalize(path);
@@ -432,6 +434,10 @@ export class Drive9Fs implements IFileSystem {
 interface Resolved {
   path: string;
   info?: StatResult;
+}
+
+interface ExistingResolved extends Resolved {
+  info: StatResult;
 }
 
 function isSymlink(info: { mode?: number }): boolean {
