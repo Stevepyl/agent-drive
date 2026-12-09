@@ -8,3 +8,6 @@ ruff = "0.17.6"
 
 [env]
 UV_PYTHON = { value = "{{ tools.python.path }}", tools = true }
+
+[hooks]
+postinstall = "git config core.hooksPath .githooks"

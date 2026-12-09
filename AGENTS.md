@@ -2,7 +2,7 @@
 
 drive9 is a Go network filesystem for agents. Metadata lives in TiDB/MySQL,
 large files in S3, and small files plus embeddings in db9. No CI runs lint or tests.
-Run `make lint` and `make test` before you finish. With `make install-hooks`, `git push` runs both (`git push --no-verify` skips them).
+Run `make lint` and `make test` before you finish. `mise install` points `core.hooksPath` at `.githooks`, so `git push` runs both (`git push --no-verify` skips them).
 
 ## Tests
 
