@@ -1,0 +1,12 @@
+line-length = 120
+
+# The Python SDK is published with requires-python >= 3.9.
+per-file-target-version = { "clients/drive9-py/**" = "py39" }
+
+[lint]
+extend-select = ["I", "B", "UP"]
+# B023: the flagged closures are run by timeit() inside the same loop
+# iteration, so late binding of the loop variable cannot change what they see.
+# BLE001: the blackbox harness and probes catch everything on purpose to record
+# a failure or fall back, instead of aborting the whole run.
+ignore = ["B023", "BLE001"]

@@ -202,7 +202,7 @@ probe_toolchains() {
     if have cargo; then RUN_RS=1; else SKIP_RS="cargo not installed"; fi
   fi
   if sdk_enabled py; then
-    if have python3 && have pip3; then RUN_PY=1; else SKIP_PY="python3/pip3 not installed"; fi
+    if have uv; then RUN_PY=1; else SKIP_PY="uv not installed"; fi
   fi
 
   local running=""
@@ -347,13 +347,7 @@ run_rs() {
 run_py() {
   log "Python SDK integration suite"
   local dir="$ROOT/clients/drive9-py"
-  # Use a dedicated venv to avoid PEP 668 externally-managed-Environment errors.
-  local venv="$dir/.venv-it"
-  if [ ! -x "$venv/bin/python" ]; then
-    python3 -m venv "$venv" >/dev/null 2>&1 || true
-  fi
-  (cd "$dir" && "$venv/bin/pip" install -e ".[dev]" >/dev/null 2>&1 || true)
-  if (cd "$dir" && "$venv/bin/python" -m pytest -v tests/test_integration.py 2>&1); then
+  if (cd "$dir" && uv run --extra dev pytest -v tests/test_integration.py 2>&1); then
     RESULT_PY=pass
   else
     RESULT_PY=fail

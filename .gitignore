@@ -52,3 +52,7 @@ blackbox/cache/
 blackbox/results/
 blackbox/work/
 blackbox-runs/
+
+# Python
+.venv/
+.ruff_cache/

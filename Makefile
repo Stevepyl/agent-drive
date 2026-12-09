@@ -130,7 +130,7 @@ test-race:
 # Do not run this concurrently with the normal test target because failpoint-ctl
 # rewrites the source tree while the tests are running.
 test-failpoint:
-	./scripts/run_failpoint_tests.py
+	uv run scripts/run_failpoint_tests.py
 
 # Hermetic object store bootstrap regression (fake container runtime + real local
 # health probes); no docker/podman required.
@@ -144,7 +144,7 @@ fmt:
 	$(GOLANGCI_LINT) fmt ./...
 
 lint:
-	python3 scripts/run_failpoint_tests.py --check
+	uv run scripts/run_failpoint_tests.py --check
 	$(GOLANGCI_LINT) run --build-tags "$(GO_TAGS)" --timeout $(LINT_TIMEOUT)
 
 # Report known vulnerabilities in reachable dependency code.

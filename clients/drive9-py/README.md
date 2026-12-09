@@ -5,7 +5,7 @@ Python SDK for [drive9](https://github.com/mem9-ai/drive9).
 ## Install
 
 ```bash
-pip install -e ".[dev]"
+uv sync --extra dev
 ```
 
 ## Usage
@@ -59,5 +59,5 @@ body.close()
 ## Run tests
 
 ```bash
-pytest tests/
+uv run pytest tests/
 ```
