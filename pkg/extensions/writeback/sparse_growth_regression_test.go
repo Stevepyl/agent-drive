@@ -128,7 +128,7 @@ func testSparseGrowthDrainUsesShadowSpill(t *testing.T, offset int64) {
 	wb.queue.AbandonLayer()
 	release()
 	select {
-	case <-done:
+	case _ = <-done:
 	case <-ctx.Done():
 		t.Fatal("drain did not stop after the fixture rejected its upload")
 	}

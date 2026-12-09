@@ -200,7 +200,7 @@ func TestPortSyncRacingRenameDoesNotResurrectOldName(t *testing.T) {
 	if err := <-renameErr; err != nil {
 		t.Fatalf("rename: %v", err)
 	}
-	<-syncErr // EAGAIN (moved) or a landed-at-new-path success — both safe
+	_ = <-syncErr // EAGAIN (moved) or a landed-at-new-path success — both safe
 	wg.Wait()
 	// The retry lands at the new name; the old name stays gone.
 	if err := h.Sync(ctx); err != nil {

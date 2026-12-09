@@ -177,7 +177,7 @@ func TestPortSyncAfterUnlinkedLockWindowDiscardsSnapshot(t *testing.T) {
 	if err := <-unlinkErr; err != nil {
 		t.Fatalf("unlink: %v", err)
 	}
-	<-syncErr
+	_ = <-syncErr
 	if err := h.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +324,7 @@ func TestPortAbortedLandingClearsDeferral(t *testing.T) {
 	if err := <-renameErr; err != nil {
 		t.Fatal(err)
 	}
-	<-syncErr // EAGAIN (moved) — the aborted landing must still be done
+	_ = <-syncErr // EAGAIN (moved) — the aborted landing must still be done
 	h.mu.Lock()
 	landing := h.landing
 	h.mu.Unlock()

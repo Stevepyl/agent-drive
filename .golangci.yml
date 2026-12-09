@@ -13,6 +13,10 @@ linters:
     revive:
       rules:
         - name: context-as-argument
+    staticcheck:
+      # golangci-lint defaults, minus S1005: errcheck flags a bare receive from
+      # an error channel, and S1005 flags the explicit `_ = <-ch` discard.
+      checks: [all, -ST1000, -ST1003, -ST1016, -ST1020, -ST1021, -ST1022, -S1005]
     thelper:
       test:
         first: true

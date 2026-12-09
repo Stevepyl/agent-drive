@@ -576,7 +576,7 @@ func TestAdminTenantPoolReplenishSkipsAtFreeWatermark(t *testing.T) {
 	release := func() { releaseOnce.Do(func() { close(releaseLock) }) }
 	t.Cleanup(func() {
 		release()
-		<-lockDone
+		_ = <-lockDone
 	})
 
 	rt.server.replenishTenantPoolAsync(ctx, pool, tenant.CredentialProvisionRequest{

@@ -110,7 +110,7 @@ func TestMemoryTargetPausedPutAllowsConcurrentHead(t *testing.T) {
 	headResponse, err := http.DefaultClient.Do(headRequest)
 	if err != nil {
 		releasePut()
-		<-putDone
+		_ = <-putDone
 		t.Fatalf("HEAD was blocked by paused PUT: %v", err)
 	}
 	_ = headResponse.Body.Close()

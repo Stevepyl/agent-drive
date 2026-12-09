@@ -219,7 +219,7 @@ func TestPortEnsureRuntimeWaiterWakesOnTeardown(t *testing.T) {
 	// torn-down install refusal) and the goroutine terminates.
 	close(release)
 	select {
-	case <-builderDone:
+	case _ = <-builderDone:
 	case <-time.After(3 * time.Second):
 		t.Fatal("builder did not terminate after release")
 	}

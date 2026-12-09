@@ -34,9 +34,7 @@ CLI_TARGETS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
 MIGRATION_TARGETS ?= linux/amd64 linux/arm64
 KUBE_PLUGIN_TARGETS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
 
-GOLANGCI_LINT_VERSION ?= v2.5.0
-GOLANGCI_LINT_BIN ?= $(BIN_DIR)/golangci-lint
-GOLANGCI_LINT_GO_VERSION ?= go$(shell $(GO) list -m -f '{{.GoVersion}}')
+GOLANGCI_LINT ?= golangci-lint
 
 GITLEAKS_VERSION ?= v8.30.1
 GITLEAKS_BIN ?= $(BIN_DIR)/gitleaks
@@ -85,7 +83,7 @@ BUILDINFO_LDFLAGS = -X github.com/mem9-ai/drive9/pkg/buildinfo.Version=$(if $(VE
 	-X github.com/mem9-ai/drive9/pkg/buildinfo.GitBranch=$(GIT_BRANCH) \
 	-X github.com/mem9-ai/drive9/pkg/buildinfo.BuildTime=$(BUILD_TIME)
 
-.PHONY: mod test test-race test-failpoint test-podman test-object-store-bootstrap test-minio-bootstrap fmt lint install-lint gitleaks install-gitleaks test-gitleaks-fail-closed test-gitleaks-scan-coverage build build-server build-cli build-cli-release build-migration build-migration-release build-migration-kube-plugin build-migration-kube-plugin-release run-server-local e2e-local sdk-integration-tests docker-build docker-build-migration docker-push-migration-multi
+.PHONY: mod test test-race test-failpoint test-podman test-object-store-bootstrap test-minio-bootstrap fmt lint gitleaks install-gitleaks test-gitleaks-fail-closed test-gitleaks-scan-coverage build build-server build-cli build-cli-release build-migration build-migration-release build-migration-kube-plugin build-migration-kube-plugin-release run-server-local e2e-local sdk-integration-tests docker-build docker-build-migration docker-push-migration-multi
 
 mod:
 	$(GO) mod tidy
@@ -145,23 +143,11 @@ test-object-store-bootstrap:
 test-minio-bootstrap: test-object-store-bootstrap
 
 fmt:
-	$(MAKE) install-lint
-	$(GOLANGCI_LINT_BIN) fmt ./...
+	$(GOLANGCI_LINT) fmt ./...
 
 lint:
 	python3 scripts/run_failpoint_tests.py --check
-	$(MAKE) install-lint
-	GOTOOLCHAIN="$(GOLANGCI_LINT_GO_VERSION)" $(GOLANGCI_LINT_BIN) run --build-tags "$(GO_TAGS)" --timeout $(LINT_TIMEOUT)
-
-install-lint:
-	@echo "Checking for golangci-lint..."
-	@if [ ! -x "$(GOLANGCI_LINT_BIN)" ]; then \
-		echo "Installing golangci-lint $(GOLANGCI_LINT_VERSION) to $(BIN_DIR)..."; \
-		mkdir -p "$(BIN_DIR)"; \
-		GOTOOLCHAIN="$(GOLANGCI_LINT_GO_VERSION)" GOBIN="$(BIN_DIR_ABS)" $(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION); \
-	else \
-		echo "golangci-lint already installed at $(GOLANGCI_LINT_BIN)"; \
-	fi
+	$(GOLANGCI_LINT) run --build-tags "$(GO_TAGS)" --timeout $(LINT_TIMEOUT)
 
 # Scan git history for committed credentials. The default covers the current
 # branch; pass GITLEAKS_LOG_OPTS for another range or "--all". Known non-secret

@@ -31,7 +31,8 @@ func runSourceOperationWithoutFIFOBlock(t *testing.T, fifoPath string, operation
 			_ = unix.Close(fd)
 		}
 		select {
-		case <-done:
+		case err := <-done:
+			t.Fatalf("source operation blocked opening a FIFO (returned %v once unblocked)", err)
 		case <-time.After(time.Second):
 		}
 		t.Fatal("source operation blocked opening a FIFO")

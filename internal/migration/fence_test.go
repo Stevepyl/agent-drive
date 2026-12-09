@@ -116,13 +116,11 @@ func TestConfigMapCutoverRequestRunsFreshVerificationAndFence(t *testing.T) {
 	after := worker.statusOutput()
 	if after.Phase != PhaseCutoverReady || after.StartupPhase != PhaseCutoverReady || after.Verification.Status != "passed" || !after.FenceIntent || !after.FenceComplete {
 		cancel()
-		<-done
-		t.Fatalf("automatic cutover status=%+v", after)
+		t.Fatalf("automatic cutover status=%+v (run: %v)", after, <-done)
 	}
 	if _, err := worker.PrepareCutover(context.Background()); err != nil {
 		cancel()
-		<-done
-		t.Fatalf("manual cutover after automatic completion: %v", err)
+		t.Fatalf("manual cutover after automatic completion: %v (run: %v)", err, <-done)
 	}
 	cancel()
 	if err := <-done; err != nil {

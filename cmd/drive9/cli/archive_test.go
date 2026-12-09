@@ -185,7 +185,7 @@ func TestArchiveStdoutProducesValidTarGz(t *testing.T) {
 		close(errCh)
 	}()
 	go func() {
-		<-errCh
+		_ = <-errCh
 		_ = w.Close()
 	}()
 	var buf bytes.Buffer

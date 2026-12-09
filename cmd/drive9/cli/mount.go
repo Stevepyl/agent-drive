@@ -1551,7 +1551,7 @@ func stopBackgroundMountProcess(pid int, waitCh <-chan error, deps backgroundMou
 	deadline := deps.now().Add(timeout)
 	for {
 		select {
-		case <-waitCh:
+		case _ = <-waitCh:
 			return stopErr
 		default:
 		}
