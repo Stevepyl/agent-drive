@@ -38,8 +38,7 @@ class Drive9WorkflowBase(BaseModule):
             if shim.exists():
                 continue
             shim.write_text(
-                "#!/bin/sh\n"
-                f'exec corepack {tool} "$@"\n',
+                f'#!/bin/sh\nexec corepack {tool} "$@"\n',
                 encoding="utf-8",
             )
             shim.chmod(0o755)

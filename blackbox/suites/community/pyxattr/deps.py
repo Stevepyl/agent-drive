@@ -19,9 +19,7 @@ def ensure_pyxattr(ctx: Context) -> None:
     if _xattr_importable():
         return
     if not ctx.deps.auto_fetch:
-        raise DependencyUnavailable(
-            "python xattr module is missing and auto-fetch is disabled"
-        )
+        raise DependencyUnavailable("python xattr module is missing and auto-fetch is disabled")
     # Distro packages first (works on Ubuntu and Arch via package-name mapping).
     ctx.deps.ensure_system_packages("python3-xattr", "python3-pip", "python3-dev", "build-essential")
     if _xattr_importable():

@@ -23,7 +23,13 @@ class Drive9AutoPackUmountPath(Drive9WorkflowBase):
             (h1.mountpoint / ".git" / "config").write_text("[core]\n", encoding="utf-8")
         finally:
             ctx.target.unmount(h1, pack_paths=["dist", ".git"])
-        h2 = ctx.target.mount("drive9_auto_pack_umount_path", remote, profile="coding-agent", cache_key="second", extra=["--unpack", archive])
+        h2 = ctx.target.mount(
+            "drive9_auto_pack_umount_path",
+            remote,
+            profile="coding-agent",
+            cache_key="second",
+            extra=["--unpack", archive],
+        )
         try:
             if (h2.mountpoint / "dist" / "bundle.js").read_text(encoding="utf-8") != "bundle\n":
                 raise BlackboxError("umount --pack-path dist did not restore")

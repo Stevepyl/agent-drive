@@ -94,9 +94,7 @@ def _compute_part_checksums(file_obj, total_size: int, part_size: int) -> list:
             if n != p["size"]:
                 with err_lock:
                     if first_err is None:
-                        first_err = Drive9Error(
-                            f"short read for part {p['number']}: got {n} want {p['size']}"
-                        )
+                        first_err = Drive9Error(f"short read for part {p['number']}: got {n} want {p['size']}")
                 return
             checksums[idx] = _compute_crc32c(bytes(buf[:n]))
 
@@ -259,24 +257,16 @@ class TransferMixin:
         plan = self._initiate_upload(path, size, checksums, expected_revision)
         self._upload_parts_v1(plan, file_obj, progress)
 
-    def _initiate_upload(
-        self, path: str, size: int, checksums: list, expected_revision: int = -1
-    ) -> UploadPlan:
-        plan, resp_err = self._initiate_upload_by_body(
-            path, size, checksums, expected_revision
-        )
+    def _initiate_upload(self, path: str, size: int, checksums: list, expected_revision: int = -1) -> UploadPlan:
+        plan, resp_err = self._initiate_upload_by_body(path, size, checksums, expected_revision)
         if plan is not None:
             return plan
         resp, err = resp_err
         if resp is not None:
             if resp.status_code in (404, 405):
-                return self._initiate_upload_legacy(
-                    path, size, checksums, expected_revision
-                )
+                return self._initiate_upload_legacy(path, size, checksums, expected_revision)
             if resp.status_code == 400 and "unknown upload action" in err.lower():
-                return self._initiate_upload_legacy(
-                    path, size, checksums, expected_revision
-                )
+                return self._initiate_upload_legacy(path, size, checksums, expected_revision)
             raise StatusError(err, status_code=resp.status_code, response=resp)
         raise Drive9Error(err)
 
@@ -344,9 +334,7 @@ class TransferMixin:
                 file_obj.seek(offset)
                 data = file_obj.read(part.size)
             if len(data) != part.size:
-                raise Drive9Error(
-                    f"short read for part {part.number}: got {len(data)} want {part.size}"
-                )
+                raise Drive9Error(f"short read for part {part.number}: got {len(data)} want {part.size}")
             self._upload_one_part(part, data)
             if progress:
                 progress(part.number, len(plan.parts), len(data))
@@ -417,9 +405,7 @@ class TransferMixin:
                 pass
             raise
 
-    def _initiate_upload_v2(
-        self, path: str, size: int, expected_revision: int = -1
-    ) -> dict:
+    def _initiate_upload_v2(self, path: str, size: int, expected_revision: int = -1) -> dict:
         payload = {"path": path, "total_size": size}
         if expected_revision >= 0:
             payload["expected_revision"] = expected_revision
@@ -458,9 +444,7 @@ class TransferMixin:
                 file_obj.seek(offset)
                 data = file_obj.read(pp["size"])
             if len(data) != pp["size"]:
-                raise Drive9Error(
-                    f"short read for part {pp['number']}: got {len(data)} want {pp['size']}"
-                )
+                raise Drive9Error(f"short read for part {pp['number']}: got {len(data)} want {pp['size']}")
             etag = self._upload_one_part_v2(upload_id, pp, data)
             results[pp["number"] - 1] = {"number": pp["number"], "etag": etag}
             if progress:
@@ -545,6 +529,7 @@ class TransferMixin:
 
     def _query_upload(self, path: str) -> UploadMeta:
         from urllib.parse import quote
+
         resp = self._request(
             "GET",
             f"{self.base_url}/v1/uploads?path={quote(path, safe='')}&status=UPLOADING",
@@ -569,10 +554,7 @@ class TransferMixin:
             return plan
         resp, err = resp_err
         if resp is not None:
-            if (
-                resp.status_code == 400
-                and "missing x-dat9-part-checksums header" in err.lower()
-            ):
+            if resp.status_code == 400 and "missing x-dat9-part-checksums header" in err.lower():
                 return self._request_resume_legacy(upload_id, checksums)
             raise StatusError(err, status_code=resp.status_code, response=resp)
         raise Drive9Error(err)
@@ -619,9 +601,7 @@ class TransferMixin:
                 file_obj.seek(offset)
                 data = file_obj.read(part.size)
             if len(data) != part.size:
-                raise Drive9Error(
-                    f"short read for part {part.number}: got {len(data)} want {part.size}"
-                )
+                raise Drive9Error(f"short read for part {part.number}: got {len(data)} want {part.size}")
             self._upload_one_part(part, data)
             if progress:
                 progress(part.number, total_parts, len(data))

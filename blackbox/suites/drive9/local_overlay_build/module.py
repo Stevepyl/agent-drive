@@ -71,9 +71,13 @@ class Drive9LocalOverlayBuild(Drive9WorkflowBase):
                 for storage in storages:
                     sample_env = self.sample_env(ctx, repo_id, storage, run_index, env)
                     if storage == "native":
-                        checkout = ctx.tmp_dir / "local-overlay-build" / "native" / repo_id / f"run-{run_index}" / "repo"
+                        checkout = (
+                            ctx.tmp_dir / "local-overlay-build" / "native" / repo_id / f"run-{run_index}" / "repo"
+                        )
                         ensure_empty(checkout.parent)
-                        self.run_sample(ctx, repo, commits[repo_id], storage, run_index, checkout, sample_env, samples, failures)
+                        self.run_sample(
+                            ctx, repo, commits[repo_id], storage, run_index, checkout, sample_env, samples, failures
+                        )
                     else:
                         remote = ctx.target.remote_root(self.id, f"{repo_id}-run-{run_index}")
                         ctx.target.mkdir_remote(remote)
@@ -88,7 +92,18 @@ class Drive9LocalOverlayBuild(Drive9WorkflowBase):
                         )
                         checkout = handle.mountpoint / "repo"
                         try:
-                            self.run_sample(ctx, repo, commits[repo_id], storage, run_index, checkout, sample_env, samples, failures, handle=handle)
+                            self.run_sample(
+                                ctx,
+                                repo,
+                                commits[repo_id],
+                                storage,
+                                run_index,
+                                checkout,
+                                sample_env,
+                                samples,
+                                failures,
+                                handle=handle,
+                            )
                         finally:
                             ctx.target.unmount(handle)
                         if verify_remote and self.phase_ok(samples, repo_id, "fuse", run_index, "checkout"):
@@ -100,7 +115,9 @@ class Drive9LocalOverlayBuild(Drive9WorkflowBase):
         return {"repos": [repo["id"] for repo in repos], "runs": ctx.runs, "storages": storages}
 
     def selected_repos(self, ctx: Context) -> list[dict[str, Any]]:
-        selected = [part.strip() for part in env_value("REPOS", "drive9,kimi-code", ctx.suite).split(",") if part.strip()]
+        selected = [
+            part.strip() for part in env_value("REPOS", "drive9,kimi-code", ctx.suite).split(",") if part.strip()
+        ]
         repos = module_config(ctx, self.id).get("repos", [])
         repos = [repo for repo in repos if repo.get("id") in selected]
         known = {str(repo.get("id")) for repo in module_config(ctx, self.id).get("repos", [])}
@@ -142,7 +159,9 @@ class Drive9LocalOverlayBuild(Drive9WorkflowBase):
             env["PATH"] = f"{corepack_home}:{env.get('PATH', '')}"
         return env
 
-    def sample_env(self, ctx: Context, repo_id: str, storage: str, run_index: int, base: dict[str, str]) -> dict[str, str]:
+    def sample_env(
+        self, ctx: Context, repo_id: str, storage: str, run_index: int, base: dict[str, str]
+    ) -> dict[str, str]:
         env = dict(base)
         sample = ctx.tmp_dir / "local-overlay-build" / "sample-cache" / storage / repo_id / f"run-{run_index}"
         sample.mkdir(parents=True, exist_ok=True)
@@ -165,7 +184,9 @@ class Drive9LocalOverlayBuild(Drive9WorkflowBase):
         errors: list[str] = []
         for item in refs:
             try:
-                out = ctx.target.capture(["git", "ls-remote", "--exit-code", str(repo["url"]), item], timeout=120, env=env)
+                out = ctx.target.capture(
+                    ["git", "ls-remote", "--exit-code", str(repo["url"]), item], timeout=120, env=env
+                )
             except Exception as exc:
                 errors.append(str(exc))
                 continue
@@ -313,7 +334,9 @@ class Drive9LocalOverlayBuild(Drive9WorkflowBase):
             return
         build_dir = checkout / str(overlay_cfg.get("build_dir", repo.get("build_dir", ".")))
         if not build_dir.exists():
-            event = self.failed_phase_event(repo, storage, run_index, "build", commit, f"build_dir does not exist: {build_dir}")
+            event = self.failed_phase_event(
+                repo, storage, run_index, "build", commit, f"build_dir does not exist: {build_dir}"
+            )
             samples.append(event)
             ctx.recorder.event(event)
             failures.append(f"{repo_id} {storage} run {run_index} build_dir missing: {build_dir}")
@@ -398,7 +421,9 @@ class Drive9LocalOverlayBuild(Drive9WorkflowBase):
             **phase_result,
         }
 
-    def failed_phase_event(self, repo: dict[str, Any], storage: str, run_index: int, phase: str, commit: str, detail: str) -> dict[str, Any]:
+    def failed_phase_event(
+        self, repo: dict[str, Any], storage: str, run_index: int, phase: str, commit: str, detail: str
+    ) -> dict[str, Any]:
         return {
             "type": "local_overlay_build_phase",
             "module": self.id,
@@ -418,7 +443,9 @@ class Drive9LocalOverlayBuild(Drive9WorkflowBase):
             "commands": [],
         }
 
-    def write_overlay_probes(self, ctx: Context, repo: dict[str, Any], run_index: int, checkout: Path, handle: Any, failures: list[str]) -> None:
+    def write_overlay_probes(
+        self, ctx: Context, repo: dict[str, Any], run_index: int, checkout: Path, handle: Any, failures: list[str]
+    ) -> None:
         repo_id = str(repo["id"])
         for rel in self.probe_paths(repo):
             mount_path = checkout / rel
@@ -492,20 +519,30 @@ class Drive9LocalOverlayBuild(Drive9WorkflowBase):
                 }
             )
             if event["status"] != "ok":
-                failures.append(f"{repo_id} fuse run {run_index} local-only probes visible through profile=none mount: {visible}")
+                failures.append(
+                    f"{repo_id} fuse run {run_index} local-only probes visible through profile=none mount: {visible}"
+                )
         finally:
             ctx.target.unmount(handle)
 
-    def write_summary(self, ctx: Context, samples: list[dict[str, Any]], failures: list[str], commits: dict[str, str]) -> None:
+    def write_summary(
+        self, ctx: Context, samples: list[dict[str, Any]], failures: list[str], commits: dict[str, str]
+    ) -> None:
         artifact = ctx.artifact_dir(self.id)
         groups: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
         for event in samples:
-            groups.setdefault((str(event.get("repo", "")), str(event.get("storage", "")), str(event.get("phase", ""))), []).append(event)
+            groups.setdefault(
+                (str(event.get("repo", "")), str(event.get("storage", "")), str(event.get("phase", ""))), []
+            ).append(event)
 
         rows: list[dict[str, Any]] = []
         for key, events in sorted(groups.items()):
             repo, storage, phase = key
-            values = [float(event["duration_seconds"]) for event in events if event.get("status") == "ok" and phase != "remote_absence"]
+            values = [
+                float(event["duration_seconds"])
+                for event in events
+                if event.get("status") == "ok" and phase != "remote_absence"
+            ]
             row = {
                 "repo": repo,
                 "storage": storage,

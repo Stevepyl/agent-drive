@@ -71,9 +71,7 @@ class Client(TransferMixin, PatchMixin):
         session: Optional[requests.Session] = None,
     ) -> "Client":
         """Create a client using default server and API key from ~/.drive9/config."""
-        return cls(
-            "", api_key=None, small_file_threshold=small_file_threshold, session=session
-        )
+        return cls("", api_key=None, small_file_threshold=small_file_threshold, session=session)
 
     def __init__(
         self,
@@ -98,9 +96,7 @@ class Client(TransferMixin, PatchMixin):
             api_key = cfg_key
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
-        self.small_file_threshold = (
-            small_file_threshold or self.DEFAULT_SMALL_FILE_THRESHOLD
-        )
+        self.small_file_threshold = small_file_threshold or self.DEFAULT_SMALL_FILE_THRESHOLD
         self.session = session or requests.Session()
         if session is None:
             adapter = requests.adapters.HTTPAdapter(
@@ -338,9 +334,7 @@ class Client(TransferMixin, PatchMixin):
     # Vault API
     # ------------------------------------------------------------------
 
-    def create_vault_secret(
-        self, name: str, fields: dict, created_by: str = "drive9-cli"
-    ):
+    def create_vault_secret(self, name: str, fields: dict, created_by: str = "drive9-cli"):
         """Create a new secret via the management API."""
         from .models import VaultSecret
 
@@ -361,9 +355,7 @@ class Client(TransferMixin, PatchMixin):
             updated_at=_parse_iso_datetime(data["updated_at"]),
         )
 
-    def update_vault_secret(
-        self, name: str, fields: dict, updated_by: str = "drive9-cli"
-    ):
+    def update_vault_secret(self, name: str, fields: dict, updated_by: str = "drive9-cli"):
         """Rotate a secret via the management API."""
         from .models import VaultSecret
 
@@ -406,12 +398,8 @@ class Client(TransferMixin, PatchMixin):
                 secret_type=s["secret_type"],
                 revision=s["revision"],
                 created_by=s["created_by"],
-                created_at=datetime.fromisoformat(
-                    s["created_at"].replace("Z", "+00:00")
-                ),
-                updated_at=datetime.fromisoformat(
-                    s["updated_at"].replace("Z", "+00:00")
-                ),
+                created_at=datetime.fromisoformat(s["created_at"].replace("Z", "+00:00")),
+                updated_at=datetime.fromisoformat(s["updated_at"].replace("Z", "+00:00")),
             )
             for s in secrets
         ]
@@ -442,9 +430,7 @@ class Client(TransferMixin, PatchMixin):
         return VaultTokenIssueResponse(
             token=data["token"],
             token_id=data["token_id"],
-            expires_at=datetime.fromisoformat(
-                data["expires_at"].replace("Z", "+00:00")
-            ),
+            expires_at=datetime.fromisoformat(data["expires_at"].replace("Z", "+00:00")),
         )
 
     def revoke_vault_token(self, token_id: str) -> None:
@@ -507,9 +493,7 @@ class Client(TransferMixin, PatchMixin):
         """Read a single field via the consumption API."""
         resp = self._request(
             "GET",
-            self._vault_url(
-                "/read/" + quote(name, safe="") + "/" + quote(field, safe="")
-            ),
+            self._vault_url("/read/" + quote(name, safe="") + "/" + quote(field, safe="")),
         )
         self._check_error(resp)
         return resp.text
@@ -518,9 +502,7 @@ class Client(TransferMixin, PatchMixin):
     # Stream writer
     # ------------------------------------------------------------------
 
-    def new_stream_writer(
-        self, path: str, total_size: int, expected_revision: int = -1
-    ) -> StreamWriter:
+    def new_stream_writer(self, path: str, total_size: int, expected_revision: int = -1) -> StreamWriter:
         """Create a StreamWriter for streaming multipart upload.
 
         No network call is made until the first WritePart.

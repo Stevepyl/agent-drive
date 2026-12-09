@@ -78,7 +78,6 @@ Result: FAIL
         self.assertEqual(report["failed_files"][0]["path"], "unlink/14.t")
         self.assertNotIn("anomaly", report)
 
-
     def test_stale_stderr_failure_not_scored_against_latest_pass(self) -> None:
         # D: stale stderr from an earlier invocation must not be counted
         # against the latest run — both streams carry per-invocation headers.

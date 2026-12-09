@@ -98,10 +98,7 @@ class Drive9SqliteBlackbox(Drive9WorkflowBase):
             # Deterministic kv population.
             conn.executemany(
                 "INSERT INTO kv(key, val, note) VALUES (?, ?, ?)",
-                [
-                    (f"k{idx:03d}", idx, f"row-{idx:03d}")
-                    for idx in range(KV_ROWS)
-                ],
+                [(f"k{idx:03d}", idx, f"row-{idx:03d}") for idx in range(KV_ROWS)],
             )
 
             # Secondary index.
@@ -114,9 +111,7 @@ class Drive9SqliteBlackbox(Drive9WorkflowBase):
             )
             updated = cur.rowcount
             if updated != UPDATED_PREFIX_COUNT:
-                raise BlackboxError(
-                    f"UPDATE affected {updated} rows, expected {UPDATED_PREFIX_COUNT}"
-                )
+                raise BlackboxError(f"UPDATE affected {updated} rows, expected {UPDATED_PREFIX_COUNT}")
 
             # Delete a single known row.
             cur = conn.execute("DELETE FROM kv WHERE key = ?", (DELETE_KEY,))
@@ -170,9 +165,7 @@ class Drive9SqliteBlackbox(Drive9WorkflowBase):
         try:
             mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
             if mode != "wal":
-                raise BlackboxError(
-                    f"journal_mode after remount is {mode!r}, expected 'wal'"
-                )
+                raise BlackboxError(f"journal_mode after remount is {mode!r}, expected 'wal'")
 
             integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
             if integrity != "ok":
@@ -191,18 +184,13 @@ class Drive9SqliteBlackbox(Drive9WorkflowBase):
             ):
                 if actual[field] != expected[field]:
                     raise BlackboxError(
-                        f"{field} mismatch after remount: "
-                        f"got {actual[field]!r}, expected {expected[field]!r}"
+                        f"{field} mismatch after remount: got {actual[field]!r}, expected {expected[field]!r}"
                     )
 
             # The rolled-back counter rows must be absent.
-            rolled_back = conn.execute(
-                "SELECT COUNT(*) FROM counter WHERE n >= 1000"
-            ).fetchone()[0]
+            rolled_back = conn.execute("SELECT COUNT(*) FROM counter WHERE n >= 1000").fetchone()[0]
             if rolled_back != 0:
-                raise BlackboxError(
-                    f"rolled-back counter rows leaked: {rolled_back} found"
-                )
+                raise BlackboxError(f"rolled-back counter rows leaked: {rolled_back} found")
 
             # The secondary index must still be used by the planner.
             plan = conn.execute(
@@ -211,10 +199,7 @@ class Drive9SqliteBlackbox(Drive9WorkflowBase):
             ).fetchall()
             plan_text = " ".join(" ".join(str(c) for c in row) for row in plan)
             if INDEX_NAME not in plan_text:
-                raise BlackboxError(
-                    f"index {INDEX_NAME} not used by planner after remount; "
-                    f"plan={plan_text!r}"
-                )
+                raise BlackboxError(f"index {INDEX_NAME} not used by planner after remount; plan={plan_text!r}")
         finally:
             conn.close()
 
@@ -242,12 +227,8 @@ class Drive9SqliteBlackbox(Drive9WorkflowBase):
         rows_kv = conn.execute("SELECT COUNT(*) FROM kv").fetchone()[0]
         rows_counter = conn.execute("SELECT COUNT(*) FROM counter").fetchone()[0]
         sum_val = conn.execute("SELECT COALESCE(SUM(val), 0) FROM kv").fetchone()[0]
-        k000_val = conn.execute(
-            "SELECT val FROM kv WHERE key = 'k000'"
-        ).fetchone()[0]
-        k127_present = conn.execute(
-            "SELECT COUNT(*) FROM kv WHERE key = ?", (DELETE_KEY,)
-        ).fetchone()[0] == 1
+        k000_val = conn.execute("SELECT val FROM kv WHERE key = 'k000'").fetchone()[0]
+        k127_present = conn.execute("SELECT COUNT(*) FROM kv WHERE key = ?", (DELETE_KEY,)).fetchone()[0] == 1
         min_key = conn.execute("SELECT MIN(key) FROM kv").fetchone()[0]
         max_key = conn.execute("SELECT MAX(key) FROM kv").fetchone()[0]
         return {
@@ -292,9 +273,7 @@ class Drive9SqliteBlackbox(Drive9WorkflowBase):
             try:
                 buf = (ctypes.c_char * 16).from_address(addr)
                 if buf.value[:15] != b"SQLite format 3":
-                    raise BlackboxError(
-                        f"mmap succeeded but header magic mismatch: {bytes(buf.value)!r}"
-                    )
+                    raise BlackboxError(f"mmap succeeded but header magic mismatch: {bytes(buf.value)!r}")
             finally:
                 libc.munmap(addr, size)
             return True

@@ -47,7 +47,9 @@ class DependencyManager:
 
     def event(self, name: str, status: str, detail: str, metadata: dict[str, Any] | None = None) -> None:
         if self.recorder is not None:
-            self.recorder.event({"type": "dependency", "name": name, "status": status, "detail": detail, "metadata": metadata or {}})
+            self.recorder.event(
+                {"type": "dependency", "name": name, "status": status, "detail": detail, "metadata": metadata or {}}
+            )
 
     def require_tool(self, name: str, env_var: str = "") -> str:
         if env_var and os.environ.get(env_var):
@@ -200,7 +202,9 @@ class Drive9DependencyManager(DependencyManager):
 
         native = self.map_system_packages(requested, manager)
         attempted: set[str] = getattr(self, "_system_packages_attempted", set())
-        missing = [package for package in native if package not in attempted and not self._package_installed(manager, package)]
+        missing = [
+            package for package in native if package not in attempted and not self._package_installed(manager, package)
+        ]
         if not missing:
             progress(f"dependency system packages: already present ({manager}): {', '.join(native)}")
             attempted.update(native)
@@ -235,9 +239,7 @@ class Drive9DependencyManager(DependencyManager):
         attempted.update(missing)
         self._system_packages_attempted = attempted
         if still_missing:
-            raise DependencyUnavailable(
-                f"failed to install system packages via {manager}: {', '.join(still_missing)}"
-            )
+            raise DependencyUnavailable(f"failed to install system packages via {manager}: {', '.join(still_missing)}")
         progress(f"dependency system packages: installed ({manager}): {', '.join(missing)}")
 
     def ensure_node_version(self, required: str = ">=24.15.0") -> str:
@@ -250,7 +252,14 @@ class Drive9DependencyManager(DependencyManager):
         sys_node = shutil.which("node")
         if sys_node:
             try:
-                out = subprocess.run([sys_node, "--version"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=20, check=False)
+                out = subprocess.run(
+                    [sys_node, "--version"],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    timeout=20,
+                    check=False,
+                )
                 sys_version = out.stdout.strip().lstrip("v")
             except Exception:
                 sys_version = ""
@@ -275,7 +284,9 @@ class Drive9DependencyManager(DependencyManager):
         download_dir.mkdir(parents=True, exist_ok=True)
         archive = download_dir / tarball
         self.run(f"node-download-{target_version}", ["curl", "-fsSL", "-o", str(archive), url], timeout=600)
-        self.run(f"node-extract-{target_version}", ["tar", "-xJf", str(archive), "-C", str(node_dir.parent)], timeout=300)
+        self.run(
+            f"node-extract-{target_version}", ["tar", "-xJf", str(archive), "-C", str(node_dir.parent)], timeout=300
+        )
         extracted = node_dir.parent / f"node-v{target_version}-{system}-{arch}"
         extracted.rename(node_dir)
         if not node_bin.exists():
@@ -376,7 +387,7 @@ def _resolve_node_version(constraint: str) -> str:
         return latest.get(major, base)
     for prefix in (">", "<", "<=", "="):
         if constraint.startswith(prefix):
-            return constraint[len(prefix):].strip()
+            return constraint[len(prefix) :].strip()
     return constraint
 
 

@@ -24,6 +24,8 @@ def production_probe_env(env: dict[str, str]) -> dict[str, str]:
     only this scrub keeps the production probe on real watchers.
     """
     return {k: v for k, v in env.items() if not k.startswith("WATCH_PROBE_")}
+
+
 PROBE_TIMEOUT_S = 300
 
 
@@ -148,7 +150,9 @@ class Drive9NodeWatch(BaseModule):
         # Written here — milliseconds before the target overwrite — so the
         # embedded timestamp is a true mutation reference, not module start.
         stamp.write_text(f"{int(time.time() * 1000)}\n", encoding="utf-8")
-        trigger_result = ctx.target.drive9("node-watch-trigger-cp", ["fs", "cp", str(stamp), f":{remote_root}/trigger.stamp"])
+        trigger_result = ctx.target.drive9(
+            "node-watch-trigger-cp", ["fs", "cp", str(stamp), f":{remote_root}/trigger.stamp"]
+        )
         if not trigger_result.ok:
             raise BlackboxError(f"failed to write trigger.stamp via CLI; see {trigger_result.stderr}")
         # --force keeps this an in-place overwrite so the file watchers observe
@@ -213,8 +217,16 @@ class Drive9NodeWatch(BaseModule):
             "remote_watchfile_poll_ms": latency_ms(phase_b.get("watchfile_epoch_ms")),
             "remote_statpoll_ms": latency_ms(phase_b.get("statpoll_epoch_ms")),
         }
-        remote_event_ms = metrics["remote_file_watch_ms"] if metrics["remote_file_watch_ms"] is not None else metrics["remote_dir_watch_ms"]
-        poll_ms = metrics["remote_watchfile_poll_ms"] if metrics["remote_watchfile_poll_ms"] is not None else metrics["remote_statpoll_ms"]
+        remote_event_ms = (
+            metrics["remote_file_watch_ms"]
+            if metrics["remote_file_watch_ms"] is not None
+            else metrics["remote_dir_watch_ms"]
+        )
+        poll_ms = (
+            metrics["remote_watchfile_poll_ms"]
+            if metrics["remote_watchfile_poll_ms"] is not None
+            else metrics["remote_statpoll_ms"]
+        )
         report: dict[str, Any] = {
             "schema": "drive9-blackbox-node-watch/v1",
             "mutation": mutation,
@@ -244,16 +256,20 @@ class Drive9NodeWatch(BaseModule):
                 else "the full expected payload never became observable through the mount "
                 "(neither watch events nor stat polling saw any change within the probe window)"
             )
-            raise BlackboxError(
-                "remote CLI mutation did not become fully visible through the mount: " + detail
-            )
+            raise BlackboxError("remote CLI mutation did not become fully visible through the mount: " + detail)
         if report["remote_event_observed"]:
             return
-        local_events = bool(report["phase_a_local_events"].get("file_event") or report["phase_a_local_events"].get("dir_event"))
+        local_events = bool(
+            report["phase_a_local_events"].get("file_event") or report["phase_a_local_events"].get("dir_event")
+        )
         reasons = ["fs.watch saw no event for the remote CLI mutation"]
         if not local_events:
-            reasons.append("fs.watch also saw no event for same-mount writes (platform watcher backend may be absent on this mount)")
+            reasons.append(
+                "fs.watch also saw no event for same-mount writes (platform watcher backend may be absent on this mount)"
+            )
         if report["poll_fallback_ms"] is not None:
             reasons.append(f"polling fallback observed the change in {report['poll_fallback_ms']:.0f}ms")
             raise ModuleXFail("; ".join(reasons), classification="no remote fs.watch events; bounded polling fallback")
-        raise BlackboxError("remote mutation visible only via untracked means; neither watch events nor polling latencies recorded")
+        raise BlackboxError(
+            "remote mutation visible only via untracked means; neither watch events nor polling latencies recorded"
+        )

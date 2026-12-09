@@ -95,7 +95,9 @@ def env_flag(suffix: str, default: bool = False, suite: str | None = None) -> bo
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
-def resolve_module_timeout(module_id: str, default_timeout: int, suite: str, module_config: dict[str, Any] | None = None) -> int:
+def resolve_module_timeout(
+    module_id: str, default_timeout: int, suite: str, module_config: dict[str, Any] | None = None
+) -> int:
     """Resolve the wall-clock timeout for a module.
 
     Priority (highest wins):
@@ -218,14 +220,11 @@ class Module(Protocol):
     report_profile: str
     needs_setup: bool
 
-    def ensure_dependencies(self, ctx: "Context") -> None:
-        ...
+    def ensure_dependencies(self, ctx: "Context") -> None: ...
 
-    def run(self, ctx: "Context") -> dict[str, Any] | None:
-        ...
+    def run(self, ctx: "Context") -> dict[str, Any] | None: ...
 
-    def render_report(self, ctx: "Context", record: "ModuleRecord") -> str | None:
-        ...
+    def render_report(self, ctx: "Context", record: "ModuleRecord") -> str | None: ...
 
 
 @dataclass

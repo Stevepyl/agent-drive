@@ -136,9 +136,7 @@ class PatchMixin:
                 if k.lower() == "x-amz-checksum-sha256":
                     should_send_checksum = True
         if should_send_checksum:
-            headers["x-amz-checksum-sha256"] = base64.b64encode(
-                hashlib.sha256(data).digest()
-            ).decode("ascii")
+            headers["x-amz-checksum-sha256"] = base64.b64encode(hashlib.sha256(data).digest()).decode("ascii")
 
         resp = self.session.put(part.url, data=data, headers=headers)
         if resp.status_code >= 300:

@@ -112,7 +112,9 @@ class BlackboxRunner:
         # --label is an optional overlay filter (combinable with any selector).
         labels = self._requested_labels()
         if labels:
-            selected = [module_id for module_id in selected if labels & set(getattr(self.registry[module_id], "labels", ()))]
+            selected = [
+                module_id for module_id in selected if labels & set(getattr(self.registry[module_id], "labels", ()))
+            ]
         missing = [module_id for module_id in selected if module_id not in self.registry]
         if missing:
             raise BlackboxError(f"unknown module(s): {', '.join(missing)}")
@@ -166,7 +168,15 @@ class BlackboxRunner:
         }
         manifest.update(self.provider.manifest_fields(self.ctx))
         try:
-            proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parents[2], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=20, check=False)
+            proc = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=Path(__file__).resolve().parents[2],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=20,
+                check=False,
+            )
             manifest["git_sha"] = proc.stdout.strip() if proc.returncode == 0 else "unknown"
         except Exception:
             manifest["git_sha"] = "unknown"
@@ -278,23 +288,50 @@ class BlackboxRunner:
                 continue
             try:
                 module.ensure_dependencies(self.ctx)
-                record = ModuleRecord(module=module.id, status=PASS, seconds=time.monotonic() - start, classification="dependency prepared")
+                record = ModuleRecord(
+                    module=module.id,
+                    status=PASS,
+                    seconds=time.monotonic() - start,
+                    classification="dependency prepared",
+                )
             except DependencyUnavailable as exc:
-                record = ModuleRecord(module=module.id, status=SKIP, seconds=time.monotonic() - start, classification=exc.classification, detail=str(exc))
+                record = ModuleRecord(
+                    module=module.id,
+                    status=SKIP,
+                    seconds=time.monotonic() - start,
+                    classification=exc.classification,
+                    detail=str(exc),
+                )
             except ModuleSkip as exc:
-                record = ModuleRecord(module=module.id, status=SKIP, seconds=time.monotonic() - start, classification=exc.classification, detail=str(exc))
+                record = ModuleRecord(
+                    module=module.id,
+                    status=SKIP,
+                    seconds=time.monotonic() - start,
+                    classification=exc.classification,
+                    detail=str(exc),
+                )
             except Exception as exc:
-                record = ModuleRecord(module=module.id, status=FAIL, seconds=time.monotonic() - start, classification="dependency failure", detail=f"{type(exc).__name__}: {exc}")
+                record = ModuleRecord(
+                    module=module.id,
+                    status=FAIL,
+                    seconds=time.monotonic() - start,
+                    classification="dependency failure",
+                    detail=f"{type(exc).__name__}: {exc}",
+                )
                 record.report_profile = self._module_profile(module)
                 self.recorder.record(record)
-                progress(f"deps {idx}/{total} {record.status}: {module.id} in {record.seconds:.1f}s ({record.classification})")
+                progress(
+                    f"deps {idx}/{total} {record.status}: {module.id} in {record.seconds:.1f}s ({record.classification})"
+                )
                 self.write_module_report(module, record)
                 if self.args.fail_fast:
                     raise
                 continue
             record.report_profile = self._module_profile(module)
             self.recorder.record(record)
-            progress(f"deps {idx}/{total} {record.status}: {module.id} in {record.seconds:.1f}s ({record.classification})")
+            progress(
+                f"deps {idx}/{total} {record.status}: {module.id} in {record.seconds:.1f}s ({record.classification})"
+            )
             self.write_module_report(module, record)
         self.write_manifest()
         self.finish_report()
@@ -404,7 +441,9 @@ class BlackboxRunner:
                 classification=CLASS_TIMEOUT,
                 detail=f"module exceeded wall-clock timeout of {timeout}s after {elapsed:.1f}s",
             )
-            self.ctx.recorder.event({"type": "module", "phase": "timeout", "module": module.id, "timeout_s": timeout, "elapsed_s": elapsed})
+            self.ctx.recorder.event(
+                {"type": "module", "phase": "timeout", "module": module.id, "timeout_s": timeout, "elapsed_s": elapsed}
+            )
         finally:
             # Do not wait for the background thread to finish. On timeout the
             # thread is left running (it winds down via per-command timeouts);
@@ -430,13 +469,37 @@ class BlackboxRunner:
         try:
             record = self.execute_module(module)
         except DependencyUnavailable as exc:
-            record = ModuleRecord(module=module.id, status=SKIP, seconds=time.monotonic() - start, classification=exc.classification, detail=str(exc))
+            record = ModuleRecord(
+                module=module.id,
+                status=SKIP,
+                seconds=time.monotonic() - start,
+                classification=exc.classification,
+                detail=str(exc),
+            )
         except ModuleSkip as exc:
-            record = ModuleRecord(module=module.id, status=SKIP, seconds=time.monotonic() - start, classification=exc.classification, detail=str(exc))
+            record = ModuleRecord(
+                module=module.id,
+                status=SKIP,
+                seconds=time.monotonic() - start,
+                classification=exc.classification,
+                detail=str(exc),
+            )
         except ModuleXFail as exc:
-            record = ModuleRecord(module=module.id, status=XFAIL, seconds=time.monotonic() - start, classification=exc.classification, detail=str(exc))
+            record = ModuleRecord(
+                module=module.id,
+                status=XFAIL,
+                seconds=time.monotonic() - start,
+                classification=exc.classification,
+                detail=str(exc),
+            )
         except BlackboxError as exc:
-            record = ModuleRecord(module=module.id, status=FAIL, seconds=time.monotonic() - start, classification="product regression", detail=str(exc))
+            record = ModuleRecord(
+                module=module.id,
+                status=FAIL,
+                seconds=time.monotonic() - start,
+                classification="product regression",
+                detail=str(exc),
+            )
             re_raise = exc
         except Exception as exc:
             record = ModuleRecord(
@@ -459,7 +522,9 @@ class BlackboxRunner:
                 record.classification = "unexpected pass (xfail expected)"
         record.report_profile = self._module_profile(module)
         self.recorder.record(record)
-        progress(f"module {index}/{total} {record.status}: {module.id} in {record.seconds:.1f}s ({record.classification})")
+        progress(
+            f"module {index}/{total} {record.status}: {module.id} in {record.seconds:.1f}s ({record.classification})"
+        )
         self.write_module_report(module, record)
         if re_raise is not None and self.args.fail_fast:
             raise re_raise
@@ -532,11 +597,25 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run Drive9 blackbox modules.")
     selector = parser.add_mutually_exclusive_group(required=False)
     selector.add_argument("--all", action="store_true", help="Run every discovered module.")
-    selector.add_argument("--module", action="append", help="Run one module id or a comma-separated list. Can be repeated.")
+    selector.add_argument(
+        "--module", action="append", help="Run one module id or a comma-separated list. Can be repeated."
+    )
     selector.add_argument("--group", help="Run a directory group, e.g. community, juicefs, drive9, git, or custom.")
-    parser.add_argument("--label", action="append", help="Filter selected modules by label. Comma-separated list; can be repeated. Combinable with --all/--group.")
-    parser.add_argument("--deps-only", action="store_true", help="Prepare external dependencies for selected modules without running setup.")
-    parser.add_argument("--bootstrap", action="store_true", help="Prepare dependencies into a work-dir, then exit. Use --work-dir to reuse later.")
+    parser.add_argument(
+        "--label",
+        action="append",
+        help="Filter selected modules by label. Comma-separated list; can be repeated. Combinable with --all/--group.",
+    )
+    parser.add_argument(
+        "--deps-only",
+        action="store_true",
+        help="Prepare external dependencies for selected modules without running setup.",
+    )
+    parser.add_argument(
+        "--bootstrap",
+        action="store_true",
+        help="Prepare dependencies into a work-dir, then exit. Use --work-dir to reuse later.",
+    )
     parser.add_argument("--runs", type=int, default=0, help="Performance run count. Defaults to BLACKBOX_RUNS or 1.")
     parser.add_argument("--server-mode", choices=["config", "local"], default=env_value("SERVER_MODE", "config", ""))
     parser.add_argument("--bin", default="", help="Path to the drive9 CLI binary. Defaults to 'drive9' on PATH.")
@@ -545,14 +624,23 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=os.environ.get("DRIVE9_SERVER_BIN", ""),
         help="Path to drive9-server binary (required for --server-mode local). Defaults to DRIVE9_SERVER_BIN.",
     )
-    parser.add_argument("--work-dir", default=env_value("WORK_DIR", "", ""), help="Isolated working directory for cache/tmp/results. Defaults to BLACKBOX_WORK_DIR.")
+    parser.add_argument(
+        "--work-dir",
+        default=env_value("WORK_DIR", "", ""),
+        help="Isolated working directory for cache/tmp/results. Defaults to BLACKBOX_WORK_DIR.",
+    )
     parser.add_argument("--out-dir", default=env_value("OUT_DIR", "", ""))
     parser.add_argument("--session", default=env_value("SESSION", "", ""))
     parser.add_argument("--strict-prereqs", action="store_true", default=env_flag("STRICT", False, ""))
     parser.add_argument("--offline", action="store_true", default=env_flag("OFFLINE", False, ""))
     parser.add_argument("--fail-fast", action="store_true")
     parser.add_argument("--keep-artifacts", action="store_true", default=env_flag("KEEP_ARTIFACTS", False, ""))
-    parser.add_argument("--keep-all-artifacts", action="store_true", default=env_flag("KEEP_ALL_ARTIFACTS", False, ""), help="Never clean tmp_dir, even on success.")
+    parser.add_argument(
+        "--keep-all-artifacts",
+        action="store_true",
+        default=env_flag("KEEP_ALL_ARTIFACTS", False, ""),
+        help="Never clean tmp_dir, even on success.",
+    )
     _parser = parser
     return parser.parse_args(argv)
 

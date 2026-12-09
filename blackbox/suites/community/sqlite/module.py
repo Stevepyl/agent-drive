@@ -233,7 +233,9 @@ class CommunitySqlite(BaseModule):
             for journal in journals:
                 slug = journal.lower()
                 cases.append(self._speedtest_case(tools, work, slug, size, mmap_size=""))
-            cases.append(self._speedtest_case(tools, work, "wal", size, mmap_size=mmap_size, name="speedtest1-wal-mmap"))
+            cases.append(
+                self._speedtest_case(tools, work, "wal", size, mmap_size=mmap_size, name="speedtest1-wal-mmap")
+            )
         if not _env_flag("SQLITE_SKIP_MPTEST", False):
             repeat = os.environ.get("SQLITE_MPTEST_REPEAT", DEFAULT_MPTEST_REPEAT).strip() or DEFAULT_MPTEST_REPEAT
             busy_ms = os.environ.get("SQLITE_MPTEST_BUSY_MS", DEFAULT_MPTEST_BUSY_MS).strip() or DEFAULT_MPTEST_BUSY_MS

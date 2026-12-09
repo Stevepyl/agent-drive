@@ -53,7 +53,11 @@ class CommunityFio(BaseModule):
                         "--output-format=json",
                         f"--output={output}",
                     ]
-                    result = ctx.target.run_cmd(f"community-fio-{workload}-{run}", args, timeout=int(os.environ.get("FIO_TIMEOUT_S", str(self.timeout))))
+                    result = ctx.target.run_cmd(
+                        f"community-fio-{workload}-{run}",
+                        args,
+                        timeout=int(os.environ.get("FIO_TIMEOUT_S", str(self.timeout))),
+                    )
                     if not result.ok:
                         raise BlackboxError(f"fio {workload} failed; see {result.stderr}")
                     values.append(self.extract_bw_mib(output, rw))

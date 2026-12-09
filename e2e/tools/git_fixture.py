@@ -130,11 +130,7 @@ def ensure_safe_to_delete(root: Path) -> None:
     repo_root = Path(__file__).resolve().parents[1]
     resolved = root.resolve()
     dangerous = {Path("/").resolve(), Path.home().resolve(), repo_root}
-    if (
-        resolved in dangerous
-        or is_relative_to(repo_root, resolved)
-        or is_relative_to(resolved, repo_root)
-    ):
+    if resolved in dangerous or is_relative_to(repo_root, resolved) or is_relative_to(resolved, repo_root):
         raise ValueError(f"{resolved} is a protected path")
 
     for base in safe_delete_bases():

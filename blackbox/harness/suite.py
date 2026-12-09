@@ -12,38 +12,27 @@ class SuiteProvider(Protocol):
     suite: str
     config_dir: Path
 
-    def module_registry(self) -> dict[str, Any]:
-        ...
+    def module_registry(self) -> dict[str, Any]: ...
 
-    def load_config(self) -> dict[str, Any]:
-        ...
+    def load_config(self) -> dict[str, Any]: ...
 
-    def detect_capabilities(self) -> dict[str, Any]:
-        ...
+    def detect_capabilities(self) -> dict[str, Any]: ...
 
-    def create_deps(self, *, auto_fetch: bool, recorder: Recorder) -> Any:
-        ...
+    def create_deps(self, *, auto_fetch: bool, recorder: Recorder) -> Any: ...
 
-    def create_target(self, args: Any, result_dir: Path, recorder: Recorder, *, session: str) -> Any:
-        ...
+    def create_target(self, args: Any, result_dir: Path, recorder: Recorder, *, session: str) -> Any: ...
 
-    def check_prerequisites(self, ctx: Context) -> list[ModuleRecord]:
-        ...
+    def check_prerequisites(self, ctx: Context) -> list[ModuleRecord]: ...
 
-    def setup(self, ctx: Context) -> None:
-        ...
+    def setup(self, ctx: Context) -> None: ...
 
-    def cleanup(self, ctx: Context) -> None:
-        ...
+    def cleanup(self, ctx: Context) -> None: ...
 
-    def manifest_fields(self, ctx: Context) -> dict[str, Any]:
-        ...
+    def manifest_fields(self, ctx: Context) -> dict[str, Any]: ...
 
-    def render_suite_report(self, ctx: Context, records: list[ModuleRecord]) -> str | None:
-        ...
+    def render_suite_report(self, ctx: Context, records: list[ModuleRecord]) -> str | None: ...
 
-    def suite_goals(self) -> str:
-        ...
+    def suite_goals(self) -> str: ...
 
 
 def load_suite_provider(suite: str, config_dir: Path) -> SuiteProvider:
@@ -53,18 +42,14 @@ def load_suite_provider(suite: str, config_dir: Path) -> SuiteProvider:
         module = importlib.import_module(module_name)
     except ModuleNotFoundError as exc:
         if exc.name == module_name:
-            raise BlackboxError(
-                f"blackbox suite provider not found at {module_name}"
-            ) from exc
+            raise BlackboxError(f"blackbox suite provider not found at {module_name}") from exc
         raise
     factory = getattr(module, "create_provider", None)
     if callable(factory):
         return factory(suite=suite, config_dir=config_dir)
     provider_class = getattr(module, "SuiteProvider", None)
     if provider_class is None:
-        raise BlackboxError(
-            "env.provider must expose create_provider() or SuiteProvider"
-        )
+        raise BlackboxError("env.provider must expose create_provider() or SuiteProvider")
     return provider_class(suite=suite, config_dir=config_dir)
 
 
@@ -137,11 +122,7 @@ def discover_suites() -> list[str]:
     for entry in sorted(SUITES_DIR.iterdir()):
         if entry.is_dir() and not entry.name.startswith("_") and not entry.name.startswith("."):
             # Check if this directory contains module subdirectories
-            has_modules = any(
-                (entry / sub / "module.py").exists()
-                for sub in entry.iterdir()
-                if sub.is_dir()
-            )
+            has_modules = any((entry / sub / "module.py").exists() for sub in entry.iterdir() if sub.is_dir())
             if has_modules:
                 groups.append(entry.name)
     return groups
@@ -149,6 +130,7 @@ def discover_suites() -> list[str]:
 
 class _ImportError:
     """Placeholder for a module that failed to import."""
+
     def __init__(self, module_id: str, mod_name: str, exc: Any) -> None:
         self._id = module_id
         self.id = module_id

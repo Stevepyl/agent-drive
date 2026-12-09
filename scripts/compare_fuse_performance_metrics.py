@@ -92,7 +92,9 @@ def validate_large_file_reads(workloads: dict[str, Any], read_passes: int, label
     if not isinstance(large_reads, list):
         raise CompareError(f"{label} metrics must include large_file_reads list")
     if len(large_reads) != read_passes:
-        raise CompareError(f"{label} large_file_reads length={len(large_reads)} does not match read_passes={read_passes}")
+        raise CompareError(
+            f"{label} large_file_reads length={len(large_reads)} does not match read_passes={read_passes}"
+        )
     for index, entry in enumerate(large_reads, start=1):
         if not isinstance(entry, dict):
             raise CompareError(f"{label} large_file_reads[{index}] must be an object")

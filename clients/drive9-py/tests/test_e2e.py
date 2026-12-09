@@ -161,9 +161,7 @@ class TestQueryOperations:
         client.write(path, b"sql test")
         # Give the server a moment to persist metadata
         time.sleep(0.2)
-        rows = client.sql(
-            f"SELECT path FROM file_nodes WHERE path = '{path}' LIMIT 1"
-        )
+        rows = client.sql(f"SELECT path FROM file_nodes WHERE path = '{path}' LIMIT 1")
         assert len(rows) >= 0  # at minimum query should not error
 
     def test_grep(self, client, prefix):

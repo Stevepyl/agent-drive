@@ -8,6 +8,7 @@ from typing import Optional
 @dataclass
 class FileInfo:
     """Represents a file entry from a directory listing."""
+
     name: str
     size: int
     is_dir: bool
@@ -17,6 +18,7 @@ class FileInfo:
 @dataclass
 class StatResult:
     """Represents file metadata from HEAD."""
+
     size: int
     is_dir: bool
     revision: int
@@ -26,6 +28,7 @@ class StatResult:
 @dataclass
 class SearchResult:
     """Represents a search result."""
+
     path: str
     name: str
     size_bytes: int
@@ -35,6 +38,7 @@ class SearchResult:
 @dataclass
 class PartURL:
     """A presigned URL for uploading one part."""
+
     number: int
     url: str
     size: int
@@ -47,6 +51,7 @@ class PartURL:
 @dataclass
 class UploadPlan:
     """The server's 202 response for large file uploads."""
+
     upload_id: str
     part_size: int
     parts: list["PartURL"]
@@ -55,6 +60,7 @@ class UploadPlan:
 @dataclass
 class PatchPartURL:
     """Describes one dirty part the client must upload."""
+
     number: int
     url: str
     size: int
@@ -67,6 +73,7 @@ class PatchPartURL:
 @dataclass
 class PatchPlan:
     """The server's response for a PATCH request."""
+
     upload_id: str
     part_size: int
     upload_parts: list["PatchPartURL"]
@@ -76,6 +83,7 @@ class PatchPlan:
 @dataclass
 class UploadMeta:
     """The server's response for querying active uploads."""
+
     upload_id: str
     parts_total: int
     status: str
@@ -85,6 +93,7 @@ class UploadMeta:
 @dataclass
 class VaultSecret:
     """Secret metadata returned by the management API."""
+
     name: str
     secret_type: str
     revision: int
@@ -96,6 +105,7 @@ class VaultSecret:
 @dataclass
 class VaultTokenIssueResponse:
     """Response when issuing a scoped capability token."""
+
     token: str
     token_id: str
     expires_at: datetime
@@ -104,6 +114,7 @@ class VaultTokenIssueResponse:
 @dataclass
 class VaultAuditEvent:
     """Audit event returned by the vault audit API."""
+
     event_id: str
     event_type: str
     timestamp: datetime

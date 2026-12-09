@@ -58,9 +58,7 @@ class VerificationResult:
 
 
 class Verifier:
-    def __init__(
-        self, base_url: str, timeout_seconds: float, poll_interval_seconds: float
-    ) -> None:
+    def __init__(self, base_url: str, timeout_seconds: float, poll_interval_seconds: float) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
         self.poll_interval_seconds = poll_interval_seconds
@@ -79,9 +77,7 @@ class Verifier:
             method=method,
             headers=headers or {},
         )
-        with urllib.request.urlopen(
-            req, timeout=timeout or self.timeout_seconds
-        ) as resp:
+        with urllib.request.urlopen(req, timeout=timeout or self.timeout_seconds) as resp:
             body = resp.read()
             if not body:
                 return None
@@ -101,9 +97,7 @@ class Verifier:
             method=method,
             headers=headers or {},
         )
-        with urllib.request.urlopen(
-            req, timeout=timeout or self.timeout_seconds
-        ) as resp:
+        with urllib.request.urlopen(req, timeout=timeout or self.timeout_seconds) as resp:
             return resp.status, resp.read()
 
     def exec_sql(self, query: str) -> list[dict[str, Any]]:
@@ -172,16 +166,10 @@ class Verifier:
             chunk = payload[start : start + int(part["size"])]
             headers = {k: str(v) for k, v in (part.get("headers") or {}).items()}
             headers["Content-Length"] = str(len(chunk))
-            req = urllib.request.Request(
-                part["url"], data=chunk, method="PUT", headers=headers
-            )
-            with urllib.request.urlopen(
-                req, timeout=max(self.timeout_seconds, 60)
-            ) as resp:
+            req = urllib.request.Request(part["url"], data=chunk, method="PUT", headers=headers)
+            with urllib.request.urlopen(req, timeout=max(self.timeout_seconds, 60)) as resp:
                 if resp.status != 200:
-                    raise RuntimeError(
-                        f"multipart part {number} upload failed with status {resp.status}"
-                    )
+                    raise RuntimeError(f"multipart part {number} upload failed with status {resp.status}")
 
     def complete_upload(self, upload_id: str, path: str) -> None:
         complete_status, complete_body = self.request_status(
@@ -207,18 +195,12 @@ class Verifier:
         )
         if status == 202:
             plan = json.loads(body.decode())
-            if (
-                not isinstance(plan, dict)
-                or not plan.get("upload_id")
-                or not plan.get("parts")
-            ):
+            if not isinstance(plan, dict) or not plan.get("upload_id") or not plan.get("parts"):
                 raise RuntimeError(f"unexpected PUT upload plan payload: {plan!r}")
             self.upload_parts_from_plan(plan, payload)
             self.complete_upload(str(plan["upload_id"]), path)
         elif status != 200:
-            raise RuntimeError(
-                f"direct PUT failed for {path}: status={status}, body={body.decode(errors='replace')}"
-            )
+            raise RuntimeError(f"direct PUT failed for {path}: status={status}, body={body.decode(errors='replace')}")
         result = self.wait_for_img_extract_success(path)
         result.flow = "direct_put"
         return result
@@ -240,11 +222,7 @@ class Verifier:
             payload=initiate_payload,
             headers={"Content-Type": "application/json"},
         )
-        if (
-            not isinstance(plan, dict)
-            or not plan.get("upload_id")
-            or not plan.get("parts")
-        ):
+        if not isinstance(plan, dict) or not plan.get("upload_id") or not plan.get("parts"):
             raise RuntimeError(f"unexpected multipart initiate payload: {plan!r}")
 
         self.upload_parts_from_plan(plan, body)
@@ -301,9 +279,7 @@ def print_result(result: VerificationResult) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--base-url", default=DEFAULT_BASE_URL, help="drive9-server base URL"
-    )
+    parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help="drive9-server base URL")
     parser.add_argument(
         "--timeout-seconds",
         type=float,
@@ -331,9 +307,7 @@ def parse_args() -> argparse.Namespace:
         default="",
         help="optional image file used only for the multipart flow",
     )
-    parser.add_argument(
-        "--direct-path", default="", help="optional fixed path for the direct PUT flow"
-    )
+    parser.add_argument("--direct-path", default="", help="optional fixed path for the direct PUT flow")
     parser.add_argument(
         "--multipart-path",
         default="",
@@ -363,9 +337,7 @@ def main() -> int:
     multipart_image = args.multipart_image or args.image
 
     direct_payload = load_image_bytes(direct_image) if direct_image else b"fake-png"
-    multipart_payload = (
-        load_image_bytes(multipart_image) if multipart_image else b"fake-png-multipart"
-    )
+    multipart_payload = load_image_bytes(multipart_image) if multipart_image else b"fake-png-multipart"
 
     direct_source_name = direct_image or "fake-direct.png"
     multipart_source_name = multipart_image or "fake-multipart.png"
@@ -386,9 +358,7 @@ def main() -> int:
             {
                 "base_url": args.base_url,
                 "direct_image": os.path.abspath(direct_image) if direct_image else None,
-                "multipart_image": os.path.abspath(multipart_image)
-                if multipart_image
-                else None,
+                "multipart_image": os.path.abspath(multipart_image) if multipart_image else None,
                 "direct_path": direct_path,
                 "multipart_path": multipart_path,
             },

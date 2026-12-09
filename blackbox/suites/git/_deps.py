@@ -27,9 +27,17 @@ def ensure_git_source(ctx: Context) -> Path:
 
 
 def _ensure_git_test_build(ctx: Context, root_dir: Path) -> None:
-    if (root_dir / "GIT-BUILD-OPTIONS").exists() and (root_dir / "bin-wrappers" / "git").exists() and (root_dir / "t" / "helper" / "test-tool").exists():
+    if (
+        (root_dir / "GIT-BUILD-OPTIONS").exists()
+        and (root_dir / "bin-wrappers" / "git").exists()
+        and (root_dir / "t" / "helper" / "test-tool").exists()
+    ):
         return
     if not ctx.deps.auto_fetch:
         raise DependencyUnavailable("Git source is not built and auto-fetch is disabled")
-    ctx.deps.ensure_system_packages("build-essential", "gettext", "libcurl4-openssl-dev", "libssl-dev", "make", "perl", "zlib1g-dev")
-    ctx.deps.run("git-build", ["make", "-j2"], cwd=root_dir, timeout=int(os.environ.get("GIT_TEST_BUILD_TIMEOUT_S", "1800")))
+    ctx.deps.ensure_system_packages(
+        "build-essential", "gettext", "libcurl4-openssl-dev", "libssl-dev", "make", "perl", "zlib1g-dev"
+    )
+    ctx.deps.run(
+        "git-build", ["make", "-j2"], cwd=root_dir, timeout=int(os.environ.get("GIT_TEST_BUILD_TIMEOUT_S", "1800"))
+    )

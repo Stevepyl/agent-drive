@@ -46,9 +46,7 @@ class StreamWriter:
         if self._started:
             return
         try:
-            plan = self._client._initiate_upload_v2(
-                self._path, self._total_size, self._expected_revision
-            )
+            plan = self._client._initiate_upload_v2(self._path, self._total_size, self._expected_revision)
         except Exception as exc:
             msg = f"initiate stream upload: {exc}"
             if isinstance(exc, Drive9Error) and "v2 protocol" in str(exc):
@@ -84,9 +82,7 @@ class StreamWriter:
 
             total_parts = plan.get("total_parts")
             if total_parts is not None and part_num > total_parts:
-                raise Drive9Error(
-                    f"part number {part_num} exceeds total_parts {total_parts}"
-                )
+                raise Drive9Error(f"part number {part_num} exceeds total_parts {total_parts}")
 
             self._inflight += 1
 
@@ -149,8 +145,7 @@ class StreamWriter:
                 cp = self._uploaded.get(i)
                 if cp is None:
                     raise Drive9Error(
-                        f"missing part {i} in stream upload "
-                        f"(have {len(self._uploaded)} parts, max {max_part})"
+                        f"missing part {i} in stream upload (have {len(self._uploaded)} parts, max {max_part})"
                     )
                 parts.append(cp)
 

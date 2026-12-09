@@ -9,6 +9,7 @@ When it returns ``None``, the framework selects a built-in template based on
 the module's ``report_profile`` (functional / performance / compatibility /
 customer).
 """
+
 from __future__ import annotations
 
 import json
@@ -174,7 +175,14 @@ def render_performance_module_report(ctx: Context, module: Any, record: ModuleRe
             )
         lines.append("")
         # Per-metric raw measurements (latency percentiles if available)
-        lines.extend(["## Latency Distribution", "", "| Metric | Unit | p50 | p95 | p99 | Max | Count |", "|---|---|---:|---:|---:|---:|---:|"])
+        lines.extend(
+            [
+                "## Latency Distribution",
+                "",
+                "| Metric | Unit | p50 | p95 | p99 | Max | Count |",
+                "|---|---|---:|---:|---:|---:|---:|",
+            ]
+        )
         for name, item in sorted(module_metrics.items()):
             summary = item.get("summary", {})
             values = summary.get("values", [])
@@ -195,12 +203,23 @@ def render_performance_module_report(ctx: Context, module: Any, record: ModuleRe
         if baseline:
             baseline_metrics = baseline.get("metrics", baseline)
             if isinstance(baseline_metrics, dict) and baseline_metrics:
-                lines.extend(["## Baseline Comparison", "", "| Metric | Current | Baseline | Delta | Verdict |", "|---|---:|---:|---:|---|"])
+                lines.extend(
+                    [
+                        "## Baseline Comparison",
+                        "",
+                        "| Metric | Current | Baseline | Delta | Verdict |",
+                        "|---|---:|---:|---:|---|",
+                    ]
+                )
                 for name, item in sorted(module_metrics.items()):
                     summary = item.get("summary", {})
                     current_mean = float(summary.get("mean", 0))
                     base_entry = baseline_metrics.get(name, {})
-                    base_mean = float(base_entry.get("mean", base_entry) if isinstance(base_entry, dict) else base_entry) if base_entry else 0.0
+                    base_mean = (
+                        float(base_entry.get("mean", base_entry) if isinstance(base_entry, dict) else base_entry)
+                        if base_entry
+                        else 0.0
+                    )
                     if base_mean > 0:
                         delta = current_mean - base_mean
                         verdict = classify_metric(current_mean, base_mean)
@@ -256,7 +275,9 @@ def render_compatibility_module_report(ctx: Context, module: Any, record: Module
         # Failed files detail
         failed_files = metrics.get("failed_files", [])
         if failed_files:
-            lines.extend(["", "## Failed Files", "", "| Path | Tests | Failed | Classification |", "|---|---:|---:|---|"])
+            lines.extend(
+                ["", "## Failed Files", "", "| Path | Tests | Failed | Classification |", "|---|---:|---:|---|"]
+            )
             for item in failed_files:
                 lines.append(
                     f"| `{md_cell(item.get('path', ''))}` | {item.get('tests', 0)} | {item.get('failed', 0)} | {item.get('classification', '')} |"
@@ -311,7 +332,14 @@ def render_suite_report(
     if suite_goals.strip():
         lines.extend(["## Suite Goals", "", suite_goals.strip(), ""])
     # Group records by report profile
-    lines.extend(["## Module Results", "", "| Module | Profile | Status | Seconds | Classification | Report |", "|---|---|---|---:|---|---|"])
+    lines.extend(
+        [
+            "## Module Results",
+            "",
+            "| Module | Profile | Status | Seconds | Classification | Report |",
+            "|---|---|---|---:|---|---|",
+        ]
+    )
     for record in records:
         profile = _infer_profile_from_record(record)
         report_path = ctx.result_dir / "artifacts" / record.module / "report.md"

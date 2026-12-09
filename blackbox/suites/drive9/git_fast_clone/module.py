@@ -16,7 +16,9 @@ class Drive9GitFastClone(Drive9WorkflowBase):
         handle = ctx.target.mount("drive9_git_fast_clone", remote, profile="coding-agent")
         try:
             repo = handle.mountpoint / "repo"
-            result = ctx.target.drive9("drive9-git-fast-clone", ["git", "clone", "--fast", str(bare), str(repo)], timeout=self.timeout)
+            result = ctx.target.drive9(
+                "drive9-git-fast-clone", ["git", "clone", "--fast", str(bare), str(repo)], timeout=self.timeout
+            )
             if not result.ok:
                 raise BlackboxError(f"drive9 git clone --fast failed; see {result.stderr}")
             self.configure_git(ctx, repo)

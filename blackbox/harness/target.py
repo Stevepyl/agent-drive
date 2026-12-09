@@ -61,7 +61,9 @@ def pick_port() -> int:
     return int(port)
 
 
-def http_json(method: str, url: str, token: str = "", body: dict[str, Any] | None = None, timeout: int = 60) -> tuple[int, Any, str]:
+def http_json(
+    method: str, url: str, token: str = "", body: dict[str, Any] | None = None, timeout: int = 60
+) -> tuple[int, Any, str]:
     data = None
     headers: dict[str, str] = {}
     if body is not None:
@@ -285,7 +287,9 @@ class Drive9FuseTargetProvider:
         progress(f"command {status}: {safe_name} exit={code} in {seconds:.1f}s")
         return CommandResult(code=code, seconds=seconds, stdout=stdout, stderr=stderr, ok=code in ok_codes)
 
-    def capture(self, cmd: list[str], *, cwd: Path | None = None, timeout: int = 120, env: dict[str, str] | None = None) -> str:
+    def capture(
+        self, cmd: list[str], *, cwd: Path | None = None, timeout: int = 120, env: dict[str, str] | None = None
+    ) -> str:
         proc = subprocess.run(
             cmd,
             cwd=str(cwd or REPO_ROOT),
@@ -360,7 +364,18 @@ class Drive9FuseTargetProvider:
         if mysql is None:
             raise BlackboxError("mysql client is required to CREATE DATABASE " + db_name)
         result = subprocess.run(
-            [mysql, "--protocol=tcp", "-h", host, "-P", str(port), "-u", "root", "-e", f"CREATE DATABASE IF NOT EXISTS `{db_name}`;"],
+            [
+                mysql,
+                "--protocol=tcp",
+                "-h",
+                host,
+                "-P",
+                str(port),
+                "-u",
+                "root",
+                "-e",
+                f"CREATE DATABASE IF NOT EXISTS `{db_name}`;",
+            ],
             capture_output=True,
             text=True,
             check=False,
@@ -459,7 +474,14 @@ class Drive9FuseTargetProvider:
         env = apply_s3_backend(env, mock_dir=self.tmp_dir / "s3")
         with log.open("ab") as handle:
             handle.write(f"# {utc_ts()} starting drive9-server at {self.server_url}\n".encode())
-            self.server_proc = subprocess.Popen([str(self.server_bin)], cwd=str(REPO_ROOT), env=env, stdout=handle, stderr=handle, start_new_session=True)
+            self.server_proc = subprocess.Popen(
+                [str(self.server_bin)],
+                cwd=str(REPO_ROOT),
+                env=env,
+                stdout=handle,
+                stderr=handle,
+                start_new_session=True,
+            )
         deadline = time.monotonic() + 120
         progress(f"setup: waiting for drive9-server healthz at {self.server_url}/healthz")
         next_wait_log = time.monotonic() + 10
@@ -517,7 +539,9 @@ class Drive9FuseTargetProvider:
             time.sleep(1)
         raise BlackboxError(f"tenant not active after provision; last status HTTP {status_code} body={status_body!r}")
 
-    def drive9(self, name: str, args: list[str], *, timeout: int = 120, ok_codes: tuple[int, ...] = (0,)) -> CommandResult:
+    def drive9(
+        self, name: str, args: list[str], *, timeout: int = 120, ok_codes: tuple[int, ...] = (0,)
+    ) -> CommandResult:
         return self.run_cmd(name, [str(self.cli), *args], timeout=timeout, env=self.base_env(), ok_codes=ok_codes)
 
     def drive9_capture(self, args: list[str], *, timeout: int = 120) -> str:
@@ -585,7 +609,9 @@ class Drive9FuseTargetProvider:
         err = (log_dir / "mount.err").open("ab")
         out.write(f"\n# {utc_ts()} $ {' '.join(command)}\n".encode())
         out.flush()
-        progress(f"mount start: {case}/{cache_key} remote={remote_root} mountpoint={mountpoint} profile={effective_profile or 'default'} durability={durability or 'default'}")
+        progress(
+            f"mount start: {case}/{cache_key} remote={remote_root} mountpoint={mountpoint} profile={effective_profile or 'default'} durability={durability or 'default'}"
+        )
         proc = subprocess.Popen(command, cwd=str(REPO_ROOT), env=env, stdout=out, stderr=err, start_new_session=True)
         deadline = time.monotonic() + int(os.environ.get("MOUNT_READY_TIMEOUT_S", "30"))
         next_wait_log = time.monotonic() + 10
@@ -597,7 +623,15 @@ class Drive9FuseTargetProvider:
                     detail += f"\nlast mount stderr:\n{tail}"
                 raise BlackboxError(detail)
             if self.is_mounted(mountpoint):
-                handle = MountHandle(mountpoint=mountpoint, remote_root=remote_root, proc=proc, log_dir=log_dir, cache_dir=cache_dir, local_root=local_root, profile=effective_profile)
+                handle = MountHandle(
+                    mountpoint=mountpoint,
+                    remote_root=remote_root,
+                    proc=proc,
+                    log_dir=log_dir,
+                    cache_dir=cache_dir,
+                    local_root=local_root,
+                    profile=effective_profile,
+                )
                 self.mounts.append(handle)
                 progress(f"mount ready: {case}/{cache_key} -> {mountpoint}")
                 return handle
@@ -614,7 +648,15 @@ class Drive9FuseTargetProvider:
 
     def is_mounted(self, mountpoint: Path) -> bool:
         if shutil.which("mountpoint"):
-            return subprocess.run(["mountpoint", "-q", str(mountpoint)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0
+            return (
+                subprocess.run(
+                    ["mountpoint", "-q", str(mountpoint)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                ).returncode
+                == 0
+            )
         if os.path.ismount(mountpoint):
             return True
         try:
@@ -664,17 +706,32 @@ class Drive9FuseTargetProvider:
             forced = True
             progress(f"unmount force: {handle.mountpoint}")
             if platform.system() == "Linux":
-                for cmd in (["fusermount3", "-uz", str(handle.mountpoint)], ["fusermount", "-uz", str(handle.mountpoint)], ["umount", "-l", str(handle.mountpoint)]):
+                for cmd in (
+                    ["fusermount3", "-uz", str(handle.mountpoint)],
+                    ["fusermount", "-uz", str(handle.mountpoint)],
+                    ["umount", "-l", str(handle.mountpoint)],
+                ):
                     if shutil.which(cmd[0]):
                         subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
                         if not self.is_mounted(handle.mountpoint):
                             break
             elif platform.system() == "Darwin":
-                subprocess.run(["umount", "-f", str(handle.mountpoint)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                subprocess.run(
+                    ["umount", "-f", str(handle.mountpoint)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
         mounted_after = self.is_mounted(handle.mountpoint)
         self.kill_process_group(handle.proc)
         progress(f"unmount done: {handle.mountpoint}")
-        return UnmountResult(attempted=attempted, exit_code=exit_code, mounted_after=mounted_after, forced=forced, seconds=time.monotonic() - started)
+        return UnmountResult(
+            attempted=attempted,
+            exit_code=exit_code,
+            mounted_after=mounted_after,
+            forced=forced,
+            seconds=time.monotonic() - started,
+        )
 
     def cleanup(self) -> None:
         progress("cleanup start")
@@ -689,7 +746,12 @@ class Drive9FuseTargetProvider:
             self.kill_process_group(self.server_proc)
         if self.db_container and self.db_runtime and os.environ.get("DRIVE9_LOCAL_E2E_KEEP_DB", "0") != "1":
             progress(f"cleanup: removing TiDB container {self.db_container}")
-            subprocess.run([self.db_runtime, "rm", "-f", self.db_container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            subprocess.run(
+                [self.db_runtime, "rm", "-f", self.db_container],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
         keep_all = getattr(self.args, "keep_all_artifacts", False)
         if not keep_all and not self.args.keep_artifacts and not self.recorder.has_failures():
             progress(f"cleanup: removing tmp artifacts {self.tmp_dir}")

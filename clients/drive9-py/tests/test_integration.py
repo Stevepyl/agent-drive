@@ -327,9 +327,7 @@ class TestVaultManagement:
 
     def test_issue_and_revoke_vault_token(self, client, secret_name):
         self._try_create(client, secret_name)
-        vt = client.issue_vault_token(
-            "it-py-agent", "it-py-task", [f"secret:{secret_name}"], 60
-        )
+        vt = client.issue_vault_token("it-py-agent", "it-py-task", [f"secret:{secret_name}"], 60)
         assert vt.token
         client.revoke_vault_token(vt.token_id)
 

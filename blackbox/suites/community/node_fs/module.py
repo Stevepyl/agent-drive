@@ -10,6 +10,7 @@ from harness.core import BlackboxError, Context, resolve_module_timeout, write_j
 from harness.module_base import BaseModule, read_text
 from suites.community.node_fs.deps import ensure_node_fs_deps, module_cfg
 
+
 # An exclusion entry may be a plain reason string (applies on every platform)
 # or {"reason": ..., "platforms": ["darwin", ...]} for failures that only
 # reproduce on specific platforms (e.g. the darwin lchmod path).
@@ -22,6 +23,7 @@ def scoped_exclusions(exclusions: dict[str, Any]) -> dict[str, tuple[str, tuple[
         else:
             scoped[str(name)] = (str(item), None)
     return scoped
+
 
 # tools/test.py exits 0 when everything passed and 1 when tests failed; both are
 # parseable outcomes. Anything else (or 124 from the run_cmd timeout) is a
@@ -43,6 +45,8 @@ def runner_cmd(node_src: Path, node_bin: str, jobs: int, per_test_timeout: str) 
         "-t",
         per_test_timeout,
     ]
+
+
 _PROGRESS_RE = re.compile(r"\[\d+:\d+\|% *\d+\|\+ +(?P<passed>\d+)\|- +(?P<failed>\d+)\]")
 _FAILED_NAME_RE = re.compile(r"test/parallel/(?P<name>test-fs-[\w.-]+\.js)")
 
@@ -171,7 +175,9 @@ class CommunityNodeFS(BaseModule):
         finally:
             ctx.target.unmount(handle)
 
-    def select_tests(self, node_src: Path, filter_pattern: str, exclusions: dict[str, tuple[str, tuple[str, ...] | None]]) -> list[str]:
+    def select_tests(
+        self, node_src: Path, filter_pattern: str, exclusions: dict[str, tuple[str, tuple[str, ...] | None]]
+    ) -> list[str]:
         """Return sorted test filenames under test/parallel matching the filter.
 
         Only ``test-fs-*.js`` files are in scope. Exclusions do not remove a
@@ -183,9 +189,7 @@ class CommunityNodeFS(BaseModule):
         all_names = sorted(p.name for p in parallel.glob("test-fs-*.js") if p.name.startswith(prefix))
         missing = sorted(set(exclusions) - set(all_names))
         if missing:
-            raise BlackboxError(
-                f"exclusions reference tests that do not exist under {parallel}: {', '.join(missing)}"
-            )
+            raise BlackboxError(f"exclusions reference tests that do not exist under {parallel}: {', '.join(missing)}")
         return all_names
 
     def _retry_failed(
@@ -298,9 +302,7 @@ class CommunityNodeFS(BaseModule):
             if (platforms is None or platform in platforms) and name not in consistent
         )
         out_of_scope = sorted(
-            name
-            for name, (_, platforms) in exclusions.items()
-            if platforms is not None and platform not in platforms
+            name for name, (_, platforms) in exclusions.items() if platforms is not None and platform not in platforms
         )
         passed = first["passed"]
         # Tests that only failed the first pass pass the retry: count them as

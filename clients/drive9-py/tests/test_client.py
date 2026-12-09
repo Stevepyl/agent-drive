@@ -274,9 +274,7 @@ def test_grep(client):
     responses.add(
         responses.GET,
         f"{BASE_URL}/v1/fs/?grep=hello",
-        json=[
-            {"path": "/a.txt", "name": "a.txt", "size_bytes": 5, "score": 0.9}
-        ],
+        json=[{"path": "/a.txt", "name": "a.txt", "size_bytes": 5, "score": 0.9}],
         status=200,
     )
     results = client.grep("hello", "/")
@@ -509,7 +507,6 @@ def test_patch_file_sends_presigned_checksum(client):
     assert responses.calls[1].request.headers["x-amz-checksum-sha256"] == expected
 
 
-
 @responses.activate
 def test_write_expected_revision(client):
     responses.add(
@@ -599,7 +596,6 @@ def test_status_error_for_other_codes(client):
     with pytest.raises(StatusError) as exc_info:
         client.write("/server_err.txt", b"x")
     assert exc_info.value.status_code == 500
-
 
 
 def test_load_api_key_from_config():

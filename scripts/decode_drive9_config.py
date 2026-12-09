@@ -52,9 +52,7 @@ def unwrap_drive9_api_key(api_key: str) -> str:
     elif api_key.startswith(LEGACY_API_KEY_PREFIX):
         wrapped = api_key.removeprefix(LEGACY_API_KEY_PREFIX)
     else:
-        raise ValueError(
-            f"expected {DRIVE9_API_KEY_PREFIX!r} or {LEGACY_API_KEY_PREFIX!r} API key prefix"
-        )
+        raise ValueError(f"expected {DRIVE9_API_KEY_PREFIX!r} or {LEGACY_API_KEY_PREFIX!r} API key prefix")
     return b64url_decode(wrapped).decode("utf-8")
 
 
@@ -124,9 +122,7 @@ def print_text(rows: list[dict[str, Any]]) -> None:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(
-        description="Decode tenant_id from drive9 CLI config contexts."
-    )
+    parser = argparse.ArgumentParser(description="Decode tenant_id from drive9 CLI config contexts.")
     parser.add_argument(
         "--config",
         type=Path,
@@ -164,10 +160,7 @@ def main(argv: list[str]) -> int:
             raise SystemExit(f"context {name!r} not found in {args.config}")
         names = [name]
 
-    rows = [
-        decode_context(name, contexts[name] or {}, name == current, server)
-        for name in names
-    ]
+    rows = [decode_context(name, contexts[name] or {}, name == current, server) for name in names]
 
     if args.json:
         json.dump(rows[0] if len(rows) == 1 else rows, sys.stdout, indent=2)

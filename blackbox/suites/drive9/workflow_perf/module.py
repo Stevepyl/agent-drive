@@ -17,7 +17,9 @@ class Drive9WorkflowPerf(Drive9WorkflowBase):
     timeout = 7200
 
     def run(self, ctx: Context) -> dict[str, Any]:
-        selected = [part.strip() for part in env_value("REPOS", "drive9,kimi-code", ctx.suite).split(",") if part.strip()]
+        selected = [
+            part.strip() for part in env_value("REPOS", "drive9,kimi-code", ctx.suite).split(",") if part.strip()
+        ]
         repos_cfg = module_config(ctx, self.id).get("repos", [])
         repos = [repo for repo in repos_cfg if repo.get("id") in selected]
         remote = ctx.target.remote_root(self.id)
@@ -137,24 +139,57 @@ class Drive9WorkflowPerf(Drive9WorkflowBase):
             native_root = ctx.tmp_dir / "native-repos" / repo_id / f"run-{run}"
             ensure_empty(native_root)
             native_target = native_root / "repo"
-            native_values.append(timeit(lambda: ctx.target.capture(["git", "clone", "--no-local", repo["url"], str(native_target)], timeout=timeout, env=env)))
+            native_values.append(
+                timeit(
+                    lambda: ctx.target.capture(
+                        ["git", "clone", "--no-local", repo["url"], str(native_target)], timeout=timeout, env=env
+                    )
+                )
+            )
 
             normal_target = root / f"{repo_id}-normal-{run}"
-            fuse_values.append(timeit(lambda: ctx.target.capture(["git", "clone", "--no-local", repo["url"], str(normal_target)], timeout=timeout, env=env)))
+            fuse_values.append(
+                timeit(
+                    lambda: ctx.target.capture(
+                        ["git", "clone", "--no-local", repo["url"], str(normal_target)], timeout=timeout, env=env
+                    )
+                )
+            )
 
             fast_target = root / f"{repo_id}-fast-{run}"
-            fast_values.append(timeit(lambda: ctx.target.drive9_capture(["git", "clone", "--fast", repo["url"], str(fast_target)], timeout=timeout)))
+            fast_values.append(
+                timeit(
+                    lambda: ctx.target.drive9_capture(
+                        ["git", "clone", "--fast", repo["url"], str(fast_target)], timeout=timeout
+                    )
+                )
+            )
 
             blobless_target = root / f"{repo_id}-blobless-{run}"
-            blobless_values.append(timeit(lambda: ctx.target.drive9_capture(["git", "clone", "--fast", "--blobless", "--hydrate=sync", repo["url"], str(blobless_target)], timeout=timeout)))
+            blobless_values.append(
+                timeit(
+                    lambda: ctx.target.drive9_capture(
+                        ["git", "clone", "--fast", "--blobless", "--hydrate=sync", repo["url"], str(blobless_target)],
+                        timeout=timeout,
+                    )
+                )
+            )
             if shutil.which("rg"):
-                rg_values.append(timeit(lambda: ctx.target.capture(["rg", repo.get("rg_pattern", "TODO|FIXME"), str(blobless_target)], timeout=300, env=env)))
+                rg_values.append(
+                    timeit(
+                        lambda: ctx.target.capture(
+                            ["rg", repo.get("rg_pattern", "TODO|FIXME"), str(blobless_target)], timeout=300, env=env
+                        )
+                    )
+                )
             build_cmds = repo.get("build", [])
             if build_cmds and env_flag("ENABLE_REPO_BUILD", True, ctx.suite):
                 build_dir = blobless_target / repo.get("build_dir", ".")
+
                 def build_body() -> None:
                     for cmd in build_cmds:
                         ctx.target.capture(["bash", "-lc", cmd], cwd=build_dir, timeout=timeout, env=env)
+
                 try:
                     build_values.append(timeit(build_body))
                 except BlackboxError:
@@ -168,7 +203,9 @@ class Drive9WorkflowPerf(Drive9WorkflowBase):
         ctx.perf_values(f"drive9.workflow.perf.repo.{repo_id}.native_git_clone", native_values, "seconds")
         ctx.perf_values(f"drive9.workflow.perf.repo.{repo_id}.fuse_git_clone", fuse_values, "seconds")
         ctx.perf_values(f"drive9.workflow.perf.repo.{repo_id}.drive9_git_clone_fast", fast_values, "seconds")
-        ctx.perf_values(f"drive9.workflow.perf.repo.{repo_id}.drive9_git_clone_fast_blobless", blobless_values, "seconds")
+        ctx.perf_values(
+            f"drive9.workflow.perf.repo.{repo_id}.drive9_git_clone_fast_blobless", blobless_values, "seconds"
+        )
         if rg_values:
             ctx.perf_values(f"drive9.workflow.perf.repo.{repo_id}.rg", rg_values, "seconds")
         ctx.perf_values(f"drive9.workflow.perf.repo.{repo_id}.edit_commit", edit_values, "seconds")
@@ -178,7 +215,11 @@ class Drive9WorkflowPerf(Drive9WorkflowBase):
     def edit_commit(self, ctx: Context, repo: Path, env: dict[str, str]) -> None:
         ctx.target.capture(["git", "config", "user.name", "Drive9 Blackbox"], cwd=repo, env=env)
         ctx.target.capture(["git", "config", "user.email", "blackbox@drive9.local"], cwd=repo, env=env)
-        candidates = [path for path in repo.rglob("*") if path.is_file() and ".git" not in path.parts and path.stat().st_size < 1024 * 1024]
+        candidates = [
+            path
+            for path in repo.rglob("*")
+            if path.is_file() and ".git" not in path.parts and path.stat().st_size < 1024 * 1024
+        ]
         for path in candidates[:20]:
             with path.open("a", encoding="utf-8", errors="ignore") as handle:
                 handle.write("\n# drive9 blackbox edit\n")

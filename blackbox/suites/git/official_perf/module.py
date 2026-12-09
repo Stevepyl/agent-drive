@@ -34,7 +34,9 @@ class GitOfficialPerf(BaseModule):
                 run_root.mkdir()
                 env = ctx.target.base_env()
                 env["GIT_TEST_INSTALLED"] = str(source / "bin-wrappers")
-                env["GIT_TEST_OPTS"] = " ".join(part for part in [env.get("GIT_TEST_OPTS", ""), f"--root={run_root}"] if part)
+                env["GIT_TEST_OPTS"] = " ".join(
+                    part for part in [env.get("GIT_TEST_OPTS", ""), f"--root={run_root}"] if part
+                )
                 output_dir = ctx.artifact_dir(self.id) / f"run-{run}"
                 output_dir.mkdir(parents=True, exist_ok=True)
                 env["TEST_OUTPUT_DIRECTORY"] = str(output_dir)

@@ -85,9 +85,7 @@ def expected_stub_transcript(remote_path: str) -> str:
 
 
 class Verifier:
-    def __init__(
-        self, base_url: str, timeout_seconds: float, poll_interval_seconds: float
-    ) -> None:
+    def __init__(self, base_url: str, timeout_seconds: float, poll_interval_seconds: float) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
         self.poll_interval_seconds = poll_interval_seconds
@@ -106,9 +104,7 @@ class Verifier:
             method=method,
             headers=headers or {},
         )
-        with urllib.request.urlopen(
-            req, timeout=timeout or self.timeout_seconds
-        ) as resp:
+        with urllib.request.urlopen(req, timeout=timeout or self.timeout_seconds) as resp:
             body = resp.read()
             if not body:
                 return None
@@ -129,9 +125,7 @@ class Verifier:
             headers=headers or {},
         )
         try:
-            with urllib.request.urlopen(
-                req, timeout=timeout or self.timeout_seconds
-            ) as resp:
+            with urllib.request.urlopen(req, timeout=timeout or self.timeout_seconds) as resp:
                 return resp.status, resp.read()
         except urllib.error.HTTPError as e:
             body = e.read()
@@ -209,13 +203,9 @@ class Verifier:
         row = rows[0]
         tt = row.get("task_type")
         if tt == "audio_extract_text":
-            raise RuntimeError(
-                f"unexpected audio_extract_text task for {path}: {json.dumps(rows, ensure_ascii=False)}"
-            )
+            raise RuntimeError(f"unexpected audio_extract_text task for {path}: {json.dumps(rows, ensure_ascii=False)}")
 
-    def verify_grep_under_prefix(
-        self, prefix_dir: str, query: str, expect_path: str
-    ) -> None:
+    def verify_grep_under_prefix(self, prefix_dir: str, query: str, expect_path: str) -> None:
         if not prefix_dir.endswith("/"):
             prefix_dir = prefix_dir + "/"
         q = urllib.parse.quote(query, safe="")
@@ -225,8 +215,7 @@ class Verifier:
         paths = [r.get("path") for r in results if isinstance(r, dict)]
         if expect_path not in paths:
             raise RuntimeError(
-                f"grep miss: query={query!r} prefix={prefix_dir!r} "
-                f"expected path {expect_path!r}, got {paths!r}"
+                f"grep miss: query={query!r} prefix={prefix_dir!r} expected path {expect_path!r}, got {paths!r}"
             )
 
     def calc_part_checksums(self, payload: bytes) -> list[str]:
@@ -245,16 +234,10 @@ class Verifier:
             chunk = payload[start : start + int(part["size"])]
             headers = {k: str(v) for k, v in (part.get("headers") or {}).items()}
             headers["Content-Length"] = str(len(chunk))
-            req = urllib.request.Request(
-                part["url"], data=chunk, method="PUT", headers=headers
-            )
-            with urllib.request.urlopen(
-                req, timeout=max(self.timeout_seconds, 60)
-            ) as resp:
+            req = urllib.request.Request(part["url"], data=chunk, method="PUT", headers=headers)
+            with urllib.request.urlopen(req, timeout=max(self.timeout_seconds, 60)) as resp:
                 if resp.status != 200:
-                    raise RuntimeError(
-                        f"multipart part {number} upload failed with status {resp.status}"
-                    )
+                    raise RuntimeError(f"multipart part {number} upload failed with status {resp.status}")
 
     def complete_upload_v1(self, upload_id: str, path: str) -> None:
         complete_status, complete_body = self.request_status(
@@ -272,9 +255,7 @@ class Verifier:
         h = dict(headers)
         h["Content-Length"] = str(len(chunk))
         req = urllib.request.Request(part_url, data=chunk, method="PUT", headers=h)
-        with urllib.request.urlopen(
-            req, timeout=max(self.timeout_seconds, 120)
-        ) as resp:
+        with urllib.request.urlopen(req, timeout=max(self.timeout_seconds, 120)) as resp:
             if resp.status != 200:
                 raise RuntimeError(f"S3 part PUT failed: HTTP {resp.status}")
             etag = resp.headers.get("ETag") or resp.headers.get("etag") or ""
@@ -293,18 +274,12 @@ class Verifier:
         )
         if status == 202:
             plan = json.loads(body.decode())
-            if (
-                not isinstance(plan, dict)
-                or not plan.get("upload_id")
-                or not plan.get("parts")
-            ):
+            if not isinstance(plan, dict) or not plan.get("upload_id") or not plan.get("parts"):
                 raise RuntimeError(f"unexpected PUT upload plan payload: {plan!r}")
             self.upload_parts_from_plan(plan, payload)
             self.complete_upload_v1(str(plan["upload_id"]), path)
         elif status != 200:
-            raise RuntimeError(
-                f"direct PUT failed for {path}: status={status}, body={body.decode(errors='replace')}"
-            )
+            raise RuntimeError(f"direct PUT failed for {path}: status={status}, body={body.decode(errors='replace')}")
         result = self.wait_for_audio_extract_success(path)
         result.flow = "direct_put"
         return result
@@ -324,11 +299,7 @@ class Verifier:
             payload=initiate_payload,
             headers={"Content-Type": "application/json"},
         )
-        if (
-            not isinstance(plan, dict)
-            or not plan.get("upload_id")
-            or not plan.get("parts")
-        ):
+        if not isinstance(plan, dict) or not plan.get("upload_id") or not plan.get("parts"):
             raise RuntimeError(f"unexpected v1 multipart initiate payload: {plan!r}")
         self.upload_parts_from_plan(plan, payload)
         self.complete_upload_v1(str(plan["upload_id"]), path)
@@ -337,20 +308,14 @@ class Verifier:
         return result
 
     def verify_multipart_v2(self, path: str, payload: bytes) -> VerificationResult:
-        initiate_payload = json.dumps(
-            {"path": path, "total_size": len(payload)}
-        ).encode()
+        initiate_payload = json.dumps({"path": path, "total_size": len(payload)}).encode()
         plan = self.request_json(
             "POST",
             "/v2/uploads/initiate",
             payload=initiate_payload,
             headers={"Content-Type": "application/json"},
         )
-        if (
-            not isinstance(plan, dict)
-            or not plan.get("upload_id")
-            or not plan.get("total_parts")
-        ):
+        if not isinstance(plan, dict) or not plan.get("upload_id") or not plan.get("total_parts"):
             raise RuntimeError(f"unexpected v2 initiate payload: {plan!r}")
         upload_id = str(plan["upload_id"])
         total_parts = int(plan["total_parts"])
@@ -386,9 +351,7 @@ class Verifier:
             headers={"Content-Type": "application/json"},
         )
         if st != 200:
-            raise RuntimeError(
-                f"v2 complete failed for {path}: status={st}, body={comp_raw.decode(errors='replace')}"
-            )
+            raise RuntimeError(f"v2 complete failed for {path}: status={st}, body={comp_raw.decode(errors='replace')}")
         result = self.wait_for_audio_extract_success(path)
         result.flow = "multipart_v2"
         return result
@@ -406,9 +369,7 @@ class Verifier:
             },
         )
         if st not in (200, 202):
-            raise RuntimeError(
-                f"PUT failed for {path}: status={st}, body={body.decode(errors='replace')}"
-            )
+            raise RuntimeError(f"PUT failed for {path}: status={st}, body={body.decode(errors='replace')}")
         if st == 202:
             plan = json.loads(body.decode())
             self.upload_parts_from_plan(plan, payload)
@@ -464,9 +425,7 @@ def parse_args() -> argparse.Namespace:
         metavar="PATH",
         help="local audio file to upload when --mode=openai (must be decodable by your ASR)",
     )
-    p.add_argument(
-        "--base-url", default=DEFAULT_BASE_URL, help="drive9-server base URL"
-    )
+    p.add_argument("--base-url", default=DEFAULT_BASE_URL, help="drive9-server base URL")
     p.add_argument(
         "--timeout-seconds",
         type=float,
@@ -504,8 +463,7 @@ def parse_args() -> argparse.Namespace:
         "--skip-negative-m4a",
         action="store_true",
         dest="skip_negative_webm",
-        help="skip closed-set negative (.webm excluded from MVP). "
-        "--skip-negative-m4a is a deprecated alias.",
+        help="skip closed-set negative (.webm excluded from MVP). --skip-negative-m4a is a deprecated alias.",
     )
     p.add_argument(
         "--expect-no-audio-tasks",
@@ -579,14 +537,10 @@ def main() -> int:
         if args.mode == "stub":
             want = expected_stub_transcript(remote_path)
             if got != want:
-                raise RuntimeError(
-                    f"{flow_label} content_text={got!r}, want {want!r}"
-                )
+                raise RuntimeError(f"{flow_label} content_text={got!r}, want {want!r}")
         else:
             if not (got or "").strip():
-                raise RuntimeError(
-                    f"{flow_label}: expected non-empty transcript in openai mode, got {got!r}"
-                )
+                raise RuntimeError(f"{flow_label}: expected non-empty transcript in openai mode, got {got!r}")
 
     if not args.skip_direct:
         dp = make_unique_path("direct", audio_ext)
@@ -605,9 +559,7 @@ def main() -> int:
             payload + b"-v2" if args.mode == "stub" else openai_second_revision_payload(payload),
         )
         if r2.revision != r1.revision + 1:
-            raise RuntimeError(
-                f"overwrite revision {r1.revision} -> {r2.revision}, want +1"
-            )
+            raise RuntimeError(f"overwrite revision {r1.revision} -> {r2.revision}, want +1")
         assert_transcript("overwrite", op, r2.content_text)
         r2.flow = "overwrite"
         if args.mode == "stub":

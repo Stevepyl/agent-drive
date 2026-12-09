@@ -105,11 +105,42 @@ DEFAULT_LTP_FS_CASES = (
 # forever reading /dev/fuse (LTP upstream blacklisted it in commit 510684e724).
 DEFAULT_LTP_FS_EXCLUDE = (
     # growfiles — long-running random I/O stress (30 invocations, many -L 60)
-    "gf01", "gf02", "gf03", "gf04", "gf05", "gf06", "gf07", "gf08", "gf09", "gf10",
-    "gf11", "gf12", "gf13", "gf14", "gf15", "gf16", "gf17", "gf18", "gf19", "gf20",
-    "gf21", "gf22", "gf23", "gf24", "gf25", "gf26", "gf27", "gf28", "gf29", "gf30",
+    "gf01",
+    "gf02",
+    "gf03",
+    "gf04",
+    "gf05",
+    "gf06",
+    "gf07",
+    "gf08",
+    "gf09",
+    "gf10",
+    "gf11",
+    "gf12",
+    "gf13",
+    "gf14",
+    "gf15",
+    "gf16",
+    "gf17",
+    "gf18",
+    "gf19",
+    "gf20",
+    "gf21",
+    "gf22",
+    "gf23",
+    "gf24",
+    "gf25",
+    "gf26",
+    "gf27",
+    "gf28",
+    "gf29",
+    "gf30",
     # rwtest — fixed 60s per invocation (4 minutes total)
-    "rwtest01", "rwtest02", "rwtest03", "rwtest04", "rwtest05",
+    "rwtest01",
+    "rwtest02",
+    "rwtest03",
+    "rwtest04",
+    "rwtest05",
     # iogen — fixed 120s
     "iogen01",
     # quota_remount — host quota test, not applicable to FUSE
@@ -120,7 +151,9 @@ DEFAULT_LTP_FS_EXCLUDE = (
     "fs_fill",
     # read_all_* — read host /dev, /proc, /sys (not the FUSE mount); read_all_dev
     # hangs on /dev/fuse without a FUSE daemon responding.
-    "read_all_dev", "read_all_proc", "read_all_sys",
+    "read_all_dev",
+    "read_all_proc",
+    "read_all_sys",
     # proc01 — reads host /proc, not the FUSE mount
     "proc01",
     # ftest04/ftest08 — multiple processes independently open the same file and
@@ -130,13 +163,15 @@ DEFAULT_LTP_FS_EXCLUDE = (
     # implementation choice. These tests assume ext4's shared page-cache
     # behavior and fail on any filesystem that doesn't replicate it. This is
     # not a drive9 bug — the tests exercise undefined behavior.
-    "ftest04", "ftest08",
+    "ftest04",
+    "ftest08",
     # linker01 — hard link test; FUSE does not support cross-directory hard
     # links by design (each file is backed by a remote object).
     "linker01",
     # binfmt_misc01/02 — host kernel binfmt_misc feature tests, not a FUSE
     # filesystem concern.
-    "binfmt_misc01", "binfmt_misc02",
+    "binfmt_misc01",
+    "binfmt_misc02",
     # inode02 — creates thousands of deeply nested directories concurrently,
     # overwhelming local drive9-server with readdir storms ("backend
     # unavailable"). Too heavy for a local server under blackbox CI.
@@ -160,86 +195,242 @@ DEFAULT_LTP_FS_EXCLUDE = (
 # the same set and add listmount04 (JuiceFS skips it via --skip-file because
 # Azure runner kernels are < 6.11).
 DEFAULT_LTP_SYSCALL_EXCLUDE = (
-    "alarm02", "alarm03", "alarm05", "alarm06", "alarm07",
-    "bind01", "bind02", "bind03", "bind04", "bind05", "bind06",
-    "bpf_map01", "bpf_prog05", "bpf_prog06", "bpf_prog07",
+    "alarm02",
+    "alarm03",
+    "alarm05",
+    "alarm06",
+    "alarm07",
+    "bind01",
+    "bind02",
+    "bind03",
+    "bind04",
+    "bind05",
+    "bind06",
+    "bpf_map01",
+    "bpf_prog05",
+    "bpf_prog06",
+    "bpf_prog07",
     "cacheflush01",
-    "chown01_16", "chown02_16", "chown03_16", "chown04_16", "chown05_16",
-    "clock_adjtime01", "clock_adjtime02",
+    "chown01_16",
+    "chown02_16",
+    "chown03_16",
+    "chown04_16",
+    "chown05_16",
+    "clock_adjtime01",
+    "clock_adjtime02",
     "clock_getres01",
-    "clock_gettime01", "clock_gettime02", "clock_gettime03", "clock_gettime04",
-    "clock_nanosleep01", "clock_nanosleep02", "clock_nanosleep03", "clock_nanosleep04",
-    "clock_settime01", "clock_settime02", "clock_settime03", "clock_settime04",
-    "close_range01", "close_range02",
+    "clock_gettime01",
+    "clock_gettime02",
+    "clock_gettime03",
+    "clock_gettime04",
+    "clock_nanosleep01",
+    "clock_nanosleep02",
+    "clock_nanosleep03",
+    "clock_nanosleep04",
+    "clock_settime01",
+    "clock_settime02",
+    "clock_settime03",
+    "clock_settime04",
+    "close_range01",
+    "close_range02",
     "fallocate06",
-    "fanotify10", "fanotify13", "fanotify16", "fanotify18", "fanotify19", "fanotify24",
-    "fchown01_16", "fchown02_16", "fchown03_16", "fchown04_16", "fchown05_16",
-    "file_attr01", "file_attr02", "file_attr03", "file_attr04", "file_attr05",
-    "fork01", "fork03", "fork04", "fork06", "fork07", "fork08", "fork09", "fork10",
-    "fork11", "fork13", "fork14",
-    "get_mempolicy01", "get_mempolicy02",
-    "getegid01_16", "getegid02_16",
-    "geteuid01_16", "geteuid02_16",
-    "getgid01_16", "getgid03_16",
-    "getgroups01_16", "getgroups03_16",
-    "getresgid01_16", "getresgid02_16", "getresgid03_16",
-    "getresuid01_16", "getresuid02_16", "getresuid03_16",
+    "fanotify10",
+    "fanotify13",
+    "fanotify16",
+    "fanotify18",
+    "fanotify19",
+    "fanotify24",
+    "fchown01_16",
+    "fchown02_16",
+    "fchown03_16",
+    "fchown04_16",
+    "fchown05_16",
+    "file_attr01",
+    "file_attr02",
+    "file_attr03",
+    "file_attr04",
+    "file_attr05",
+    "fork01",
+    "fork03",
+    "fork04",
+    "fork06",
+    "fork07",
+    "fork08",
+    "fork09",
+    "fork10",
+    "fork11",
+    "fork13",
+    "fork14",
+    "get_mempolicy01",
+    "get_mempolicy02",
+    "getegid01_16",
+    "getegid02_16",
+    "geteuid01_16",
+    "geteuid02_16",
+    "getgid01_16",
+    "getgid03_16",
+    "getgroups01_16",
+    "getgroups03_16",
+    "getresgid01_16",
+    "getresgid02_16",
+    "getresgid03_16",
+    "getresuid01_16",
+    "getresuid02_16",
+    "getresuid03_16",
     "getrusage04",
-    "getuid01_16", "getuid03_16",
+    "getuid01_16",
+    "getuid03_16",
     "io_uring02",
     "ioctl_fiemap01",
-    "kcmp01", "kcmp02", "kcmp03",
-    "keyctl01", "keyctl02", "keyctl03", "keyctl04", "keyctl05", "keyctl06", "keyctl07", "keyctl08", "keyctl09",
-    "kill02", "kill03", "kill05", "kill06", "kill08", "kill10", "kill11", "kill12", "kill13",
-    "landlock06", "landlock09", "landlock10",
-    "lchown01_16", "lchown02_16",
+    "kcmp01",
+    "kcmp02",
+    "kcmp03",
+    "keyctl01",
+    "keyctl02",
+    "keyctl03",
+    "keyctl04",
+    "keyctl05",
+    "keyctl06",
+    "keyctl07",
+    "keyctl08",
+    "keyctl09",
+    "kill02",
+    "kill03",
+    "kill05",
+    "kill06",
+    "kill08",
+    "kill10",
+    "kill11",
+    "kill12",
+    "kill13",
+    "landlock06",
+    "landlock09",
+    "landlock10",
+    "lchown01_16",
+    "lchown02_16",
     "leapsec01",
-    "mbind01", "mbind02", "mbind03", "mbind04",
-    "migrate_pages01", "migrate_pages02", "migrate_pages03",
-    "modify_ldt01", "modify_ldt02",
+    "mbind01",
+    "mbind02",
+    "mbind03",
+    "mbind04",
+    "migrate_pages01",
+    "migrate_pages02",
+    "migrate_pages03",
+    "modify_ldt01",
+    "modify_ldt02",
     "mount03",
-    "move_pages01", "move_pages02", "move_pages03", "move_pages04", "move_pages05",
-    "move_pages06", "move_pages07", "move_pages09", "move_pages10", "move_pages11", "move_pages12",
-    "mseal01", "mseal02",
+    "move_pages01",
+    "move_pages02",
+    "move_pages03",
+    "move_pages04",
+    "move_pages05",
+    "move_pages06",
+    "move_pages07",
+    "move_pages09",
+    "move_pages10",
+    "move_pages11",
+    "move_pages12",
+    "mseal01",
+    "mseal02",
     "msgctl05",
-    "openat02", "openat201", "openat202", "openat203",
-    "perf_event_open02", "perf_event_open03",
+    "openat02",
+    "openat201",
+    "openat202",
+    "openat203",
+    "perf_event_open02",
+    "perf_event_open03",
     "pkey01",
     "prctl07",
-    "ptrace01", "ptrace02", "ptrace03", "ptrace04", "ptrace05", "ptrace06", "ptrace07",
-    "ptrace08", "ptrace09", "ptrace10", "ptrace11",
-    "quotactl01", "quotactl02", "quotactl03", "quotactl05", "quotactl06", "quotactl07",
+    "ptrace01",
+    "ptrace02",
+    "ptrace03",
+    "ptrace04",
+    "ptrace05",
+    "ptrace06",
+    "ptrace07",
+    "ptrace08",
+    "ptrace09",
+    "ptrace10",
+    "ptrace11",
+    "quotactl01",
+    "quotactl02",
+    "quotactl03",
+    "quotactl05",
+    "quotactl06",
+    "quotactl07",
     "readdir21",
-    "reboot01", "reboot02",
+    "reboot01",
+    "reboot02",
     "recvmsg03",
-    "rt_sigaction01", "rt_sigaction02", "rt_sigaction03",
-    "rt_sigprocmask01", "rt_sigprocmask02",
-    "rt_sigqueueinfo01", "rt_sigqueueinfo02",
+    "rt_sigaction01",
+    "rt_sigaction02",
+    "rt_sigaction03",
+    "rt_sigprocmask01",
+    "rt_sigprocmask02",
+    "rt_sigqueueinfo01",
+    "rt_sigqueueinfo02",
     "rt_sigsuspend01",
     "rt_sigtimedwait01",
     "rt_tgsigqueueinfo01",
     "sbrk03",
     "semctl08",
-    "set_mempolicy01", "set_mempolicy02", "set_mempolicy03", "set_mempolicy04",
-    "set_thread_area01", "set_thread_area02",
-    "setfsgid01_16", "setfsgid02_16", "setfsgid03_16",
-    "setfsuid01_16", "setfsuid02_16", "setfsuid03_16", "setfsuid04_16",
-    "setgid01_16", "setgid02_16", "setgid03_16",
-    "setgroups01_16", "setgroups02_16", "setgroups03_16",
-    "setregid01_16", "setregid02_16", "setregid03_16", "setregid04_16",
-    "setresgid01_16", "setresgid02_16", "setresgid03_16", "setresgid04_16",
-    "setresuid01_16", "setresuid02_16", "setresuid03_16", "setresuid04_16", "setresuid05_16",
-    "setreuid01_16", "setreuid02_16", "setreuid03_16", "setreuid04_16", "setreuid05_16",
-    "setreuid06_16", "setreuid07_16",
-    "setuid01_16", "setuid03_16", "setuid04_16",
+    "set_mempolicy01",
+    "set_mempolicy02",
+    "set_mempolicy03",
+    "set_mempolicy04",
+    "set_thread_area01",
+    "set_thread_area02",
+    "setfsgid01_16",
+    "setfsgid02_16",
+    "setfsgid03_16",
+    "setfsuid01_16",
+    "setfsuid02_16",
+    "setfsuid03_16",
+    "setfsuid04_16",
+    "setgid01_16",
+    "setgid02_16",
+    "setgid03_16",
+    "setgroups01_16",
+    "setgroups02_16",
+    "setgroups03_16",
+    "setregid01_16",
+    "setregid02_16",
+    "setregid03_16",
+    "setregid04_16",
+    "setresgid01_16",
+    "setresgid02_16",
+    "setresgid03_16",
+    "setresgid04_16",
+    "setresuid01_16",
+    "setresuid02_16",
+    "setresuid03_16",
+    "setresuid04_16",
+    "setresuid05_16",
+    "setreuid01_16",
+    "setreuid02_16",
+    "setreuid03_16",
+    "setreuid04_16",
+    "setreuid05_16",
+    "setreuid06_16",
+    "setreuid07_16",
+    "setuid01_16",
+    "setuid03_16",
+    "setuid04_16",
     "sgetmask01",
     "shmctl06",
-    "socketcall01", "socketcall02", "socketcall03",
+    "socketcall01",
+    "socketcall02",
+    "socketcall03",
     "ssetmask01",
-    "swapoff01", "swapoff02",
-    "swapon01", "swapon02", "swapon03",
+    "swapoff01",
+    "swapoff02",
+    "swapon01",
+    "swapon02",
+    "swapon03",
     "switch01",
-    "sysctl01", "sysctl03", "sysctl04",
+    "sysctl01",
+    "sysctl03",
+    "sysctl04",
     "unlink09",
     # listmount04 expects listmount() invalid mount-id validation added in
     # Linux 6.11; CI runner kernels are older, causing mismatch.
@@ -249,7 +440,8 @@ DEFAULT_LTP_SYSCALL_EXCLUDE = (
     "chmod09",
     # open09/open15 — test O_NOATIME and O_LARGEFILE edge cases that depend
     # on kernel VFS internals not exposed through FUSE.
-    "open09", "open15",
+    "open09",
+    "open15",
     # open04 — loops open(O_CREAT) until EMFILE, bounded by RLIMIT_NOFILE.
     # On hosts with ulimit -n in the hundreds of thousands (e.g. Orb Arch
     # 1048576) this is O(n) FUSE creates and dominates the shard (~8 min);
@@ -352,11 +544,7 @@ def _ltp_install_ready(root: Path) -> bool:
         )
     # default: kirk mode
     kirk = _resolve_kirk(root)
-    return (
-        kirk is not None
-        and (root / "runtest").is_dir()
-        and (root / "testcases" / "bin").is_dir()
-    )
+    return kirk is not None and (root / "runtest").is_dir() and (root / "testcases" / "bin").is_dir()
 
 
 def _resolve_kirk(root: Path) -> Path | None:
@@ -407,7 +595,9 @@ def ltp_syscall_shards() -> int:
 
 
 def _build_ltp(ctx: Context, source_dir: Path, install_dir: Path) -> None:
-    ctx.deps.ensure_system_packages("build-essential", "autoconf", "automake", "bison", "flex", "libacl1-dev", "libtool", "m4", "pkg-config", "perl")
+    ctx.deps.ensure_system_packages(
+        "build-essential", "autoconf", "automake", "bison", "flex", "libacl1-dev", "libtool", "m4", "pkg-config", "perl"
+    )
     if not (source_dir / "configure").exists():
         if (source_dir / "Makefile").exists():
             ctx.deps.run("ltp-autotools", ["make", "autotools"], cwd=source_dir, timeout=1200)
@@ -512,7 +702,9 @@ def _ltp_make_target(ctx: Context, source_dir: Path, target: str, *, jobs: str, 
             if filter_out:
                 install_cmd.append(f"FILTER_OUT_MAKE_TARGETS={filter_out}")
             install_cmd.append("install")
-            ctx.deps.run(f"{name}-install", install_cmd, cwd=source_dir, timeout=int(env_value("LTP_BUILD_TIMEOUT_S", "1800")))
+            ctx.deps.run(
+                f"{name}-install", install_cmd, cwd=source_dir, timeout=int(env_value("LTP_BUILD_TIMEOUT_S", "1800"))
+            )
         return True
     except DependencyUnavailable:
         if required:
@@ -576,9 +768,7 @@ def _ensure_ltp_syscall_scenario(source_dir: Path, install_dir: Path) -> int:
         destination = runtest_dir / DEFAULT_LTP_SYSCALL_SCENARIO
         destination.write_text(
             "# Auto-generated by drive9 blackbox from LTP runtest/syscalls.\n"
-            "# Allow-list mode (LTP_SYSCALL_CASES set); no deny-list, no sharding.\n"
-            + "\n".join(lines)
-            + "\n",
+            "# Allow-list mode (LTP_SYSCALL_CASES set); no deny-list, no sharding.\n" + "\n".join(lines) + "\n",
             encoding="utf-8",
         )
         # Clean up any stale shard files from a previous deny-list run.
@@ -610,9 +800,7 @@ def _ensure_ltp_syscall_scenario(source_dir: Path, install_dir: Path) -> int:
         destination = runtest_dir / DEFAULT_LTP_SYSCALL_SCENARIO
         destination.write_text(
             "# Auto-generated by drive9 blackbox from LTP runtest/syscalls.\n"
-            "# Deny-list mode aligned with JuiceFS rm_syscalls (no sharding).\n"
-            + "\n".join(lines)
-            + "\n",
+            "# Deny-list mode aligned with JuiceFS rm_syscalls (no sharding).\n" + "\n".join(lines) + "\n",
             encoding="utf-8",
         )
         # Clean up stale shard files.
@@ -624,15 +812,13 @@ def _ensure_ltp_syscall_scenario(source_dir: Path, install_dir: Path) -> int:
     per_shard = (len(lines) + shards - 1) // shards
     total = 0
     for i in range(shards):
-        chunk = lines[i * per_shard:(i + 1) * per_shard]
+        chunk = lines[i * per_shard : (i + 1) * per_shard]
         if not chunk:
             continue
         shard_file = runtest_dir / f"{DEFAULT_LTP_SYSCALL_SCENARIO}-{i}"
         shard_file.write_text(
             f"# Auto-generated by drive9 blackbox from LTP runtest/syscalls.\n"
-            f"# Deny-list mode aligned with JuiceFS rm_syscalls, shard {i}/{shards}.\n"
-            + "\n".join(chunk)
-            + "\n",
+            f"# Deny-list mode aligned with JuiceFS rm_syscalls, shard {i}/{shards}.\n" + "\n".join(chunk) + "\n",
             encoding="utf-8",
         )
         total += len(chunk)
@@ -676,9 +862,7 @@ def _ensure_ltp_fs_scenario(source_dir: Path, install_dir: Path) -> int:
         runtest_dir.mkdir(parents=True, exist_ok=True)
         destination.write_text(
             "# Auto-generated by drive9 blackbox from LTP runtest/fs.\n"
-            "# Allow-list mode (LTP_FS_CASES set).\n"
-            + "\n".join(lines)
-            + "\n",
+            "# Allow-list mode (LTP_FS_CASES set).\n" + "\n".join(lines) + "\n",
             encoding="utf-8",
         )
         return len(lines)
@@ -699,9 +883,7 @@ def _ensure_ltp_fs_scenario(source_dir: Path, install_dir: Path) -> int:
         "# Auto-generated by drive9 blackbox from LTP runtest/fs.\n"
         "# Deny-list aligned with JuiceFS rm_fs intent + FUSE safety exclusions\n"
         "# (read_all_*, proc01, fs_racer). lftest01 is retained (JuiceFS\n"
-        "# rm_list.sh bug stripped it; we do not replicate that bug).\n"
-        + "\n".join(lines)
-        + "\n",
+        "# rm_list.sh bug stripped it; we do not replicate that bug).\n" + "\n".join(lines) + "\n",
         encoding="utf-8",
     )
     return len(lines)

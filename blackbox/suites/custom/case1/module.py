@@ -48,7 +48,9 @@ class CustomCase1(BaseModule):
         ctx.target.mkdir_remote(remote_base)
         self.capture_environment(ctx, artifact)
         manifest_config = {key: value for key, value in cfg.items() if not key.startswith("_")}
-        write_json(artifact / "manifest.json", {"remote_base": remote_base, "config": manifest_config, "session": ctx.session})
+        write_json(
+            artifact / "manifest.json", {"remote_base": remote_base, "config": manifest_config, "session": ctx.session}
+        )
 
         rows: list[dict[str, Any]] = []
         issues: list[dict[str, Any]] = []
@@ -57,12 +59,36 @@ class CustomCase1(BaseModule):
             self.write_summary_outputs(ctx, artifact, summary_dir, rows + (extra_rows or []), issues)
 
         sections: list[tuple[str, bool, Callable[[], list[dict[str, Any]]]]] = [
-            ("small_file", bool(cfg["sections"]["small_file"]), lambda: self.run_small_file_suite(ctx, cfg, remote_base, raw_dir, issues)),
-            ("flush", bool(cfg["sections"]["flush"]), lambda: self.run_flush_suite(ctx, cfg, remote_base, raw_dir, issues)),
-            ("persistence", bool(cfg["sections"]["persistence"]), lambda: self.run_persistence_suite(ctx, cfg, remote_base, raw_dir, issues)),
-            ("multi_mount", bool(cfg["sections"]["multi_mount"]), lambda: self.run_same_host_mount_suite(ctx, cfg, remote_base, issues)),
-            ("namespace", bool(cfg["sections"]["namespace"]), lambda: self.run_namespace_suite(ctx, cfg, remote_base, raw_dir, issues, checkpoint)),
-            ("soak", bool(cfg["sections"]["soak"]), lambda: self.run_soak_suite(ctx, cfg, remote_base, raw_dir, issues)),
+            (
+                "small_file",
+                bool(cfg["sections"]["small_file"]),
+                lambda: self.run_small_file_suite(ctx, cfg, remote_base, raw_dir, issues),
+            ),
+            (
+                "flush",
+                bool(cfg["sections"]["flush"]),
+                lambda: self.run_flush_suite(ctx, cfg, remote_base, raw_dir, issues),
+            ),
+            (
+                "persistence",
+                bool(cfg["sections"]["persistence"]),
+                lambda: self.run_persistence_suite(ctx, cfg, remote_base, raw_dir, issues),
+            ),
+            (
+                "multi_mount",
+                bool(cfg["sections"]["multi_mount"]),
+                lambda: self.run_same_host_mount_suite(ctx, cfg, remote_base, issues),
+            ),
+            (
+                "namespace",
+                bool(cfg["sections"]["namespace"]),
+                lambda: self.run_namespace_suite(ctx, cfg, remote_base, raw_dir, issues, checkpoint),
+            ),
+            (
+                "soak",
+                bool(cfg["sections"]["soak"]),
+                lambda: self.run_soak_suite(ctx, cfg, remote_base, raw_dir, issues),
+            ),
         ]
         for name, enabled, fn in sections:
             if not enabled:
@@ -108,30 +134,68 @@ class CustomCase1(BaseModule):
             "runs": max(1, int(env_value("CASE1_PERF_RUNS", str(ctx.runs), ctx.suite))),
             "profile": env_value("CASE1_PERF_PROFILE", str(cfg.get("profile", "coding-agent")), ctx.suite),
             "durability": env_value("CASE1_PERF_DURABILITY", str(cfg.get("durability", "auto")), ctx.suite),
-            "namespace_stat_samples": int(env_value("CASE1_PERF_STAT_SAMPLES", str(cfg.get("namespace_stat_samples", 300)), ctx.suite)),
-            "namespace_cmd_timeout_s": int(env_value("CASE1_PERF_NAMESPACE_CMD_TIMEOUT_S", str(cfg.get("namespace_cmd_timeout_s", 300)), ctx.suite)),
-            "namespace_cmd_timeouts_s": self.timeout_map_env(ctx, "CASE1_PERF_NAMESPACE_CMD_TIMEOUTS", cfg.get("namespace_cmd_timeouts_s", {"S": 180, "M": 30, "L": 30})),
-            "dataset_timeout_s": float(env_value("CASE1_PERF_DATASET_TIMEOUT_S", str(cfg.get("dataset_timeout_s", 300)), ctx.suite)),
-            "dataset_timeouts_s": self.timeout_map_env(ctx, "CASE1_PERF_DATASET_TIMEOUTS", cfg.get("dataset_timeouts_s", {"S": 300, "M": 600, "L": 120})),
-            "small_file_sizes": self.int_csv_env(ctx, "CASE1_PERF_SMALL_SIZES", cfg.get("small_file_sizes", [1024, 20 * 1024, 100 * 1024])),
-            "small_file_concurrency": self.int_csv_env(ctx, "CASE1_PERF_SMALL_CONCURRENCY", cfg.get("small_file_concurrency", [1, 4, 16])),
+            "namespace_stat_samples": int(
+                env_value("CASE1_PERF_STAT_SAMPLES", str(cfg.get("namespace_stat_samples", 300)), ctx.suite)
+            ),
+            "namespace_cmd_timeout_s": int(
+                env_value("CASE1_PERF_NAMESPACE_CMD_TIMEOUT_S", str(cfg.get("namespace_cmd_timeout_s", 300)), ctx.suite)
+            ),
+            "namespace_cmd_timeouts_s": self.timeout_map_env(
+                ctx,
+                "CASE1_PERF_NAMESPACE_CMD_TIMEOUTS",
+                cfg.get("namespace_cmd_timeouts_s", {"S": 180, "M": 30, "L": 30}),
+            ),
+            "dataset_timeout_s": float(
+                env_value("CASE1_PERF_DATASET_TIMEOUT_S", str(cfg.get("dataset_timeout_s", 300)), ctx.suite)
+            ),
+            "dataset_timeouts_s": self.timeout_map_env(
+                ctx, "CASE1_PERF_DATASET_TIMEOUTS", cfg.get("dataset_timeouts_s", {"S": 300, "M": 600, "L": 120})
+            ),
+            "small_file_sizes": self.int_csv_env(
+                ctx, "CASE1_PERF_SMALL_SIZES", cfg.get("small_file_sizes", [1024, 20 * 1024, 100 * 1024])
+            ),
+            "small_file_concurrency": self.int_csv_env(
+                ctx, "CASE1_PERF_SMALL_CONCURRENCY", cfg.get("small_file_concurrency", [1, 4, 16])
+            ),
             "small_file_ops": int(env_value("CASE1_PERF_SMALL_OPS", str(cfg.get("small_file_ops", 50)), ctx.suite)),
-            "flush_file_sizes": self.int_csv_env(ctx, "CASE1_PERF_FLUSH_SIZES", cfg.get("flush_file_sizes", [1024, 20 * 1024, 100 * 1024])),
-            "flush_concurrency": self.int_csv_env(ctx, "CASE1_PERF_FLUSH_CONCURRENCY", cfg.get("flush_concurrency", [1, 4, 16])),
+            "flush_file_sizes": self.int_csv_env(
+                ctx, "CASE1_PERF_FLUSH_SIZES", cfg.get("flush_file_sizes", [1024, 20 * 1024, 100 * 1024])
+            ),
+            "flush_concurrency": self.int_csv_env(
+                ctx, "CASE1_PERF_FLUSH_CONCURRENCY", cfg.get("flush_concurrency", [1, 4, 16])
+            ),
             "flush_ops": int(env_value("CASE1_PERF_FLUSH_OPS", str(cfg.get("flush_ops", 30)), ctx.suite)),
-            "flush_visibility_samples": int(env_value("CASE1_PERF_FLUSH_VISIBILITY_SAMPLES", str(cfg.get("flush_visibility_samples", cfg.get("visibility_samples", 20))), ctx.suite)),
-            "visibility_timeout_s": float(env_value("CASE1_PERF_VISIBILITY_TIMEOUT_S", str(cfg.get("visibility_timeout_s", 30)), ctx.suite)),
-            "persistence_samples": int(env_value("CASE1_PERF_PERSISTENCE_SAMPLES", str(cfg.get("persistence_samples", 20)), ctx.suite)),
-            "same_host_mount_counts": self.int_csv_env(ctx, "CASE1_PERF_MOUNT_COUNTS", cfg.get("same_host_mount_counts", [1, 2, 5, 10])),
+            "flush_visibility_samples": int(
+                env_value(
+                    "CASE1_PERF_FLUSH_VISIBILITY_SAMPLES",
+                    str(cfg.get("flush_visibility_samples", cfg.get("visibility_samples", 20))),
+                    ctx.suite,
+                )
+            ),
+            "visibility_timeout_s": float(
+                env_value("CASE1_PERF_VISIBILITY_TIMEOUT_S", str(cfg.get("visibility_timeout_s", 30)), ctx.suite)
+            ),
+            "persistence_samples": int(
+                env_value("CASE1_PERF_PERSISTENCE_SAMPLES", str(cfg.get("persistence_samples", 20)), ctx.suite)
+            ),
+            "same_host_mount_counts": self.int_csv_env(
+                ctx, "CASE1_PERF_MOUNT_COUNTS", cfg.get("same_host_mount_counts", [1, 2, 5, 10])
+            ),
             "soak_minutes": float(env_value("CASE1_PERF_SOAK_MINUTES", str(cfg.get("soak_minutes", 0)), ctx.suite)),
             "raw_results": env_flag("CASE1_PERF_RAW", bool(cfg.get("raw_results", True)), ctx.suite),
             "reuse_datasets": env_flag("CASE1_PERF_REUSE_DATASETS", bool(cfg.get("reuse_datasets", True)), ctx.suite),
             "sections": {
                 "namespace": env_flag("CASE1_PERF_NAMESPACE", bool(sections_default.get("namespace", True)), ctx.suite),
-                "small_file": env_flag("CASE1_PERF_SMALL_FILE", bool(sections_default.get("small_file", True)), ctx.suite),
+                "small_file": env_flag(
+                    "CASE1_PERF_SMALL_FILE", bool(sections_default.get("small_file", True)), ctx.suite
+                ),
                 "flush": env_flag("CASE1_PERF_FLUSH", bool(sections_default.get("flush", True)), ctx.suite),
-                "persistence": env_flag("CASE1_PERF_PERSISTENCE", bool(sections_default.get("persistence", True)), ctx.suite),
-                "multi_mount": env_flag("CASE1_PERF_MULTI_MOUNT", bool(sections_default.get("multi_mount", True)), ctx.suite),
+                "persistence": env_flag(
+                    "CASE1_PERF_PERSISTENCE", bool(sections_default.get("persistence", True)), ctx.suite
+                ),
+                "multi_mount": env_flag(
+                    "CASE1_PERF_MULTI_MOUNT", bool(sections_default.get("multi_mount", True)), ctx.suite
+                ),
                 "soak": env_flag("CASE1_PERF_SOAK", bool(sections_default.get("soak", False)), ctx.suite),
             },
         }
@@ -160,7 +224,16 @@ class CustomCase1(BaseModule):
                 if checkpoint is not None:
                     checkpoint(rows)
                 if dataset.get("status") not in {"ok", "cached"}:
-                    issues.append({"severity": "warn", "section": "namespace", "op": "dataset_generate", "scale": scale_id, "layout": layout, "detail": str(dataset.get("detail", ""))})
+                    issues.append(
+                        {
+                            "severity": "warn",
+                            "section": "namespace",
+                            "op": "dataset_generate",
+                            "scale": scale_id,
+                            "layout": layout,
+                            "detail": str(dataset.get("detail", "")),
+                        }
+                    )
                     continue
                 rows.extend(self.measure_mounts(ctx, cfg, remote, scale_id, layout, scale, issues))
                 if checkpoint is not None:
@@ -216,7 +289,10 @@ class CustomCase1(BaseModule):
                     current = json.loads(manifest.read_text(encoding="utf-8"))
                 except json.JSONDecodeError:
                     current = {}
-                if all(current.get(key) == value for key, value in expected.items()) and current.get("completed") is True:
+                if (
+                    all(current.get(key) == value for key, value in expected.items())
+                    and current.get("completed") is True
+                ):
                     seconds = float(current.get("seconds", 0.0))
                     row.update(
                         {
@@ -272,10 +348,27 @@ class CustomCase1(BaseModule):
             )
             ctx.metric(f"{self.id}.dataset.generate_seconds", seconds, "seconds", {"scale": scale_id, "layout": layout})
             if not result["completed"]:
-                issues.append({"severity": "warn", "section": "namespace", "op": "dataset_generate", "scale": scale_id, "layout": layout, "detail": result["detail"]})
+                issues.append(
+                    {
+                        "severity": "warn",
+                        "section": "namespace",
+                        "op": "dataset_generate",
+                        "scale": scale_id,
+                        "layout": layout,
+                        "detail": result["detail"],
+                    }
+                )
             return row
         finally:
-            unmount_ms, _ = self.record_unmount(ctx, handle, issues, section="namespace", op="dataset_generate", row=row, labels={"scale": scale_id, "layout": layout})
+            unmount_ms, _ = self.record_unmount(
+                ctx,
+                handle,
+                issues,
+                section="namespace",
+                op="dataset_generate",
+                row=row,
+                labels={"scale": scale_id, "layout": layout},
+            )
             row["unmount_ms"] = unmount_ms
 
     def generate_dataset(
@@ -298,13 +391,25 @@ class CustomCase1(BaseModule):
         if timeout_s <= 0:
             detail = f"dataset generation skipped because timeout is {timeout_s:.0f}s"
             self.write_dataset_manifest(manifest, manifest_base, created_files, created_bytes, 0.0, False, detail)
-            return {"completed": False, "created_files": created_files, "created_bytes": created_bytes, "detail": detail}
+            return {
+                "completed": False,
+                "created_files": created_files,
+                "created_bytes": created_bytes,
+                "detail": detail,
+            }
         for idx in range(file_count):
             now = time.perf_counter()
             if timeout_s > 0 and now - started > timeout_s:
                 detail = f"dataset generation exceeded {timeout_s:.0f}s at {created_files}/{file_count} files"
-                self.write_dataset_manifest(manifest, manifest_base, created_files, created_bytes, now - started, False, detail)
-                return {"completed": False, "created_files": created_files, "created_bytes": created_bytes, "detail": detail}
+                self.write_dataset_manifest(
+                    manifest, manifest_base, created_files, created_bytes, now - started, False, detail
+                )
+                return {
+                    "completed": False,
+                    "created_files": created_files,
+                    "created_bytes": created_bytes,
+                    "detail": detail,
+                }
             size = base + (1 if idx < extra else 0)
             parent = data_dir if layout == "single" else data_dir / f"shard-{idx // 1000:05d}"
             parent.mkdir(parents=True, exist_ok=True)
@@ -312,18 +417,36 @@ class CustomCase1(BaseModule):
                 self.write_payload(parent / f"file-{idx:08d}.bin", payload, size)
             except OSError as exc:
                 detail = f"I/O error after {created_files}/{file_count} files: {exc}"
-                self.write_dataset_manifest(manifest, manifest_base, created_files, created_bytes, time.perf_counter() - started, False, detail)
-                return {"completed": False, "created_files": created_files, "created_bytes": created_bytes, "detail": detail, "error": True}
+                self.write_dataset_manifest(
+                    manifest, manifest_base, created_files, created_bytes, time.perf_counter() - started, False, detail
+                )
+                return {
+                    "completed": False,
+                    "created_files": created_files,
+                    "created_bytes": created_bytes,
+                    "detail": detail,
+                    "error": True,
+                }
             created_files += 1
             created_bytes += size
             if created_files in checkpoints:
                 progress(f"case1 dataset progress: {created_files}/{file_count}")
         detail = "completed"
-        self.write_dataset_manifest(manifest, manifest_base, created_files, created_bytes, time.perf_counter() - started, True, detail)
+        self.write_dataset_manifest(
+            manifest, manifest_base, created_files, created_bytes, time.perf_counter() - started, True, detail
+        )
         return {"completed": True, "created_files": created_files, "created_bytes": created_bytes, "detail": detail}
 
     @staticmethod
-    def write_dataset_manifest(manifest: Path, base: dict[str, Any], files: int, bytes_written: int, seconds: float, completed: bool, detail: str) -> bool:
+    def write_dataset_manifest(
+        manifest: Path,
+        base: dict[str, Any],
+        files: int,
+        bytes_written: int,
+        seconds: float,
+        completed: bool,
+        detail: str,
+    ) -> bool:
         value = {
             **base,
             "created_files": files,
@@ -371,13 +494,27 @@ class CustomCase1(BaseModule):
             row["unmount_forced"] = bool(outcome.forced)
         if failed:
             detail = f"exit={exit_code} mounted_after={outcome.mounted_after} forced={outcome.forced} seconds={outcome.seconds:.3f} mountpoint={handle.mountpoint}"
-            issue = {"severity": "error" if outcome.mounted_after else "warn", "section": section, "op": f"{op}_unmount", "detail": detail}
+            issue = {
+                "severity": "error" if outcome.mounted_after else "warn",
+                "section": section,
+                "op": f"{op}_unmount",
+                "detail": detail,
+            }
             if labels:
                 issue.update(labels)
             issues.append(issue)
         return elapsed_ms, failed
 
-    def measure_mounts(self, ctx: Context, cfg: dict[str, Any], remote: str, scale_id: str, layout: str, scale: dict[str, Any], issues: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def measure_mounts(
+        self,
+        ctx: Context,
+        cfg: dict[str, Any],
+        remote: str,
+        scale_id: str,
+        layout: str,
+        scale: dict[str, Any],
+        issues: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
         mount_values: list[float] = []
         unmount_values: list[float] = []
@@ -398,20 +535,76 @@ class CustomCase1(BaseModule):
                 mount_values.append((time.perf_counter() - start) * 1000)
             except Exception as exc:
                 mount_errors += 1
-                issues.append({"severity": "error", "section": "namespace", "op": "mount", "scale": scale_id, "layout": layout, "detail": str(exc)})
+                issues.append(
+                    {
+                        "severity": "error",
+                        "section": "namespace",
+                        "op": "mount",
+                        "scale": scale_id,
+                        "layout": layout,
+                        "detail": str(exc),
+                    }
+                )
             finally:
                 if handle is not None:
-                    elapsed_ms, failed = self.record_unmount(ctx, handle, issues, section="namespace", op="mount_latency", labels={"scale": scale_id, "layout": layout})
+                    elapsed_ms, failed = self.record_unmount(
+                        ctx,
+                        handle,
+                        issues,
+                        section="namespace",
+                        op="mount_latency",
+                        labels={"scale": scale_id, "layout": layout},
+                    )
                     unmount_values.append(elapsed_ms)
                     if failed:
                         unmount_errors += 1
-        rows.append(self.matrix_row("namespace", "mount", scale_id, layout, "", "", "ms", mount_values, mount_errors, repeats, repeats, status="ok" if mount_errors == 0 else "error"))
-        rows.append(self.matrix_row("namespace", "unmount", scale_id, layout, "", "", "ms", unmount_values, unmount_errors, repeats, repeats, status="ok" if unmount_errors == 0 else "error"))
+        rows.append(
+            self.matrix_row(
+                "namespace",
+                "mount",
+                scale_id,
+                layout,
+                "",
+                "",
+                "ms",
+                mount_values,
+                mount_errors,
+                repeats,
+                repeats,
+                status="ok" if mount_errors == 0 else "error",
+            )
+        )
+        rows.append(
+            self.matrix_row(
+                "namespace",
+                "unmount",
+                scale_id,
+                layout,
+                "",
+                "",
+                "ms",
+                unmount_values,
+                unmount_errors,
+                repeats,
+                repeats,
+                status="ok" if unmount_errors == 0 else "error",
+            )
+        )
         ctx.perf_values(f"{self.id}.namespace.{scale_id}.{layout}.mount", mount_values, "ms")
         ctx.perf_values(f"{self.id}.namespace.{scale_id}.{layout}.unmount", unmount_values, "ms")
         return rows
 
-    def measure_namespace(self, ctx: Context, cfg: dict[str, Any], remote: str, scale_id: str, layout: str, scale: dict[str, Any], raw_dir: Path, issues: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def measure_namespace(
+        self,
+        ctx: Context,
+        cfg: dict[str, Any],
+        remote: str,
+        scale_id: str,
+        layout: str,
+        scale: dict[str, Any],
+        raw_dir: Path,
+        issues: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
         handle = ctx.target.mount(
             "case1_namespace",
@@ -446,9 +639,34 @@ class CustomCase1(BaseModule):
                         errors += 1
                         if result.code == 124:
                             timeouts += 1
-                        issues.append({"severity": "warn", "section": "namespace", "op": name, "scale": scale_id, "layout": layout, "detail": f"run {run_idx} exit={result.code}; see {result.stderr}"})
+                        issues.append(
+                            {
+                                "severity": "warn",
+                                "section": "namespace",
+                                "op": name,
+                                "scale": scale_id,
+                                "layout": layout,
+                                "detail": f"run {run_idx} exit={result.code}; see {result.stderr}",
+                            }
+                        )
                 status = "timeout" if timeouts else ("ok" if errors == 0 else "error")
-                rows.append(self.matrix_row("namespace", name, scale_id, layout, "", "", "seconds", values, errors, int(cfg["runs"]), int(cfg["runs"]), status=status, extra={"timeouts": timeouts}))
+                rows.append(
+                    self.matrix_row(
+                        "namespace",
+                        name,
+                        scale_id,
+                        layout,
+                        "",
+                        "",
+                        "seconds",
+                        values,
+                        errors,
+                        int(cfg["runs"]),
+                        int(cfg["runs"]),
+                        status=status,
+                        extra={"timeouts": timeouts},
+                    )
+                )
                 ctx.perf_values(f"{self.id}.namespace.{scale_id}.{layout}.{name}", values, "seconds")
             stat_values, stat_errors = self.measure_stat_samples(
                 data_dir,
@@ -457,13 +675,37 @@ class CustomCase1(BaseModule):
                 int(cfg["namespace_stat_samples"]),
                 raw_dir / f"stat-{scale_id}-{layout}.jsonl",
             )
-            rows.append(self.matrix_row("namespace", "stat", scale_id, layout, "", "", "ms", stat_values, stat_errors, min(int(cfg["namespace_stat_samples"]), int(scale["files"])), 1, status="ok" if stat_errors == 0 else "error"))
+            rows.append(
+                self.matrix_row(
+                    "namespace",
+                    "stat",
+                    scale_id,
+                    layout,
+                    "",
+                    "",
+                    "ms",
+                    stat_values,
+                    stat_errors,
+                    min(int(cfg["namespace_stat_samples"]), int(scale["files"])),
+                    1,
+                    status="ok" if stat_errors == 0 else "error",
+                )
+            )
             ctx.perf_values(f"{self.id}.namespace.{scale_id}.{layout}.stat", stat_values, "ms")
         finally:
-            self.record_unmount(ctx, handle, issues, section="namespace", op="namespace_scan", labels={"scale": scale_id, "layout": layout})
+            self.record_unmount(
+                ctx,
+                handle,
+                issues,
+                section="namespace",
+                op="namespace_scan",
+                labels={"scale": scale_id, "layout": layout},
+            )
         return rows
 
-    def measure_stat_samples(self, data_dir: Path, layout: str, file_count: int, samples: int, raw_path: Path) -> tuple[list[float], int]:
+    def measure_stat_samples(
+        self, data_dir: Path, layout: str, file_count: int, samples: int, raw_path: Path
+    ) -> tuple[list[float], int]:
         if file_count <= 0:
             return [], 0
         rng = random.Random(9)
@@ -484,7 +726,20 @@ class CustomCase1(BaseModule):
                     status = "error"
                     err = str(exc)
                 latency = (time.perf_counter() - start) * 1000
-                raw.write(json.dumps({"op": "stat", "idx": idx, "path": str(path), "latency_ms": latency, "status": status, "error": err}, sort_keys=True) + "\n")
+                raw.write(
+                    json.dumps(
+                        {
+                            "op": "stat",
+                            "idx": idx,
+                            "path": str(path),
+                            "latency_ms": latency,
+                            "status": status,
+                            "error": err,
+                        },
+                        sort_keys=True,
+                    )
+                    + "\n"
+                )
         return values, errors
 
     @staticmethod
@@ -493,11 +748,19 @@ class CustomCase1(BaseModule):
             return data_dir / f"file-{idx:08d}.bin"
         return data_dir / f"shard-{idx // 1000:05d}" / f"file-{idx:08d}.bin"
 
-    def run_small_file_suite(self, ctx: Context, cfg: dict[str, Any], remote_base: str, raw_dir: Path, issues: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def run_small_file_suite(
+        self, ctx: Context, cfg: dict[str, Any], remote_base: str, raw_dir: Path, issues: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
         remote = f"{remote_base}/small-file"
         ctx.target.mkdir_remote(remote)
-        handle = ctx.target.mount("case1_small_file", remote, profile=cfg["profile"], durability=cfg["durability"], cache_key="small-file-writer")
+        handle = ctx.target.mount(
+            "case1_small_file",
+            remote,
+            profile=cfg["profile"],
+            durability=cfg["durability"],
+            cache_key="small-file-writer",
+        )
         try:
             root = handle.mountpoint / "small-file"
             root.mkdir(exist_ok=True)
@@ -508,7 +771,16 @@ class CustomCase1(BaseModule):
             self.record_unmount(ctx, handle, issues, section="small_file", op="suite")
         return rows
 
-    def small_file_matrix(self, ctx: Context, cfg: dict[str, Any], root: Path, raw_dir: Path, size: int, concurrency: int, issues: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def small_file_matrix(
+        self,
+        ctx: Context,
+        cfg: dict[str, Any],
+        root: Path,
+        raw_dir: Path,
+        size: int,
+        concurrency: int,
+        issues: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
         ops = max(1, int(cfg["small_file_ops"]))
         runs = int(cfg["runs"])
@@ -533,7 +805,9 @@ class CustomCase1(BaseModule):
                     raw_path,
                     ops,
                     concurrency,
-                    lambda idx, op=op, op_root=op_root: self.small_file_op(op, op_root, idx, payload, append_payload, edit_payload),
+                    lambda idx, op=op, op_root=op_root: self.small_file_op(
+                        op, op_root, idx, payload, append_payload, edit_payload
+                    ),
                     cfg["raw_results"],
                     {"section": "small_file", "op": op, "size": size, "concurrency": concurrency, "run": run_idx},
                 )
@@ -541,14 +815,39 @@ class CustomCase1(BaseModule):
                 errors += run_errors
                 wall_seconds += run_wall_seconds
             total_ops = ops * runs
-            row = self.matrix_row("small_file", op, "", "", size, concurrency, "ms", values, errors, total_ops, runs, qps=(len(values) / wall_seconds if wall_seconds > 0 else 0.0), status="ok" if errors == 0 else "error")
+            row = self.matrix_row(
+                "small_file",
+                op,
+                "",
+                "",
+                size,
+                concurrency,
+                "ms",
+                values,
+                errors,
+                total_ops,
+                runs,
+                qps=(len(values) / wall_seconds if wall_seconds > 0 else 0.0),
+                status="ok" if errors == 0 else "error",
+            )
             rows.append(row)
             ctx.perf_values(f"{self.id}.small_file.{op}.{size}b.c{concurrency}", values, "ms")
             if errors:
-                issues.append({"severity": "error", "section": "small_file", "op": op, "file_size": size, "concurrency": concurrency, "detail": f"errors={errors}"})
+                issues.append(
+                    {
+                        "severity": "error",
+                        "section": "small_file",
+                        "op": op,
+                        "file_size": size,
+                        "concurrency": concurrency,
+                        "detail": f"errors={errors}",
+                    }
+                )
         return rows
 
-    def small_file_op(self, op: str, root: Path, idx: int, payload: bytes, append_payload: bytes, edit_payload: bytes) -> None:
+    def small_file_op(
+        self, op: str, root: Path, idx: int, payload: bytes, append_payload: bytes, edit_payload: bytes
+    ) -> None:
         path = root / f"f-{idx:08d}.bin"
         if op == "create":
             path.write_bytes(payload)
@@ -576,12 +875,18 @@ class CustomCase1(BaseModule):
         else:
             raise ValueError(op)
 
-    def run_flush_suite(self, ctx: Context, cfg: dict[str, Any], remote_base: str, raw_dir: Path, issues: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def run_flush_suite(
+        self, ctx: Context, cfg: dict[str, Any], remote_base: str, raw_dir: Path, issues: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
         remote = f"{remote_base}/flush"
         ctx.target.mkdir_remote(remote)
-        writer = ctx.target.mount("case1_flush", remote, profile=cfg["profile"], durability=cfg["durability"], cache_key="flush-writer")
-        reader = ctx.target.mount("case1_flush", remote, profile=cfg["profile"], durability=cfg["durability"], cache_key="flush-reader")
+        writer = ctx.target.mount(
+            "case1_flush", remote, profile=cfg["profile"], durability=cfg["durability"], cache_key="flush-writer"
+        )
+        reader = ctx.target.mount(
+            "case1_flush", remote, profile=cfg["profile"], durability=cfg["durability"], cache_key="flush-reader"
+        )
         try:
             root = writer.mountpoint / "flush"
             root.mkdir(exist_ok=True)
@@ -589,7 +894,11 @@ class CustomCase1(BaseModule):
             for size in cfg["flush_file_sizes"]:
                 for concurrency in cfg["flush_concurrency"]:
                     for mode in ("close", "fsync", "fdatasync"):
-                        rows.extend(self.flush_matrix(ctx, cfg, root, reader_root, raw_dir, int(size), int(concurrency), mode, issues))
+                        rows.extend(
+                            self.flush_matrix(
+                                ctx, cfg, root, reader_root, raw_dir, int(size), int(concurrency), mode, issues
+                            )
+                        )
         finally:
             self.record_unmount(ctx, reader, issues, section="flush", op="reader")
             self.record_unmount(ctx, writer, issues, section="flush", op="writer")
@@ -658,12 +967,36 @@ class CustomCase1(BaseModule):
                         os.close(fd)
                 visible_ms = 0.0
                 if idx < visibility_limit:
-                    visible_ms = self.wait_visible(reader_op_root / path.name, digest, float(cfg["visibility_timeout_s"]))
+                    visible_ms = self.wait_visible(
+                        reader_op_root / path.name, digest, float(cfg["visibility_timeout_s"])
+                    )
                 durable_ms = write_ms + sync_ms + close_ms
-                return {"durable_ms": durable_ms, "write_ms": write_ms, "sync_ms": sync_ms, "close_ms": close_ms, "visible_ms": visible_ms}
+                return {
+                    "durable_ms": durable_ms,
+                    "write_ms": write_ms,
+                    "sync_ms": sync_ms,
+                    "close_ms": close_ms,
+                    "visible_ms": visible_ms,
+                }
 
-            result = self.run_flush_workload(raw_path, ops, concurrency, body, cfg["raw_results"], {"section": "flush", "mode": mode, "size": size, "concurrency": concurrency, "run": run_idx})
-            run_durable, run_errors, run_visibility_errors, run_write, run_sync, run_close, run_visible, run_wall_seconds = result
+            result = self.run_flush_workload(
+                raw_path,
+                ops,
+                concurrency,
+                body,
+                cfg["raw_results"],
+                {"section": "flush", "mode": mode, "size": size, "concurrency": concurrency, "run": run_idx},
+            )
+            (
+                run_durable,
+                run_errors,
+                run_visibility_errors,
+                run_write,
+                run_sync,
+                run_close,
+                run_visible,
+                run_wall_seconds,
+            ) = result
             durable_values.extend(run_durable)
             write_values.extend(run_write)
             sync_values.extend(run_sync)
@@ -676,16 +1009,45 @@ class CustomCase1(BaseModule):
         rows: list[dict[str, Any]] = []
         status = "ok" if errors == 0 and visibility_errors == 0 else "error"
         qps = len(durable_values) / wall_seconds if wall_seconds > 0 else 0.0
-        for metric, metric_values in (("durable", durable_values), ("write", write_values), ("sync", sync_values), ("close", close_values), ("visible", visible_values)):
+        for metric, metric_values in (
+            ("durable", durable_values),
+            ("write", write_values),
+            ("sync", sync_values),
+            ("close", close_values),
+            ("visible", visible_values),
+        ):
             if not metric_values:
                 continue
             metric_errors = visibility_errors if metric == "visible" else errors
-            row = self.matrix_row("flush", f"{mode}_{metric}", "", "", size, concurrency, "ms", metric_values, metric_errors, total_ops, runs, qps=qps if metric == "durable" else "", status=status)
+            row = self.matrix_row(
+                "flush",
+                f"{mode}_{metric}",
+                "",
+                "",
+                size,
+                concurrency,
+                "ms",
+                metric_values,
+                metric_errors,
+                total_ops,
+                runs,
+                qps=qps if metric == "durable" else "",
+                status=status,
+            )
             row["visibility_errors"] = visibility_errors
             rows.append(row)
             ctx.perf_values(f"{self.id}.flush.{mode}.{metric}.{size}b.c{concurrency}", metric_values, "ms")
         if errors or visibility_errors:
-            issues.append({"severity": "error", "section": "flush", "op": mode, "file_size": size, "concurrency": concurrency, "detail": f"errors={errors} visibility_errors={visibility_errors}"})
+            issues.append(
+                {
+                    "severity": "error",
+                    "section": "flush",
+                    "op": mode,
+                    "file_size": size,
+                    "concurrency": concurrency,
+                    "detail": f"errors={errors} visibility_errors={visibility_errors}",
+                }
+            )
         return rows
 
     def wait_visible(self, path: Path, digest: str, timeout_s: float) -> float:
@@ -701,7 +1063,9 @@ class CustomCase1(BaseModule):
             time.sleep(0.02)
         return -1.0
 
-    def run_persistence_suite(self, ctx: Context, cfg: dict[str, Any], remote_base: str, raw_dir: Path, issues: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def run_persistence_suite(
+        self, ctx: Context, cfg: dict[str, Any], remote_base: str, raw_dir: Path, issues: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
         remote = f"{remote_base}/persistence"
         ctx.target.mkdir_remote(remote)
@@ -734,7 +1098,13 @@ class CustomCase1(BaseModule):
         read_unmount_errors = 0
         runs = int(cfg["runs"])
         for run_idx in range(runs):
-            writer = ctx.target.mount("case1_persistence", remote, profile=cfg["profile"], durability=cfg["durability"], cache_key=f"{mode}-{size}-writer-run-{run_idx}")
+            writer = ctx.target.mount(
+                "case1_persistence",
+                remote,
+                profile=cfg["profile"],
+                durability=cfg["durability"],
+                cache_key=f"{mode}-{size}-writer-run-{run_idx}",
+            )
             raw_path = raw_dir / f"persistence-{mode}-{size}-run-{run_idx}.jsonl"
             raw_handle = raw_path.open("w", encoding="utf-8") if cfg["raw_results"] else None
             try:
@@ -754,16 +1124,41 @@ class CustomCase1(BaseModule):
                         os.close(fd)
                     latency = (time.perf_counter() - start) * 1000
                     write_values.append(latency)
-                    self.raw_write(raw_handle, {"section": "persistence", "phase": "write", "mode": mode, "size": size, "idx": idx, "run": run_idx, "latency_ms": latency, "status": "ok"})
+                    self.raw_write(
+                        raw_handle,
+                        {
+                            "section": "persistence",
+                            "phase": "write",
+                            "mode": mode,
+                            "size": size,
+                            "idx": idx,
+                            "run": run_idx,
+                            "latency_ms": latency,
+                            "status": "ok",
+                        },
+                    )
             finally:
                 if raw_handle is not None:
                     raw_handle.close()
-                elapsed_ms, failed = self.record_unmount(ctx, writer, issues, section="persistence", op=f"{mode}_writer", labels={"file_size": size, "run": run_idx})
+                elapsed_ms, failed = self.record_unmount(
+                    ctx,
+                    writer,
+                    issues,
+                    section="persistence",
+                    op=f"{mode}_writer",
+                    labels={"file_size": size, "run": run_idx},
+                )
                 write_unmount_values.append(elapsed_ms)
                 if failed:
                     write_unmount_errors += 1
 
-            reader = ctx.target.mount("case1_persistence", remote, profile=cfg["profile"], durability=cfg["durability"], cache_key=f"{mode}-{size}-reader-run-{run_idx}")
+            reader = ctx.target.mount(
+                "case1_persistence",
+                remote,
+                profile=cfg["profile"],
+                durability=cfg["durability"],
+                cache_key=f"{mode}-{size}-reader-run-{run_idx}",
+            )
             raw_handle = raw_path.open("a", encoding="utf-8") if cfg["raw_results"] else None
             try:
                 root = reader.mountpoint / f"{mode}-{size}-run-{run_idx}"
@@ -787,29 +1182,111 @@ class CustomCase1(BaseModule):
                         errors += 1
                         status = "error"
                         err = str(exc)
-                    self.raw_write(raw_handle, {"section": "persistence", "phase": "remount_read", "mode": mode, "size": size, "idx": idx, "run": run_idx, "latency_ms": latency, "status": status, "error": err})
+                    self.raw_write(
+                        raw_handle,
+                        {
+                            "section": "persistence",
+                            "phase": "remount_read",
+                            "mode": mode,
+                            "size": size,
+                            "idx": idx,
+                            "run": run_idx,
+                            "latency_ms": latency,
+                            "status": status,
+                            "error": err,
+                        },
+                    )
             finally:
                 if raw_handle is not None:
                     raw_handle.close()
-                elapsed_ms, failed = self.record_unmount(ctx, reader, issues, section="persistence", op=f"{mode}_reader", labels={"file_size": size, "run": run_idx})
+                elapsed_ms, failed = self.record_unmount(
+                    ctx,
+                    reader,
+                    issues,
+                    section="persistence",
+                    op=f"{mode}_reader",
+                    labels={"file_size": size, "run": run_idx},
+                )
                 read_unmount_values.append(elapsed_ms)
                 if failed:
                     read_unmount_errors += 1
 
         total = samples * runs
         rows = [
-            self.matrix_row("persistence", f"{mode}_write_before_remount", "", "", size, "", "ms", write_values, 0, total, runs, status="ok"),
-            self.matrix_row("persistence", f"{mode}_remount_read", "", "", size, "", "ms", read_values, errors, total, runs, status="ok" if errors == 0 else "error"),
-            self.matrix_row("persistence", f"{mode}_writer_unmount", "", "", size, "", "ms", write_unmount_values, write_unmount_errors, runs, runs, status="ok" if write_unmount_errors == 0 else "error"),
-            self.matrix_row("persistence", f"{mode}_reader_unmount", "", "", size, "", "ms", read_unmount_values, read_unmount_errors, runs, runs, status="ok" if read_unmount_errors == 0 else "error"),
+            self.matrix_row(
+                "persistence",
+                f"{mode}_write_before_remount",
+                "",
+                "",
+                size,
+                "",
+                "ms",
+                write_values,
+                0,
+                total,
+                runs,
+                status="ok",
+            ),
+            self.matrix_row(
+                "persistence",
+                f"{mode}_remount_read",
+                "",
+                "",
+                size,
+                "",
+                "ms",
+                read_values,
+                errors,
+                total,
+                runs,
+                status="ok" if errors == 0 else "error",
+            ),
+            self.matrix_row(
+                "persistence",
+                f"{mode}_writer_unmount",
+                "",
+                "",
+                size,
+                "",
+                "ms",
+                write_unmount_values,
+                write_unmount_errors,
+                runs,
+                runs,
+                status="ok" if write_unmount_errors == 0 else "error",
+            ),
+            self.matrix_row(
+                "persistence",
+                f"{mode}_reader_unmount",
+                "",
+                "",
+                size,
+                "",
+                "ms",
+                read_unmount_values,
+                read_unmount_errors,
+                runs,
+                runs,
+                status="ok" if read_unmount_errors == 0 else "error",
+            ),
         ]
         ctx.perf_values(f"{self.id}.persistence.{mode}.write.{size}b", write_values, "ms")
         ctx.perf_values(f"{self.id}.persistence.{mode}.remount_read.{size}b", read_values, "ms")
         if errors:
-            issues.append({"severity": "error", "section": "persistence", "op": mode, "file_size": size, "detail": f"errors={errors}"})
+            issues.append(
+                {
+                    "severity": "error",
+                    "section": "persistence",
+                    "op": mode,
+                    "file_size": size,
+                    "detail": f"errors={errors}",
+                }
+            )
         return rows
 
-    def run_same_host_mount_suite(self, ctx: Context, cfg: dict[str, Any], remote_base: str, issues: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def run_same_host_mount_suite(
+        self, ctx: Context, cfg: dict[str, Any], remote_base: str, issues: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
         remote = f"{remote_base}/same-host-mount"
         ctx.target.mkdir_remote(remote)
@@ -827,11 +1304,27 @@ class CustomCase1(BaseModule):
                     for idx in range(int(count)):
                         start = time.perf_counter()
                         try:
-                            handles.append(ctx.target.mount("case1_same_host_mount", remote, profile=cfg["profile"], durability=cfg["durability"], cache_key=f"mount-{count}-{idx}-run-{run_idx}"))
+                            handles.append(
+                                ctx.target.mount(
+                                    "case1_same_host_mount",
+                                    remote,
+                                    profile=cfg["profile"],
+                                    durability=cfg["durability"],
+                                    cache_key=f"mount-{count}-{idx}-run-{run_idx}",
+                                )
+                            )
                             values.append((time.perf_counter() - start) * 1000)
                         except Exception as exc:
                             mount_errors += 1
-                            issues.append({"severity": "error", "section": "same_host_multi_mount", "op": "mount", "concurrency": count, "detail": str(exc)})
+                            issues.append(
+                                {
+                                    "severity": "error",
+                                    "section": "same_host_multi_mount",
+                                    "op": "mount",
+                                    "concurrency": count,
+                                    "detail": str(exc),
+                                }
+                            )
                     if handles:
                         content = f"{count}-{run_idx}-{time.time()}\n"
                         probe = handles[0].mountpoint / f"shared-probe-{count}-run-{run_idx}.txt"
@@ -845,28 +1338,92 @@ class CustomCase1(BaseModule):
                                     cross_read_values.append((time.perf_counter() - start) * 1000)
                             except OSError as exc:
                                 cross_read_errors += 1
-                                issues.append({"severity": "error", "section": "same_host_multi_mount", "op": "cross_mount_read", "concurrency": count, "detail": str(exc)})
+                                issues.append(
+                                    {
+                                        "severity": "error",
+                                        "section": "same_host_multi_mount",
+                                        "op": "cross_mount_read",
+                                        "concurrency": count,
+                                        "detail": str(exc),
+                                    }
+                                )
                 finally:
                     for handle in reversed(handles):
-                        elapsed_ms, failed = self.record_unmount(ctx, handle, issues, section="same_host_multi_mount", op="mount", labels={"concurrency": count, "run": run_idx})
+                        elapsed_ms, failed = self.record_unmount(
+                            ctx,
+                            handle,
+                            issues,
+                            section="same_host_multi_mount",
+                            op="mount",
+                            labels={"concurrency": count, "run": run_idx},
+                        )
                         unmount_values.append(elapsed_ms)
                         if failed:
                             unmount_errors += 1
-            rows.append(self.matrix_row("same_host_multi_mount", "mount", "", "", "", int(count), "ms", values, mount_errors, max(1, int(count) * int(cfg["runs"])), int(cfg["runs"]), status="ok" if mount_errors == 0 else "error"))
-            rows.append(self.matrix_row("same_host_multi_mount", "cross_mount_read", "", "", "", int(count), "ms", cross_read_values, cross_read_errors, max(1, int(count) * int(cfg["runs"])), int(cfg["runs"]), status="ok" if cross_read_errors == 0 else "error"))
-            rows.append(self.matrix_row("same_host_multi_mount", "unmount", "", "", "", int(count), "ms", unmount_values, unmount_errors, max(1, int(count) * int(cfg["runs"])), int(cfg["runs"]), status="ok" if unmount_errors == 0 else "error"))
+            rows.append(
+                self.matrix_row(
+                    "same_host_multi_mount",
+                    "mount",
+                    "",
+                    "",
+                    "",
+                    int(count),
+                    "ms",
+                    values,
+                    mount_errors,
+                    max(1, int(count) * int(cfg["runs"])),
+                    int(cfg["runs"]),
+                    status="ok" if mount_errors == 0 else "error",
+                )
+            )
+            rows.append(
+                self.matrix_row(
+                    "same_host_multi_mount",
+                    "cross_mount_read",
+                    "",
+                    "",
+                    "",
+                    int(count),
+                    "ms",
+                    cross_read_values,
+                    cross_read_errors,
+                    max(1, int(count) * int(cfg["runs"])),
+                    int(cfg["runs"]),
+                    status="ok" if cross_read_errors == 0 else "error",
+                )
+            )
+            rows.append(
+                self.matrix_row(
+                    "same_host_multi_mount",
+                    "unmount",
+                    "",
+                    "",
+                    "",
+                    int(count),
+                    "ms",
+                    unmount_values,
+                    unmount_errors,
+                    max(1, int(count) * int(cfg["runs"])),
+                    int(cfg["runs"]),
+                    status="ok" if unmount_errors == 0 else "error",
+                )
+            )
             ctx.perf_values(f"{self.id}.same_host_multi_mount.c{count}.mount", values, "ms")
             ctx.perf_values(f"{self.id}.same_host_multi_mount.c{count}.cross_mount_read", cross_read_values, "ms")
             ctx.perf_values(f"{self.id}.same_host_multi_mount.c{count}.unmount", unmount_values, "ms")
         return rows
 
-    def run_soak_suite(self, ctx: Context, cfg: dict[str, Any], remote_base: str, raw_dir: Path, issues: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def run_soak_suite(
+        self, ctx: Context, cfg: dict[str, Any], remote_base: str, raw_dir: Path, issues: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
         minutes = float(cfg["soak_minutes"])
         if minutes <= 0:
             return []
         remote = f"{remote_base}/soak"
         ctx.target.mkdir_remote(remote)
-        handle = ctx.target.mount("case1_soak", remote, profile=cfg["profile"], durability=cfg["durability"], cache_key="soak")
+        handle = ctx.target.mount(
+            "case1_soak", remote, profile=cfg["profile"], durability=cfg["durability"], cache_key="soak"
+        )
         rows: list[dict[str, Any]] = []
         raw_path = raw_dir / "soak.jsonl"
         end = time.perf_counter() + minutes * 60
@@ -891,14 +1448,42 @@ class CustomCase1(BaseModule):
                         err = str(exc)
                     latency = (time.perf_counter() - start) * 1000
                     values.append(latency)
-                    raw.write(json.dumps({"section": "soak", "op": "write_read", "idx": idx, "latency_ms": latency, "status": status, "error": err}, sort_keys=True) + "\n")
+                    raw.write(
+                        json.dumps(
+                            {
+                                "section": "soak",
+                                "op": "write_read",
+                                "idx": idx,
+                                "latency_ms": latency,
+                                "status": status,
+                                "error": err,
+                            },
+                            sort_keys=True,
+                        )
+                        + "\n"
+                    )
                     idx += 1
                     time.sleep(1)
         finally:
             _, failed = self.record_unmount(ctx, handle, issues, section="soak", op="suite")
             if failed:
                 errors += 1
-        rows.append(self.matrix_row("soak", "write_read", "", "", "", "", "ms", values, errors, max(1, idx), 1, status="ok" if errors == 0 else "error"))
+        rows.append(
+            self.matrix_row(
+                "soak",
+                "write_read",
+                "",
+                "",
+                "",
+                "",
+                "ms",
+                values,
+                errors,
+                max(1, idx),
+                1,
+                status="ok" if errors == 0 else "error",
+            )
+        )
         ctx.perf_values(f"{self.id}.soak.write_read", values, "ms")
         if errors:
             issues.append({"severity": "error", "section": "soak", "op": "write_read", "detail": f"errors={errors}"})
@@ -927,7 +1512,16 @@ class CustomCase1(BaseModule):
                         errors += 1
                     else:
                         values.append(latency)
-                    self.raw_write(raw_handle, {**labels, "idx": idx, "latency_ms": latency, "status": "error" if error else "ok", "error": error})
+                    self.raw_write(
+                        raw_handle,
+                        {
+                            **labels,
+                            "idx": idx,
+                            "latency_ms": latency,
+                            "status": "error" if error else "ok",
+                            "error": error,
+                        },
+                    )
         finally:
             if raw_handle is not None:
                 raw_handle.close()
@@ -972,11 +1566,23 @@ class CustomCase1(BaseModule):
                             status = "visibility_timeout"
                         elif visible_ms > 0:
                             visible_values.append(visible_ms)
-                    self.raw_write(raw_handle, {**labels, "idx": idx, "latency_ms": elapsed, **result, "status": status, "error": error})
+                    self.raw_write(
+                        raw_handle,
+                        {**labels, "idx": idx, "latency_ms": elapsed, **result, "status": status, "error": error},
+                    )
         finally:
             if raw_handle is not None:
                 raw_handle.close()
-        return durable_values, errors, visibility_errors, write_values, sync_values, close_values, visible_values, time.perf_counter() - start_wall
+        return (
+            durable_values,
+            errors,
+            visibility_errors,
+            write_values,
+            sync_values,
+            close_values,
+            visible_values,
+            time.perf_counter() - start_wall,
+        )
 
     @staticmethod
     def raw_write(handle: Any, value: dict[str, Any]) -> None:
@@ -1021,7 +1627,9 @@ class CustomCase1(BaseModule):
                 raise OSError("short pwrite")
             written_total += written
 
-    def write_summary_outputs(self, ctx: Context, artifact: Path, summary_dir: Path, rows: list[dict[str, Any]], issues: list[dict[str, Any]]) -> None:
+    def write_summary_outputs(
+        self, ctx: Context, artifact: Path, summary_dir: Path, rows: list[dict[str, Any]], issues: list[dict[str, Any]]
+    ) -> None:
         all_keys = sorted({key for row in rows for key in row.keys()})
         csv_path = summary_dir / "summary.csv"
         with csv_path.open("w", newline="", encoding="utf-8") as handle:
@@ -1041,7 +1649,9 @@ class CustomCase1(BaseModule):
         status_counts: dict[str, int] = {}
         for row in rows:
             status_counts[str(row.get("status", ""))] = status_counts.get(str(row.get("status", "")), 0) + 1
-        completed = lambda section: [row for row in rows if row.get("section") == section and row.get("status") in {"ok", "cached", "completed"}]
+        completed = lambda section: [
+            row for row in rows if row.get("section") == section and row.get("status") in {"ok", "cached", "completed"}
+        ]
         namespace_rows = [row for row in rows if row.get("section") == "namespace"]
         small_rows = [row for row in rows if row.get("section") == "small_file"]
         flush_rows = [row for row in rows if row.get("section") == "flush"]
@@ -1073,19 +1683,72 @@ class CustomCase1(BaseModule):
         if issues:
             for item in issues:
                 detail = item.get("detail", "")
-                lines.append(f"- {item.get('severity', 'warn').upper()} `{item.get('section', '')}/{item.get('op', '')}` {detail}")
+                lines.append(
+                    f"- {item.get('severity', 'warn').upper()} `{item.get('section', '')}/{item.get('op', '')}` {detail}"
+                )
         else:
             lines.append("- None")
         lines.extend(["", "## Namespace Scale", ""])
-        self.append_table(lines, namespace_rows, ["op", "scale", "layout", "status", "target_files", "created_files", "mount_ms", "unmount_ms", "unmount_exit_code", "unmount_mounted_after", "p50", "p95", "p99", "max", "qps", "errors", "timeouts", "unit"])
+        self.append_table(
+            lines,
+            namespace_rows,
+            [
+                "op",
+                "scale",
+                "layout",
+                "status",
+                "target_files",
+                "created_files",
+                "mount_ms",
+                "unmount_ms",
+                "unmount_exit_code",
+                "unmount_mounted_after",
+                "p50",
+                "p95",
+                "p99",
+                "max",
+                "qps",
+                "errors",
+                "timeouts",
+                "unit",
+            ],
+        )
         lines.extend(["", "## Small File Workload", ""])
-        self.append_table(lines, small_rows, ["op", "file_size", "concurrency", "status", "count", "p50", "p95", "p99", "max", "qps", "errors", "unit"])
+        self.append_table(
+            lines,
+            small_rows,
+            ["op", "file_size", "concurrency", "status", "count", "p50", "p95", "p99", "max", "qps", "errors", "unit"],
+        )
         lines.extend(["", "## Flush / Fsync / Visibility", ""])
-        self.append_table(lines, flush_rows, ["op", "file_size", "concurrency", "status", "count", "p50", "p95", "p99", "max", "qps", "errors", "visibility_errors", "unit"])
+        self.append_table(
+            lines,
+            flush_rows,
+            [
+                "op",
+                "file_size",
+                "concurrency",
+                "status",
+                "count",
+                "p50",
+                "p95",
+                "p99",
+                "max",
+                "qps",
+                "errors",
+                "visibility_errors",
+                "unit",
+            ],
+        )
         lines.extend(["", "## Remount Persistence", ""])
-        self.append_table(lines, persistence_rows, ["op", "file_size", "status", "count", "p50", "p95", "p99", "max", "errors", "unit"])
+        self.append_table(
+            lines,
+            persistence_rows,
+            ["op", "file_size", "status", "count", "p50", "p95", "p99", "max", "errors", "unit"],
+        )
         lines.extend(["", "## Same-Host Multi-Mount", ""])
-        self.append_table(lines, mount_rows, ["op", "concurrency", "status", "count", "p50", "p95", "p99", "max", "errors", "unit"])
+        self.append_table(
+            lines, mount_rows, ["op", "concurrency", "status", "count", "p50", "p95", "p99", "max", "errors", "unit"]
+        )
         lines.extend(
             [
                 "",
@@ -1114,7 +1777,9 @@ class CustomCase1(BaseModule):
 
     @staticmethod
     def dataset_coverage(rows: list[dict[str, Any]]) -> str:
-        dataset_rows = [row for row in rows if row.get("section") == "namespace" and row.get("op") == "dataset_generate"]
+        dataset_rows = [
+            row for row in rows if row.get("section") == "namespace" and row.get("op") == "dataset_generate"
+        ]
         if not dataset_rows:
             return "NOT RUN"
         if all(row.get("status") in {"ok", "cached"} for row in dataset_rows):
@@ -1208,12 +1873,22 @@ class CustomCase1(BaseModule):
         out: dict[str, str] = {}
         for name, command in commands.items():
             try:
-                proc = subprocess.run(command, cwd=str(ctx.result_dir), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30, check=False)
+                proc = subprocess.run(
+                    command,
+                    cwd=str(ctx.result_dir),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    timeout=30,
+                    check=False,
+                )
                 out[name] = proc.stdout
             except Exception as exc:
                 out[name] = str(exc)
         out["drive9_server_url"] = getattr(ctx.target, "server_url", "")
-        out["drive9_server_probe"] = json.dumps(self.server_probe(getattr(ctx.target, "server_url", "")), sort_keys=True)
+        out["drive9_server_probe"] = json.dumps(
+            self.server_probe(getattr(ctx.target, "server_url", "")), sort_keys=True
+        )
         write_json(artifact / "environment.json", out)
 
     @staticmethod
@@ -1242,7 +1917,13 @@ class CustomCase1(BaseModule):
             health = {"status": "ok", "latency_ms": (time.perf_counter() - start) * 1000, "body": body}
         except Exception as exc:
             health = {"status": "error", "latency_ms": (time.perf_counter() - start) * 1000, "error": str(exc)}
-        return {"host": host, "port": port, "tcp_connect_ms": CustomCase1.latency_summary(tcp_values), "tcp_errors": errors, "healthz": health}
+        return {
+            "host": host,
+            "port": port,
+            "tcp_connect_ms": CustomCase1.latency_summary(tcp_values),
+            "tcp_errors": errors,
+            "healthz": health,
+        }
 
     @staticmethod
     def latency_summary(values: list[float]) -> dict[str, float]:

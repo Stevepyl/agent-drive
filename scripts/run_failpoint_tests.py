@@ -24,7 +24,9 @@ FAILPOINT_CTL = ["go", "tool", "-modfile=tools.mod", "failpoint-ctl"]
 def main() -> int:
     repo_root = pathlib.Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="check failpoint test files without instrumenting Go sources")
+    parser.add_argument(
+        "--check", action="store_true", help="check failpoint test files without instrumenting Go sources"
+    )
     if parser.parse_args().check:
         return check_failpoint_files(repo_root)
 
@@ -71,7 +73,8 @@ def main() -> int:
 def check_failpoint_files(repo_root: pathlib.Path) -> int:
     paths = subprocess.check_output(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.go"],
-        cwd=repo_root, text=True,
+        cwd=repo_root,
+        text=True,
     )
     errors = []
     for name in filter(None, paths.split("\0")):
@@ -82,7 +85,10 @@ def check_failpoint_files(repo_root: pathlib.Path) -> int:
         enables = len(re.findall(r"\bfailpoint\.Enable(?:Call)?\s*\(", source))
         if not enables:
             continue
-        if not name.endswith("_failpoint_test.go") or "//go:build failpoint" not in source.partition("package ")[0].splitlines():
+        if (
+            not name.endswith("_failpoint_test.go")
+            or "//go:build failpoint" not in source.partition("package ")[0].splitlines()
+        ):
             errors.append(f"{name}: use *_failpoint_test.go with //go:build failpoint")
         disables = len(re.findall(r"\bfailpoint\.Disable\s*\(", source))
         if enables > disables:
@@ -132,10 +138,13 @@ def command_exists(name: str) -> bool:
     # This shell invocation would be a command-injection risk for untrusted input.
     # Today the only caller passes the constant string "podman", so the exposure is
     # known and intentionally accepted to keep this helper simple for local tooling.
-    return subprocess.run(
-        ["bash", "-lc", f"command -v {name} >/dev/null 2>&1"],
-        check=False,
-    ).returncode == 0
+    return (
+        subprocess.run(
+            ["bash", "-lc", f"command -v {name} >/dev/null 2>&1"],
+            check=False,
+        ).returncode
+        == 0
+    )
 
 
 def run(cmd: list[str], cwd: pathlib.Path, env: dict[str, str]) -> None:

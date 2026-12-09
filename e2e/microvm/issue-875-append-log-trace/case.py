@@ -43,25 +43,27 @@ def trace_summary(work_root):
             event = values.get("event")
             if not event:
                 continue
-            events.append({
-                key: values[key]
-                for key in (
-                    "event",
-                    "base_rev",
-                    "base_size",
-                    "pre_size",
-                    "new_size",
-                    "offset",
-                    "written",
-                    "snapshot_size",
-                    "tail_size",
-                    "revision",
-                    "size",
-                    "result",
-                    "dirty_seq",
-                )
-                if key in values
-            })
+            events.append(
+                {
+                    key: values[key]
+                    for key in (
+                        "event",
+                        "base_rev",
+                        "base_size",
+                        "pre_size",
+                        "new_size",
+                        "offset",
+                        "written",
+                        "snapshot_size",
+                        "tail_size",
+                        "revision",
+                        "size",
+                        "result",
+                        "dirty_seq",
+                    )
+                    if key in values
+                }
+            )
     decisions = [event for event in events if event["event"] in {"append_attempt", "rewrite_attempt"}]
     rewrite_followups = []
     for index, event in enumerate(decisions):
@@ -105,25 +107,27 @@ def main():
     remote_root = f"/{fixture}-issue875-trace"
     stage_path = work_root / "stage"
     env = os.environ.copy()
-    env.update({
-        "DRIVE9_BASE": target,
-        "DRIVE9_SERVER": target,
-        "DRIVE9_API_KEY": credential,
-        "DRIVE9_E2E_S3_EXPRESS_ENABLED": "1",
-        "DRIVE9_CLI_BIN": str(drive9),
-        "HOME": str(wrapper_home),
-        "XDG_CONFIG_HOME": str(wrapper_home / "xdg"),
-        "FUSE_MOUNT_ROOT": str(work_root),
-        "FUSE_APPEND_LOG_REMOTE_ROOT": remote_root,
-        "FUSE_APPEND_LOG_KEEP_ARTIFACTS": "1",
-        "FUSE_APPEND_LOG_STAGE_FILE": str(stage_path),
-        "FUSE_APPEND_LOG_DEBUG": "1",
-        "FUSE_APPEND_LOG_TRACE_ONLY": "1",
-        "FUSE_APPEND_LOG_TRANSACTIONS": "50",
-        "FUSE_APPEND_LOG_WAL_AUTOCHECKPOINT": "5",
-        "FUSE_APPEND_LOG_JOURNAL_SIZE_LIMIT": "0",
-        "FUSE_APPEND_LOG_FORCE_TRUNCATE_AFTER": "25",
-    })
+    env.update(
+        {
+            "DRIVE9_BASE": target,
+            "DRIVE9_SERVER": target,
+            "DRIVE9_API_KEY": credential,
+            "DRIVE9_E2E_S3_EXPRESS_ENABLED": "1",
+            "DRIVE9_CLI_BIN": str(drive9),
+            "HOME": str(wrapper_home),
+            "XDG_CONFIG_HOME": str(wrapper_home / "xdg"),
+            "FUSE_MOUNT_ROOT": str(work_root),
+            "FUSE_APPEND_LOG_REMOTE_ROOT": remote_root,
+            "FUSE_APPEND_LOG_KEEP_ARTIFACTS": "1",
+            "FUSE_APPEND_LOG_STAGE_FILE": str(stage_path),
+            "FUSE_APPEND_LOG_DEBUG": "1",
+            "FUSE_APPEND_LOG_TRACE_ONLY": "1",
+            "FUSE_APPEND_LOG_TRANSACTIONS": "50",
+            "FUSE_APPEND_LOG_WAL_AUTOCHECKPOINT": "5",
+            "FUSE_APPEND_LOG_JOURNAL_SIZE_LIMIT": "0",
+            "FUSE_APPEND_LOG_FORCE_TRUNCATE_AFTER": "25",
+        }
+    )
     outcome = "fail"
     harness = "ok"
     checks = []
@@ -145,12 +149,18 @@ def main():
             checks.append({"name": "sqlite_wal_recycle_trace", "status": "pass", "detail": detail})
         else:
             stage = stage_path.read_text(encoding="utf-8").strip() if stage_path.is_file() else "unknown"
-            reason = "missing append/rewrite trace evidence" if process.returncode == 0 else redact_tail(process.stdout, credential)
-            checks.append({
-                "name": "sqlite_wal_recycle_trace",
-                "status": "fail",
-                "detail": f"stage={stage}; trace={detail}; {reason}",
-            })
+            reason = (
+                "missing append/rewrite trace evidence"
+                if process.returncode == 0
+                else redact_tail(process.stdout, credential)
+            )
+            checks.append(
+                {
+                    "name": "sqlite_wal_recycle_trace",
+                    "status": "fail",
+                    "detail": f"stage={stage}; trace={detail}; {reason}",
+                }
+            )
     except subprocess.TimeoutExpired:
         checks.append({"name": "sqlite_wal_recycle_trace", "status": "fail", "detail": "workload exceeded 600 seconds"})
     except Exception as exc:
@@ -181,7 +191,9 @@ def main():
         checks.append({"name": "fixture_cleanup", "status": "pass"})
     elif outcome != "pass":
         checks.append({"name": "fixture_cleanup", "status": "fail", "detail": "fixture cleanup did not complete"})
-    write_result(result_path, product=outcome, harness=harness, fixture=fixture, checks=checks, cleanup=cleanup, error=error)
+    write_result(
+        result_path, product=outcome, harness=harness, fixture=fixture, checks=checks, cleanup=cleanup, error=error
+    )
 
 
 if __name__ == "__main__":

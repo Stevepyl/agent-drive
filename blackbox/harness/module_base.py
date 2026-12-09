@@ -30,6 +30,7 @@ class BaseModule:
         """Override in module to prepare module-specific dependencies.
         Default: try to import and call deps.py from the module directory."""
         import importlib
+
         if self._module_dir is not None:
             # Import the deps module that lives alongside this module's module.py.
             rel = self._module_dir.relative_to(Path(__file__).resolve().parent.parent / "suites")

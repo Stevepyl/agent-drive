@@ -63,20 +63,16 @@ def run_bash(harness: str, capture: Path) -> tuple[list[str], list[str]]:
     actual = captured_argv(capture)
     rendered = evidence_argv(result.stdout)
     if rendered[1:] != actual:
-        raise AssertionError(
-            f"mount_argv evidence diverged\nevidence={rendered!r}\nactual={actual!r}"
-        )
+        raise AssertionError(f"mount_argv evidence diverged\nevidence={rendered!r}\nactual={actual!r}")
     return rendered, actual
 
 
 def init_lines(legacy: str, override: str | None) -> str:
     override_line = (
-        "unset DRIVE9_E2E_DURABILITY"
-        if override is None
-        else f"export DRIVE9_E2E_DURABILITY={shlex.quote(override)}"
+        "unset DRIVE9_E2E_DURABILITY" if override is None else f"export DRIVE9_E2E_DURABILITY={shlex.quote(override)}"
     )
     return f"""
-source {shlex.quote(str(E2E_DIR / 'durability-contract.sh'))}
+source {shlex.quote(str(E2E_DIR / "durability-contract.sh"))}
 {override_line}
 drive9_e2e_init_durability {shlex.quote(legacy)}
 """
@@ -99,9 +95,7 @@ def assert_full_argv(
         raise AssertionError(f"{label}: argv changed\nexpected={expected!r}\nactual={actual!r}")
     expected_evidence = [expected_cli, *expected]
     if rendered != expected_evidence:
-        raise AssertionError(
-            f"{label}: evidence changed\nexpected={expected_evidence!r}\nrendered={rendered!r}"
-        )
+        raise AssertionError(f"{label}: evidence changed\nexpected={expected_evidence!r}\nrendered={rendered!r}")
 
 
 def generic_suite(path: Path, legacy: str) -> None:
@@ -115,12 +109,12 @@ def generic_suite(path: Path, legacy: str) -> None:
 set -euo pipefail
 {init_lines(legacy, override)}
 CAPTURE_FILE={shlex.quote(str(capture))}
-MOUNT_LOG={shlex.quote(str(root / 'mount.log'))}
+MOUNT_LOG={shlex.quote(str(root / "mount.log"))}
 CLI_BIN=/opt/drive9
-MOUNT_POINT={shlex.quote(str(root / 'mount point'))}
+MOUNT_POINT={shlex.quote(str(root / "mount point"))}
 ROOT_REMOTE='root with space'
-CACHE_DIR={shlex.quote(str(root / 'cache dir'))}
-RUN_ROOT={shlex.quote(str(root / 'run root'))}
+CACHE_DIR={shlex.quote(str(root / "cache dir"))}
+RUN_ROOT={shlex.quote(str(root / "run root"))}
 FUSE_PROFILE='coding agent'
 FUSE_SQLITE_MOUNT_DEBUG=0
 mkdir -p "$MOUNT_POINT" "$CACHE_DIR" "$RUN_ROOT"
@@ -217,11 +211,11 @@ def supervision_suite() -> None:
                 capture = root / "captured.argv"
                 harness = f"""
 set -euo pipefail
-{init_lines('close-sync', override)}
+{init_lines("close-sync", override)}
 CAPTURE_FILE={shlex.quote(str(capture))}
-MOUNT_LOG={shlex.quote(str(root / 'mount.log'))}
+MOUNT_LOG={shlex.quote(str(root / "mount.log"))}
 CLI_BIN=/opt/drive9
-MOUNT_POINT={shlex.quote(str(root / 'mount point'))}
+MOUNT_POINT={shlex.quote(str(root / "mount point"))}
 ROOT_REMOTE='root with space'
 FUSE_PROFILE='coding agent'
 mkdir -p "$MOUNT_POINT"
@@ -263,9 +257,7 @@ for _ in {{1..100}}; do [ -s "$CAPTURE_FILE" ] && break; sleep 0.01; done
 
 def git_suite() -> None:
     path = E2E_DIR / "git-feature-smoke-test.sh"
-    functions = "\n\n".join(
-        shell_function(path, name) for name in ("start_mount", "start_git_feature_mount")
-    )
+    functions = "\n\n".join(shell_function(path, name) for name in ("start_mount", "start_git_feature_mount"))
     paths = ("initial", "fresh-local-root", "recovery-remount")
     for scenario in paths:
         for override, expected in [(None, "interactive"), *((mode, mode) for mode in MODES)]:
@@ -273,11 +265,11 @@ def git_suite() -> None:
                 root = Path(temp)
                 capture = root / "captured.argv"
                 fake = root / "fake drive9"
-                fake.write_text("#!/usr/bin/env bash\nprintf '%s\\0' \"$@\" >\"$CAPTURE_FILE\"\n")
+                fake.write_text('#!/usr/bin/env bash\nprintf \'%s\\0\' "$@" >"$CAPTURE_FILE"\n')
                 fake.chmod(0o755)
                 harness = f"""
 set -euo pipefail
-{init_lines('interactive', override)}
+{init_lines("interactive", override)}
 export CAPTURE_FILE={shlex.quote(str(capture))}
 CLI_BIN={shlex.quote(str(fake))}
 BASE=http://127.0.0.1:9009
@@ -287,10 +279,10 @@ MOUNT_POINTS=()
 wait_mount_state() {{ return 0; }}
 {functions}
 start_git_feature_mount \
-  {shlex.quote(str(root / ('mount ' + scenario)))} \
-  {shlex.quote(str(root / ('mount ' + scenario + '.log')))} \
-  {shlex.quote(str(root / ('local ' + scenario)))} \
-  {shlex.quote('remote root/' + scenario)}
+  {shlex.quote(str(root / ("mount " + scenario)))} \
+  {shlex.quote(str(root / ("mount " + scenario + ".log")))} \
+  {shlex.quote(str(root / ("local " + scenario)))} \
+  {shlex.quote("remote root/" + scenario)}
 wait || true
 for _ in {{1..100}}; do [ -s "$CAPTURE_FILE" ] && break; sleep 0.01; done
 """

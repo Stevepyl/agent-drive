@@ -117,9 +117,7 @@ def _validate_tools(tools: SqliteTools) -> None:
         raise DependencyUnavailable(f"sqlite mptest scripts directory missing: {tools.scripts_dir}")
     missing = [name for name in REQUIRED_SCRIPTS if not (tools.scripts_dir / name).is_file()]
     if missing:
-        raise DependencyUnavailable(
-            f"sqlite mptest scripts missing under {tools.scripts_dir}: {', '.join(missing)}"
-        )
+        raise DependencyUnavailable(f"sqlite mptest scripts missing under {tools.scripts_dir}: {', '.join(missing)}")
 
 
 def _build_sqlite_tools(ctx: Context, root: Path) -> None:
@@ -161,7 +159,15 @@ def _compile_sqlite_tools(ctx: Context, root: Path) -> None:
         progress(f"dependency compile: sqlite {name} from amalgamation")
         ctx.deps.run(
             f"sqlite-cc-{name}",
-            [*common, *extra_cflags, "-o", str(root / name), *[str(path) for path in sources], str(amalgamation), *libs],
+            [
+                *common,
+                *extra_cflags,
+                "-o",
+                str(root / name),
+                *[str(path) for path in sources],
+                str(amalgamation),
+                *libs,
+            ],
             cwd=root,
             timeout=600,
         )

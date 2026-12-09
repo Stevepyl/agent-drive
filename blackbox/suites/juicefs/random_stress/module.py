@@ -21,6 +21,7 @@ class JuiceFSRandomStress(BaseModule):
         handle = ctx.target.mount("juicefs_random_stress", remote, durability="interactive")
         errors: list[str] = []
         try:
+
             def worker(idx: int) -> None:
                 try:
                     root = handle.mountpoint / f"worker-{idx}"

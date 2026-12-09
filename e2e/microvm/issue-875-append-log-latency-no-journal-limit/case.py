@@ -63,10 +63,7 @@ def summarize_commits(commits, *, wal_size, cumulative_wal_size, busy_timeout_ms
         "commit_p95_ms": percentile(commits, 0.95),
         "commit_p99_ms": percentile(commits, 0.99),
         "commit_max_ms": max(commits),
-        "slowest_commits_ms": [
-            {"commit": index, "ms": value}
-            for index, value in ranked[:10]
-        ],
+        "slowest_commits_ms": [{"commit": index, "ms": value} for index, value in ranked[:10]],
     }
 
 
@@ -111,16 +108,12 @@ def trace_summary(work_root):
             marker = "append-log trace "
             if marker not in line:
                 continue
-            values = {
-                key: value.strip('"')
-                for key, value in TRACE_FIELD.findall(line.split(marker, 1)[1])
-            }
+            values = {key: value.strip('"') for key, value in TRACE_FIELD.findall(line.split(marker, 1)[1])}
             if values.get("event"):
                 events.append(values)
     resets = [event for event in events if event.get("event") == "generation_reset_attempt"]
     first_frame_appends = [
-        event for event in events
-        if event.get("event") == "append_attempt" and event.get("base_size") == "32"
+        event for event in events if event.get("event") == "append_attempt" and event.get("base_size") == "32"
     ]
     return {
         "events": events,
@@ -169,7 +162,19 @@ def checkpoint_window_commit(timestamp_ns, timeline):
 
 
 def checkpoint_correlation(timeline, events):
-    event_types = {"append_attempt", "append_result", "generation_reset_attempt", "generation_reset_result", "rewrite_attempt", "rewrite_result", "main_db_read", "main_db_write", "main_db_fsync", "wal_fsync", "wal_shm_read"}
+    event_types = {
+        "append_attempt",
+        "append_result",
+        "generation_reset_attempt",
+        "generation_reset_result",
+        "rewrite_attempt",
+        "rewrite_result",
+        "main_db_read",
+        "main_db_write",
+        "main_db_fsync",
+        "wal_fsync",
+        "wal_shm_read",
+    }
     by_commit = {}
     reset_events = []
     for event in events:
@@ -191,14 +196,16 @@ def checkpoint_correlation(timeline, events):
     slowest = sorted(timeline, key=lambda item: item["duration_ms"], reverse=True)[:20]
     slowest_observations = []
     for commit in slowest:
-        slowest_observations.append({
-            "commit": commit["commit"],
-            "commit_ms": commit["duration_ms"],
-            "wal_size_before": commit["wal_size_before"],
-            "wal_size_after": commit["wal_size_after"],
-            "wal_size_decreased": commit["wal_size_after"] < commit["wal_size_before"],
-            "fuse_events": by_commit.get(commit["commit"], []),
-        })
+        slowest_observations.append(
+            {
+                "commit": commit["commit"],
+                "commit_ms": commit["duration_ms"],
+                "wal_size_before": commit["wal_size_before"],
+                "wal_size_after": commit["wal_size_after"],
+                "wal_size_decreased": commit["wal_size_after"] < commit["wal_size_before"],
+                "fuse_events": by_commit.get(commit["commit"], []),
+            }
+        )
     return {
         "reset_events": reset_events,
         "slowest_commits": slowest_observations,
@@ -224,29 +231,40 @@ def strace_correlation(work_root, timeline):
             checkpoint_wal_syscall = (
                 commit in CHECKPOINT_COMMITS
                 and fd_path.endswith("append-log.db-wal")
-                and match.group("syscall") in {
-                    "pread64", "read", "mmap", "mmap2", "munmap", "msync", "madvise",
+                and match.group("syscall")
+                in {
+                    "pread64",
+                    "read",
+                    "mmap",
+                    "mmap2",
+                    "munmap",
+                    "msync",
+                    "madvise",
                 }
             )
             if duration_ms < 1 and not checkpoint_wal_syscall:
                 continue
-            observations.append({
-                "commit": commit,
-                "syscall": match.group("syscall"),
-                "duration_ms": duration_ms,
-                "fd_path": fd_path,
-            })
-            if checkpoint_wal_syscall:
-                pread = STRACE_PREAD.match(line.split(" ", 1)[1])
-                checkpoint_syscalls.append({
+            observations.append(
+                {
                     "commit": commit,
                     "syscall": match.group("syscall"),
                     "duration_ms": duration_ms,
                     "fd_path": fd_path,
-                    "pread_length": int(pread.group("length")) if pread else None,
-                    "pread_offset": int(pread.group("offset")) if pread else None,
-                    "raw": line,
-                })
+                }
+            )
+            if checkpoint_wal_syscall:
+                pread = STRACE_PREAD.match(line.split(" ", 1)[1])
+                checkpoint_syscalls.append(
+                    {
+                        "commit": commit,
+                        "syscall": match.group("syscall"),
+                        "duration_ms": duration_ms,
+                        "fd_path": fd_path,
+                        "pread_length": int(pread.group("length")) if pread else None,
+                        "pread_offset": int(pread.group("offset")) if pread else None,
+                        "raw": line,
+                    }
+                )
     slowest = sorted(observations, key=lambda item: item["duration_ms"], reverse=True)[:20]
     return {
         "slowest_syscalls": slowest,
@@ -262,21 +280,22 @@ def fuse_wal_read_correlation(work_root, timeline):
             if not match:
                 continue
             timestamp_ns = int(
-                time.mktime(time.strptime(match.group("timestamp"), "%Y/%m/%d %H:%M:%S"))
-                * 1_000_000_000
+                time.mktime(time.strptime(match.group("timestamp"), "%Y/%m/%d %H:%M:%S")) * 1_000_000_000
             )
             commit = checkpoint_window_commit(timestamp_ns, timeline)
             if commit is None:
                 continue
-            reads.append({
-                "commit": commit,
-                "offset": int(match.group("offset")),
-                "requested": int(match.group("requested")),
-                "read": int(match.group("read")),
-                "source": match.group("source"),
-                "status": int(match.group("status")),
-                "duration": match.group("duration"),
-            })
+            reads.append(
+                {
+                    "commit": commit,
+                    "offset": int(match.group("offset")),
+                    "requested": int(match.group("requested")),
+                    "read": int(match.group("read")),
+                    "source": match.group("source"),
+                    "status": int(match.group("status")),
+                    "duration": match.group("duration"),
+                }
+            )
     return reads
 
 
@@ -316,12 +335,14 @@ def workload_metrics(work_root):
         "sqlite_busy_timeout_ms": expected.get("sqlite_busy_timeout_ms"),
     }
     if commits:
-        metrics.update({
-            "commit_p50_ms": statistics.median(commits),
-            "commit_p95_ms": percentile(commits, 0.95),
-            "commit_p99_ms": percentile(commits, 0.99),
-            "commit_max_ms": max(commits),
-        })
+        metrics.update(
+            {
+                "commit_p50_ms": statistics.median(commits),
+                "commit_p95_ms": percentile(commits, 0.95),
+                "commit_p99_ms": percentile(commits, 0.99),
+                "commit_max_ms": max(commits),
+            }
+        )
     perf_paths = sorted(work_root.rglob("perf-1/perf.jsonl"))
     if perf_paths:
         lines = [line for line in perf_paths[0].read_text(encoding="utf-8").splitlines() if line]
@@ -329,15 +350,20 @@ def workload_metrics(work_root):
             sample = json.loads(lines[-1])
             write = sample.get("remote_ops", {}).get("write", {})
             counters = sample.get("counters", {})
-            metrics.update({
-                "generation_reset_count": int(counters.get("append_log_generation_reset_count", 0)),
-                "generation_reset_bytes": int(counters.get("append_log_generation_reset_bytes", 0)),
-                "generation_reset_shadow_ready": int(counters.get("append_log_generation_reset_shadow_ready", 0)),
-                "generation_reset_shadow_degraded": int(counters.get("append_log_generation_reset_shadow_degraded", 0)),
-                "ordinary_full_rewrite_count": int(counters.get("append_log_full_rewrite_count", 0)) - int(counters.get("append_log_generation_reset_count", 0)),
-                "conditional_put_p95_histogram_upper_ms": int(write.get("p95_ns", 0)) / 1_000_000,
-                "conditional_put_max_ms": int(write.get("max_ns", 0)) / 1_000_000,
-            })
+            metrics.update(
+                {
+                    "generation_reset_count": int(counters.get("append_log_generation_reset_count", 0)),
+                    "generation_reset_bytes": int(counters.get("append_log_generation_reset_bytes", 0)),
+                    "generation_reset_shadow_ready": int(counters.get("append_log_generation_reset_shadow_ready", 0)),
+                    "generation_reset_shadow_degraded": int(
+                        counters.get("append_log_generation_reset_shadow_degraded", 0)
+                    ),
+                    "ordinary_full_rewrite_count": int(counters.get("append_log_full_rewrite_count", 0))
+                    - int(counters.get("append_log_generation_reset_count", 0)),
+                    "conditional_put_p95_histogram_upper_ms": int(write.get("p95_ns", 0)) / 1_000_000,
+                    "conditional_put_max_ms": int(write.get("max_ns", 0)) / 1_000_000,
+                }
+            )
     return metrics, timeline
 
 
@@ -369,28 +395,30 @@ def main():
     remote_root = f"/{fixture}-issue875-checkpoint-read-source-contrast"
     stage_path = work_root / "stage"
     env = os.environ.copy()
-    env.update({
-        "DRIVE9_BASE": target,
-        "DRIVE9_SERVER": target,
-        "DRIVE9_API_KEY": credential,
-        "DRIVE9_E2E_S3_EXPRESS_ENABLED": "1",
-        "DRIVE9_CLI_BIN": str(drive9),
-        "HOME": str(wrapper_home),
-        "XDG_CONFIG_HOME": str(wrapper_home / "xdg"),
-        "FUSE_MOUNT_ROOT": str(work_root),
-        "FUSE_APPEND_LOG_REMOTE_ROOT": remote_root,
-        "FUSE_APPEND_LOG_KEEP_ARTIFACTS": "1",
-        "FUSE_APPEND_LOG_STAGE_FILE": str(stage_path),
-        "FUSE_APPEND_LOG_DEBUG": "1",
-        "FUSE_APPEND_LOG_TRACE_ONLY": "1",
-        "FUSE_APPEND_LOG_RECORD_COMMIT_TIMES": "1",
-        "FUSE_APPEND_LOG_TRANSACTIONS": "2000",
-        "FUSE_APPEND_LOG_WAL_AUTOCHECKPOINT": "1000",
-        "FUSE_APPEND_LOG_JOURNAL_SIZE_LIMIT": "-1",
-        "FUSE_APPEND_LOG_FORCE_TRUNCATE_AFTER": "0",
-        "FUSE_APPEND_LOG_SQLITE_BUSY_TIMEOUT_MS": "0",
-        "FUSE_APPEND_LOG_STRACE_PREFIX": str(work_root / "sqlite-strace"),
-    })
+    env.update(
+        {
+            "DRIVE9_BASE": target,
+            "DRIVE9_SERVER": target,
+            "DRIVE9_API_KEY": credential,
+            "DRIVE9_E2E_S3_EXPRESS_ENABLED": "1",
+            "DRIVE9_CLI_BIN": str(drive9),
+            "HOME": str(wrapper_home),
+            "XDG_CONFIG_HOME": str(wrapper_home / "xdg"),
+            "FUSE_MOUNT_ROOT": str(work_root),
+            "FUSE_APPEND_LOG_REMOTE_ROOT": remote_root,
+            "FUSE_APPEND_LOG_KEEP_ARTIFACTS": "1",
+            "FUSE_APPEND_LOG_STAGE_FILE": str(stage_path),
+            "FUSE_APPEND_LOG_DEBUG": "1",
+            "FUSE_APPEND_LOG_TRACE_ONLY": "1",
+            "FUSE_APPEND_LOG_RECORD_COMMIT_TIMES": "1",
+            "FUSE_APPEND_LOG_TRANSACTIONS": "2000",
+            "FUSE_APPEND_LOG_WAL_AUTOCHECKPOINT": "1000",
+            "FUSE_APPEND_LOG_JOURNAL_SIZE_LIMIT": "-1",
+            "FUSE_APPEND_LOG_FORCE_TRUNCATE_AFTER": "0",
+            "FUSE_APPEND_LOG_SQLITE_BUSY_TIMEOUT_MS": "0",
+            "FUSE_APPEND_LOG_STRACE_PREFIX": str(work_root / "sqlite-strace"),
+        }
+    )
     outcome = "fail"
     harness = "ok"
     checks = []
@@ -409,35 +437,51 @@ def main():
         metrics, timeline = workload_metrics(work_root)
         fuse_wal_reads = fuse_wal_read_correlation(work_root, timeline)
         shadow_errors = checkpoint_shadow_rotation_errors(metrics, fuse_wal_reads)
-        detail = json.dumps({
-            "local_sqlite_control": local_control,
-            "fuse_busy_timeout_zero": {
-                "trace": {key: value for key, value in trace.items() if key != "events"},
-                "metrics": metrics,
-                "checkpoint_correlation": checkpoint_correlation(timeline, trace["events"]),
-                "strace_correlation": strace_correlation(work_root, timeline),
-                "fuse_wal_reads": fuse_wal_reads,
-                "checkpoint_shadow_rotation_errors": shadow_errors,
+        detail = json.dumps(
+            {
+                "local_sqlite_control": local_control,
+                "fuse_busy_timeout_zero": {
+                    "trace": {key: value for key, value in trace.items() if key != "events"},
+                    "metrics": metrics,
+                    "checkpoint_correlation": checkpoint_correlation(timeline, trace["events"]),
+                    "strace_correlation": strace_correlation(work_root, timeline),
+                    "fuse_wal_reads": fuse_wal_reads,
+                    "checkpoint_shadow_rotation_errors": shadow_errors,
+                },
             },
-        }, separators=(",", ":"))
+            separators=(",", ":"),
+        )
         if process.returncode == 0 and not shadow_errors:
             outcome = "pass"
             checks.append({"name": "issue_875_checkpoint_read_source_contrast", "status": "pass", "detail": detail})
         elif process.returncode == 0:
-            checks.append({
-                "name": "issue_875_checkpoint_read_source_contrast",
-                "status": "fail",
-                "detail": "checkpoint shadow rotation assertion failed: " + "; ".join(shadow_errors) + "; " + detail,
-            })
+            checks.append(
+                {
+                    "name": "issue_875_checkpoint_read_source_contrast",
+                    "status": "fail",
+                    "detail": "checkpoint shadow rotation assertion failed: "
+                    + "; ".join(shadow_errors)
+                    + "; "
+                    + detail,
+                }
+            )
         else:
             stage = stage_path.read_text(encoding="utf-8").strip() if stage_path.is_file() else "unknown"
-            checks.append({
+            checks.append(
+                {
+                    "name": "issue_875_checkpoint_read_source_contrast",
+                    "status": "fail",
+                    "detail": f"stage={stage}; {detail}; {redact_tail(process.stdout, credential)}",
+                }
+            )
+    except subprocess.TimeoutExpired:
+        checks.append(
+            {
                 "name": "issue_875_checkpoint_read_source_contrast",
                 "status": "fail",
-                "detail": f"stage={stage}; {detail}; {redact_tail(process.stdout, credential)}",
-            })
-    except subprocess.TimeoutExpired:
-        checks.append({"name": "issue_875_checkpoint_read_source_contrast", "status": "fail", "detail": "workload exceeded 600 seconds"})
+                "detail": "workload exceeded 600 seconds",
+            }
+        )
     except Exception as exc:
         outcome = "unknown"
         harness = "error"
@@ -466,7 +510,9 @@ def main():
         checks.append({"name": "fixture_cleanup", "status": "pass"})
     elif outcome != "pass":
         checks.append({"name": "fixture_cleanup", "status": "fail", "detail": "fixture cleanup did not complete"})
-    write_result(result_path, product=outcome, harness=harness, fixture=fixture, checks=checks, cleanup=cleanup, error=error)
+    write_result(
+        result_path, product=outcome, harness=harness, fixture=fixture, checks=checks, cleanup=cleanup, error=error
+    )
 
 
 if __name__ == "__main__":

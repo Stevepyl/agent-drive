@@ -58,19 +58,21 @@ def main():
     remote_root = f"/{fixture}-issue875"
     stage_path = work_root / "stage"
     env = os.environ.copy()
-    env.update({
-        "DRIVE9_BASE": target,
-        "DRIVE9_SERVER": target,
-        "DRIVE9_API_KEY": credential,
-        "DRIVE9_E2E_S3_EXPRESS_ENABLED": "1",
-        "DRIVE9_CLI_BIN": str(drive9),
-        "HOME": str(wrapper_home),
-        "XDG_CONFIG_HOME": str(wrapper_home / "xdg"),
-        "FUSE_MOUNT_ROOT": str(work_root),
-        "FUSE_APPEND_LOG_REMOTE_ROOT": remote_root,
-        "FUSE_APPEND_LOG_KEEP_ARTIFACTS": "1",
-        "FUSE_APPEND_LOG_STAGE_FILE": str(stage_path),
-    })
+    env.update(
+        {
+            "DRIVE9_BASE": target,
+            "DRIVE9_SERVER": target,
+            "DRIVE9_API_KEY": credential,
+            "DRIVE9_E2E_S3_EXPRESS_ENABLED": "1",
+            "DRIVE9_CLI_BIN": str(drive9),
+            "HOME": str(wrapper_home),
+            "XDG_CONFIG_HOME": str(wrapper_home / "xdg"),
+            "FUSE_MOUNT_ROOT": str(work_root),
+            "FUSE_APPEND_LOG_REMOTE_ROOT": remote_root,
+            "FUSE_APPEND_LOG_KEEP_ARTIFACTS": "1",
+            "FUSE_APPEND_LOG_STAGE_FILE": str(stage_path),
+        }
+    )
     started = time.monotonic()
     outcome = "fail"
     harness = "ok"
@@ -88,29 +90,39 @@ def main():
         if process.returncode == 0:
             outcome = "pass"
             checks.append({"name": "issue_875_fuse_wal_workload", "status": "pass"})
-            checks.append({
-                "name": "issue_876_acknowledged_rows",
-                "status": "pass",
-                "detail": "same-mount and fresh-remount row count, fingerprint, and integrity verification passed",
-            })
+            checks.append(
+                {
+                    "name": "issue_876_acknowledged_rows",
+                    "status": "pass",
+                    "detail": "same-mount and fresh-remount row count, fingerprint, and integrity verification passed",
+                }
+            )
         else:
             stage = stage_path.read_text(encoding="utf-8").strip() if stage_path.is_file() else "unknown"
             detail = redact_tail(process.stdout, credential)
-            checks.append({"name": "issue_875_fuse_wal_workload", "status": "fail", "detail": f"stage={stage}; {detail}"})
+            checks.append(
+                {"name": "issue_875_fuse_wal_workload", "status": "fail", "detail": f"stage={stage}; {detail}"}
+            )
             if stage == "perf-validation":
-                checks.append({
-                    "name": "issue_876_acknowledged_rows",
-                    "status": "pass",
-                    "detail": "same-mount and fresh-remount row count, fingerprint, and integrity verification passed before the #875 perf gate",
-                })
+                checks.append(
+                    {
+                        "name": "issue_876_acknowledged_rows",
+                        "status": "pass",
+                        "detail": "same-mount and fresh-remount row count, fingerprint, and integrity verification passed before the #875 perf gate",
+                    }
+                )
             elif stage in {"same-mount-reopen", "fresh-remount", "fresh-remount-verify"}:
-                checks.append({
-                    "name": "issue_876_acknowledged_rows",
-                    "status": "fail",
-                    "detail": f"SQLite acknowledged-row verification failed at stage={stage}",
-                })
+                checks.append(
+                    {
+                        "name": "issue_876_acknowledged_rows",
+                        "status": "fail",
+                        "detail": f"SQLite acknowledged-row verification failed at stage={stage}",
+                    }
+                )
     except subprocess.TimeoutExpired:
-        checks.append({"name": "issue_875_fuse_wal_workload", "status": "fail", "detail": "workload exceeded 600 seconds"})
+        checks.append(
+            {"name": "issue_875_fuse_wal_workload", "status": "fail", "detail": "workload exceeded 600 seconds"}
+        )
     except Exception as exc:
         outcome = "unknown"
         harness = "error"
@@ -139,7 +151,9 @@ def main():
         checks.append({"name": "fixture_cleanup", "status": "pass"})
     elif outcome != "pass":
         checks.append({"name": "fixture_cleanup", "status": "fail", "detail": "fixture cleanup did not complete"})
-    write_result(result_path, product=outcome, harness=harness, fixture=fixture, checks=checks, cleanup=cleanup, error=error)
+    write_result(
+        result_path, product=outcome, harness=harness, fixture=fixture, checks=checks, cleanup=cleanup, error=error
+    )
 
 
 if __name__ == "__main__":

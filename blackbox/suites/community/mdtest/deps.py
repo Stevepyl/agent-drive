@@ -23,7 +23,9 @@ def ensure_mdtest(ctx: Context) -> str:
         return found
     if not ctx.deps.auto_fetch:
         raise DependencyUnavailable("mdtest is required and auto-fetch is disabled")
-    ctx.deps.ensure_system_packages("git", "build-essential", "autoconf", "automake", "libtool", "m4", "pkg-config", "perl")
+    ctx.deps.ensure_system_packages(
+        "git", "build-essential", "autoconf", "automake", "libtool", "m4", "pkg-config", "perl"
+    )
     ctx.deps.ensure_git_tool()
     mpicc = _ensure_mpi_compiler(ctx)
     ref = env_value("IOR_REF", DEFAULT_IOR_REF)
@@ -45,7 +47,9 @@ def ensure_mdtest(ctx: Context) -> str:
                 timeout=1200,
             )
             jobs = env_value("IOR_MAKE_JOBS", env_value("MAKE_JOBS", "2"))
-            ctx.deps.run("ior-make", ["make", f"-j{jobs}"], cwd=root_dir, timeout=int(env_value("IOR_BUILD_TIMEOUT_S", "1800")))
+            ctx.deps.run(
+                "ior-make", ["make", f"-j{jobs}"], cwd=root_dir, timeout=int(env_value("IOR_BUILD_TIMEOUT_S", "1800"))
+            )
         else:
             raise DependencyUnavailable(f"IOR configure script not found after bootstrap: {root_dir}")
         candidate = next((path for path in candidates if path.exists() and os.access(path, os.X_OK)), None)

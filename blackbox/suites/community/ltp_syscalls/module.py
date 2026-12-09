@@ -61,7 +61,9 @@ class CommunityLTPSyscalls(BaseModule):
             # the default 1900s module timeout and 3 shards, each shard gets
             # ~620s. If LTP_SYSCALLS_TIMEOUT_S is set explicitly, use that
             # per-shard instead (operator takes responsibility for the total).
-            explicit_per_shard = os.environ.get("LTP_SYSCALLS_TIMEOUT_S") or os.environ.get("BLACKBOX_LTP_SYSCALLS_TIMEOUT_S")
+            explicit_per_shard = os.environ.get("LTP_SYSCALLS_TIMEOUT_S") or os.environ.get(
+                "BLACKBOX_LTP_SYSCALLS_TIMEOUT_S"
+            )
             if explicit_per_shard:
                 per_timeout = int(explicit_per_shard)
             else:

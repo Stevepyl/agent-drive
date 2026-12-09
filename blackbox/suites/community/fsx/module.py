@@ -23,7 +23,12 @@ class CommunityFSX(BaseModule):
             args = [fsx, "-N", ops]
             if "fsx-linux" not in os.path.basename(fsx):
                 args.append(str(handle.mountpoint / "fsx.bin"))
-            result = ctx.target.run_cmd("community-fsx", args, cwd=handle.mountpoint, timeout=int(os.environ.get("FSX_TIMEOUT_S", str(self.timeout))))
+            result = ctx.target.run_cmd(
+                "community-fsx",
+                args,
+                cwd=handle.mountpoint,
+                timeout=int(os.environ.get("FSX_TIMEOUT_S", str(self.timeout))),
+            )
             if not result.ok:
                 raise BlackboxError(f"fsx failed; see {result.stderr}")
             return {"ops": int(ops)}

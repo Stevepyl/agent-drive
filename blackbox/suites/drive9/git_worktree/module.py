@@ -16,16 +16,26 @@ class Drive9GitWorktree(Drive9WorkflowBase):
         handle = ctx.target.mount("drive9_git_worktree", remote, profile="coding-agent")
         try:
             repo = handle.mountpoint / "repo"
-            result = ctx.target.drive9("drive9-git-worktree-clone", ["git", "clone", "--fast", str(bare), str(repo)], timeout=self.timeout)
+            result = ctx.target.drive9(
+                "drive9-git-worktree-clone", ["git", "clone", "--fast", str(bare), str(repo)], timeout=self.timeout
+            )
             if not result.ok:
                 raise BlackboxError(f"drive9 git clone --fast failed; see {result.stderr}")
             wt = handle.mountpoint / "repo-wt"
-            result = ctx.target.drive9("drive9-git-worktree-add", ["git", "worktree", "add", "--fast", str(repo), str(wt)], timeout=self.timeout)
+            result = ctx.target.drive9(
+                "drive9-git-worktree-add",
+                ["git", "worktree", "add", "--fast", str(repo), str(wt)],
+                timeout=self.timeout,
+            )
             if not result.ok:
                 raise BlackboxError(f"drive9 git worktree add --fast failed; see {result.stderr}")
             if not (wt / "README.md").exists():
                 raise BlackboxError("worktree README missing")
-            result = ctx.target.drive9("drive9-git-worktree-remove", ["git", "worktree", "remove", "--fast", "--force", str(wt)], timeout=self.timeout)
+            result = ctx.target.drive9(
+                "drive9-git-worktree-remove",
+                ["git", "worktree", "remove", "--fast", "--force", str(wt)],
+                timeout=self.timeout,
+            )
             if not result.ok:
                 raise BlackboxError(f"drive9 git worktree remove --fast failed; see {result.stderr}")
             return {"repo": str(repo), "worktree": str(wt)}

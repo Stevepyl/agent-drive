@@ -16,21 +16,24 @@ class Drive9SuiteProvider:
         self.suite = suite
         self.config_dir = config_dir
 
-
     def detect_capabilities(self) -> dict[str, Any]:
         return detect_fuse_capabilities()
 
     def create_deps(self, *, auto_fetch: bool, recorder: Recorder) -> Drive9DependencyManager:
         return Drive9DependencyManager(CACHE_ROOT, auto_fetch=auto_fetch, recorder=recorder)
 
-    def create_target(self, args: Any, result_dir: Path, recorder: Recorder, *, session: str) -> Drive9FuseTargetProvider:
+    def create_target(
+        self, args: Any, result_dir: Path, recorder: Recorder, *, session: str
+    ) -> Drive9FuseTargetProvider:
         return Drive9FuseTargetProvider(args, result_dir, recorder, suite=self.suite, session=session)
 
     def check_prerequisites(self, ctx: Context) -> list[ModuleRecord]:
         if ctx.capabilities.get("fuse", {}).get("ok"):
             return []
         detail = str(ctx.capabilities.get("fuse", {}).get("detail", "FUSE unavailable"))
-        return [ModuleRecord(module="prereq.fuse", status=SKIP, seconds=0, classification="platform skip", detail=detail)]
+        return [
+            ModuleRecord(module="prereq.fuse", status=SKIP, seconds=0, classification="platform skip", detail=detail)
+        ]
 
     def setup(self, ctx: Context) -> None:
         ctx.target.verify_cli()

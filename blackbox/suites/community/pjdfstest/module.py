@@ -49,7 +49,9 @@ class CommunityPjdfstest(BaseModule):
             if not ctx.capabilities.get("is_root"):
                 if not shutil.which("sudo"):
                     raise BlackboxError("pjdfstest requires root or passwordless sudo; sudo not found")
-                probe = subprocess.run(["sudo", "-n", "true"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                probe = subprocess.run(
+                    ["sudo", "-n", "true"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
+                )
                 if probe.returncode != 0:
                     raise BlackboxError("pjdfstest requires root or passwordless sudo; sudo not available")
                 prove_cmd = ["sudo", "-n", "env", f"PATH={env['PATH']}", *prove_cmd]
@@ -104,11 +106,13 @@ class CommunityPjdfstest(BaseModule):
         )
         failed_files = []
         for match in failed_file_re.finditer(text):
-            failed_files.append({
-                "path": match.group("rel"),
-                "tests": int(match.group("tests")),
-                "failed": int(match.group("failed")),
-            })
+            failed_files.append(
+                {
+                    "path": match.group("rel"),
+                    "tests": int(match.group("tests")),
+                    "failed": int(match.group("failed")),
+                }
+            )
         failed_cases = sum(item["failed"] for item in failed_files)
         if total_cases == 0:
             # Ignore TAP TODO failures when counting raw not-ok lines.

@@ -32,7 +32,9 @@ def ensure_fio(ctx: Context) -> str:
         if (root_dir / "configure").exists():
             ctx.deps.run("fio-configure", ["./configure"], cwd=root_dir, timeout=600)
         jobs = env_value("FIO_MAKE_JOBS", env_value("MAKE_JOBS", "2"))
-        ctx.deps.run("fio-make", ["make", f"-j{jobs}"], cwd=root_dir, timeout=int(env_value("FIO_BUILD_TIMEOUT_S", "1800")))
+        ctx.deps.run(
+            "fio-make", ["make", f"-j{jobs}"], cwd=root_dir, timeout=int(env_value("FIO_BUILD_TIMEOUT_S", "1800"))
+        )
     if candidate.exists() and os.access(candidate, os.X_OK):
         write_json(
             root_dir / ".drive9-blackbox-dependency.json",

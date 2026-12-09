@@ -125,7 +125,9 @@ def percentile(values: list[float], pct: float) -> float:
     return ordered[lower] + (ordered[upper] - ordered[lower]) * weight
 
 
-def summarize_runs(values: list[float], metric: str, unit: str, seconds: list[float] | None = None) -> dict[str, object]:
+def summarize_runs(
+    values: list[float], metric: str, unit: str, seconds: list[float] | None = None
+) -> dict[str, object]:
     return {
         "metric": metric,
         "unit": unit,
@@ -172,7 +174,9 @@ def prepare_cold_cache(config: BenchConfig) -> dict[str, object]:
             "ok": False,
             "detail": "no drop-caches command configured",
         }
-    proc = subprocess.run(config.drop_caches_command, shell=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    proc = subprocess.run(
+        config.drop_caches_command, shell=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+    )
     if proc.returncode != 0:
         raise RuntimeError(f"drop-caches command failed: {proc.stdout.strip()}")
     return {
@@ -474,15 +478,40 @@ def run_target(target: Target, config: BenchConfig) -> dict[str, object]:
     }
     try:
         tests: list[tuple[str, str, str, Callable[[Path], tuple[float, int]]]] = [
-            ("sequential_write", "MiB/s", "throughput", lambda base: bench_sequential_write(base, config.large_mib, config)),
-            ("sequential_read", "MiB/s", "throughput", lambda base: bench_sequential_read(base, config.large_mib, config)),
-            ("random_read_4k", "MiB/s", "throughput", lambda base: bench_random_read(base, config.large_mib, config.random_reads, config)),
-            ("small_write_4k_fsync", "ops/s", "throughput", lambda base: bench_small_write(base, config.small_count, config)),
+            (
+                "sequential_write",
+                "MiB/s",
+                "throughput",
+                lambda base: bench_sequential_write(base, config.large_mib, config),
+            ),
+            (
+                "sequential_read",
+                "MiB/s",
+                "throughput",
+                lambda base: bench_sequential_read(base, config.large_mib, config),
+            ),
+            (
+                "random_read_4k",
+                "MiB/s",
+                "throughput",
+                lambda base: bench_random_read(base, config.large_mib, config.random_reads, config),
+            ),
+            (
+                "small_write_4k_fsync",
+                "ops/s",
+                "throughput",
+                lambda base: bench_small_write(base, config.small_count, config),
+            ),
             ("mkdir", "ops/s", "throughput", lambda base: bench_mkdir(base, config.dir_large_count, config)),
             ("rename", "ops/s", "throughput", lambda base: bench_rename(base, config.dir_large_count, config)),
             ("unlink", "ops/s", "throughput", lambda base: bench_unlink(base, config.dir_large_count, config)),
             ("readdir_small", "ops/s", "throughput", lambda base: bench_readdir(base, "readdir-small", 20, config)),
-            ("readdir_large", "ops/s", "throughput", lambda base: bench_readdir(base, "readdir-large", config.dir_large_count, config)),
+            (
+                "readdir_large",
+                "ops/s",
+                "throughput",
+                lambda base: bench_readdir(base, "readdir-large", config.dir_large_count, config),
+            ),
             ("stat", "ops/s", "throughput", lambda base: bench_stat(base, config.stat_count, config)),
         ]
         for test_name, unit, metric, fn in tests:
@@ -564,7 +593,9 @@ def build_report(args: argparse.Namespace, targets: list[Target], config: BenchC
     for target in targets:
         target_reports[target.name] = run_target(target, config)
     mount_params = {
-        "targets": {name: {"path": report["path"], "mount": report["mount"]} for name, report in target_reports.items()},
+        "targets": {
+            name: {"path": report["path"], "mount": report["mount"]} for name, report in target_reports.items()
+        },
         "server_url": args.server_url,
         "client_host": args.client_host,
         "server_host": args.server_host,
@@ -580,7 +611,9 @@ def build_report(args: argparse.Namespace, targets: list[Target], config: BenchC
         "cache_state": config.cache_state,
         "cache_prepare": {
             "requested": config.cache_state == "cold",
-            "method": "command" if config.drop_caches_command else ("fresh-path-only" if config.cache_state == "cold" else "none"),
+            "method": "command"
+            if config.drop_caches_command
+            else ("fresh-path-only" if config.cache_state == "cold" else "none"),
             "drop_caches_command": config.drop_caches_command,
         },
         "params": {
@@ -609,10 +642,18 @@ def positive_int(raw: str) -> int:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Run Drive9 FUSE performance benchmarks.")
-    parser.add_argument("--target", action="append", type=parse_target, required=True, help="Benchmark target as name=/path. Repeatable.")
+    parser.add_argument(
+        "--target",
+        action="append",
+        type=parse_target,
+        required=True,
+        help="Benchmark target as name=/path. Repeatable.",
+    )
     parser.add_argument("--out", required=True, help="JSON report output path.")
     parser.add_argument("--summary-out", help="Markdown summary output path.")
-    parser.add_argument("--runs", type=positive_int, default=5, help="Runs per workload. Use 20+ for meaningful p95 comparisons.")
+    parser.add_argument(
+        "--runs", type=positive_int, default=5, help="Runs per workload. Use 20+ for meaningful p95 comparisons."
+    )
     parser.add_argument("--cache-state", choices=["cold", "hot"], default="hot")
     parser.add_argument("--drop-caches-command", default="", help="Optional shell command before each cold run.")
     parser.add_argument("--environment", choices=["local", "lan", "wan"], default="local")
@@ -628,7 +669,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--random-reads", type=positive_int, default=4096)
     parser.add_argument("--macro-files", type=positive_int, default=1000)
     parser.add_argument("--macro-total-mib", type=positive_int, default=50)
-    parser.add_argument("--git-clone-mode", choices=["no-local", "local"], default="no-local", help="Use no-local by default to avoid local clone hardlink/cache shortcuts.")
+    parser.add_argument(
+        "--git-clone-mode",
+        choices=["no-local", "local"],
+        default="no-local",
+        help="Use no-local by default to avoid local clone hardlink/cache shortcuts.",
+    )
     parser.add_argument("--keep-workdirs", action="store_true")
     args = parser.parse_args(argv)
 

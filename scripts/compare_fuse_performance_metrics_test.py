@@ -90,7 +90,8 @@ class FusePerformanceCompareTest(unittest.TestCase):
         self.assertEqual(report["status"], "warning")
         self.assertTrue(report["warning_only"])
         regressed = [
-            row for row in report["comparisons"]
+            row
+            for row in report["comparisons"]
             if row["workload"] == "sqlite_read_aggregate" and row["metric"] == "rows_per_second"
         ]
         self.assertEqual(len(regressed), 1)
@@ -143,7 +144,9 @@ class FusePerformanceCompareTest(unittest.TestCase):
 
         self.assertEqual(report["status"], "failed")
         self.assertFalse(report["warning_only"])
-        self.assertTrue(any("baseline missing workload sqlite_wal_read_aggregate" in warning for warning in report["warnings"]))
+        self.assertTrue(
+            any("baseline missing workload sqlite_wal_read_aggregate" in warning for warning in report["warnings"])
+        )
         self.assertTrue(any(row["status"] == "regressed" for row in report["comparisons"]))
 
     def test_missing_baseline_still_validates_current_metrics(self):
@@ -264,7 +267,9 @@ class FusePerformanceCompareTest(unittest.TestCase):
 
         self.assertEqual(report["status"], "warning")
         self.assertGreater(len(report["comparisons"]), 0)
-        self.assertTrue(any("baseline missing workload sqlite_wal_read_aggregate" in warning for warning in report["warnings"]))
+        self.assertTrue(
+            any("baseline missing workload sqlite_wal_read_aggregate" in warning for warning in report["warnings"])
+        )
 
     def test_param_mismatch_is_warning_and_skips_comparison(self):
         current = metrics()
@@ -315,15 +320,23 @@ class FusePerformanceCompareTest(unittest.TestCase):
             current.write_text(compare.json.dumps(metrics()) + "\n", encoding="utf-8")
             baseline.write_text(compare.json.dumps(metrics()) + "\n", encoding="utf-8")
 
-            rc = compare.main([
-                "compare",
-                "--current", str(current),
-                "--baseline", str(baseline),
-                "--output-json", str(output_json),
-                "--output-markdown", str(output_md),
-                "--current-ref", "current",
-                "--baseline-ref", "baseline",
-            ])
+            rc = compare.main(
+                [
+                    "compare",
+                    "--current",
+                    str(current),
+                    "--baseline",
+                    str(baseline),
+                    "--output-json",
+                    str(output_json),
+                    "--output-markdown",
+                    str(output_md),
+                    "--current-ref",
+                    "current",
+                    "--baseline-ref",
+                    "baseline",
+                ]
+            )
 
             self.assertEqual(rc, 0)
             self.assertIn("drive9-fuse-performance-compare/v1", output_json.read_text(encoding="utf-8"))
@@ -339,17 +352,26 @@ class FusePerformanceCompareTest(unittest.TestCase):
             current.write_text(compare.json.dumps(metrics(rows_per_second=60.0)) + "\n", encoding="utf-8")
             baseline.write_text(compare.json.dumps(metrics(rows_per_second=100.0)) + "\n", encoding="utf-8")
 
-            rc = compare.main([
-                "compare",
-                "--current", str(current),
-                "--baseline", str(baseline),
-                "--output-json", str(output_json),
-                "--output-markdown", str(output_md),
-                "--warning-ratio", "0.30",
-                "--fail-on-regression",
-                "--current-ref", "current",
-                "--baseline-ref", "baseline",
-            ])
+            rc = compare.main(
+                [
+                    "compare",
+                    "--current",
+                    str(current),
+                    "--baseline",
+                    str(baseline),
+                    "--output-json",
+                    str(output_json),
+                    "--output-markdown",
+                    str(output_md),
+                    "--warning-ratio",
+                    "0.30",
+                    "--fail-on-regression",
+                    "--current-ref",
+                    "current",
+                    "--baseline-ref",
+                    "baseline",
+                ]
+            )
 
             self.assertEqual(rc, 3)
             report = compare.json.loads(output_json.read_text(encoding="utf-8"))
