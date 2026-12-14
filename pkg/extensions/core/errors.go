@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 
+	gofuse "github.com/hanwen/go-fuse/v2/fuse"
+
 	"github.com/mem9-ai/drive9/pkg/client"
 	"github.com/mem9-ai/drive9/pkg/fs"
 	"github.com/mem9-ai/drive9/pkg/fusecomp/httperr"
@@ -23,10 +25,15 @@ const statusClientClosedRequest = 499
 // cancellation and net timeouts are retryable EAGAIN, revision-conflict
 // 409 is EIO, "directory not empty" 409 is ENOTEMPTY, other 409 EEXIST,
 // quota 507 EDQUOT/EFBIG, 5xx/499 EAGAIN, 412 ESTALE, 413 EFBIG, and the
-// string fallback applies to unwrapped errors.
+// string fallback applies to unwrapped errors. A read whose transient retries
+// are spent is EIO, never EAGAIN: FUSE clients such as juicefs retry an
+// EAGAIN read forever (#350).
 func mapErr(err error) error {
 	if err == nil {
 		return nil
+	}
+	if errors.Is(err, errReadRetriesExhausted) {
+		return &fs.StatusError{Status: gofuse.EIO}
 	}
 	var se *client.StatusError
 	if errors.As(err, &se) && se.StatusCode == http.StatusNotFound {

@@ -63,7 +63,7 @@ const (
 )
 
 // errReadRetriesExhausted marks a read whose transient retries are spent;
-// it wraps the last error so the errno table still sees its cause.
+// it wraps the last error for diagnostics, and mapErr reports it as EIO.
 var errReadRetriesExhausted = errors.New("read retries exhausted")
 
 // Options configures the terminal.

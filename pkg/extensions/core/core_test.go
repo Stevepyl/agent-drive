@@ -548,6 +548,22 @@ func TestSetAttrTruncateReadsOnlyPrefix(t *testing.T) {
 	}
 }
 
+func TestReadRetriesExhaustedIsEIO(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer ts.Close()
+	c, err := New(client.New(ts.URL, ""), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = c.Do(context.Background(), &fs.Op{Kind: fs.OpRead, Path: "/f", Limit: 4}, nil)
+	if fs.StatusOf(err) != gofuse.EIO {
+		t.Fatalf("read after exhausted 503 retries = %v (status %v), want EIO", err, fs.StatusOf(err))
+	}
+}
+
 func allZero(b []byte) bool {
 	for _, v := range b {
 		if v != 0 {
