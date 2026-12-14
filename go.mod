@@ -1,6 +1,6 @@
 module github.com/mem9-ai/drive9
 
-go 1.27.4
+go 1.27.5
 
 require (
 	cloud.google.com/go/storage v1.56.0
