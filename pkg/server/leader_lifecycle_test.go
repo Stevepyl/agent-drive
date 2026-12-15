@@ -33,30 +33,6 @@ func newLeaderLifecycleServer(t *testing.T) (*Server, *tenant.Pool, string) {
 		// synchronously inside Start.
 		leader.WithCallbacks(func() {}, func() {}),
 	)
-	return newLeaderLifecycleServerWithLeader(t, leaderMgr)
-}
-
-// newLeaderLifecycleServerWithRealLeader is like newLeaderLifecycleServer but
-// uses a real (non-disabled) leader manager backed by the shared MySQL so the
-// heartbeat goroutine drives onLead/onLose naturally. heartbeat controls the
-// acquisition/verification interval. A unique lock name isolates this manager
-// from other tests.
-func newLeaderLifecycleServerWithRealLeader(t *testing.T, heartbeat time.Duration) (*Server, *tenant.Pool, string) {
-	t.Helper()
-	metaStore, err := meta.Open(testDSN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = metaStore.Close() })
-	leaderMgr := leader.NewManager(metaStore.DB(),
-		leader.WithLockName("drive9:test:server-lifecycle:"+token.NewID()),
-		leader.WithHeartbeatInterval(heartbeat),
-	)
-	return newLeaderLifecycleServerWithLeader(t, leaderMgr)
-}
-
-func newLeaderLifecycleServerWithLeader(t *testing.T, leaderMgr *leader.Manager) (*Server, *tenant.Pool, string) {
-	t.Helper()
 	initServerTenantSchema(t, testDSN)
 
 	metaStore, err := meta.Open(testDSN)
@@ -203,21 +179,6 @@ func objectGCWorkerRunning(w *objectGCWorker) bool {
 	return w.stop != nil
 }
 
-// waitForLeaderOrTimeout polls srv.leader.IsLeader() until it reports true or
-// the timeout elapses. A non-leader result at timeout is not fatal — the race
-// test only needs the heartbeat loop running so onLead can overlap with Close;
-// leadership gain is the common case but not required for the test to be valid.
-func waitForLeaderOrTimeout(t *testing.T, srv *Server, timeout time.Duration) {
-	t.Helper()
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		if srv.leader != nil && srv.leader.IsLeader() {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-}
-
 func backendOptionsWithFileGC() backend.Options {
 	return backend.Options{AppSemanticTasksEnabled: true}
 }
@@ -253,20 +214,35 @@ func newTestTenantPoolWithLeaderChecker(t *testing.T, opts backend.Options, chec
 // the in-flight onLead started (the onLead's onLose from the cancelled loop, or
 // the local stopLeaderWorkers, stops them). After Close() returns no
 // leader-gated worker may remain running.
-//
-// This uses a real (non-disabled) leader manager against the shared MySQL so
-// the heartbeat goroutine naturally drives onLead; with a short heartbeat the
-// loop maximizes the chance that onLead is in progress when Close() runs (run
-// with -race to catch a data race on s.replayWorker / s.expirySweepWorker).
 func TestLeaderGatedWorkersCloseRacesOnLead(t *testing.T) {
 	for i := range 25 {
-		srv, _, _ := newLeaderLifecycleServerWithRealLeader(t, 20*time.Millisecond)
-
-		// Give the heartbeat a chance to gain leadership (onLead starts workers),
-		// then close while the loop is still running — racing onLead with Close.
-		waitForLeaderOrTimeout(t, srv, 2*time.Second)
+		// NewWithConfig overwrites callbacks and starts its manager immediately.
+		// Stop the synchronous manager so we can gate the real one before Start.
+		srv, _, _ := newLeaderLifecycleServer(t)
+		srv.leader.Stop()
+		entered := make(chan struct{})
+		var started bool
+		srv.leader = leader.NewManager(srv.meta.DB(),
+			leader.WithLockName("drive9:test:lifecycle:"+token.NewID()),
+			leader.WithCallbacks(func() {
+				close(entered)
+				// Close cancels forkWorkerCtx before waiting for the heartbeat.
+				<-srv.forkWorkerCtx.Done()
+				srv.onLead()
+				started = srv.leaderWorkersStarted
+			}, srv.onLose),
+		)
+		srv.leader.Start(t.Context())
+		select {
+		case <-entered:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("iter %d: timed out waiting for leadership", i)
+		}
 		srv.Close()
 
+		if !started {
+			t.Fatalf("iter %d: onLead did not start workers during Close", i)
+		}
 		if srv.leaderWorkersStarted {
 			t.Fatalf("iter %d: leaderWorkersStarted should be false after Close", i)
 		}
