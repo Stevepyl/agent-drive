@@ -62,6 +62,7 @@ TEST_TIMEOUT ?= 10m
 TEST_P ?=
 TEST_RUN ?=
 TEST_PKGS ?= ./...
+FUZZ_TIME ?= 30s
 
 # Trim JuiceFS object-store and meta-engine SDKs we do not use. The drive9
 # meta driver always compiles (no build tag). Keep this list aligned with
@@ -78,7 +79,7 @@ BUILDINFO_LDFLAGS = -X github.com/mem9-ai/drive9/pkg/buildinfo.Version=$(if $(VE
 	-X github.com/mem9-ai/drive9/pkg/buildinfo.GitBranch=$(GIT_BRANCH) \
 	-X github.com/mem9-ai/drive9/pkg/buildinfo.BuildTime=$(BUILD_TIME)
 
-.PHONY: mod test test-race test-failpoint test-podman test-object-store-bootstrap test-minio-bootstrap fmt lint lint-js vulncheck gitleaks test-gitleaks-fail-closed test-gitleaks-scan-coverage build build-server build-cli build-migration build-migration-kube-plugin release run-server-local e2e-local sdk-integration-tests docker-build docker-build-migration docker-push-migration-multi
+.PHONY: mod test fuzz test-race test-failpoint test-podman test-object-store-bootstrap test-minio-bootstrap fmt lint lint-js vulncheck gitleaks test-gitleaks-fail-closed test-gitleaks-scan-coverage build build-server build-cli build-migration build-migration-kube-plugin release run-server-local e2e-local sdk-integration-tests docker-build docker-build-migration docker-push-migration-multi
 
 mod:
 	$(GO) mod tidy
@@ -110,6 +111,9 @@ test:
 		fi; \
 	fi; \
 	$(GO) test $$test_p_flag $$test_run_flag -tags "$(GO_TAGS)" -v -timeout $(TEST_TIMEOUT) $(TEST_PKGS)
+
+fuzz:
+	$(GO) test -tags "$(GO_TAGS)" -run '^$$' -fuzz='^FuzzCanonicalize$$' -fuzztime=$(FUZZ_TIME) ./pkg/pathutil
 
 # Race-detector run over the concurrency-heavy packages that need no TiDB.
 # pkg/fuse is scoped to the extent tests because it has pre-existing races

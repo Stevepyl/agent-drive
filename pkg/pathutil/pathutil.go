@@ -62,8 +62,6 @@ func canonicalize(raw string, isDir bool) (string, error) {
 		return "/", nil
 	}
 
-	cleaned = strings.TrimSuffix(cleaned, "/")
-
 	if !utf8.ValidString(cleaned) {
 		return "", fmt.Errorf("path contains invalid UTF-8")
 	}
