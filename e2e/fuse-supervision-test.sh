@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # drive9 FUSE mount supervision e2e (PR gate).
 #
-# Design: docs/archive/design/fuse-mount-supervision.md
-#
 # Acceptance (kept light for PR gate; no hang-injection / no circuit storms):
 #   1) default supervised background mount becomes ready + status/health
 #   2) kill -9 of the *worker* is auto-healed (no permanent ENOTCONN)

@@ -1,6 +1,5 @@
 # PR-E — Removal Contract (stub)
 
-**Parent:** `docs/archive/specs/pr-a-jwt-implementation.md` §10
 **Status:** stub — full implementation doc to be authored before PR-E opens.
 
 PR-E is the sub-PR that reaches terminal state per `docs/specs/vault-interaction-end-state.md` §20 (no migration / no backward compat surface). PR-A through PR-D ship additively; PR-E is the deletion PR that closes the coexistence window.
@@ -44,7 +43,6 @@ PR-E is the sub-PR that reaches terminal state per `docs/specs/vault-interaction
 - `clients/drive9-rs/README.md` — remove mention of the old API.
 
 ### Documentation
-- `docs/archive/design/agent-vault-phase0.md` — retain as an archived historical reference.
 - `docs/guides/vault-quickstart.md` — remove any "legacy `drive9 secret`" disclaimer language.
 - CHANGELOG — the first entry announcing the new ctx/vault flow MUST be in the PR-E commit, not before.
 
@@ -74,4 +72,4 @@ PR-G (regression tests) runs against the post-PR-E state, not before.
 
 ## Release gate
 
-Per `docs/archive/specs/pr-a-jwt-implementation.md` §10 guard 3, no user-facing "done" signal (tag, CHANGELOG, docs update advertising the new flow) lands before PR-E merges. CI passing on PR-A..PR-D is fine; external announcement is not.
+No user-facing "done" signal (tag, CHANGELOG, docs update advertising the new flow) lands before PR-E merges. CI passing on PR-A..PR-D is fine; external announcement is not.

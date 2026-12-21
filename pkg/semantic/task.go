@@ -65,8 +65,7 @@ var (
 
 // Task mirrors one row in the tenant-local semantic_tasks table defined in
 // pkg/tenant/schema/tidb_auto.go and pkg/tenant/db9/schema.go. Keep this struct in
-// sync with the table shape and lifecycle semantics documented in
-// docs/archive/async-embedding/async-embedding-generation-proposal.md.
+// sync with the table shape and lifecycle semantics.
 type Task struct {
 	TaskID          string
 	TaskType        TaskType

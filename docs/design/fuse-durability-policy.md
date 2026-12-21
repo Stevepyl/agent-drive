@@ -227,10 +227,6 @@ staging; old open handles, pending mutations and surviving hardlink aliases
 retain their inode as needed. Later cleanup removes only path mappings owned by that inode,
 so forgetting an old incarnation cannot remove a replacement's mapping.
 
-
-The next lifecycle refactor is tracked in
-[Shadow claim encapsulation](../archive/design/fuse-shadow-claim-lifecycle.md).
-
 For a new nonempty inline file with deferred permissions, close-sync can publish
 content and mode together using a single-item batch write with create-only CAS.
 This optimization requires a successful `/v1/status` negotiation advertising
@@ -274,9 +270,7 @@ Deploying the server capability enables the optimization for newly negotiated
 clients on backends supporting inline batch storage; existing mounts may need
 remounting because status is cached. A failed or malformed initial status fetch
 also leaves the optimization disabled until successful negotiation, normally
-by remounting. The
-[release note](../archive/release-notes/2026-09-23-close-sync-create-mode.md) records this
-compatibility boundary. The background commit queue requires the same capability
+by remounting. The background commit queue requires the same capability
 before attaching batch mode fields. Otherwise it batches content only, then
 applies pending mode through the ordinary chmod endpoint. Chmod denial preserves
 staging and is not acknowledged as a successful mode change. This client gate
