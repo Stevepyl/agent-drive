@@ -15,6 +15,29 @@ import (
 	"github.com/mem9-ai/drive9/pkg/fs"
 )
 
+func TestLinkSharesInodeAndPreservesSurvivor(t *testing.T) {
+	b := testbackend.NewBackend()
+	b.Seed("/source", []byte("shared"))
+	f := newPerfFS(t, b)
+	ino := lookupFacade(t, f, "source")
+	var alias gofuse.EntryOut
+	if st := f.Link(nil, &gofuse.LinkIn{InHeader: *rootHeader(), Oldnodeid: ino}, "alias", &alias); st != gofuse.OK {
+		t.Fatal(st)
+	}
+	if alias.NodeId != ino || alias.Nlink != 2 {
+		t.Errorf("link returned inode %d, nlink %d, want %d, 2", alias.NodeId, alias.Nlink, ino)
+	}
+	if st := f.Unlink(nil, rootHeader(), "alias"); st != gofuse.OK {
+		t.Fatal(st)
+	}
+	if path, ok := f.inodes.GetPath(ino); !ok || path != "/source" {
+		t.Fatalf("surviving path = %q/%v, want /source/true", path, ok)
+	}
+	if n, ok := b.Node("/source"); !ok || string(n.Data) != "shared" {
+		t.Fatalf("surviving content = %q, want shared", n.Data)
+	}
+}
+
 func TestUnlinkSurvivorFacadeLevel(t *testing.T) {
 	b := testbackend.NewBackend()
 	b.Seed("/keep", []byte("survivor"))

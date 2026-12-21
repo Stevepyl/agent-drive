@@ -174,6 +174,28 @@ func TestProbeAppendAcrossHardlinkAliases(t *testing.T) {
 	}
 }
 
+func TestAppendAfterUnlinkReachesSurvivingAlias(t *testing.T) {
+	b := testbackend.NewBackend()
+	b.Seed("/a", []byte("before"))
+	b.SeedHardlink("/a", "/b")
+	ch, wb := newStack(t, PolicyWriteBack, b)
+	wb.SetSurvivorLookup(func(path string) (string, bool) { return "/b", path == "/a" })
+	ctx := t.Context()
+	h := openAppend(t, ch, "/a")
+	if _, err := ch.Dispatch(ctx, &fs.Op{Kind: fs.OpUnlink, Path: "/a"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Write(ctx, 0, []byte("after")); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Release(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n, ok := b.Node("/b"); !ok || string(n.Data) != "beforeafter" {
+		t.Fatalf("surviving alias = %q, want beforeafter", n.Data)
+	}
+}
+
 // aliasInodeTable is the minimal InodeTable the append refresh consults:
 // one inode with two hardlink paths.
 type aliasInodeTable struct{ pairs map[string][]string }

@@ -330,10 +330,16 @@ func TestPortFindByExtentInoReusesFuseInode(t *testing.T) {
 func TestLookupKindConflictAllocatesFreshInode(t *testing.T) {
 	m := NewInodeToPath()
 	dirIno := m.Lookup("/d", true, 0, time.Now())
+	if got := m.Lookup("/d", true, 0, time.Now()); got != dirIno {
+		t.Fatalf("repeated directory lookup = %d, want %d", got, dirIno)
+	}
 
 	fileIno := m.Lookup("/d", false, 0, time.Now())
 	if fileIno == dirIno {
 		t.Fatalf("create after rmdir reused the directory inode %d", dirIno)
+	}
+	if got := m.Lookup("/d", false, 0, time.Now()); got != fileIno {
+		t.Fatalf("repeated file lookup = %d, want %d", got, fileIno)
 	}
 	if got, ok := m.GetInode("/d"); !ok || got != fileIno {
 		t.Fatalf("path mapping = %d/%v, want %d/true", got, ok, fileIno)
@@ -352,15 +358,26 @@ func TestLookupKindConflictAllocatesFreshInode(t *testing.T) {
 // EnsureInode (readdir reseeds) and EnsureInodeNoUpdate (snapshot recovery)
 // share the kind-conflict rule with Lookup.
 func TestEnsureInodeKindConflictAllocatesFreshInode(t *testing.T) {
-	m := NewInodeToPath()
-	dirIno := m.EnsureInode("/d", true, 0, time.Now())
-
-	fileIno := m.EnsureInode("/d", false, 0, time.Now())
-	if fileIno == dirIno {
-		t.Fatalf("EnsureInode reused the directory inode %d", dirIno)
-	}
-	if got := m.EnsureInodeNoUpdate("/d", true, 0, time.Now()); got == fileIno {
-		t.Fatalf("EnsureInodeNoUpdate reused the file inode %d", fileIno)
+	for name, ensure := range map[string]func(string, bool, int64, time.Time) uint64{
+		"EnsureInode":         NewInodeToPath().EnsureInode,
+		"EnsureInodeNoUpdate": NewInodeToPath().EnsureInodeNoUpdate,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := ensure("/d", true, 0, time.Now())
+			if got := ensure("/d", true, 0, time.Now()); got != dir {
+				t.Fatalf("repeated directory lookup = %d, want %d", got, dir)
+			}
+			file := ensure("/d", false, 0, time.Now())
+			if file == dir {
+				t.Fatalf("file reused directory inode %d", dir)
+			}
+			if got := ensure("/d", false, 0, time.Now()); got != file {
+				t.Fatalf("repeated file lookup = %d, want %d", got, file)
+			}
+			if got := ensure("/d", true, 0, time.Now()); got == file || got == dir {
+				t.Fatalf("directory reused inode %d", got)
+			}
+		})
 	}
 }
 
@@ -419,6 +436,13 @@ func TestDetachKeepsSiblingAliases(t *testing.T) {
 	}
 	if got, ok := m.GetInode("/a"); !ok || got != ino {
 		t.Fatalf("sibling alias /a = %d/%v, want %d/true", got, ok, ino)
+	}
+	m.Lookup("/a", true, 0, time.Now())
+	if got := m.LookupWithIdentity("/c", "res-1", 1, false, 0, time.Now()); got != ino {
+		t.Fatalf("rejoined inode = %d, want %d", got, ino)
+	}
+	if path, ok := m.GetPath(ino); !ok || path != "/c" {
+		t.Fatalf("rejoined path = %q/%v, want /c/true", path, ok)
 	}
 }
 
@@ -635,11 +659,27 @@ func TestSetAttrByHandleAfterKindReplacementNeverMutatesReplacement(t *testing.T
 	core.mu.Lock()
 	core.paths["/gone"] = &memEntry{isDir: true, mode: 0o755}
 	core.mu.Unlock()
-	f.inodes.Lookup("/gone", true, 0, time.Now())
+	lookupFacade(t, f, "gone")
+
+	getIn := &gofuse.GetAttrIn{}
+	getIn.NodeId = nodeid
+	if st := f.GetAttr(nil, getIn, &aout); st != gofuse.ENOENT {
+		t.Errorf("detached file getattr = %v, want ENOENT", st)
+	}
+	bare := &gofuse.SetAttrIn{}
+	bare.NodeId, bare.Valid, bare.Mode = nodeid, gofuse.FATTR_MODE, 0o700
+	if st := f.SetAttr(nil, bare, &aout); st != gofuse.ENOENT {
+		t.Errorf("detached file chmod = %v, want ENOENT", st)
+	}
+	getIn.Flags_, getIn.Fh_ = gofuse.FUSE_GETATTR_FH, fh
+	var stat gofuse.AttrOut
+	if st := f.GetAttr(nil, getIn, &stat); st != gofuse.OK || stat.Mode&syscall.S_IFMT != syscall.S_IFREG {
+		t.Errorf("fstat = %v, mode %o, want a regular file", st, stat.Mode)
+	}
 
 	setIn.Mode = 0o700
 	if st := f.SetAttr(nil, setIn, &aout); st != gofuse.Status(syscall.ESTALE) {
-		t.Fatalf("descriptor chmod on detached inode = %v, want ESTALE", st)
+		t.Errorf("descriptor chmod on detached inode = %v, want ESTALE", st)
 	}
 	core.mu.Lock()
 	replacement := core.paths["/gone"]

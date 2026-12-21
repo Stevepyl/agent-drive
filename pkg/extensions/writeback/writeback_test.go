@@ -232,7 +232,12 @@ func TestUnlinkThenRecreateStaysCommittable(t *testing.T) {
 	if n, _ := b.Node("/re"); string(n.Data) != "fresh" {
 		t.Fatalf("fresh writer discarded: %q", n.Data)
 	}
-	_ = stale.Release(ctx)
+	if err := stale.Write(ctx, 0, []byte("older")); err != nil {
+		t.Fatal(err)
+	}
+	if err := stale.Release(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if n, _ := b.Node("/re"); string(n.Data) != "fresh" {
 		t.Fatalf("stale handle clobbered re-created path: %q", n.Data)
 	}

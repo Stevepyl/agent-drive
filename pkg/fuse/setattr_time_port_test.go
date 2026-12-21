@@ -128,6 +128,26 @@ func TestPortLocalTimeOverrideLifecycle(t *testing.T) {
 	}
 }
 
+func TestSetIdentityWithKindReplacesFileID(t *testing.T) {
+	m := NewInodeToPath()
+	now := time.Now()
+	ino := m.Lookup("/a", false, 0, now)
+	m.SetLocalMtime(ino, now)
+	m.SetLocalAtime(ino, now)
+	m.SetIdentityWithKind(ino, "old", 1, false)
+	if !m.HasMtimeOverride(ino) || !m.HasAtimeOverride(ino) {
+		t.Fatal("first identity binding dropped local time overrides")
+	}
+
+	m.SetIdentityWithKind(ino, "new", 1, false)
+	if m.HasMtimeOverride(ino) || m.HasAtimeOverride(ino) {
+		t.Error("replacement inherited local time overrides")
+	}
+	if got := m.LookupWithIdentity("/other", "old", 1, false, 0, now); got == ino {
+		t.Errorf("old resource ID still resolves to inode %d", ino)
+	}
+}
+
 // v1 TestStatIdentityReplacementAdoptsReplacementMtime (facade half):
 // GetAttr serves the armed utimensat time; after the identity changes
 // remotely, the replacement's server mtime wins.
