@@ -6,11 +6,15 @@ date: 2026-09-02
 
 ## 1. Scope
 
-This specification owns the `mem9-ai/drive9` configuration, client, and FUSE
-half of the append-log optimization. SQLite WAL is the initial workload and
-GitHub issue #875 acceptance case, but the client mechanism applies to any path
-explicitly declared by the mount operator. The corresponding server contract,
-metadata, and S3 Express lifecycle live in `tidbcloud/fs`.
+This specification describes the configuration, client, and FUSE changes
+inherited by `Stevepyl/agent-drive` from the upstream Drive9 project.
+Issue numbers in this document refer to the original Drive9 repository
+under `mem9-ai`.
+
+SQLite WAL is the initial workload and the acceptance case for issue #875.
+The client mechanism applies to any path explicitly declared by the mount
+operator. The corresponding server contract, metadata, and S3 Express
+lifecycle live in `tidbcloud/fs`.
 
 The goal is to replace the current full-file upload on a strict append-log
 `fsync` with a request containing only the newly appended tail, without

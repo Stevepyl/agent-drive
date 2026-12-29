@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mem9-ai/drive9/internal/testtidb"
-	"github.com/mem9-ai/drive9/pkg/journal"
+	"github.com/Stevepyl/agent-drive/internal/testtidb"
+	"github.com/Stevepyl/agent-drive/pkg/journal"
 )
 
 func newJournalStore(t *testing.T) *Store {
@@ -70,7 +70,7 @@ func TestJournalCreateAppendVerifyAndIdempotency(t *testing.T) {
 		JournalID: "jrn_test",
 		Kind:      "agent",
 		Title:     "test run",
-		Meta:      map[string]string{"repo": "github.com/mem9-ai/drive9"},
+		Meta:      map[string]string{"repo": "github.com/Stevepyl/agent-drive"},
 	})
 	if err != nil {
 		t.Fatalf("CreateJournal: %v", err)
@@ -83,7 +83,7 @@ func TestJournalCreateAppendVerifyAndIdempotency(t *testing.T) {
 		JournalID: "jrn_test",
 		Kind:      "agent",
 		Title:     "test run",
-		Meta:      map[string]string{"repo": "github.com/mem9-ai/drive9"},
+		Meta:      map[string]string{"repo": "github.com/Stevepyl/agent-drive"},
 	})
 	if err != nil {
 		t.Fatalf("CreateJournal retry: %v", err)

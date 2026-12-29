@@ -26,10 +26,10 @@ import (
 
 	gofuse "github.com/hanwen/go-fuse/v2/fuse"
 
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/fs"
-	"github.com/mem9-ai/drive9/pkg/fusecomp/httperr"
-	"github.com/mem9-ai/drive9/pkg/fusecomp/writebuffer"
+	"github.com/Stevepyl/agent-drive/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/fs"
+	"github.com/Stevepyl/agent-drive/pkg/fusecomp/httperr"
+	"github.com/Stevepyl/agent-drive/pkg/fusecomp/writebuffer"
 )
 
 // bufferedMaxTotal caps the local write buffer of a protocol handle.

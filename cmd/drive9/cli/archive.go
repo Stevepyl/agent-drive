@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/pathfilter"
+	"github.com/Stevepyl/agent-drive/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/pathfilter"
 )
 
 // archive.go implements `drive9 fs archive <remote:/dir> [<out>]`: download a

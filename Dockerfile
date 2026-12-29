@@ -51,7 +51,7 @@ ARG BUILD_TIME=unknown
 
 LABEL org.opencontainers.image.title="drive9-migration" \
       org.opencontainers.image.description="Drive9 EBS migration worker" \
-      org.opencontainers.image.source="https://github.com/mem9-ai/drive9" \
+      org.opencontainers.image.source="https://github.com/Stevepyl/agent-drive" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${GIT_HASH}" \
       org.opencontainers.image.created="${BUILD_TIME}"

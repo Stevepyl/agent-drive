@@ -15,9 +15,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
-	"github.com/mem9-ai/drive9/pkg/s3client"
+	"github.com/Stevepyl/agent-drive/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/fusecomp/staging"
+	"github.com/Stevepyl/agent-drive/pkg/s3client"
 )
 
 type multipartUploadRecorder struct {

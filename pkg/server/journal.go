@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/datastore"
-	"github.com/mem9-ai/drive9/pkg/journal"
+	"github.com/Stevepyl/agent-drive/pkg/datastore"
+	"github.com/Stevepyl/agent-drive/pkg/journal"
 )
 
 const journalCursorTTL = 24 * time.Hour

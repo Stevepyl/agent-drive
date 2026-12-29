@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/pathfilter"
+	"github.com/Stevepyl/agent-drive/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/pathfilter"
 )
 
 // seedRemoteTree populates a mockTreeServer with a directory listing tree

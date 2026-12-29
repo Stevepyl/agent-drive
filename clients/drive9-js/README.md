@@ -1,6 +1,6 @@
 # drive9-js
 
-TypeScript SDK for [drive9](https://github.com/mem9-ai/drive9) — an agent-native filesystem with semantic search.
+TypeScript SDK for [drive9](https://github.com/Stevepyl/agent-drive) — an agent-native filesystem with semantic search.
 
 For the full integration guide, see
 [`docs/guides/typescript-sdk-integration.md`](../../docs/guides/typescript-sdk-integration.md).

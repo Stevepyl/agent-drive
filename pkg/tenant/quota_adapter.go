@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/backend"
-	"github.com/mem9-ai/drive9/pkg/meta"
+	"github.com/Stevepyl/agent-drive/pkg/backend"
+	"github.com/Stevepyl/agent-drive/pkg/meta"
 )
 
 // metaQuotaAdapter wraps *meta.Store to satisfy backend.MetaQuotaStore.

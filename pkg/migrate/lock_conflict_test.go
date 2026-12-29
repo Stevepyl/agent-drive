@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mem9-ai/drive9/internal/testtidb"
-	"github.com/mem9-ai/drive9/pkg/datastore"
+	"github.com/Stevepyl/agent-drive/internal/testtidb"
+	"github.com/Stevepyl/agent-drive/pkg/datastore"
 )
 
 func TestIsLockConflictError(t *testing.T) {

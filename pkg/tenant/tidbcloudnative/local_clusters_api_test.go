@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mem9-ai/drive9/pkg/tenant"
+	"github.com/Stevepyl/agent-drive/pkg/tenant"
 )
 
 func TestLocalClustersAPIAuthorizeAndResolve(t *testing.T) {

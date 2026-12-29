@@ -22,8 +22,8 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/mem9-ai/drive9/pkg/logger"
-	"github.com/mem9-ai/drive9/pkg/tenant"
+	"github.com/Stevepyl/agent-drive/pkg/logger"
+	"github.com/Stevepyl/agent-drive/pkg/tenant"
 )
 
 const (

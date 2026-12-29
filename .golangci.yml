@@ -40,4 +40,4 @@ formatters:
   enable: [gci]
   settings:
     gci:
-      sections: [standard, default, 'prefix(github.com/mem9-ai/drive9)']
+      sections: [standard, default, 'prefix(github.com/Stevepyl/agent-drive)']

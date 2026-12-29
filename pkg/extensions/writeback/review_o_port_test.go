@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mem9-ai/drive9/internal/testbackend"
-	"github.com/mem9-ai/drive9/pkg/fs"
+	"github.com/Stevepyl/agent-drive/internal/testbackend"
+	"github.com/Stevepyl/agent-drive/pkg/fs"
 )
 
 // An upload that captured the sibling's PRE-rebase generation (a

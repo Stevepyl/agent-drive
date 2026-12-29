@@ -17,8 +17,8 @@ import (
 
 	"golang.org/x/net/webdav"
 
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/mountpath"
+	"github.com/Stevepyl/agent-drive/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/mountpath"
 )
 
 // fileSystem implements webdav.FileSystem over a drive9 client.

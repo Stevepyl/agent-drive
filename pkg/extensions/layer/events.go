@@ -8,8 +8,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/fs"
+	"github.com/Stevepyl/agent-drive/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/fs"
 )
 
 // EmitCheckoutForTest emits a coarse checkout event (test hook for the

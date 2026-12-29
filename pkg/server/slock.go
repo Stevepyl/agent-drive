@@ -18,10 +18,10 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/mem9-ai/drive9/pkg/logger"
-	"github.com/mem9-ai/drive9/pkg/meta"
-	"github.com/mem9-ai/drive9/pkg/slockoauth"
-	"github.com/mem9-ai/drive9/pkg/tenant/token"
+	"github.com/Stevepyl/agent-drive/pkg/logger"
+	"github.com/Stevepyl/agent-drive/pkg/meta"
+	"github.com/Stevepyl/agent-drive/pkg/slockoauth"
+	"github.com/Stevepyl/agent-drive/pkg/tenant/token"
 )
 
 const slockProvider = "slock"

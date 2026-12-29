@@ -19,9 +19,9 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/fusecomp/staging"
-	"github.com/mem9-ai/drive9/pkg/logger"
+	"github.com/Stevepyl/agent-drive/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/fusecomp/staging"
+	"github.com/Stevepyl/agent-drive/pkg/logger"
 )
 
 // newTestClient ports pkg/fuse/test_clienthelper_test.go: the default small
@@ -1267,7 +1267,7 @@ func TestCommitQueueConflictKeepsPendingState(t *testing.T) {
 
 func TestCommitQueueCancelPathDoesNotPoisonFutureSamePath(t *testing.T) {
 	const path = "/repo/.git/config.lock"
-	newData := []byte("[remote \"origin\"]\n\turl = https://github.com/mem9-ai/drive9.git\n")
+	newData := []byte("[remote \"origin\"]\n\turl = https://github.com/Stevepyl/agent-drive.git\n")
 
 	var puts [][]byte
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

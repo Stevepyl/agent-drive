@@ -35,10 +35,10 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/mem9-ai/drive9/cmd/drive9/cli"
-	"github.com/mem9-ai/drive9/pkg/buildinfo"
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/logger"
+	"github.com/Stevepyl/agent-drive/cmd/drive9/cli"
+	"github.com/Stevepyl/agent-drive/pkg/buildinfo"
+	"github.com/Stevepyl/agent-drive/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/logger"
 )
 
 var cliLogger *zap.Logger

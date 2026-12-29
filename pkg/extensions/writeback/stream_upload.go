@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/mountpath"
+	"github.com/Stevepyl/agent-drive/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/mountpath"
 )
 
 // StreamUploader manages parallel part uploads both during Write for

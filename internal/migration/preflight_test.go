@@ -16,7 +16,7 @@ import (
 	"golang.org/x/sys/unix"
 	"gopkg.in/yaml.v3"
 
-	"github.com/mem9-ai/drive9/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/client"
 )
 
 func mappingConfig(t *testing.T, jobs string) *Config {

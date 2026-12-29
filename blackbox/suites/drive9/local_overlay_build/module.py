@@ -7,10 +7,10 @@ import time
 from pathlib import Path
 from typing import Any
 
-from harness.core import BlackboxError, Context, ModuleSkip, ensure_empty, env_flag, env_value, write_json
+from harness.core import BlackboxError, Context, ModuleSkip, ensure_empty, env_flag, write_json
 from harness.module_base import module_config
 
-from suites.drive9._base import Drive9WorkflowBase
+from suites.drive9._base import Drive9WorkflowBase, selected_repo_ids
 
 
 class Drive9LocalOverlayBuild(Drive9WorkflowBase):
@@ -116,13 +116,11 @@ class Drive9LocalOverlayBuild(Drive9WorkflowBase):
         return {"repos": [repo["id"] for repo in repos], "runs": ctx.runs, "storages": storages}
 
     def selected_repos(self, ctx: Context) -> list[dict[str, Any]]:
-        selected = [
-            part.strip() for part in env_value("REPOS", "drive9,kimi-code", ctx.suite).split(",") if part.strip()
-        ]
+        selected = selected_repo_ids(ctx)
         repos = module_config(ctx, self.id).get("repos", [])
         repos = [repo for repo in repos if repo.get("id") in selected]
         known = {str(repo.get("id")) for repo in module_config(ctx, self.id).get("repos", [])}
-        unknown = sorted(set(selected) - known)
+        unknown = sorted(selected - known)
         if unknown:
             raise ModuleSkip(f"unknown BLACKBOX_REPOS value(s): {', '.join(unknown)}")
         return repos

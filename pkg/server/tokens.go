@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/meta"
-	"github.com/mem9-ai/drive9/pkg/tenant/token"
+	"github.com/Stevepyl/agent-drive/pkg/meta"
+	"github.com/Stevepyl/agent-drive/pkg/tenant/token"
 )
 
 type fsTokenScopeRequest struct {

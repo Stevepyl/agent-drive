@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/mem9-ai/drive9/pkg/logger"
+	"github.com/Stevepyl/agent-drive/pkg/logger"
 )
 
 func TestObserveDBOperationLogsSQLTraceWithoutArgs(t *testing.T) {

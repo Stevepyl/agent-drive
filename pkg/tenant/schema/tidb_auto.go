@@ -16,9 +16,9 @@ import (
 	mysql "github.com/go-sql-driver/mysql"
 	"go.uber.org/zap"
 
-	"github.com/mem9-ai/drive9/internal/schemaspec"
-	"github.com/mem9-ai/drive9/pkg/logger"
-	"github.com/mem9-ai/drive9/pkg/mysqlutil"
+	"github.com/Stevepyl/agent-drive/internal/schemaspec"
+	"github.com/Stevepyl/agent-drive/pkg/logger"
+	"github.com/Stevepyl/agent-drive/pkg/mysqlutil"
 )
 
 type TiDBEmbeddingMode string

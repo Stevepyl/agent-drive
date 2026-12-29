@@ -16,8 +16,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/mountstate"
+	"github.com/Stevepyl/agent-drive/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/mountstate"
 )
 
 func TestParseGitLsTree(t *testing.T) {
@@ -490,8 +490,8 @@ func TestResolveGitHydrateMode(t *testing.T) {
 func TestGitHubTreeSizeEnrichment(t *testing.T) {
 	var gotAuth string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/repos/mem9-ai/drive9/git/trees/tree-sha" {
-			t.Fatalf("path = %q, want /repos/mem9-ai/drive9/git/trees/tree-sha", r.URL.Path)
+		if r.URL.Path != "/repos/Stevepyl/agent-drive/git/trees/tree-sha" {
+			t.Fatalf("path = %q, want /repos/Stevepyl/agent-drive/git/trees/tree-sha", r.URL.Path)
 		}
 		if r.URL.Query().Get("recursive") != "1" {
 			t.Fatalf("recursive = %q, want 1", r.URL.Query().Get("recursive"))
@@ -505,7 +505,7 @@ func TestGitHubTreeSizeEnrichment(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	sizes, err := fetchGitHubTreeSizes(context.Background(), srv.Client(), srv.URL, githubRepoRef{Owner: "mem9-ai", Repo: "drive9"}, "tree-sha", "secret")
+	sizes, err := fetchGitHubTreeSizes(context.Background(), srv.Client(), srv.URL, githubRepoRef{Owner: "Stevepyl", Repo: "agent-drive"}, "tree-sha", "secret")
 	if err != nil {
 		t.Fatalf("fetchGitHubTreeSizes: %v", err)
 	}
@@ -531,14 +531,14 @@ func TestGitHubTreeSizeEnrichment(t *testing.T) {
 func TestGitHubTreeSizeEnrichmentWalksTruncatedTree(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.URL.Path == "/repos/mem9-ai/drive9/git/trees/root-sha" && r.URL.Query().Get("recursive") == "1":
+		case r.URL.Path == "/repos/Stevepyl/agent-drive/git/trees/root-sha" && r.URL.Query().Get("recursive") == "1":
 			_ = json.NewEncoder(w).Encode(githubTreeResponse{Truncated: true})
-		case r.URL.Path == "/repos/mem9-ai/drive9/git/trees/root-sha":
+		case r.URL.Path == "/repos/Stevepyl/agent-drive/git/trees/root-sha":
 			_ = json.NewEncoder(w).Encode(githubTreeResponse{Tree: []githubTreeEntry{
 				{Path: "README.md", Type: "blob", Size: int64Ptr(6)},
 				{Path: "src", Type: "tree", SHA: "src-sha"},
 			}})
-		case r.URL.Path == "/repos/mem9-ai/drive9/git/trees/src-sha":
+		case r.URL.Path == "/repos/Stevepyl/agent-drive/git/trees/src-sha":
 			_ = json.NewEncoder(w).Encode(githubTreeResponse{Tree: []githubTreeEntry{
 				{Path: "main.go", Type: "blob", Size: int64Ptr(12)},
 			}})
@@ -548,7 +548,7 @@ func TestGitHubTreeSizeEnrichmentWalksTruncatedTree(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	sizes, err := fetchGitHubTreeSizes(context.Background(), srv.Client(), srv.URL, githubRepoRef{Owner: "mem9-ai", Repo: "drive9"}, "root-sha", "")
+	sizes, err := fetchGitHubTreeSizes(context.Background(), srv.Client(), srv.URL, githubRepoRef{Owner: "Stevepyl", Repo: "agent-drive"}, "root-sha", "")
 	if err != nil {
 		t.Fatalf("fetchGitHubTreeSizes: %v", err)
 	}
@@ -562,19 +562,19 @@ func TestGitHubTreeSizeEnrichmentWalksTruncatedTree(t *testing.T) {
 
 func TestParseGitHubRepoURL(t *testing.T) {
 	for _, raw := range []string{
-		"https://github.com/mem9-ai/drive9.git",
-		"git@github.com:mem9-ai/drive9.git",
-		"ssh://git@github.com/mem9-ai/drive9.git",
+		"https://github.com/Stevepyl/agent-drive.git",
+		"git@github.com:Stevepyl/agent-drive.git",
+		"ssh://git@github.com/Stevepyl/agent-drive.git",
 	} {
 		ref, ok := parseGitHubRepoURL(raw)
 		if !ok {
 			t.Fatalf("parseGitHubRepoURL(%q) ok = false, want true", raw)
 		}
-		if ref.Owner != "mem9-ai" || ref.Repo != "drive9" {
-			t.Fatalf("parseGitHubRepoURL(%q) = %+v, want mem9-ai/drive9", raw, ref)
+		if ref.Owner != "Stevepyl" || ref.Repo != "agent-drive" {
+			t.Fatalf("parseGitHubRepoURL(%q) = %+v, want Stevepyl/agent-drive", raw, ref)
 		}
 	}
-	if _, ok := parseGitHubRepoURL("https://example.com/mem9-ai/drive9.git"); ok {
+	if _, ok := parseGitHubRepoURL("https://example.com/Stevepyl/agent-drive.git"); ok {
 		t.Fatalf("non-GitHub URL parsed as GitHub")
 	}
 }

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/mem9-ai/drive9/pkg/backend"
-	"github.com/mem9-ai/drive9/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/backend"
+	"github.com/Stevepyl/agent-drive/pkg/client"
 )
 
 // SetMeta updates tags and/or description of an existing remote file without

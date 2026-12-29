@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/mountcontrol"
-	"github.com/mem9-ai/drive9/pkg/mountstate"
+	"github.com/Stevepyl/agent-drive/pkg/mountcontrol"
+	"github.com/Stevepyl/agent-drive/pkg/mountstate"
 )
 
 func TestRunMountDrainJSON(t *testing.T) {

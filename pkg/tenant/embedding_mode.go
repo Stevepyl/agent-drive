@@ -3,8 +3,8 @@ package tenant
 import (
 	"fmt"
 
-	"github.com/mem9-ai/drive9/pkg/meta"
-	"github.com/mem9-ai/drive9/pkg/tenant/schema"
+	"github.com/Stevepyl/agent-drive/pkg/meta"
+	"github.com/Stevepyl/agent-drive/pkg/tenant/schema"
 )
 
 // TiDBEmbeddingModeForTenantMode maps the persisted tenant-level embedding

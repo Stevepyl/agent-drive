@@ -11,11 +11,11 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
-	"github.com/mem9-ai/drive9/internal/testtidb"
-	"github.com/mem9-ai/drive9/pkg/datastore"
-	"github.com/mem9-ai/drive9/pkg/extent"
-	"github.com/mem9-ai/drive9/pkg/s3client"
-	"github.com/mem9-ai/drive9/pkg/tenant/schema"
+	"github.com/Stevepyl/agent-drive/internal/testtidb"
+	"github.com/Stevepyl/agent-drive/pkg/datastore"
+	"github.com/Stevepyl/agent-drive/pkg/extent"
+	"github.com/Stevepyl/agent-drive/pkg/s3client"
+	"github.com/Stevepyl/agent-drive/pkg/tenant/schema"
 )
 
 func TestMintDataCredentialLocalFilePassThrough(t *testing.T) {

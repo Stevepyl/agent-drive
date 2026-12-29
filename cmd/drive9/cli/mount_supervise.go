@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/mountstate"
-	"github.com/mem9-ai/drive9/pkg/mountsupervisor"
+	"github.com/Stevepyl/agent-drive/pkg/mountstate"
+	"github.com/Stevepyl/agent-drive/pkg/mountsupervisor"
 )
 
 // runMountSupervise is the hidden supervisor entrypoint:

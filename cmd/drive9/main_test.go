@@ -840,12 +840,12 @@ func TestDispatchGitVerbReachesHandler(t *testing.T) {
 		return nil
 	}
 
-	dispatch("git", []string{"clone", "--fast", "https://github.com/mem9-ai/drive9", "/mnt/drive9/repo"})
+	dispatch("git", []string{"clone", "--fast", "https://github.com/Stevepyl/agent-drive", "/mnt/drive9/repo"})
 
 	if !called {
 		t.Fatal("git handler was not invoked for `drive9 git ...`")
 	}
-	want := []string{"clone", "--fast", "https://github.com/mem9-ai/drive9", "/mnt/drive9/repo"}
+	want := []string{"clone", "--fast", "https://github.com/Stevepyl/agent-drive", "/mnt/drive9/repo"}
 	if len(gotArgs) != len(want) {
 		t.Fatalf("args = %v, want %v", gotArgs, want)
 	}

@@ -3,8 +3,14 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from harness.core import BlackboxError, Context, DependencyUnavailable
+from harness.core import BlackboxError, Context, DependencyUnavailable, env_value
 from harness.module_base import BaseModule
+
+
+def selected_repo_ids(ctx: Context) -> set[str]:
+    repos = env_value("REPOS", "agent-drive,kimi-code", ctx.suite)
+    names = (part.strip() for part in repos.split(","))
+    return {"agent-drive" if name == "drive9" else name for name in names if name}
 
 
 class Drive9WorkflowBase(BaseModule):

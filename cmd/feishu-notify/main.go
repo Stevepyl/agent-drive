@@ -16,8 +16,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mem9-ai/drive9/internal/e2ereport"
-	"github.com/mem9-ai/drive9/internal/feishu"
+	"github.com/Stevepyl/agent-drive/internal/e2ereport"
+	"github.com/Stevepyl/agent-drive/internal/feishu"
 )
 
 func main() {

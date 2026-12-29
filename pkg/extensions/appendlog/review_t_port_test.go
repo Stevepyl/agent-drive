@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/mem9-ai/drive9/internal/testbackend"
-	"github.com/mem9-ai/drive9/pkg/fs"
+	"github.com/Stevepyl/agent-drive/internal/testbackend"
+	"github.com/Stevepyl/agent-drive/pkg/fs"
 )
 
 // h1 does ftruncate(0) then ftruncate(6): h2 reads six zero bytes, and its

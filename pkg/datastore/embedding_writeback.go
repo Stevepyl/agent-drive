@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/embedding"
+	"github.com/Stevepyl/agent-drive/pkg/embedding"
 )
 
 // UpdateFileEmbedding conditionally writes an embedding for the current file revision.

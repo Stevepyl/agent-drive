@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	tenantschema "github.com/mem9-ai/drive9/pkg/tenant/schema"
+	tenantschema "github.com/Stevepyl/agent-drive/pkg/tenant/schema"
 )
 
 var updateSchemaGolden = flag.Bool("update", false, "rewrite schema dump golden files")

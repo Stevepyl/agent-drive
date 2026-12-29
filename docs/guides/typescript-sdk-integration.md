@@ -440,12 +440,14 @@ Use ordinary `/v1/fs` methods when you do not need an explicit layer.
 ## Git workspace API
 
 The SDK exposes typed server-side git workspace records, tree state, object
-packs, and overlay entries:
+packs, and overlay entries. Choose an unused root for this example. Reusing
+a live workspace's root updates its repository URL and keeps its existing
+workspace ID, object packs, and overlay entries.
 
 ```typescript
 const workspace = await client.upsertGitWorkspace({
-  root_path: "/repos/drive9/",
-  repo_url: "https://github.com/mem9-ai/drive9.git",
+  root_path: "/repos/agent-drive/",
+  repo_url: "https://github.com/Stevepyl/agent-drive.git",
   remote_name: "origin",
   branch_name: "main"
 });

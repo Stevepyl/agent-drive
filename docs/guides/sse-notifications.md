@@ -268,7 +268,7 @@ If your client is in Go, use the SDK directly — it handles the cursor,
 reconnect, backoff, and event dispatch for you.
 
 ```go
-import drive9 "github.com/mem9-ai/drive9/pkg/client"
+import drive9 "github.com/Stevepyl/agent-drive/pkg/client"
 
 c := drive9.New("<server-url>", "<api-key>")
 c.SetActor("my-sync-agent-01") // unique per client instance

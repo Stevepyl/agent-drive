@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mem9-ai/drive9/pkg/tenant/schemadump"
+	"github.com/Stevepyl/agent-drive/pkg/tenant/schemadump"
 )
 
 func runSchemaCommand(args []string) error {

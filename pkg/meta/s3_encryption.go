@@ -3,7 +3,7 @@ package meta
 import (
 	"fmt"
 
-	"github.com/mem9-ai/drive9/pkg/s3client"
+	"github.com/Stevepyl/agent-drive/pkg/s3client"
 )
 
 type S3EncryptionMode string

@@ -23,10 +23,10 @@ import (
 
 	"github.com/pingcap/failpoint"
 
-	"github.com/mem9-ai/drive9/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/client"
 )
 
-const migrationTestFaultFailpoint = "github.com/mem9-ai/drive9/internal/migration/migrationTestFault"
+const migrationTestFaultFailpoint = "github.com/Stevepyl/agent-drive/internal/migration/migrationTestFault"
 
 func enableMigrationTestFault(t *testing.T, boundary string) func() {
 	t.Helper()

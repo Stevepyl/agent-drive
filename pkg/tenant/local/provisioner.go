@@ -22,8 +22,8 @@ import (
 
 	mysql "github.com/go-sql-driver/mysql"
 
-	"github.com/mem9-ai/drive9/pkg/tenant"
-	"github.com/mem9-ai/drive9/pkg/tenant/schema"
+	"github.com/Stevepyl/agent-drive/pkg/tenant"
+	"github.com/Stevepyl/agent-drive/pkg/tenant/schema"
 )
 
 var (

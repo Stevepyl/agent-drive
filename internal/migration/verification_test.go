@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/client"
 )
 
 func TestVerifyFullUnfilteredIdempotentAndRestartLocal(t *testing.T) {

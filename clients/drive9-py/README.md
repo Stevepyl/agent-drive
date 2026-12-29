@@ -1,6 +1,6 @@
 # Drive9 Python SDK
 
-Python SDK for [drive9](https://github.com/mem9-ai/drive9).
+Python SDK for [drive9](https://github.com/Stevepyl/agent-drive).
 
 ## Install
 

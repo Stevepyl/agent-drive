@@ -3,7 +3,7 @@ package schema
 import (
 	"testing"
 
-	"github.com/mem9-ai/drive9/internal/testtidb"
+	"github.com/Stevepyl/agent-drive/internal/testtidb"
 )
 
 func TestGitWorkspaceTiDBSchemaStatementsExecuteInMySQL(t *testing.T) {

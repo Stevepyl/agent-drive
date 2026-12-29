@@ -9,8 +9,8 @@ import (
 
 	mysql "github.com/go-sql-driver/mysql"
 
-	"github.com/mem9-ai/drive9/internal/testtidb"
-	"github.com/mem9-ai/drive9/pkg/tenant"
+	"github.com/Stevepyl/agent-drive/internal/testtidb"
+	"github.com/Stevepyl/agent-drive/pkg/tenant"
 )
 
 func TestDatabaseName(t *testing.T) {

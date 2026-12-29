@@ -168,6 +168,11 @@ to override):
 1. **Module report** (`results/artifacts/<module>/report.md` + `report.json`)
 2. **Suite report** (`results/report.md` + `results/suite-report.json`)
 
+`drive9.workflow_perf` and `drive9.local_overlay_build` use `agent-drive` for
+the `Stevepyl/agent-drive` workload. `BLACKBOX_REPOS=drive9` still selects it.
+Use a new baseline for `agent-drive` because the older `drive9` metrics measured
+the upstream repository.
+
 ## Platform Compatibility
 
 Each module can declare platform expectations as a class attribute:

@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mem9-ai/drive9/pkg/journal"
+	"github.com/Stevepyl/agent-drive/pkg/journal"
 )
 
 func (c *Client) CreateJournal(ctx context.Context, req journal.CreateRequest) (*journal.Journal, error) {

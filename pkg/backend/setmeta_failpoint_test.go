@@ -12,7 +12,7 @@ import (
 	"github.com/c4pt0r/agfs/agfs-server/pkg/filesystem"
 	"github.com/pingcap/failpoint"
 
-	"github.com/mem9-ai/drive9/pkg/datastore"
+	"github.com/Stevepyl/agent-drive/pkg/datastore"
 )
 
 // TestSetFileMetadataRejectsDeleteRecreateRace pins the dentry fence: when the
@@ -33,7 +33,7 @@ func TestSetFileMetadataRejectsDeleteRecreateRace(t *testing.T) {
 	}
 
 	var fired atomic.Bool
-	if err := failpoint.EnableCall("github.com/mem9-ai/drive9/pkg/backend/setmetaAfterResolve", func(path string) {
+	if err := failpoint.EnableCall("github.com/Stevepyl/agent-drive/pkg/backend/setmetaAfterResolve", func(path string) {
 		if path != "/race.txt" || !fired.CompareAndSwap(false, true) {
 			return
 		}
@@ -60,7 +60,7 @@ func TestSetFileMetadataRejectsDeleteRecreateRace(t *testing.T) {
 		t.Fatalf("enable failpoint: %v", err)
 	}
 	t.Cleanup(func() {
-		_ = failpoint.Disable("github.com/mem9-ai/drive9/pkg/backend/setmetaAfterResolve")
+		_ = failpoint.Disable("github.com/Stevepyl/agent-drive/pkg/backend/setmetaAfterResolve")
 	})
 
 	_, err = b.SetFileMetadataCtx(ctx, "/race.txt", FileMetadataUpdate{

@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	drive9 "github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/journal"
+	drive9 "github.com/Stevepyl/agent-drive/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/journal"
 )
 
 func ExampleClient_constructionStatusAndRawRequests() {
@@ -608,19 +608,19 @@ func ExampleClient_eventsLayersGitAndJournal() {
 	}
 
 	ws, err := c.UpsertGitWorkspace(ctx, drive9.GitWorkspaceRequest{
-		RootPath:   "/repo/",
-		RepoURL:    "https://github.com/mem9-ai/drive9.git",
+		RootPath:   "/repos/agent-drive-cookbook/",
+		RepoURL:    "https://github.com/Stevepyl/agent-drive.git",
 		RemoteName: "origin",
 		BranchName: "main",
 	})
 	if err == nil {
-		_, _ = c.GetGitWorkspaceByRoot(ctx, "/repo/")
+		_, _ = c.GetGitWorkspaceByRoot(ctx, ws.RootPath)
 		_, _ = c.GetGitWorkspace(ctx, ws.WorkspaceID)
 		_, _ = c.ListGitWorkspaces(ctx)
 		// Existence-only index used by FUSE on-demand arming (not runtime content).
 		_ = c.UpsertGitWorkspaceIndexEntry(ctx, drive9.GitWorkspaceIndexEntry{
 			WorkspaceID:   ws.WorkspaceID,
-			RootPath:      "/repo/",
+			RootPath:      ws.RootPath,
 			WorkspaceKind: "main",
 		})
 		_, _, _, _ = c.StatGitWorkspaceIndex(ctx)

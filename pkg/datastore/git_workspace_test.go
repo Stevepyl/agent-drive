@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mem9-ai/drive9/pkg/tenant/schema"
+	"github.com/Stevepyl/agent-drive/pkg/tenant/schema"
 )
 
 func TestGitWorkspaceLinkedMetadataRoundTrip(t *testing.T) {

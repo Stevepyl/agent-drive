@@ -1,6 +1,6 @@
 # drive9 for Obsidian
 
-Sync your Obsidian vault to [drive9](https://github.com/mem9-ai/drive9) for semantic search and AI-agent accessibility.
+Sync your Obsidian vault to [drive9](https://github.com/Stevepyl/agent-drive) for semantic search and AI-agent accessibility.
 
 ## Features
 

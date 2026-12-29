@@ -18,8 +18,8 @@ import (
 	jfsmeta "github.com/juicedata/juicefs/pkg/meta"
 	"github.com/juicedata/juicefs/pkg/vfs"
 
-	drive9extent "github.com/mem9-ai/drive9/pkg/extent"
-	"github.com/mem9-ai/drive9/pkg/fs"
+	drive9extent "github.com/Stevepyl/agent-drive/pkg/extent"
+	"github.com/Stevepyl/agent-drive/pkg/fs"
 )
 
 // processSupplementaryGroups resolves the caller's groups from /proc so

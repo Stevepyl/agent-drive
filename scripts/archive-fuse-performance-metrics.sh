@@ -64,7 +64,7 @@ ARCHIVE_ROOT="${DRIVE9_PERF_ARCHIVE_ROOT:-/benchmarks/fuse-performance}"
 ARCHIVE_ROOT="${ARCHIVE_ROOT%/}"
 DRY_RUN="${DRIVE9_PERF_ARCHIVE_DRY_RUN:-0}"
 ALLOW_EMPTY="${DRIVE9_PERF_ARCHIVE_ALLOW_EMPTY:-0}"
-REPOSITORY="${DRIVE9_PERF_REPOSITORY:-${GITHUB_REPOSITORY:-mem9-ai/drive9}}"
+REPOSITORY="${DRIVE9_PERF_REPOSITORY:-${GITHUB_REPOSITORY:-Stevepyl/agent-drive}}"
 BRANCH="${DRIVE9_PERF_BRANCH:-${GITHUB_REF_NAME:-unknown}}"
 SHA="${DRIVE9_PERF_SHA:-${GITHUB_SHA:-unknown}}"
 RUN_ID="${DRIVE9_PERF_RUN_ID:-${GITHUB_RUN_ID:-manual}}"
@@ -127,7 +127,7 @@ for path in sorted(p for p in source.rglob("*") if p.is_file()):
 
 doc = {
     "schema": "drive9-fuse-performance-archive/v1",
-    "repository": os.environ.get("DRIVE9_PERF_REPOSITORY") or os.environ.get("GITHUB_REPOSITORY") or "mem9-ai/drive9",
+    "repository": os.environ.get("DRIVE9_PERF_REPOSITORY") or os.environ.get("GITHUB_REPOSITORY") or "Stevepyl/agent-drive",
     "branch": os.environ.get("DRIVE9_PERF_BRANCH") or os.environ.get("GITHUB_REF_NAME") or "unknown",
     "commit_sha": os.environ.get("DRIVE9_PERF_SHA") or os.environ.get("GITHUB_SHA") or "unknown",
     "run_id": os.environ.get("DRIVE9_PERF_RUN_ID") or os.environ.get("GITHUB_RUN_ID") or "manual",

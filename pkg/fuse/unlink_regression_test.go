@@ -10,9 +10,9 @@ import (
 
 	gofuse "github.com/hanwen/go-fuse/v2/fuse"
 
-	"github.com/mem9-ai/drive9/internal/testbackend"
-	"github.com/mem9-ai/drive9/pkg/fs"
-	"github.com/mem9-ai/drive9/pkg/fusecomp/dircache"
+	"github.com/Stevepyl/agent-drive/internal/testbackend"
+	"github.com/Stevepyl/agent-drive/pkg/fs"
+	"github.com/Stevepyl/agent-drive/pkg/fusecomp/dircache"
 )
 
 func TestUnlinkKeepsSurvivingHardlinkVisible(t *testing.T) {

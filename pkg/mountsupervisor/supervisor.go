@@ -17,8 +17,8 @@ import (
 	"syscall"
 	"time"
 
-	drive9fuse "github.com/mem9-ai/drive9/pkg/fuse"
-	"github.com/mem9-ai/drive9/pkg/mountstate"
+	drive9fuse "github.com/Stevepyl/agent-drive/pkg/fuse"
+	"github.com/Stevepyl/agent-drive/pkg/mountstate"
 )
 
 // Config configures a mount supervisor.

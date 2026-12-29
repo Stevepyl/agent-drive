@@ -10,10 +10,10 @@ import (
 
 	"github.com/pingcap/failpoint"
 
-	"github.com/mem9-ai/drive9/pkg/semantic"
+	"github.com/Stevepyl/agent-drive/pkg/semantic"
 )
 
-const semanticTaskLeaseNowFailpoint = "github.com/mem9-ai/drive9/pkg/datastore/semanticTaskLeaseNow"
+const semanticTaskLeaseNowFailpoint = "github.com/Stevepyl/agent-drive/pkg/datastore/semanticTaskLeaseNow"
 
 func enableSemanticTaskLeaseNowFailpoint(t *testing.T, now time.Time) {
 	t.Helper()

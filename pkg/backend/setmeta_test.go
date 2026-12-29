@@ -8,8 +8,8 @@ import (
 
 	"github.com/c4pt0r/agfs/agfs-server/pkg/filesystem"
 
-	"github.com/mem9-ai/drive9/pkg/datastore"
-	"github.com/mem9-ai/drive9/pkg/semantic"
+	"github.com/Stevepyl/agent-drive/pkg/datastore"
+	"github.com/Stevepyl/agent-drive/pkg/semantic"
 )
 
 func setMetaStringPtr(s string) *string { return &s }

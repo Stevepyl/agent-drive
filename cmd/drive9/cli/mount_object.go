@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/objectfs"
+	"github.com/Stevepyl/agent-drive/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/objectfs"
 )
 
 var mountObjectStore = mountObjectStoreImpl

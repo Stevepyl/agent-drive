@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/tenant/local"
+	"github.com/Stevepyl/agent-drive/pkg/tenant/local"
 )
 
 const defaultLocalAdminDSN = "root@tcp(127.0.0.1:4000)/drive9_local?parseTime=true"

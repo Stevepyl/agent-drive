@@ -59,7 +59,7 @@ shell scripts. Agents do not need a new file API.
 drive9 ctx add --name prod --server https://api.drive9.ai --api-key "$DRIVE9_API_KEY"
 drive9 ctx use prod
 drive9 mount --mode=fuse :/ ~/drive9
-git clone https://github.com/mem9-ai/drive9.git ~/drive9/drive9
+git clone https://github.com/Stevepyl/agent-drive.git ~/drive9/agent-drive
 ```
 
 The CLI also supports bulk tree download as a single archive, with the same
@@ -114,7 +114,7 @@ blobless local `.git` and hydrate clean tree content as needed.
 ```bash
 drive9 mount --mode=fuse :/ ~/drive9
 drive9 git clone --fast --blobless --hydrate=background \
-  https://github.com/mem9-ai/drive9.git ~/drive9/drive9
+  https://github.com/Stevepyl/agent-drive.git ~/drive9/agent-drive-fast
 ```
 
 ### Server-Side Context Forks
@@ -282,11 +282,10 @@ go test -race ./pkg/fuse ./pkg/backend ./pkg/server
 Focused end-to-end suites live under `e2e/`, including FUSE write/read gates,
 Git workflow gates, portable pack/unpack, and LayerFS smoke tests.
 
-The Go module path is `github.com/mem9-ai/drive9`. The old
-`github.com/mem9-ai/dat9` path is intentionally unsupported after this module
-rename; update Go imports and `go get` commands to the Drive9 path. This PR does
-not rename legacy `X-Dat9-*` wire headers or internal `Dat9` implementation
-identifiers.
+This repository uses the Go module path `github.com/Stevepyl/agent-drive`.
+To use this checkout from another Go project, follow the
+[local SDK setup](docs/guides/go-sdk-integration.md#install). The CLI is still
+called `drive9`, and the wire protocol still uses the legacy `X-Dat9-*` headers.
 
 ## License
 

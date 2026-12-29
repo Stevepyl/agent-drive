@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mem9-ai/drive9/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/client"
 )
 
 func TestRm(t *testing.T) {

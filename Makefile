@@ -74,10 +74,10 @@ FUZZ_TIME ?= 30s
 # tenant-scoped token cannot be delivered through the ADC-only backend.
 GO_TAGS ?= nogspt,noredis,nosqlite,nomysql,nopg,notikv,nobadger,noetcd,nocos,nobos,nohdfs,noibmcos,noobs,nooss,noqingstor,nosftp,noswift,noazure,nogs,noufile,nob2,nonfs,nodragonfly,nocifs,nostorj,noqiniu,notos,noks3,nowebdav,nogateway
 
-BUILDINFO_LDFLAGS = -X github.com/mem9-ai/drive9/pkg/buildinfo.Version=$(if $(VERSION),$(VERSION),dev) \
-	-X github.com/mem9-ai/drive9/pkg/buildinfo.GitHash=$(GIT_HASH) \
-	-X github.com/mem9-ai/drive9/pkg/buildinfo.GitBranch=$(GIT_BRANCH) \
-	-X github.com/mem9-ai/drive9/pkg/buildinfo.BuildTime=$(BUILD_TIME)
+BUILDINFO_LDFLAGS = -X github.com/Stevepyl/agent-drive/pkg/buildinfo.Version=$(if $(VERSION),$(VERSION),dev) \
+	-X github.com/Stevepyl/agent-drive/pkg/buildinfo.GitHash=$(GIT_HASH) \
+	-X github.com/Stevepyl/agent-drive/pkg/buildinfo.GitBranch=$(GIT_BRANCH) \
+	-X github.com/Stevepyl/agent-drive/pkg/buildinfo.BuildTime=$(BUILD_TIME)
 
 .PHONY: mod test fuzz test-race test-failpoint test-podman test-object-store-bootstrap test-minio-bootstrap fmt lint lint-js vulncheck gitleaks test-gitleaks-fail-closed test-gitleaks-scan-coverage build build-server build-cli build-migration build-migration-kube-plugin release run-server-local e2e-local sdk-integration-tests docker-build docker-build-migration docker-push-migration-multi
 

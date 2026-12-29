@@ -15,10 +15,10 @@ builds:
     tags: &tags
       - "{{ .Env.GO_TAGS }}"
     ldflags: &ldflags
-      - -X github.com/mem9-ai/drive9/pkg/buildinfo.Version={{ .Version }}
-      - -X github.com/mem9-ai/drive9/pkg/buildinfo.GitHash={{ .FullCommit }}
-      - -X github.com/mem9-ai/drive9/pkg/buildinfo.GitBranch={{ .Branch }}
-      - -X github.com/mem9-ai/drive9/pkg/buildinfo.BuildTime={{ .Date }}
+      - -X github.com/Stevepyl/agent-drive/pkg/buildinfo.Version={{ .Version }}
+      - -X github.com/Stevepyl/agent-drive/pkg/buildinfo.GitHash={{ .FullCommit }}
+      - -X github.com/Stevepyl/agent-drive/pkg/buildinfo.GitBranch={{ .Branch }}
+      - -X github.com/Stevepyl/agent-drive/pkg/buildinfo.BuildTime={{ .Date }}
     goos: [linux, darwin]
     goarch: [amd64, arm64]
 

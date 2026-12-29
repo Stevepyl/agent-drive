@@ -10,7 +10,7 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
-	"github.com/mem9-ai/drive9/internal/testtidb"
+	"github.com/Stevepyl/agent-drive/internal/testtidb"
 )
 
 var testDSN string

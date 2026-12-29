@@ -11,7 +11,7 @@ import (
 
 	"github.com/juicedata/juicefs/pkg/object"
 
-	"github.com/mem9-ai/drive9/pkg/s3client"
+	"github.com/Stevepyl/agent-drive/pkg/s3client"
 )
 
 // WrapS3 exposes a tenant-prefixed JuiceFS ObjectStorage over drive9's S3 client.

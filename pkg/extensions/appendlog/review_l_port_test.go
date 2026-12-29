@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mem9-ai/drive9/internal/testbackend"
-	"github.com/mem9-ai/drive9/pkg/fs"
+	"github.com/Stevepyl/agent-drive/internal/testbackend"
+	"github.com/Stevepyl/agent-drive/pkg/fs"
 )
 
 // A whole-image rewrite must CAS against the handle's CAPTURED base: when a

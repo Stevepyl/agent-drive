@@ -9,8 +9,8 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/mem9-ai/drive9/pkg/logger"
-	"github.com/mem9-ai/drive9/pkg/semantic"
+	"github.com/Stevepyl/agent-drive/pkg/logger"
+	"github.com/Stevepyl/agent-drive/pkg/semantic"
 )
 
 // The enqueue helpers report whether a task row was actually created (the

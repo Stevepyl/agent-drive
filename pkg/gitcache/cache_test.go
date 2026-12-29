@@ -15,8 +15,8 @@ import (
 )
 
 func TestGitHubCodeloadURL(t *testing.T) {
-	got := GitHubCodeloadURL(GitHubRepoRef{Owner: "mem9-ai", Repo: "drive9"}, "abc123")
-	want := "https://codeload.github.com/mem9-ai/drive9/tar.gz/abc123"
+	got := GitHubCodeloadURL(GitHubRepoRef{Owner: "Stevepyl", Repo: "agent-drive"}, "abc123")
+	want := "https://codeload.github.com/Stevepyl/agent-drive/tar.gz/abc123"
 	if got != want {
 		t.Fatalf("GitHubCodeloadURL = %q, want %q", got, want)
 	}
@@ -30,18 +30,18 @@ func TestSanitizeRepoURL(t *testing.T) {
 	}{
 		{
 			name: "https user token",
-			raw:  "https://secret@github.com/mem9-ai/drive9.git",
-			want: "https://github.com/mem9-ai/drive9.git",
+			raw:  "https://secret@github.com/Stevepyl/agent-drive.git",
+			want: "https://github.com/Stevepyl/agent-drive.git",
 		},
 		{
 			name: "https password token and query",
-			raw:  "https://x-access-token:secret@github.com/mem9-ai/drive9.git?token=hidden&depth=1",
-			want: "https://github.com/mem9-ai/drive9.git?depth=1",
+			raw:  "https://x-access-token:secret@github.com/Stevepyl/agent-drive.git?token=hidden&depth=1",
+			want: "https://github.com/Stevepyl/agent-drive.git?depth=1",
 		},
 		{
 			name: "ssh keeps git username",
-			raw:  "ssh://git@github.com/mem9-ai/drive9.git",
-			want: "ssh://git@github.com/mem9-ai/drive9.git",
+			raw:  "ssh://git@github.com/Stevepyl/agent-drive.git",
+			want: "ssh://git@github.com/Stevepyl/agent-drive.git",
 		},
 	}
 	for _, tt := range tests {
@@ -54,12 +54,12 @@ func TestSanitizeRepoURL(t *testing.T) {
 }
 
 func TestSanitizeGitConfigCredentials(t *testing.T) {
-	config := "[remote \"origin\"]\n\turl = https://secret@github.com/mem9-ai/drive9.git\n"
+	config := "[remote \"origin\"]\n\turl = https://secret@github.com/Stevepyl/agent-drive.git\n"
 	got := string(SanitizeGitConfigCredentials([]byte(config)))
 	if strings.Contains(got, "secret") {
 		t.Fatalf("SanitizeGitConfigCredentials leaked secret: %q", got)
 	}
-	if !strings.Contains(got, "url = https://github.com/mem9-ai/drive9.git") {
+	if !strings.Contains(got, "url = https://github.com/Stevepyl/agent-drive.git") {
 		t.Fatalf("SanitizeGitConfigCredentials = %q, want sanitized GitHub URL", got)
 	}
 }
@@ -313,7 +313,7 @@ func TestHydrateWritesCleanTreeObjectsToGitObjectDB(t *testing.T) {
 		LocalRoot:   localRoot,
 		WorkspaceID: workspaceID,
 		Commit:      commit,
-		RepoURL:     "https://github.com/mem9-ai/drive9.git",
+		RepoURL:     "https://github.com/Stevepyl/agent-drive.git",
 		GitDir:      gitDir,
 		TreeEntries: []HydrateTreeEntry{
 			{Path: "README.md", Kind: "file", Mode: "100644", ObjectSHA: gitBlobSHA(readme)},
@@ -378,7 +378,7 @@ func TestHydrateObjectReadySkipsRepeatedObjectWrites(t *testing.T) {
 		LocalRoot:   localRoot,
 		WorkspaceID: workspaceID,
 		Commit:      commit,
-		RepoURL:     "https://github.com/mem9-ai/drive9.git",
+		RepoURL:     "https://github.com/Stevepyl/agent-drive.git",
 		GitDir:      gitDir,
 		TreeEntries: []HydrateTreeEntry{{Path: "cached.txt", Kind: "file", Mode: "100644", ObjectSHA: gitBlobSHA(content)}},
 	}

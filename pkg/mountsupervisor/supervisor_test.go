@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	drive9fuse "github.com/mem9-ai/drive9/pkg/fuse"
-	"github.com/mem9-ai/drive9/pkg/mountstate"
+	drive9fuse "github.com/Stevepyl/agent-drive/pkg/fuse"
+	"github.com/Stevepyl/agent-drive/pkg/mountstate"
 )
 
 func TestShouldRestartMatrix(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mem9-ai/drive9/internal/migration"
+	"github.com/Stevepyl/agent-drive/internal/migration"
 )
 
 func testDependencies(t *testing.T) (dependencies, *[]string) {

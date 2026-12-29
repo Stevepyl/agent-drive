@@ -7,10 +7,10 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from harness.core import BlackboxError, Context, ensure_empty, env_flag, env_value, progress, stable_bytes
+from harness.core import BlackboxError, Context, ensure_empty, env_flag, progress, stable_bytes
 from harness.module_base import module_config, timeit
 
-from suites.drive9._base import Drive9WorkflowBase
+from suites.drive9._base import Drive9WorkflowBase, selected_repo_ids
 
 
 class Drive9WorkflowPerf(Drive9WorkflowBase):
@@ -19,9 +19,7 @@ class Drive9WorkflowPerf(Drive9WorkflowBase):
     timeout = 7200
 
     def run(self, ctx: Context) -> dict[str, Any]:
-        selected = [
-            part.strip() for part in env_value("REPOS", "drive9,kimi-code", ctx.suite).split(",") if part.strip()
-        ]
+        selected = selected_repo_ids(ctx)
         repos_cfg = module_config(ctx, self.id).get("repos", [])
         repos = [repo for repo in repos_cfg if repo.get("id") in selected]
         remote = ctx.target.remote_root(self.id)

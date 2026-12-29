@@ -9,23 +9,17 @@ For CLI parity analysis, see
 For quota CLI and HTTP API usage, see
 [`docs/guides/quota.md`](quota.md).
 
-The Go module path is `github.com/mem9-ai/drive9`, so Go imports use
-`github.com/mem9-ai/drive9/pkg/client`.
+The Go module path is `github.com/Stevepyl/agent-drive`, so Go imports use
+`github.com/Stevepyl/agent-drive/pkg/client`.
 
 ## Module path compatibility
 
-This repository now declares `module github.com/mem9-ai/drive9`. The previous
-`github.com/mem9-ai/dat9` module path is intentionally unsupported after this
-change; Go consumers must update imports and `go get` commands to
-`github.com/mem9-ai/drive9`. This is an accepted breaking change for the module
-path cleanup because there were no known existing consumers importing the old
-`github.com/mem9-ai/dat9` path before this rename.
+If you are switching from upstream Drive9, update all Drive9 imports together.
+Go treats packages with different import paths as distinct packages, even when
+their source files are identical. You can keep the `drive9` import alias.
 
-This module-path cleanup does not rename the wire protocol or historical
-implementation identifiers. Legacy HTTP headers such as `X-Dat9-*`, token
-compatibility names such as `dat9_*`, and internal code identifiers such as
-`Dat9Backend` are outside the scope of this PR and remain unchanged for protocol
-compatibility.
+The module rename leaves the wire protocol and internal identifiers unchanged,
+including `X-Dat9-*` headers, `dat9_*` token compatibility names and `Dat9Backend`.
 
 ## Prerequisites
 
@@ -39,16 +33,25 @@ compatibility.
 
 ## Install
 
-In an external Go module:
+For local development, use a Go workspace so your application builds against
+this checkout and picks up its `go.mod` replacements, including the JuiceFS
+fork. A standalone `go get` resolves a published revision and ignores the
+dependency's `replace` directives.
+
+From your application's module root, with this checkout at `../agent-drive`
+and no active Go workspace, run
 
 ```bash
-go get github.com/mem9-ai/drive9
+go work init . ../agent-drive
 ```
+
+If your application already belongs to a workspace, run
+`go work use ../agent-drive` from the same directory instead.
 
 Import the SDK package with an alias that matches the product name:
 
 ```go
-import drive9 "github.com/mem9-ai/drive9/pkg/client"
+import drive9 "github.com/Stevepyl/agent-drive/pkg/client"
 ```
 
 ## Create a client
@@ -63,7 +66,7 @@ import (
 	"os"
 	"time"
 
-	drive9 "github.com/mem9-ai/drive9/pkg/client"
+	drive9 "github.com/Stevepyl/agent-drive/pkg/client"
 )
 
 func main() {

@@ -11,7 +11,7 @@ import (
 	"github.com/pingcap/failpoint"
 )
 
-const fsLayerDeleteAfterPinsCheckFailpoint = "github.com/mem9-ai/drive9/pkg/datastore/fsLayerDeleteAfterPinsCheck"
+const fsLayerDeleteAfterPinsCheckFailpoint = "github.com/Stevepyl/agent-drive/pkg/datastore/fsLayerDeleteAfterPinsCheck"
 
 func TestDeleteFSLayerSerializesConcurrentForkAfterPinsCheck(t *testing.T) {
 	s := newTestStore(t)

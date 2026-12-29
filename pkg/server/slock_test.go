@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mem9-ai/drive9/internal/testtidb"
-	"github.com/mem9-ai/drive9/pkg/meta"
-	"github.com/mem9-ai/drive9/pkg/slockoauth"
-	"github.com/mem9-ai/drive9/pkg/tenant"
-	"github.com/mem9-ai/drive9/pkg/tenant/token"
+	"github.com/Stevepyl/agent-drive/internal/testtidb"
+	"github.com/Stevepyl/agent-drive/pkg/meta"
+	"github.com/Stevepyl/agent-drive/pkg/slockoauth"
+	"github.com/Stevepyl/agent-drive/pkg/tenant"
+	"github.com/Stevepyl/agent-drive/pkg/tenant/token"
 )
 
 type fakeSlockOAuth struct {

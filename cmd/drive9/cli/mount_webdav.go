@@ -17,8 +17,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/client"
-	"github.com/mem9-ai/drive9/pkg/mountstate"
+	"github.com/Stevepyl/agent-drive/pkg/client"
+	"github.com/Stevepyl/agent-drive/pkg/mountstate"
 )
 
 // MountMode selects the filesystem mount backend.

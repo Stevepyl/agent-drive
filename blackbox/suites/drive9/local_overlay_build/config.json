@@ -1,8 +1,8 @@
 {
   "repos": [
     {
-      "id": "drive9",
-      "url": "https://github.com/mem9-ai/drive9.git",
+      "id": "agent-drive",
+      "url": "https://github.com/Stevepyl/agent-drive.git",
       "ref": "main",
       "build_dir": ".",
       "build": [

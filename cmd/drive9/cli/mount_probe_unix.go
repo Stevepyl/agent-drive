@@ -1,7 +1,7 @@
 package cli
 
 import (
-	drive9fuse "github.com/mem9-ai/drive9/pkg/fuse"
+	drive9fuse "github.com/Stevepyl/agent-drive/pkg/fuse"
 )
 
 func probeMountPointReadyCLI(mountPoint string) bool {

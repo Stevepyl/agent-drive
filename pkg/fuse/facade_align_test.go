@@ -15,8 +15,8 @@ import (
 
 	gofuse "github.com/hanwen/go-fuse/v2/fuse"
 
-	"github.com/mem9-ai/drive9/pkg/extensions/specials"
-	"github.com/mem9-ai/drive9/pkg/fs"
+	"github.com/Stevepyl/agent-drive/pkg/extensions/specials"
+	"github.com/Stevepyl/agent-drive/pkg/fs"
 )
 
 const direntSize = 24 // ino(8) + off(8) + namelen(4) + type(4)

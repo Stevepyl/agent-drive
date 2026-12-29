@@ -1,6 +1,6 @@
 # drive9-rs
 
-Rust SDK for [drive9](https://github.com/mem9-ai/drive9) — an agent-native filesystem with semantic search.
+Rust SDK for [drive9](https://github.com/Stevepyl/agent-drive) — an agent-native filesystem with semantic search.
 
 ## Installation
 
@@ -15,7 +15,7 @@ Or via git:
 
 ```toml
 [dependencies]
-drive9 = { git = "https://github.com/mem9-ai/drive9.git" }
+drive9 = { git = "https://github.com/Stevepyl/agent-drive.git" }
 ```
 
 ## Quick start

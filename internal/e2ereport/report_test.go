@@ -64,7 +64,7 @@ func sampleSuites() []SuiteSummary {
 }
 
 func TestAggregateAndSignature(t *testing.T) {
-	ctx := RunContext{Trigger: TierPostMerge, Repo: "mem9-ai/drive9", RunURL: "https://x/run/1", SHA: "abc"}
+	ctx := RunContext{Trigger: TierPostMerge, Repo: "Stevepyl/agent-drive", RunURL: "https://x/run/1", SHA: "abc"}
 	r := Aggregate(ctx, sampleSuites())
 	if r.OverallSuccess {
 		t.Fatal("should be failure (git-feature-matrix failed)")

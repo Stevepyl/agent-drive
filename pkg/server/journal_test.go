@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mem9-ai/drive9/pkg/datastore"
-	"github.com/mem9-ai/drive9/pkg/journal"
+	"github.com/Stevepyl/agent-drive/pkg/datastore"
+	"github.com/Stevepyl/agent-drive/pkg/journal"
 )
 
 func TestJournalHTTPCreateAppendSearchVerify(t *testing.T) {
@@ -23,7 +23,7 @@ func TestJournalHTTPCreateAppendSearchVerify(t *testing.T) {
 	ts := httptest.NewServer(s)
 	defer ts.Close()
 
-	createBody := []byte(`{"journal_id":"jrn_http","kind":"agent","meta":{"repo":"github.com/mem9-ai/drive9"}}`)
+	createBody := []byte(`{"journal_id":"jrn_http","kind":"agent","meta":{"repo":"github.com/Stevepyl/agent-drive"}}`)
 	resp, err := http.Post(ts.URL+"/v1/journals", "application/json", bytes.NewReader(createBody))
 	if err != nil {
 		t.Fatal(err)
