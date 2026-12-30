@@ -192,10 +192,10 @@ func (r *ContinuousPerfRecorder) Stop() {
 		// Route the final sample through writeSample so it follows the same
 		// segment-size and rotation rules as interval samples.
 		if err := r.writeSample("stop"); err != nil {
-			fmt.Fprintf(os.Stderr, "drive9: write continuous perf sample: %v\n", err)
+			fmt.Fprintf(os.Stderr, "agent-drive: write continuous perf sample: %v\n", err)
 		}
 		if err := r.file.Close(); err != nil {
-			fmt.Fprintf(os.Stderr, "drive9: close continuous perf samples %s: %v\n", r.opts.PerfSamplesPath, err)
+			fmt.Fprintf(os.Stderr, "agent-drive: close continuous perf samples %s: %v\n", r.opts.PerfSamplesPath, err)
 		}
 	})
 }
@@ -259,7 +259,7 @@ func (r *ContinuousPerfRecorder) loop() {
 			return
 		case <-ticker.C:
 			if err := r.writeSample("interval"); err != nil {
-				fmt.Fprintf(os.Stderr, "drive9: write continuous perf sample: %v\n", err)
+				fmt.Fprintf(os.Stderr, "agent-drive: write continuous perf sample: %v\n", err)
 			}
 		}
 	}
@@ -368,7 +368,7 @@ func (r *ContinuousPerfRecorder) sampleFilePath(index int) string {
 }
 
 func (r *ContinuousPerfRecorder) context() continuousPerfContext {
-	info := buildinfo.Get("drive9-fuse")
+	info := buildinfo.Get("agent-drive-fuse")
 	ctx := continuousPerfContext{
 		Component:           info.Component,
 		Version:             info.Version,

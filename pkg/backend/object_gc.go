@@ -16,7 +16,7 @@ import (
 // dropped. Layer refs therefore fall through to the layer history instead of
 // being reported unreachable, which is what let object GC delete a payload that
 // a layer still read.
-func (b *Dat9Backend) HasConfirmedS3StorageRef(ctx context.Context, storageRefHash, storageRef string) (bool, error) {
+func (b *AgentDriveBackend) HasConfirmedS3StorageRef(ctx context.Context, storageRefHash, storageRef string) (bool, error) {
 	if b == nil || b.store == nil {
 		return false, fmt.Errorf("backend store is not configured")
 	}
@@ -29,7 +29,7 @@ func (b *Dat9Backend) HasConfirmedS3StorageRef(ctx context.Context, storageRefHa
 
 // DeleteS3ObjectForGC is the only exported physical S3 delete path for
 // confirmed blob lifecycle cleanup.
-func (b *Dat9Backend) DeleteS3ObjectForGC(ctx context.Context, storageRef string) error {
+func (b *AgentDriveBackend) DeleteS3ObjectForGC(ctx context.Context, storageRef string) error {
 	if b == nil || b.s3 == nil {
 		return fmt.Errorf("s3 client is not configured")
 	}

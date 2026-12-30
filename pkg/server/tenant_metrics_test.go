@@ -63,8 +63,8 @@ func TestObserveTenantPoolBindingCountsRecordsUsedAndFreeByPoolAndOrg(t *testing
 	s.metrics.writePrometheus(rec)
 	text := rec.Body.String()
 	for _, want := range []string{
-		`drive9_tenant_pool_bindings{pool_id="pool-observe-bindings",status="free",tidbcloud_org_id="org-observe-bindings"} 2`,
-		`drive9_tenant_pool_bindings{pool_id="pool-observe-bindings",status="used",tidbcloud_org_id="org-observe-bindings"} 1`,
+		`agent_drive_tenant_pool_bindings{pool_id="pool-observe-bindings",status="free",tidbcloud_org_id="org-observe-bindings"} 2`,
+		`agent_drive_tenant_pool_bindings{pool_id="pool-observe-bindings",status="used",tidbcloud_org_id="org-observe-bindings"} 1`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing tenant pool binding metric %q:\n%s", want, text)
@@ -82,7 +82,7 @@ func TestObserveTenantPoolBindingCountsRecordsUsedAndFreeByPoolAndOrg(t *testing
 	rec = httptest.NewRecorder()
 	s.metrics.writePrometheus(rec)
 	text = rec.Body.String()
-	if strings.Contains(text, `drive9_tenant_pool_bindings{pool_id="pool-observe-bindings"`) {
+	if strings.Contains(text, `agent_drive_tenant_pool_bindings{pool_id="pool-observe-bindings"`) {
 		t.Fatalf("deleted pool binding metrics should be removed after next observation:\n%s", text)
 	}
 }
@@ -127,12 +127,12 @@ func TestObserveTenantCountsRecordsAllRealStatuses(t *testing.T) {
 		meta.TenantDeleting,
 		meta.TenantDeleted,
 	} {
-		want := `drive9_tenant_count{status="` + string(status) + `"} 1.000000`
+		want := `agent_drive_tenant_count{status="` + string(status) + `"} 1.000000`
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing tenant count metric %q:\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, "drive9_tenant_non_deleted_count") || strings.Contains(text, "total_non_deleted") {
+	if strings.Contains(text, "agent_drive_tenant_non_deleted_count") || strings.Contains(text, "total_non_deleted") {
 		t.Fatalf("tenant count metrics must only use real status values:\n%s", text)
 	}
 }
@@ -149,14 +149,14 @@ func TestStopLeaderWorkersClearsMetricSnapshots(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	s.metrics.writePrometheus(rec)
-	if !strings.Contains(rec.Body.String(), `drive9_tenant_pool_bindings{pool_id="pool-leader-loss-clear",status="used",tidbcloud_org_id="org-leader-loss-clear"} 1`) {
+	if !strings.Contains(rec.Body.String(), `agent_drive_tenant_pool_bindings{pool_id="pool-leader-loss-clear",status="used",tidbcloud_org_id="org-leader-loss-clear"} 1`) {
 		t.Fatalf("missing tenant pool binding metric before leadership loss:\n%s", rec.Body.String())
 	}
 	s.stopLeaderWorkers()
 
 	rec = httptest.NewRecorder()
 	s.metrics.writePrometheus(rec)
-	if strings.Contains(rec.Body.String(), `drive9_tenant_pool_bindings{pool_id="pool-leader-loss-clear"`) {
+	if strings.Contains(rec.Body.String(), `agent_drive_tenant_pool_bindings{pool_id="pool-leader-loss-clear"`) {
 		t.Fatalf("tenant pool binding metric should be removed after leadership loss:\n%s", rec.Body.String())
 	}
 }

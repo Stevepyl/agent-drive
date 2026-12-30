@@ -181,8 +181,8 @@ func testPortStale404DoesNotSeedNegativeCache(t *testing.T, event fs.EventKind) 
 				return
 			}
 			w.Header().Set("Content-Length", "3")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "2")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "2")
 			w.WriteHeader(http.StatusOK)
 			return
 		}
@@ -249,8 +249,8 @@ func TestPortNegativePublishAtomicWithReset(t *testing.T) {
 				return
 			}
 			w.Header().Set("Content-Length", "3")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "2")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "2")
 			w.WriteHeader(http.StatusOK)
 			return
 		}

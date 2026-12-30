@@ -47,7 +47,7 @@ func EncodeRelations(relations []parser.Relation) ([]byte, error) {
 	return json.MarshalIndent(RelationsFile{Relations: relations}, "", "  ")
 }
 
-// TreeBuilder decides where parsed artifacts should live in the dat9 namespace.
+// TreeBuilder decides where parsed artifacts should live in the agent-drive namespace.
 // It does not move bytes itself; callers apply the returned plan through the
 // filesystem/backend layer.
 type TreeBuilder interface {

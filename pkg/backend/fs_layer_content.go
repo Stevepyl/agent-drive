@@ -19,7 +19,7 @@ import (
 )
 
 // PutFSLayerObject stores a layer file payload outside fs_layer_entries.content_blob.
-func (b *Dat9Backend) PutFSLayerObject(ctx context.Context, layerID, path string, body io.Reader, size int64) (*datastore.FSLayerEntry, error) {
+func (b *AgentDriveBackend) PutFSLayerObject(ctx context.Context, layerID, path string, body io.Reader, size int64) (*datastore.FSLayerEntry, error) {
 	if b == nil {
 		return nil, fmt.Errorf("nil backend")
 	}
@@ -59,7 +59,7 @@ func (b *Dat9Backend) PutFSLayerObject(ctx context.Context, layerID, path string
 }
 
 // ReadFSLayerEntryData materializes an fs-layer file entry from inline or object storage.
-func (b *Dat9Backend) ReadFSLayerEntryData(ctx context.Context, entry *datastore.FSLayerEntry) ([]byte, error) {
+func (b *AgentDriveBackend) ReadFSLayerEntryData(ctx context.Context, entry *datastore.FSLayerEntry) ([]byte, error) {
 	rc, err := b.OpenFSLayerEntryData(ctx, entry)
 	if err != nil {
 		return nil, err
@@ -69,7 +69,7 @@ func (b *Dat9Backend) ReadFSLayerEntryData(ctx context.Context, entry *datastore
 }
 
 // OpenFSLayerEntryData opens an fs-layer file entry for streaming reads.
-func (b *Dat9Backend) OpenFSLayerEntryData(ctx context.Context, entry *datastore.FSLayerEntry) (io.ReadCloser, error) {
+func (b *AgentDriveBackend) OpenFSLayerEntryData(ctx context.Context, entry *datastore.FSLayerEntry) (io.ReadCloser, error) {
 	if entry == nil {
 		return nil, fmt.Errorf("nil fs layer entry")
 	}
@@ -92,7 +92,7 @@ func (b *Dat9Backend) OpenFSLayerEntryData(ctx context.Context, entry *datastore
 // and reports no created ids, so the caller can tell a creation from an overwrite without
 // probing the name itself. It is the object-backed twin of createAndWriteCtx, so a layer
 // commit binds the creation mode to the inode rather than chmod-ing the name afterwards.
-func (b *Dat9Backend) WriteStoredObjectCreatedCtxIfRevision(ctx context.Context, path string, entry *datastore.FSLayerEntry) (revision int64, createdIDs []string, err error) {
+func (b *AgentDriveBackend) WriteStoredObjectCreatedCtxIfRevision(ctx context.Context, path string, entry *datastore.FSLayerEntry) (revision int64, createdIDs []string, err error) {
 	if entry == nil {
 		return 0, nil, fmt.Errorf("nil fs layer entry")
 	}
@@ -201,7 +201,7 @@ func (b *Dat9Backend) WriteStoredObjectCreatedCtxIfRevision(ctx context.Context,
 // overwriteStoredObjectCtx points an existing file at the layer payload. It is the only way
 // the object-backed apply changes a path that is already there: the caller decided that from
 // the row it passes, so there is no creation branch to drift into.
-func (b *Dat9Backend) overwriteStoredObjectCtx(ctx context.Context, canonical string, nf *datastore.NodeWithFile, entry *datastore.FSLayerEntry) (int64, error) {
+func (b *AgentDriveBackend) overwriteStoredObjectCtx(ctx context.Context, canonical string, nf *datastore.NodeWithFile, entry *datastore.FSLayerEntry) (int64, error) {
 	if nf == nil || nf.File == nil {
 		return 0, fmt.Errorf("no file entity")
 	}

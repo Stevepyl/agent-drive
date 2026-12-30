@@ -30,7 +30,7 @@ const (
 )
 
 // MountExitError is a typed mount failure that carries a process exit code
-// for cmd/drive9/main.go's exitCoder path.
+// for cmd/agent-drive/main.go's exitCoder path.
 type MountExitError struct {
 	Reason MountExitReason
 	Detail string

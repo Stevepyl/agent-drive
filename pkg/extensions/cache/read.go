@@ -15,7 +15,7 @@ const (
 	// profile uses a shorter attribute TTL while leaving entry caching unchanged.
 	// defaultSmallFileThreshold is the local fallback used when no server
 	// value has been negotiated yet. The authoritative value is fetched from
-	// //status on the dat9 client and propagated through FS.smallFileMax.
+	// //status on the agent-drive client and propagated through FS.smallFileMax.
 	// defaultReadCacheMaxFileSize is deliberately larger than the inline
 	// fallback so medium files do not miss userspace cache solely because
 	// their server inline threshold is lower. The aggregate cache cap still
@@ -45,7 +45,7 @@ type ReadCache struct {
 type cacheEntry struct {
 	path     string
 	data     []byte
-	revision int64 // dat9 file revision for invalidation
+	revision int64 // agent-drive file revision for invalidation
 	expires  time.Time
 	elem     *list.Element // position in LRU list
 }

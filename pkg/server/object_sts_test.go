@@ -12,13 +12,13 @@ import (
 func TestMatchOrgObjectBackendLongestPrefix(t *testing.T) {
 	rows := []meta.OrgObjectBackend{
 		{Scheme: "s3", Bucket: "b", Prefix: "", CredentialKind: meta.ObjectCredentialStatic},
-		{Scheme: "s3", Bucket: "b", Prefix: "drive9", CredentialKind: meta.ObjectCredentialStatic},
+		{Scheme: "s3", Bucket: "b", Prefix: "agent-drive", CredentialKind: meta.ObjectCredentialStatic},
 	}
-	got, err := matchOrgObjectBackend(rows, "s3", "b", "drive9/cust/a.txt", "", "cust")
+	got, err := matchOrgObjectBackend(rows, "s3", "b", "agent-drive/cust/a.txt", "", "cust")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Backend.Prefix != "drive9" || got.Allowed != "drive9/cust" {
+	if got.Backend.Prefix != "agent-drive" || got.Allowed != "agent-drive/cust" {
 		t.Fatalf("got prefix=%q allowed=%q", got.Backend.Prefix, got.Allowed)
 	}
 	got, err = matchOrgObjectBackend(rows, "s3", "b", "cust/a.txt", "", "cust")

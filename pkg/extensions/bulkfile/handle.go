@@ -259,7 +259,7 @@ func (h *streamHandle) captureReaderImage(ctx context.Context, backing fs.Handle
 	if size <= 0 {
 		return nil
 	}
-	tmp, err := os.CreateTemp("", "drive9-bulk-read-*")
+	tmp, err := os.CreateTemp("", "agent-drive-bulk-read-*")
 	if err != nil {
 		return err
 	}
@@ -370,7 +370,7 @@ func (h *streamHandle) dropRef() {
 // new range there. The caller holds h.mu.
 func (h *streamHandle) spillImageLocked(off int64, data []byte, end int64) error {
 	if h.spill == nil {
-		tmp, err := os.CreateTemp("", "drive9-bulk-anon-*")
+		tmp, err := os.CreateTemp("", "agent-drive-bulk-anon-*")
 		if err != nil {
 			return err
 		}

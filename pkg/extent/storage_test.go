@@ -35,13 +35,13 @@ func TestOpenStorageFilePrefix(t *testing.T) {
 	}
 }
 
-func TestOpenStorageRejectsDrive9Proxy(t *testing.T) {
+func TestOpenStorageRejectsAgentDriveProxy(t *testing.T) {
 	_, err := OpenStorage(&Credential{
-		Scheme:   "drive9",
+		Scheme:   "agent-drive",
 		Endpoint: "http://example/v1/extent/blocks",
 	}, nil)
 	if err == nil {
-		t.Fatal("expected error for drive9 block proxy scheme")
+		t.Fatal("expected error for agent-drive block proxy scheme")
 	}
 }
 
@@ -49,10 +49,10 @@ func TestOpenStorageS3StaticConstructs(t *testing.T) {
 	st, err := OpenStorage(&Credential{
 		Scheme:          SchemeS3,
 		Endpoint:        "http://127.0.0.1:19000",
-		Bucket:          "drive9-local",
+		Bucket:          "agent-drive-local",
 		Prefix:          "t/abc/",
-		AccessKeyID:     "drive9minio",
-		SecretAccessKey: "drive9minio",
+		AccessKeyID:     "agent-drive-minio",
+		SecretAccessKey: "agent-drive-minio",
 		ForcePathStyle:  true,
 	}, nil)
 	if err != nil {
@@ -204,7 +204,7 @@ func TestCreateS3StorageHonoursForcePathStyle(t *testing.T) {
 	if _, ok := os.LookupEnv(jfsS3VHostStyleEnv); ok {
 		t.Fatal("test precondition: JFS_S3_VHOST_STYLE must be unset")
 	}
-	st, err := createS3Storage("http://127.0.0.1:19000/drive9-local", "drive9minio", "drive9minio", "", "", true)
+	st, err := createS3Storage("http://127.0.0.1:19000/agent-drive-local", "agent-drive-minio", "agent-drive-minio", "", "", true)
 	if err != nil {
 		t.Fatalf("path-style storage: %v", err)
 	}
@@ -214,7 +214,7 @@ func TestCreateS3StorageHonoursForcePathStyle(t *testing.T) {
 	if got := os.Getenv(jfsS3VHostStyleEnv); got != "" {
 		t.Fatalf("JFS_S3_VHOST_STYLE after construction = %q, want unset", got)
 	}
-	vhost, err := createS3Storage("http://127.0.0.1:19000/drive9-local", "drive9minio", "drive9minio", "", "", false)
+	vhost, err := createS3Storage("http://127.0.0.1:19000/agent-drive-local", "agent-drive-minio", "agent-drive-minio", "", "", false)
 	if err != nil {
 		t.Fatalf("virtual-host storage: %v", err)
 	}
@@ -254,7 +254,7 @@ func TestRefreshFailureKeepsServingAndRecordsMetric(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	metrics.WritePrometheus(rec)
-	want := `drive9_service_operations_total{component="extent_storage",operation="refresh_credential",result="error"}`
+	want := `agent_drive_service_operations_total{component="extent_storage",operation="refresh_credential",result="error"}`
 	if !strings.Contains(rec.Body.String(), want) {
 		t.Fatalf("refresh failure metric missing:\n%s", rec.Body.String())
 	}
@@ -293,7 +293,7 @@ func TestRefreshSuccessSwapsInnerStoreAndRecordsMetric(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	metrics.WritePrometheus(rec)
-	want := `drive9_service_operations_total{component="extent_storage",operation="refresh_credential",result="ok"}`
+	want := `agent_drive_service_operations_total{component="extent_storage",operation="refresh_credential",result="ok"}`
 	if !strings.Contains(rec.Body.String(), want) {
 		t.Fatalf("refresh success metric missing:\n%s", rec.Body.String())
 	}

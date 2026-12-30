@@ -146,7 +146,7 @@ func (c *Client) DownloadDirCtx(ctx context.Context, remoteDir, localDir string)
 // walkRemoteTreeBFS walks a remote directory tree breadth-first via
 // ListCtx, invoking visit(rel, info) for every entry (dirs and files)
 // under root. `rel` is the slash-separated path relative to root; root
-// itself is not visited. The drive9 server has no recursive readdir
+// itself is not visited. The agent-drive server has no recursive readdir
 // primitive, so the BFS is fully client-driven.
 //
 // If visit returns the sentinel errArchiveSkipDir (defined in archive.go),

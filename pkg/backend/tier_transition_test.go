@@ -133,7 +133,7 @@ type backendTierState struct {
 	legacyContentBlob []byte
 }
 
-func loadBackendTierState(t *testing.T, b *Dat9Backend, path string) backendTierState {
+func loadBackendTierState(t *testing.T, b *AgentDriveBackend, path string) backendTierState {
 	t.Helper()
 
 	ctx := context.Background()
@@ -242,7 +242,7 @@ func assertS3TierState(t *testing.T, state backendTierState, want []byte) {
 	}
 }
 
-func assertBackendVisibleBytes(t *testing.T, b *Dat9Backend, path string, want []byte) {
+func assertBackendVisibleBytes(t *testing.T, b *AgentDriveBackend, path string, want []byte) {
 	t.Helper()
 
 	info, err := b.Stat(path)
@@ -262,7 +262,7 @@ func assertBackendVisibleBytes(t *testing.T, b *Dat9Backend, path string, want [
 	}
 }
 
-func assertS3ObjectBytes(t *testing.T, b *Dat9Backend, storageRef string, want []byte) {
+func assertS3ObjectBytes(t *testing.T, b *AgentDriveBackend, storageRef string, want []byte) {
 	t.Helper()
 
 	rc, err := b.S3().GetObject(context.Background(), storageRef)

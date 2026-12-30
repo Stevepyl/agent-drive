@@ -3,7 +3,7 @@
 // inode and handle tables, and fs.Context assembly: namespace operations
 // dispatch through the fs.Chain, data operations dispatch through fs.Handle
 // decorator chains captured at open time. The engine (remote transport) and
-// every policy arrive as fs.Handler plugins; nothing drive9-specific lives
+// every policy arrive as fs.Handler plugins; nothing agent-drive-specific lives
 // here.
 package fuse
 
@@ -745,13 +745,13 @@ func classifyDrainErr(err error) string {
 	return "drain"
 }
 
-// Drain quiesces the mount for `drive9 mount drain` (v1 phase shape): open
+// Drain quiesces the mount for `agent-drive mount drain` (v1 phase shape): open
 // handles flush first (an fd held open across drain must have its buffered
 // image committed), the plugin chain drains its queues (debounced uploads +
 // commit queue inside writeback), and kernel notifications are waited out.
 // The pending snapshot and syncfs support fields mirror v1's response.
 func (f *FS) Drain(ctx context.Context) mountcontrol.DrainResponse {
-	// v1 drainMu: a syncfs(2) and a `drive9 mount drain` racing the same
+	// v1 drainMu: a syncfs(2) and a `agent-drive mount drain` racing the same
 	// quiesce must serialize, not interleave phases.
 	f.drainMu.Lock()
 	defer f.drainMu.Unlock()
@@ -812,7 +812,7 @@ func (f *FS) Drain(ctx context.Context) mountcontrol.DrainResponse {
 	}
 	// v1 drainPendingWorkError: a drain that leaves write-side work behind
 	// (conflicted commits, uploader-cached snapshots, dirty handles) fails
-	// — syncfs(2) and `drive9 mount drain` must not report success over
+	// — syncfs(2) and `agent-drive mount drain` must not report success over
 	// abandoned data.
 	for _, h := range f.chain.Handlers() {
 		if p, is := h.(interface{ DrainPending() (string, int) }); is {
@@ -931,7 +931,7 @@ func (f *FS) debugf(format string, args ...any) {
 	if !f.debug {
 		return
 	}
-	fmt.Fprintf(os.Stderr, "dat9 debug: "+format+"\n", args...)
+	fmt.Fprintf(os.Stderr, "agent-drive debug: "+format+"\n", args...)
 }
 
 func (f *FS) Init(s *gofuse.Server) {
@@ -988,10 +988,10 @@ func (f *FS) Init2(ctx context.Context) {
 func (f *FS) OnUnmount() {
 	f.unmounted.Store(true)
 	// v1 printed the perf summary at unmount (printSummary on stderr):
-	// "drive9: FUSE perf summary uptime=..." plus the counter blocks the
+	// "agent-drive: FUSE perf summary uptime=..." plus the counter blocks the
 	// git-ops budget guard greps (workspace refresh accounting).
 	if summary := f.perf.SummaryString(); summary != "" {
-		fmt.Fprintf(os.Stderr, "drive9: FUSE perf summary uptime=%s\n%s",
+		fmt.Fprintf(os.Stderr, "agent-drive: FUSE perf summary uptime=%s\n%s",
 			f.perf.UptimeString(), summary)
 	}
 	if line := f.perf.GitWorkspaceLine(); line != "" {
@@ -2121,7 +2121,7 @@ func (f *FS) Rmdir(cancel <-chan struct{}, header *gofuse.InHeader, name string)
 }
 
 func (f *FS) Rename(cancel <-chan struct{}, input *gofuse.RenameIn, oldName string, newName string) gofuse.Status {
-	// renameat2 flags are not implemented (v1): drive9 rename always
+	// renameat2 flags are not implemented (v1): agent-drive rename always
 	// replaces the target, so doing a plain rename for RENAME_NOREPLACE
 	// would silently clobber the destination and RENAME_EXCHANGE would
 	// destroy one side instead of swapping the two. The kernel forwards

@@ -15,7 +15,7 @@ func InitSchemaStatements() []string {
 	// Keep this statement list aligned with externally managed schema exports.
 	// If you change columns, indexes, generated expressions, or
 	// constraints here, rerun:
-	//   drive9-server schema dump-init-sql --provider db9
+	//   agent-drive-server schema dump-init-sql --provider db9
 	// and update external schema definitions with the exported SQL.
 	core := []string{
 		`CREATE TABLE IF NOT EXISTS file_nodes (

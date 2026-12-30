@@ -15,7 +15,7 @@ import (
 // through to a plain read (which may redirect to object storage or serve an
 // application/json file), so the client refuses to decode a response that does
 // not carry this marker.
-const fileTasksMarkerHeader = "X-Dat9-Tasks"
+const fileTasksMarkerHeader = "X-Agent-Drive-Tasks"
 
 // ErrFileTasksUnsupported reports that the server does not implement
 // GET /v1/fs/{path}?tasks (the `fs tasks` command). Callers can detect it with
@@ -85,7 +85,7 @@ func (c *Client) FileTasks(path string) (*FileTasksResult, error) {
 // The request deliberately does not follow redirects: on a server without
 // ?tasks, the GET falls through to a plain read that may redirect to object
 // storage. A response is only decoded as a task list when the server sets the
-// X-Dat9-Tasks marker; an unmarked 2xx returns an error matching
+// X-Agent-Drive-Tasks marker; an unmarked 2xx returns an error matching
 // ErrFileTasksUnsupported. A redirect to a different host or effective port
 // (the object-store case) also matches ErrFileTasksUnsupported, while a
 // same-host redirect (for example a scheme upgrade) matches

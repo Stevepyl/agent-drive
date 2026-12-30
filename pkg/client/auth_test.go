@@ -34,7 +34,7 @@ func TestNewSendsBearerAPIKey(t *testing.T) {
 
 // TestNewWithTokenSendsBearerJWT asserts that NewWithToken() also uses
 // `Authorization: Bearer`. The constructor name is the sole call-site
-// discriminator; there is no `X-Dat9-Capability` or similar side-channel
+// discriminator; there is no `X-Agent-Drive-Capability` or similar side-channel
 // header. Server middleware routes via the `iss` claim (tenant vs. capability).
 func TestNewWithTokenSendsBearerJWT(t *testing.T) {
 	t.Parallel()

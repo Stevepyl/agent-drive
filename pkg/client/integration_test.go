@@ -1,13 +1,13 @@
 //go:build integration
 
 // Package client integration_test.go — live-server integration suite for the
-// Go drive9 SDK. Excluded from the default `make test` (which runs against
+// Go agent-drive SDK. Excluded from the default `make test` (which runs against
 // testcontainers-backed unit tests) via the `integration` build tag. Run via:
 //
 //	go test -tags integration ./pkg/client/...
 //
-// The suite is hermetic: it expects a local drive9-server reachable at
-// DRIVE9_SERVER (default http://127.0.0.1:9009) with DRIVE9_API_KEY (from
+// The suite is hermetic: it expects a local agent-drive-server reachable at
+// AGENT_DRIVE_SERVER (default http://127.0.0.1:9009) with AGENT_DRIVE_API_KEY (from
 // POST /v1/provision). When the server is unreachable the whole package is skipped
 // so the file is safe to run in any CI environment. The cross-SDK runner
 // (scripts/sdk-integration-tests.sh) guarantees the server is up.
@@ -48,14 +48,14 @@ var (
 )
 
 func TestMain(m *testing.M) {
-	integBaseURL = strings.TrimRight(os.Getenv("DRIVE9_SERVER"), "/")
+	integBaseURL = strings.TrimRight(os.Getenv("AGENT_DRIVE_SERVER"), "/")
 	if integBaseURL == "" {
 		integBaseURL = "http://127.0.0.1:9009"
 	}
-	integAPIKey = strings.TrimSpace(os.Getenv("DRIVE9_API_KEY"))
+	integAPIKey = strings.TrimSpace(os.Getenv("AGENT_DRIVE_API_KEY"))
 	if integAPIKey == "" {
 		integSkip = true
-		fmt.Fprintf(os.Stderr, "integration: DRIVE9_API_KEY is required — skipping package\n")
+		fmt.Fprintf(os.Stderr, "integration: AGENT_DRIVE_API_KEY is required — skipping package\n")
 		os.Exit(m.Run())
 	}
 
@@ -1002,7 +1002,7 @@ func TestIntegrationTokens(t *testing.T) {
 	c := newIntegClient(t)
 	ctx := context.Background()
 
-	// Token management may be disabled on local drive9-server. Treat the
+	// Token management may be disabled on local agent-drive-server. Treat the
 	// whole suite as best-effort: exercise the call
 	// path but only hard-fail if the server is reachable and reports an
 	// unexpected non-"not enabled" error.

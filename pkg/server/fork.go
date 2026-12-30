@@ -317,7 +317,7 @@ func (s *Server) createForkTenant(ctx context.Context, sourceTenantID, displayNa
 	}
 	if !s.forkProviderSupported(source.Provider) {
 		return nil, forkErr(http.StatusConflict,
-			"tenant fork is not supported in this mode; use POST /v1/layers/{ref}/fork (or drive9 fs layer fork) for CoW filesystem branches")
+			"tenant fork is not supported in this mode; use POST /v1/layers/{ref}/fork (or agent-drive fs layer fork) for CoW filesystem branches")
 	}
 	credentialReq, err = s.resolveForkCredentialRequest(source.Provider, credentialReq)
 	if err != nil {
@@ -329,7 +329,7 @@ func (s *Server) createForkTenant(ctx context.Context, sourceTenantID, displayNa
 	if !s.forkBranchCreateSupported(source.Provider, credentialReq) {
 		// Share / non-branch tenants: FS layer fork is the supported path (D9).
 		return nil, forkErr(http.StatusConflict,
-			"tenant fork requires a branch-capable provisioner; use POST /v1/layers/{ref}/fork (or drive9 fs layer fork) for CoW filesystem branches")
+			"tenant fork requires a branch-capable provisioner; use POST /v1/layers/{ref}/fork (or agent-drive fs layer fork) for CoW filesystem branches")
 	}
 	if hasReservations, err := s.sourceHasActiveUploadReservations(ctx, source.ID); err != nil {
 		logger.Error(ctx, "fork_check_upload_reservations_failed",

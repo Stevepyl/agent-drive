@@ -58,9 +58,9 @@ func TestRenameLongPathKernel(t *testing.T) {
 				terminal.Attach(dc)
 			}
 			mp := t.TempDir()
-			server, err := gofuse.NewServer(f, mp, &gofuse.MountOptions{FsName: "drive9", Name: "drive9", DirectMountStrict: os.Geteuid() == 0})
+			server, err := gofuse.NewServer(f, mp, &gofuse.MountOptions{FsName: "agent-drive", Name: "agent-drive", DirectMountStrict: os.Geteuid() == 0})
 			if err != nil {
-				if os.Getenv("DRIVE9_REQUIRE_KERNEL_FUSE") == "1" {
+				if os.Getenv("AGENT_DRIVE_REQUIRE_KERNEL_FUSE") == "1" {
 					t.Fatal(err)
 				}
 				t.Skipf("cannot mount Linux FUSE: %v", err)

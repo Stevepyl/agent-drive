@@ -5,7 +5,7 @@ import (
 	"github.com/Stevepyl/agent-drive/pkg/s3client"
 )
 
-func (b *Dat9Backend) s3WriteEncryption(objectKey string) (s3client.EncryptionOpts, datastore.StorageEncryptionMode, string) {
+func (b *AgentDriveBackend) s3WriteEncryption(objectKey string) (s3client.EncryptionOpts, datastore.StorageEncryptionMode, string) {
 	policy := b.s3EncryptionPolicy
 	context := map[string]string(nil)
 	if b.tenantID != "" {
@@ -25,7 +25,7 @@ func (b *Dat9Backend) s3WriteEncryption(objectKey string) (s3client.EncryptionOp
 // written by JuiceFS's S3 backend, which has no option to set SSE headers, so
 // the data-credential mint refuses instead of silently writing unencrypted
 // blocks on a deployment that requires them.
-func (b *Dat9Backend) ExtentObjectEncryption() (s3client.EncryptionMode, string) {
+func (b *AgentDriveBackend) ExtentObjectEncryption() (s3client.EncryptionMode, string) {
 	if b == nil {
 		return s3client.EncryptionModeNone, ""
 	}

@@ -6,7 +6,7 @@ import (
 )
 
 func TestMySQLTLSParam(t *testing.T) {
-	// The policy depends on DRIVE9_DB_TLS_SKIP_VERIFY; pin it so an ambient
+	// The policy depends on AGENT_DRIVE_DB_TLS_SKIP_VERIFY; pin it so an ambient
 	// opt-out cannot rewrite the expected default results.
 	t.Setenv(EnvDBTLSSkipVerify, "")
 	cases := []struct {
@@ -43,21 +43,21 @@ func TestMySQLTLSParam(t *testing.T) {
 
 func TestFormatTenantMySQLDSN(t *testing.T) {
 	t.Setenv(EnvDBTLSSkipVerify, "")
-	dsn := FormatTenantMySQLDSN("u", "p", "127.0.0.1", 4000, "drive9_t", false, ProviderTiDBCloudNative)
+	dsn := FormatTenantMySQLDSN("u", "p", "127.0.0.1", 4000, "agent_drive_t", false, ProviderTiDBCloudNative)
 	if strings.Contains(dsn, "tls=") {
 		t.Fatalf("loopback native DSN unexpectedly has tls: %s", dsn)
 	}
-	dsn = FormatTenantMySQLDSN("u", "p", "db.example.com", 4000, "drive9_t", false, ProviderTiDBCloudNative)
+	dsn = FormatTenantMySQLDSN("u", "p", "db.example.com", 4000, "agent_drive_t", false, ProviderTiDBCloudNative)
 	if !strings.Contains(dsn, "tls=true") {
 		t.Fatalf("public native DSN = %q, want verified tls=true", dsn)
 	}
-	dsn = FormatTenantMySQLDSN("u", "p", "::1", 4000, "drive9_t", false, ProviderLocal)
+	dsn = FormatTenantMySQLDSN("u", "p", "::1", 4000, "agent_drive_t", false, ProviderLocal)
 	if !strings.Contains(dsn, "tcp([::1]:4000)") {
 		t.Fatalf("ipv6 DSN = %q, want bracketed host", dsn)
 	}
 }
 
-// DRIVE9_DB_TLS_SKIP_VERIFY trades verification for encryption, never the other
+// AGENT_DRIVE_DB_TLS_SKIP_VERIFY trades verification for encryption, never the other
 // way around: a non-loopback host keeps TLS even when DBTLS is false.
 func TestMySQLTLSParamSkipVerifyNeverDowngradesToPlaintext(t *testing.T) {
 	t.Setenv(EnvDBTLSSkipVerify, "1")

@@ -1043,5 +1043,5 @@ func attrOfLocalInfo(info iofs.FileInfo) fs.Attr {
 // reservedViewPath reports whether the path belongs to the reserved
 // control namespace, which never routes to a local plane.
 func reservedViewPath(viewPath string) bool {
-	return viewPath == "/.drive9" || strings.HasPrefix(viewPath, "/.drive9/")
+	return viewPath == "/.agent-drive" || strings.HasPrefix(viewPath, "/.agent-drive/")
 }

@@ -42,7 +42,7 @@ const (
 	GitOverlayOpSymlink  GitOverlayOp = "symlink"
 )
 
-// GitWorkspace is the authoritative drive9 record for a git-backed worktree.
+// GitWorkspace is the authoritative agent-drive record for a git-backed worktree.
 // Clean files are represented by git object metadata rather than file_nodes.
 type GitWorkspace struct {
 	WorkspaceID  string

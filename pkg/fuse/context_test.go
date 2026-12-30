@@ -4,7 +4,7 @@ package fuse
 // a cancelable context from the FUSE interrupt channel. (v1's third test,
 // TestCountFuseInterruptOncePerChannel, pinned the observeFuseInterruptFlag
 // once-per-channel interrupt counter; that machinery was removed with the
-// dat9fs monolith and has no successor to assert.)
+// agentdrivefs monolith and has no successor to assert.)
 
 import (
 	"context"

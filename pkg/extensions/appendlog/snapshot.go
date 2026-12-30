@@ -41,7 +41,7 @@ func newAppendLogSnapshotFromReader(tempDir string, size int64, source io.Reader
 		return &appendLogSnapshot{size: size, memory: data}, nil
 	}
 
-	file, err := os.CreateTemp(tempDir, ".drive9-append-log-")
+	file, err := os.CreateTemp(tempDir, ".agent-drive-append-log-")
 	if err != nil {
 		return nil, fmt.Errorf("create append-log snapshot: %w", err)
 	}

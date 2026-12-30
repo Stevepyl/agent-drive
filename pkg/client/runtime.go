@@ -35,7 +35,7 @@ var errRuntimeFrameTooLarge = fmt.Errorf("exec frame exceeds %d bytes", maxRunti
 // RuntimeWorkspace selects where the command runs. The whole drive is at
 // /workspace; the command starts in /workspace/<Root>.
 type RuntimeWorkspace struct {
-	// Root is the Drive9 directory, for example "/repo". Empty means "/".
+	// Root is the Agent Drive directory, for example "/repo". Empty means "/".
 	Root string `json:"root,omitempty"`
 	// LayerID selects one LayerFS view of the workspace.
 	LayerID  string `json:"layer_id,omitempty"`
@@ -43,7 +43,7 @@ type RuntimeWorkspace struct {
 }
 
 // ExecRequest describes one command. Set either Argv or Command: Argv is run
-// as-is, Command is a shell command line run with /bin/sh -c. Drive9 never
+// as-is, Command is a shell command line run with /bin/sh -c. Agent Drive never
 // retries a request automatically.
 type ExecRequest struct {
 	Argv    []string `json:"argv"`

@@ -180,7 +180,7 @@ func TestControlConcurrentReadsAndSerializedMutations(t *testing.T) {
 		}()
 	}
 	wait.Wait()
-	for _, command := range []string{"verify-full", "prepare-drive9-cutover"} {
+	for _, command := range []string{"verify-full", "prepare-agent-drive-cutover"} {
 		if err := Control(ctx, socket, ControlRequest{Command: command}, &bytes.Buffer{}); !errors.Is(err, ErrIllegalAction) {
 			t.Fatalf("%s error=%v", command, err)
 		}
@@ -315,7 +315,7 @@ func TestControlRequiresTypedTerminalResponse(t *testing.T) {
 		for _, request := range []ControlRequest{
 			{Command: "status", Output: "json"},
 			{Command: "verify-full"},
-			{Command: "prepare-drive9-cutover"},
+			{Command: "prepare-agent-drive-cutover"},
 		} {
 			socket := fakeControlResponder(t, func(net.Conn) {})
 			if err := Control(context.Background(), socket, request, io.Discard); !errors.Is(err, ErrControlUnavailable) {
@@ -335,9 +335,9 @@ func TestControlRequiresTypedTerminalResponse(t *testing.T) {
 
 	t.Run("response loss after acceptance", func(t *testing.T) {
 		socket := fakeControlResponder(t, func(conn net.Conn) {
-			_, _ = io.WriteString(conn, "{\"type\":\"accepted\",\"command\":\"prepare-drive9-cutover\"}\n")
+			_, _ = io.WriteString(conn, "{\"type\":\"accepted\",\"command\":\"prepare-agent-drive-cutover\"}\n")
 		})
-		if err := Control(context.Background(), socket, ControlRequest{Command: "prepare-drive9-cutover"}, io.Discard); !errors.Is(err, ErrControlOutcomeUnknown) {
+		if err := Control(context.Background(), socket, ControlRequest{Command: "prepare-agent-drive-cutover"}, io.Discard); !errors.Is(err, ErrControlOutcomeUnknown) {
 			t.Fatalf("accepted response-loss error=%v", err)
 		}
 	})
@@ -366,7 +366,7 @@ func TestControlTerminalRedactsOperationalDetails(t *testing.T) {
 	if err := decodeControlJSON(output.Bytes(), &frame); err != nil {
 		t.Fatal(err)
 	}
-	if frame.OK || frame.Code != 1 || frame.Error != "drive9 request failed: HTTP 400" {
+	if frame.OK || frame.Code != 1 || frame.Error != "agent-drive request failed: HTTP 400" {
 		t.Fatalf("terminal frame=%+v", frame)
 	}
 	for _, forbidden := range []string{sourcePath, "owner-key-secret", "backend rejected"} {
@@ -398,7 +398,7 @@ func TestAcceptedCutoverContinuesAfterCallerLosesResponse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.NewEncoder(conn).Encode(ControlRequest{Command: "prepare-drive9-cutover"}); err != nil {
+	if err := json.NewEncoder(conn).Encode(ControlRequest{Command: "prepare-agent-drive-cutover"}); err != nil {
 		t.Fatal(err)
 	}
 	accepted, err := bufio.NewReader(conn).ReadBytes('\n')
@@ -579,7 +579,7 @@ func waitFor(t *testing.T, ready func() bool) {
 
 func testControlSocket(t *testing.T) string {
 	t.Helper()
-	path := fmt.Sprintf("/tmp/drive9-migration-%d.sock", time.Now().UnixNano())
+	path := fmt.Sprintf("/tmp/agent-drive-migration-%d.sock", time.Now().UnixNano())
 	t.Cleanup(func() { _ = os.Remove(path) })
 	return path
 }

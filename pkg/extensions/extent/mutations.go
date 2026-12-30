@@ -25,8 +25,8 @@ func (e *Extent) unlinkIno(ctx context.Context, path string, ino uint64, caller 
 		return syscall.EIO
 	}
 	metaCtx := e.jfsMetaCtx(caller).
-		WithValue(jfsmeta.Drive9OpenedKey, e.hasLive(path)).
-		WithValue(jfsmeta.Drive9PathKey, e.remotePath(path))
+		WithValue(jfsmeta.AgentDriveOpenedKey, e.hasLive(path)).
+		WithValue(jfsmeta.AgentDrivePathKey, e.remotePath(path))
 	parent, errn := e.ensureParent(e.jfsCtx(caller), pathutil.DirOf(path))
 	if errn != 0 {
 		return errno(errn)
@@ -81,7 +81,7 @@ func (e *Extent) renameIno(ctx context.Context, op *fs.Op, ino uint64) error {
 	var resp struct {
 		Errno int `json:"errno"`
 	}
-	call := er.rt.Transport.Call(e.jfsMetaCtx(op.Caller), jfsmeta.Drive9OpRename, map[string]any{
+	call := er.rt.Transport.Call(e.jfsMetaCtx(op.Caller), jfsmeta.AgentDriveOpRename, map[string]any{
 		"src_parent": srcParent,
 		"src_name":   pathutil.BaseName(op.Path),
 		"dst_parent": dstParent,

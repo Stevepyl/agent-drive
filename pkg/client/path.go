@@ -11,7 +11,7 @@ import (
 // windowsDriveSegment matches a Windows drive-letter prefix ("C:\" or "D:/")
 // at the start of the path or at the start of any path segment. The segment
 // form catches the observed failure mode where a client joins a Windows local
-// absolute path onto a drive9 directory, e.g. "/remote/dir/C:\stock".
+// absolute path onto an agent-drive directory, e.g. "/remote/dir/C:\stock".
 var windowsDriveSegment = regexp.MustCompile(`(?:^|/)[A-Za-z]:[\\/]`)
 
 // validateFSPath rejects paths the server would refuse with HTTP 400 so the
@@ -20,7 +20,7 @@ var windowsDriveSegment = regexp.MustCompile(`(?:^|/)[A-Za-z]:[\\/]`)
 // and the original path is sent unchanged when valid.
 func validateFSPath(path string) error {
 	if _, err := pathutil.Canonicalize(path); err != nil {
-		return fmt.Errorf("invalid drive9 path %q: %w%s", path, err, windowsPathHint(path))
+		return fmt.Errorf("invalid agent-drive path %q: %w%s", path, err, windowsPathHint(path))
 	}
 	return nil
 }
@@ -30,9 +30,9 @@ func validateFSPath(path string) error {
 func windowsPathHint(path string) string {
 	switch {
 	case windowsDriveSegment.MatchString(path):
-		return "; path looks like a Windows local path — drive9 paths are absolute POSIX paths with no drive letter; remove the Windows drive segment (e.g. `C:\\`) and convert separators with filepath.ToSlash before calling"
+		return "; path looks like a Windows local path — agent-drive paths are absolute POSIX paths with no drive letter; remove the Windows drive segment (e.g. `C:\\`) and convert separators with filepath.ToSlash before calling"
 	case strings.ContainsRune(path, '\\'):
-		return "; drive9 paths use forward slashes — convert Windows-style separators (e.g. filepath.ToSlash) before calling"
+		return "; agent-drive paths use forward slashes — convert Windows-style separators (e.g. filepath.ToSlash) before calling"
 	default:
 		return ""
 	}

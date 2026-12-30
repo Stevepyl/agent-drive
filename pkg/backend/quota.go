@@ -37,11 +37,11 @@ type storageQuotaCheckResult struct {
 // UseServerQuota reports whether this backend has central quota wired. Runtime
 // quota accounting now uses the meta DB only; the legacy tenant-DB quota path is
 // retained for old tests/tools but is no longer selected by a source knob.
-func (b *Dat9Backend) UseServerQuota() bool {
+func (b *AgentDriveBackend) UseServerQuota() bool {
 	return b.metaStore != nil
 }
 
-func (b *Dat9Backend) ensureStorageQuota(ctx context.Context, tx *sql.Tx, path string, newSize int64) error {
+func (b *AgentDriveBackend) ensureStorageQuota(ctx context.Context, tx *sql.Tx, path string, newSize int64) error {
 	if !b.UseServerQuota() {
 		return b.ensureTenantStorageQuotaTx(tx, path, newSize)
 	}
@@ -62,21 +62,21 @@ func (b *Dat9Backend) ensureStorageQuota(ctx context.Context, tx *sql.Tx, path s
 // ensureCreateStorageQuota is the create-only variant of ensureStorageQuota.
 // The caller has not attached a dentry yet, so the current path size is known
 // to be zero; path conflicts later in the transaction roll back the write.
-func (b *Dat9Backend) ensureCreateStorageQuota(ctx context.Context, tx *sql.Tx, newSize int64) error {
+func (b *AgentDriveBackend) ensureCreateStorageQuota(ctx context.Context, tx *sql.Tx, newSize int64) error {
 	if !b.UseServerQuota() {
 		return b.ensureTenantCreateStorageQuotaTx(tx, newSize)
 	}
 	return b.ensureStorageQuotaServer(ctx, tx, newSize)
 }
 
-func (b *Dat9Backend) mediaLLMQuotaExceededCheckTx(ctx context.Context, tx *sql.Tx, currentMediaDelta int64) bool {
+func (b *AgentDriveBackend) mediaLLMQuotaExceededCheckTx(ctx context.Context, tx *sql.Tx, currentMediaDelta int64) bool {
 	if !b.UseServerQuota() {
 		return b.mediaLLMQuotaExceededTx(tx)
 	}
 	return b.mediaLLMQuotaExceededServerTx(ctx, tx, currentMediaDelta)
 }
 
-func (b *Dat9Backend) monthlyLLMCostExceededCheck(ctx context.Context) bool {
+func (b *AgentDriveBackend) monthlyLLMCostExceededCheck(ctx context.Context) bool {
 	if !b.UseServerQuota() {
 		return b.monthlyLLMCostExceeded()
 	}
@@ -85,7 +85,7 @@ func (b *Dat9Backend) monthlyLLMCostExceededCheck(ctx context.Context) bool {
 
 // monthlyLLMCostExceededServer checks the server DB monthly cost counter
 // against the per-tenant config (falling back to the global default).
-func (b *Dat9Backend) monthlyLLMCostExceededServer(ctx context.Context) bool {
+func (b *AgentDriveBackend) monthlyLLMCostExceededServer(ctx context.Context) bool {
 	if b.metaStore == nil {
 		return false
 	}
@@ -108,7 +108,7 @@ func (b *Dat9Backend) monthlyLLMCostExceededServer(ctx context.Context) bool {
 	return total > limit
 }
 
-func (b *Dat9Backend) ensureUploadSizeAllowed(size int64) error {
+func (b *AgentDriveBackend) ensureUploadSizeAllowed(size int64) error {
 	if size <= 0 || b.maxUploadBytes <= 0 {
 		return nil
 	}
@@ -118,7 +118,7 @@ func (b *Dat9Backend) ensureUploadSizeAllowed(size int64) error {
 	return nil
 }
 
-func (b *Dat9Backend) ensureFileSizeQuota(ctx context.Context, size int64) error {
+func (b *AgentDriveBackend) ensureFileSizeQuota(ctx context.Context, size int64) error {
 	if size <= 0 || !b.UseServerQuota() {
 		return nil
 	}
@@ -148,7 +148,7 @@ func (b *Dat9Backend) ensureFileSizeQuota(ctx context.Context, size int64) error
 // DB; multi-pod small writes may briefly over-admit until meta mutation replay
 // converges. Multipart uploads use the meta-DB reserve-first path in
 // upload_reservation.go.
-func (b *Dat9Backend) ensureStorageQuotaServer(ctx context.Context, tx *sql.Tx, deltaBytes int64) error {
+func (b *AgentDriveBackend) ensureStorageQuotaServer(ctx context.Context, tx *sql.Tx, deltaBytes int64) error {
 	result, ok := b.checkStorageQuotaServerTx(ctx, tx, deltaBytes)
 	if !ok {
 		return nil
@@ -165,7 +165,7 @@ func (b *Dat9Backend) ensureStorageQuotaServer(ctx context.Context, tx *sql.Tx, 
 // create-like writes. Like storage soft admission, concurrent servers may
 // briefly over-admit within the quota usage/pending-delta cache TTL. Upload
 // reservations use live meta counters without touching the tenant DB.
-func (b *Dat9Backend) ensureFileCountQuotaServer(ctx context.Context, tx *sql.Tx, currentFileDelta int64) error {
+func (b *AgentDriveBackend) ensureFileCountQuotaServer(ctx context.Context, tx *sql.Tx, currentFileDelta int64) error {
 	if currentFileDelta <= 0 || !b.UseServerQuota() {
 		return nil
 	}
@@ -194,7 +194,7 @@ func (b *Dat9Backend) ensureFileCountQuotaServer(ctx context.Context, tx *sql.Tx
 	return nil
 }
 
-func (b *Dat9Backend) checkStorageQuotaServerTx(ctx context.Context, tx *sql.Tx, deltaBytes int64) (storageQuotaCheckResult, bool) {
+func (b *AgentDriveBackend) checkStorageQuotaServerTx(ctx context.Context, tx *sql.Tx, deltaBytes int64) (storageQuotaCheckResult, bool) {
 	result := storageQuotaCheckResult{deltaBytes: deltaBytes}
 	if b.metaStore == nil || deltaBytes <= 0 {
 		return result, false
@@ -227,7 +227,7 @@ func (b *Dat9Backend) checkStorageQuotaServerTx(ctx context.Context, tx *sql.Tx,
 // QuotaConfigView exposes the per-tenant quota config through the same cache
 // the classic write path uses, so a caller outside this package (the extent
 // meta RPC) can enforce the same limits without opening a second source.
-func (b *Dat9Backend) QuotaConfigView(ctx context.Context) *QuotaConfigView {
+func (b *AgentDriveBackend) QuotaConfigView(ctx context.Context) *QuotaConfigView {
 	if b == nil {
 		return nil
 	}
@@ -236,7 +236,7 @@ func (b *Dat9Backend) QuotaConfigView(ctx context.Context) *QuotaConfigView {
 
 // QuotaUsageView exposes the cached tenant usage (central counters plus this
 // process's pending central deltas) for the same reason.
-func (b *Dat9Backend) QuotaUsageView(ctx context.Context) *QuotaUsageView {
+func (b *AgentDriveBackend) QuotaUsageView(ctx context.Context) *QuotaUsageView {
 	if b == nil {
 		return nil
 	}
@@ -245,7 +245,7 @@ func (b *Dat9Backend) QuotaUsageView(ctx context.Context) *QuotaUsageView {
 
 // cachedQuotaConfig returns low-churn quota config from the per-tenant cache,
 // falling back to a synchronous DB query when the cache is unavailable.
-func (b *Dat9Backend) cachedQuotaConfig(ctx context.Context) *QuotaConfigView {
+func (b *AgentDriveBackend) cachedQuotaConfig(ctx context.Context) *QuotaConfigView {
 	if b.quotaConfigCache != nil {
 		return b.quotaConfigCache.get(ctx)
 	}
@@ -264,7 +264,7 @@ func (b *Dat9Backend) cachedQuotaConfig(ctx context.Context) *QuotaConfigView {
 // loadQuotaUsage reads quota counters directly from the central DB. Use this
 // for strict quota paths such as upload reservations; small-write soft checks
 // use cachedQuotaUsage to avoid a central read on every write.
-func (b *Dat9Backend) loadQuotaUsage(ctx context.Context) *QuotaUsageView {
+func (b *AgentDriveBackend) loadQuotaUsage(ctx context.Context) *QuotaUsageView {
 	usage, err := b.metaStore.GetQuotaUsage(ctx, b.tenantID)
 	if err != nil {
 		logger.Warn(ctx, "server_quota_usage_fail_open",
@@ -277,7 +277,7 @@ func (b *Dat9Backend) loadQuotaUsage(ctx context.Context) *QuotaUsageView {
 // cachedQuotaUsage reads central usage through a short TTL cache. It is only
 // used by soft small-write checks; strict upload reservation paths call
 // loadQuotaUsage directly.
-func (b *Dat9Backend) cachedQuotaUsage(ctx context.Context) *QuotaUsageView {
+func (b *AgentDriveBackend) cachedQuotaUsage(ctx context.Context) *QuotaUsageView {
 	if b.quotaUsageCache != nil {
 		return b.quotaUsageCache.get(ctx)
 	}
@@ -318,7 +318,7 @@ func quotaMediaDelta(oldIsMedia, newIsMedia bool) int64 {
 // mediaLLMQuotaExceededServerTx checks the server DB counter for media file
 // quota inside a transactional context. Like storage quota for small writes,
 // this is a soft check and does not take the tenant-wide quota admission lock.
-func (b *Dat9Backend) mediaLLMQuotaExceededServerTx(ctx context.Context, tx *sql.Tx, currentMediaDelta int64) bool {
+func (b *AgentDriveBackend) mediaLLMQuotaExceededServerTx(ctx context.Context, tx *sql.Tx, currentMediaDelta int64) bool {
 	cfg := b.cachedQuotaConfig(ctx)
 	if cfg == nil {
 		b.recordTenantOperation("server_quota", "media_check", "fail_open", 0)
@@ -342,12 +342,12 @@ func (b *Dat9Backend) mediaLLMQuotaExceededServerTx(ctx context.Context, tx *sql
 // so a caller outside this package (the extent meta RPC) can project the same
 // usage the classic path does. Without it the extent admission would read the
 // committed counters only and under-count every delta still in flight.
-func (b *Dat9Backend) PendingCentralStorageDelta(ctx context.Context) int64 {
+func (b *AgentDriveBackend) PendingCentralStorageDelta(ctx context.Context) int64 {
 	storageDelta, _, _ := b.pendingCentralMutationDeltas(ctx)
 	return storageDelta
 }
 
-func (b *Dat9Backend) pendingCentralMutationDeltas(ctx context.Context) (storageDelta, fileDelta, mediaDelta int64) {
+func (b *AgentDriveBackend) pendingCentralMutationDeltas(ctx context.Context) (storageDelta, fileDelta, mediaDelta int64) {
 	if b.quotaPendingCache == nil {
 		return 0, 0, 0
 	}
@@ -358,13 +358,13 @@ func (b *Dat9Backend) pendingCentralMutationDeltas(ctx context.Context) (storage
 	return deltas.storageDelta, deltas.fileDelta, deltas.mediaDelta
 }
 
-func (b *Dat9Backend) addPendingCentralMutationDeltas(storageDelta, fileDelta, mediaDelta int64) {
+func (b *AgentDriveBackend) addPendingCentralMutationDeltas(storageDelta, fileDelta, mediaDelta int64) {
 	if b.quotaPendingCache != nil {
 		b.quotaPendingCache.addPending(storageDelta, fileDelta, mediaDelta)
 	}
 }
 
-func (b *Dat9Backend) clearPendingCentralMutationDeltas(storageDelta, fileDelta, mediaDelta int64) {
+func (b *AgentDriveBackend) clearPendingCentralMutationDeltas(storageDelta, fileDelta, mediaDelta int64) {
 	if b.quotaPendingCache != nil {
 		b.quotaPendingCache.clearPending(storageDelta, fileDelta, mediaDelta)
 	}
@@ -387,7 +387,7 @@ func (r storageQuotaCheckResult) quotaExceededError() error {
 // is deliberate: the current file may already be counted (new inserts are
 // CONFIRMED before enqueue in the same Tx), so ">" ensures the Nth file is
 // still allowed and overwrites of existing media files are never blocked.
-func (b *Dat9Backend) mediaLLMQuotaExceededTx(tx *sql.Tx) bool {
+func (b *AgentDriveBackend) mediaLLMQuotaExceededTx(tx *sql.Tx) bool {
 	if b.maxMediaLLMFiles <= 0 {
 		return false
 	}
@@ -405,7 +405,7 @@ func (b *Dat9Backend) mediaLLMQuotaExceededTx(tx *sql.Tx) bool {
 // status) — each Vision API call consumes one unit, including re-extractions
 // of the same file. Prefers per-tenant central config (MaxVideoLLMFiles) when
 // available; falls back to the process-level default.
-func (b *Dat9Backend) videoLLMQuotaExceededTx(ctx context.Context, tx *sql.Tx) bool {
+func (b *AgentDriveBackend) videoLLMQuotaExceededTx(ctx context.Context, tx *sql.Tx) bool {
 	limit := b.maxVideoLLMFiles
 	if cfg := b.cachedQuotaConfig(ctx); cfg != nil && cfg.MaxVideoLLMFiles > 0 {
 		limit = cfg.MaxVideoLLMFiles
@@ -423,7 +423,7 @@ func (b *Dat9Backend) videoLLMQuotaExceededTx(ctx context.Context, tx *sql.Tx) b
 
 // ensureTenantStorageQuotaTx is the legacy tenant-DB storage quota check.
 // Used as fallback when metaStore is not wired.
-func (b *Dat9Backend) ensureTenantStorageQuotaTx(tx *sql.Tx, path string, newSize int64) error {
+func (b *AgentDriveBackend) ensureTenantStorageQuotaTx(tx *sql.Tx, path string, newSize int64) error {
 	if newSize <= 0 || b.maxTenantStorageBytes <= 0 {
 		return nil
 	}
@@ -452,7 +452,7 @@ func (b *Dat9Backend) ensureTenantStorageQuotaTx(tx *sql.Tx, path string, newSiz
 	return nil
 }
 
-func (b *Dat9Backend) ensureTenantCreateStorageQuotaTx(tx *sql.Tx, newSize int64) error {
+func (b *AgentDriveBackend) ensureTenantCreateStorageQuotaTx(tx *sql.Tx, newSize int64) error {
 	if newSize <= 0 || b.maxTenantStorageBytes <= 0 {
 		return nil
 	}

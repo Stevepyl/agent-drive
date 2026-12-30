@@ -45,7 +45,7 @@ func newExtentMetaHold() *extentMetaHold {
 // CloseSession itself flushes after the gate closes.
 func extentTeardownOp(op string) bool {
 	switch op {
-	case jfsmeta.Drive9OpCleanStaleSession, jfsmeta.Drive9OpDeleteSlice:
+	case jfsmeta.AgentDriveOpCleanStaleSession, jfsmeta.AgentDriveOpDeleteSlice:
 		return true
 	default:
 		return false
@@ -172,11 +172,11 @@ func (e *Extent) closeRuntime() {
 		// the gate: refusing it would leave the JuiceFS session open.
 		if er.hold != nil {
 			if !er.hold.closeAndWait(extentMetaDrainTimeout) {
-				fmt.Fprintf(os.Stderr, "drive9: extent metadata drain timed out after %s; closing the session anyway\n", extentMetaDrainTimeout)
+				fmt.Fprintf(os.Stderr, "agent-drive: extent metadata drain timed out after %s; closing the session anyway\n", extentMetaDrainTimeout)
 			}
 		}
 		if err := extent.CloseRuntime(er.rt); err != nil {
-			fmt.Fprintf(os.Stderr, "drive9: close extent runtime: %v\n", err)
+			fmt.Fprintf(os.Stderr, "agent-drive: close extent runtime: %v\n", err)
 		}
 	})
 }
@@ -267,7 +267,7 @@ func (e *Extent) ensureRuntime() (err error) {
 		_ = extent.CloseRuntime(rt)
 		return nil
 	}
-	fmt.Fprintf(os.Stderr, "drive9: extent juicefs cache-dir=%s buffer-size=%d\n",
+	fmt.Fprintf(os.Stderr, "agent-drive: extent juicefs cache-dir=%s buffer-size=%d\n",
 		rt.ChunkConf.CacheDir, rt.ChunkConf.BufferSize)
 	e.rt.Store(er)
 	er.wg.Add(1)

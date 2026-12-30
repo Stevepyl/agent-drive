@@ -1,4 +1,4 @@
-// v1 dat9fs GetAttr rows: the writer's size wins over the remote image
+// v1 agentdrivefs GetAttr rows: the writer's size wins over the remote image
 // (publishWriteLength at write time), the LATEST writer's size wins with
 // two open handles, the root and directories answer without a remote
 // stat (localDirAttrs), and a getattr racing a truncate observes the

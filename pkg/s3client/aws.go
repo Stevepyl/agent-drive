@@ -180,13 +180,13 @@ func buildS3Client(ctx context.Context, cfg AWSConfig, provider aws.CredentialsP
 	// S3 data-plane calls fan out more than control-plane API calls:
 	// multipart uploads use uploadMaxConcurrency workers and FUSE reads can
 	// issue direct range/prefetch requests concurrently. Keep this pool 2x
-	// the dat9 client pool so hot S3 paths avoid repeated TLS handshakes.
+	// the agent-drive client pool so hot S3 paths avoid repeated TLS handshakes.
 	transport.MaxIdleConns = 512
 	transport.MaxIdleConnsPerHost = 128
 
 	loadOptions := []func(*awsconfig.LoadOptions) error{
 		awsconfig.WithRegion(cfg.Region),
-		// drive9 streams several uploads (layer objects, large files) from a
+		// agent-drive streams several uploads (layer objects, large files) from a
 		// non-seekable request body. Since aws-sdk-go-v2 v1.90 the default
 		// request-checksum mode computes a header checksum, which requires a
 		// seekable body (or TLS + trailing checksum) and fails with
@@ -217,7 +217,7 @@ func buildS3Client(ctx context.Context, cfg AWSConfig, provider aws.CredentialsP
 		awsCfg.Credentials = aws.NewCredentialsCache(
 			stscreds.NewAssumeRoleProvider(mintSTS, cfg.RoleARN,
 				func(o *stscreds.AssumeRoleOptions) {
-					o.RoleSessionName = "drive9-server"
+					o.RoleSessionName = "agent-drive-server"
 				},
 			),
 		)
@@ -321,7 +321,7 @@ func (c *AWSS3Client) MintTenantPrefix(ctx context.Context, tenantID string, ttl
 	prefix := c.tenantPrefix(tenantID)
 	out, err := c.sts.AssumeRole(ctx, &sts.AssumeRoleInput{
 		RoleArn:         aws.String(c.roleARN),
-		RoleSessionName: aws.String("drive9-extent-" + tenantID),
+		RoleSessionName: aws.String("agent-drive-extent-" + tenantID),
 		DurationSeconds: aws.Int32(int32(ttl.Seconds())),
 		Policy:          aws.String(tenantPrefixSessionPolicy(c.bucket, prefix)),
 	})
@@ -604,7 +604,7 @@ func (c *AWSS3Client) PutObject(ctx context.Context, key string, body io.Reader,
 	defer func() { recordS3Operation("put_object", result, start) }()
 
 	// SigV4 over a plain-HTTP endpoint cannot use UNSIGNED-PAYLOAD: the SDK
-	// hashes the body to sign it, which requires a seekable reader. drive9
+	// hashes the body to sign it, which requires a seekable reader. agent-drive
 	// streams request bodies (layer objects, large uploads), so spool those
 	// to a temp file for the duration of the call. HTTPS endpoints sign with
 	// UNSIGNED-PAYLOAD and keep the streaming behavior.
@@ -659,7 +659,7 @@ func (c *AWSS3Client) needsSeekableUploadBody() bool {
 // spoolUploadBody copies a non-seekable upload stream into a temp file and
 // returns it rewound to the start, plus a cleanup func.
 func spoolUploadBody(body io.Reader) (*os.File, func(), error) {
-	f, err := os.CreateTemp("", "drive9-upload-*")
+	f, err := os.CreateTemp("", "agent-drive-upload-*")
 	if err != nil {
 		return nil, nil, err
 	}

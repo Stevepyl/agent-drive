@@ -8,8 +8,8 @@ import (
 	"github.com/Stevepyl/agent-drive/pkg/metrics"
 )
 
-// instrumentedEncryptor wraps an Encryptor to record drive9_service_operations_total
-// and drive9_service_operation_duration_seconds under component="encrypt". The
+// instrumentedEncryptor wraps an Encryptor to record agent_drive_service_operations_total
+// and agent_drive_service_operation_duration_seconds under component="encrypt". The
 // KMS-backed encryptors (AWS/Aliyun/Tencent) make network calls whose failures
 // (KMS unreachable, throttling, key disabled/rotated) would otherwise be invisible
 // until a tenant's DB password fails to decrypt and the tenant becomes unusable.

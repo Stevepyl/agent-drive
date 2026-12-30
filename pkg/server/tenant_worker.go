@@ -136,7 +136,7 @@ func ValidateDurableAsyncExtractRequiresTenantWorker(cfg Config, template backen
 	if TenantWorkerWillRun(cfg) {
 		return nil
 	}
-	return fmt.Errorf("tenant worker would not start but durable async image/audio extract is enabled; configure DRIVE9_EMBED_* for app-managed embedding or fix worker/task-type routing so img_extract_text and audio_extract_text can be claimed")
+	return fmt.Errorf("tenant worker would not start but durable async image/audio extract is enabled; configure AGENT_DRIVE_EMBED_* for app-managed embedding or fix worker/task-type routing so img_extract_text and audio_extract_text can be claimed")
 }
 
 // kickMsg carries a tenant ID and accumulated work mask to a worker goroutine.
@@ -160,7 +160,7 @@ type pendingKick struct {
 // In single-tenant (fallback) mode, a workerLoop ticker polls the fallback
 // backend for all work types on PollInterval.
 type tenantWorkerManager struct {
-	fallback *backend.Dat9Backend
+	fallback *backend.AgentDriveBackend
 	meta     *meta.Store
 	pool     *tenant.Pool
 	embedder embedding.Client
@@ -193,7 +193,7 @@ type tenantWorkerManager struct {
 type tenantTarget struct {
 	tenantID         string
 	tidbCloudOrgID   string
-	backend          *backend.Dat9Backend
+	backend          *backend.AgentDriveBackend
 	store            *datastore.Store
 	allowedTaskTypes []semantic.TaskType
 	release          func()
@@ -206,7 +206,7 @@ func (t *tenantTarget) metricOrgID() string {
 	return normalizeTenantMetricTiDBCloudOrgID(t.tidbCloudOrgID)
 }
 
-func newTenantWorkerManager(fallback *backend.Dat9Backend, metaStore *meta.Store, pool *tenant.Pool, embedder embedding.Client, opts TenantWorkerOptions, maintenanceInterval time.Duration) *tenantWorkerManager {
+func newTenantWorkerManager(fallback *backend.AgentDriveBackend, metaStore *meta.Store, pool *tenant.Pool, embedder embedding.Client, opts TenantWorkerOptions, maintenanceInterval time.Duration) *tenantWorkerManager {
 	hasMultiTenant := metaStore != nil && pool != nil
 	if fallback == nil && !hasMultiTenant {
 		return nil
@@ -1147,7 +1147,7 @@ func (m *tenantWorkerManager) shouldIncludeFallback() bool {
 	return hasAnyTaskTypes(m.appManagedTaskTypes()) || hasAnyTaskTypes(m.fallbackExtractTaskTypes())
 }
 
-func (m *tenantWorkerManager) taskTypesForTarget(b *backend.Dat9Backend) []semantic.TaskType {
+func (m *tenantWorkerManager) taskTypesForTarget(b *backend.AgentDriveBackend) []semantic.TaskType {
 	if m == nil || b == nil {
 		return nil
 	}

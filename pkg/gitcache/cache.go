@@ -1,4 +1,4 @@
-// Package gitcache provides local, rebuildable caches for Drive9 git
+// Package gitcache provides local, rebuildable caches for Agent Drive git
 // fast-clone workspaces.
 package gitcache
 
@@ -431,7 +431,7 @@ func ParseGitHubRepoURL(raw string) (GitHubRepoRef, bool) {
 }
 
 // SanitizeRepoURL removes credential material from a Git remote URL before it is
-// persisted in Drive9 metadata or local hydrate manifests.
+// persisted in Agent Drive metadata or local hydrate manifests.
 func SanitizeRepoURL(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -1423,7 +1423,7 @@ const (
 	// EnvGitAllowLocalRepos opts a deployment (local development, e2e) into
 	// file:// and local-path repositories. It is off by default because the
 	// server process can read repositories the caller cannot.
-	EnvGitAllowLocalRepos = "DRIVE9_GIT_ALLOW_LOCAL_REPOS"
+	EnvGitAllowLocalRepos = "AGENT_DRIVE_GIT_ALLOW_LOCAL_REPOS"
 	// GitAllowedProtocols is the value passed as GIT_ALLOW_PROTOCOL when a
 	// clone runs: only these transports may be used, regardless of the URL.
 	GitAllowedProtocols = "https:ssh:git:http"

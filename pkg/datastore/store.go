@@ -1,4 +1,4 @@
-// Package datastore provides the tenant data-plane metadata store for dat9.
+// Package datastore provides the tenant data-plane metadata store for agent-drive.
 // Core metadata is split across file_nodes (dentry/path tree), inodes,
 // contents, and semantic. The legacy files table is still supported for
 // existing tenants during the split-table transition.
@@ -64,7 +64,7 @@ const (
 	StorageEncryptionSSES3   StorageEncryptionMode = "sse-s3"
 	StorageEncryptionSSEKMS  StorageEncryptionMode = "sse-kms"
 	StorageEncryptionDSSEKMS StorageEncryptionMode = "dsse-kms"
-	// StorageEncryptionBucketDefault records that drive9 asked for no
+	// StorageEncryptionBucketDefault records that agent-drive asked for no
 	// per-object SSE header, without claiming the object is unencrypted. The
 	// extent data plane writes through an S3 client that cannot set one, so a
 	// bucket-default encryption rule still applies server-side and is
@@ -648,7 +648,7 @@ func (s *Store) reclaimReplacedTargetTx(tx *sql.Tx, fileID string) (*File, error
 	}
 	// An extent target's bytes are reclaimed by the jfs block GC (the
 	// projection is the only dentry, so the extent meta is the owner of the
-	// chunk rows), not by the drive9 file-GC queue. Everything else goes to
+	// chunk rows), not by the agent-drive file-GC queue. Everything else goes to
 	// file GC as usual.
 	var layout string
 	_ = tx.QueryRowContext(context.TODO(), `SELECT COALESCE(content_layout, '') FROM contents WHERE inode_id = ?`, fileID).Scan(&layout)

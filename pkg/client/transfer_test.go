@@ -220,7 +220,7 @@ func TestWriteStreamWithSummaryAndTagsSmallFileSetsTagHeaders(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		gotTagHeaders = append([]string(nil), r.Header.Values("X-Dat9-Tag")...)
+		gotTagHeaders = append([]string(nil), r.Header.Values("X-Agent-Drive-Tag")...)
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -245,10 +245,10 @@ func TestWriteStreamWithSummaryAndTagsSmallFileSetsTagHeaders(t *testing.T) {
 		t.Fatalf("uploaded body = %q, want %q", got, "hello")
 	}
 	if len(gotTagHeaders) != 2 {
-		t.Fatalf("X-Dat9-Tag count = %d, want 2 (%v)", len(gotTagHeaders), gotTagHeaders)
+		t.Fatalf("X-Agent-Drive-Tag count = %d, want 2 (%v)", len(gotTagHeaders), gotTagHeaders)
 	}
 	if gotTagHeaders[0] != "owner=alice" || gotTagHeaders[1] != "topic=cat" {
-		t.Fatalf("X-Dat9-Tag = %v, want [owner=alice topic=cat]", gotTagHeaders)
+		t.Fatalf("X-Agent-Drive-Tag = %v, want [owner=alice topic=cat]", gotTagHeaders)
 	}
 }
 
@@ -935,12 +935,12 @@ func TestWriteStreamV2MultiPartUsesPlanPartSize(t *testing.T) {
 	}
 }
 
-func TestPresignedUploadsStripDrive9Credentials(t *testing.T) {
+func TestPresignedUploadsStripAgentDriveCredentials(t *testing.T) {
 	var requests int
 	s3 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests++
-		if r.Header.Get("Authorization") != "" || r.Header.Get("X-Dat9-Actor") != "" {
-			t.Errorf("S3 received Drive9 credentials: Authorization=%q Actor=%q", r.Header.Get("Authorization"), r.Header.Get("X-Dat9-Actor"))
+		if r.Header.Get("Authorization") != "" || r.Header.Get("X-Agent-Drive-Actor") != "" {
+			t.Errorf("S3 received Agent Drive credentials: Authorization=%q Actor=%q", r.Header.Get("Authorization"), r.Header.Get("X-Agent-Drive-Actor"))
 		}
 		if r.Header.Get("X-Amz-Meta-Test") != "allowed" {
 			t.Errorf("S3 allowed presigned header = %q, want allowed", r.Header.Get("X-Amz-Meta-Test"))
@@ -951,11 +951,11 @@ func TestPresignedUploadsStripDrive9Credentials(t *testing.T) {
 	defer s3.Close()
 
 	headers := map[string]string{
-		"authorization":   "Bearer leaked",
-		"x-dAt9-aCtOr":    "actor-leaked",
-		"X-Amz-Meta-Test": "allowed",
+		"authorization":       "Bearer leaked",
+		"x-aGeNt-dRiVe-aCtOr": "actor-leaked",
+		"X-Amz-Meta-Test":     "allowed",
 	}
-	c := New("http://drive9.test", "")
+	c := New("http://agent-drive.test", "")
 	if _, err := c.uploadOnePart(context.Background(), PartURL{URL: s3.URL, Headers: headers}, []byte("v1")); err != nil {
 		t.Fatalf("uploadOnePart: %v", err)
 	}
@@ -1020,7 +1020,7 @@ func TestUploadOnePartSkipsCRC32CWhenPresignedHeaderPresent(t *testing.T) {
 			}))
 			defer s3.Close()
 
-			c := New("http://drive9.test", "")
+			c := New("http://agent-drive.test", "")
 			_, err := c.uploadOnePart(context.Background(),
 				PartURL{URL: s3.URL, Headers: tc.headers, ChecksumCRC32C: localValue}, []byte("data"))
 			if err != nil {
@@ -1301,7 +1301,7 @@ func TestWriteStreamLargeFileFallsBackToLegacyInitiate(t *testing.T) {
 			http.NotFound(w, r)
 		case r.Method == http.MethodPut && r.URL.Path == "/v1/fs/legacy.bin":
 			usedLegacy.Store(true)
-			if h := r.Header.Get("X-Dat9-Content-Length"); h != "8" {
+			if h := r.Header.Get("X-Agent-Drive-Content-Length"); h != "8" {
 				http.Error(w, "bad length", http.StatusBadRequest)
 				return
 			}
@@ -1442,7 +1442,7 @@ func TestWriteStreamConditionalLegacyFallbackCarriesExpectedRevisionHeader(t *te
 			http.NotFound(w, r)
 
 		case r.Method == http.MethodPut && r.URL.Path == "/v1/fs/legacy-cas.bin":
-			gotExpected = r.Header.Get("X-Dat9-Expected-Revision")
+			gotExpected = r.Header.Get("X-Agent-Drive-Expected-Revision")
 			plan := UploadPlan{
 				UploadID: "legacy-cas",
 				Parts: []PartURL{{
@@ -1475,7 +1475,7 @@ func TestWriteStreamConditionalLegacyFallbackCarriesExpectedRevisionHeader(t *te
 		t.Fatal("expected v2 probe before legacy fallback")
 	}
 	if gotExpected != "31" {
-		t.Fatalf("X-Dat9-Expected-Revision = %q, want %q", gotExpected, "31")
+		t.Fatalf("X-Agent-Drive-Expected-Revision = %q, want %q", gotExpected, "31")
 	}
 }
 
@@ -2042,9 +2042,9 @@ func TestResolveReadTargetInlineFileErrorIsDetectable(t *testing.T) {
 
 func TestResolveReadTargetExtentHintIsNoRedirect(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Dat9-Content-Layout", "extent")
-		w.Header().Set("X-Dat9-Extent-Ino", "7")
-		w.Header().Set("X-Dat9-Extent-Length", "8388608")
+		w.Header().Set("X-Agent-Drive-Content-Layout", "extent")
+		w.Header().Set("X-Agent-Drive-Extent-Ino", "7")
+		w.Header().Set("X-Agent-Drive-Extent-Length", "8388608")
 		http.Error(w, `{"error":"extent content is not served inline"}`, http.StatusUnprocessableEntity)
 	}))
 	defer srv.Close()
@@ -2063,9 +2063,9 @@ func TestDownloadToFileWithSummaryExtentFallsBackToSequential(t *testing.T) {
 		n := reads.Add(1)
 		if n == 1 {
 			// resolveReadTarget: extent files have no single object URL.
-			w.Header().Set("X-Dat9-Content-Layout", "extent")
-			w.Header().Set("X-Dat9-Extent-Ino", "7")
-			w.Header().Set("X-Dat9-Extent-Length", strconv.Itoa(len(payload)))
+			w.Header().Set("X-Agent-Drive-Content-Layout", "extent")
+			w.Header().Set("X-Agent-Drive-Extent-Ino", "7")
+			w.Header().Set("X-Agent-Drive-Extent-Length", strconv.Itoa(len(payload)))
 			http.Error(w, `{"error":"extent content is not served inline"}`, http.StatusUnprocessableEntity)
 			return
 		}
@@ -2632,10 +2632,10 @@ func TestResumeUploadFallsBackToLegacyHeader(t *testing.T) {
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/uploads/resume-legacy/resume":
 			resumeCalls++
 			if resumeCalls == 1 {
-				http.Error(w, `{"error":"missing X-Dat9-Part-Checksums header"}`, http.StatusBadRequest)
+				http.Error(w, `{"error":"missing X-Agent-Drive-Part-Checksums header"}`, http.StatusBadRequest)
 				return
 			}
-			if r.Header.Get("X-Dat9-Part-Checksums") == "" {
+			if r.Header.Get("X-Agent-Drive-Part-Checksums") == "" {
 				http.Error(w, "missing legacy header", http.StatusBadRequest)
 				return
 			}
@@ -2737,13 +2737,13 @@ func TestResumeUploadKeepsUsingV1Endpoints(t *testing.T) {
 }
 
 func TestResumeUploadIntegrationProgressTotal(t *testing.T) {
-	blobDir, err := os.MkdirTemp("", "dat9-client-blobs-*")
+	blobDir, err := os.MkdirTemp("", "agent-drive-client-blobs-*")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = os.RemoveAll(blobDir) }()
 
-	s3Dir, err := os.MkdirTemp("", "dat9-client-s3-*")
+	s3Dir, err := os.MkdirTemp("", "agent-drive-client-s3-*")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2789,12 +2789,12 @@ func TestResumeUploadIntegrationProgressTotal(t *testing.T) {
 		t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/octet-stream")
-	req.Header.Set("X-Dat9-Content-Length", fmt.Sprintf("%d", len(data)))
+	req.Header.Set("X-Agent-Drive-Content-Length", fmt.Sprintf("%d", len(data)))
 	checksums, err := computePartChecksumsFromReaderAt(bytes.NewReader(data), int64(len(data)), s3client.PartSize)
 	if err != nil {
 		t.Fatalf("compute checksums: %v", err)
 	}
-	req.Header.Set("X-Dat9-Part-Checksums", strings.Join(checksums, ","))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", strings.Join(checksums, ","))
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

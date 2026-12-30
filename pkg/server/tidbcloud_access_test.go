@@ -204,7 +204,7 @@ func TestIsTiDBCloudBillingLookupErrorUsesTypedService(t *testing.T) {
 	}
 }
 
-// project:owner is project-scoped. Drive9 has no project dimension to match it
+// project:owner is project-scoped. Agent Drive has no project dimension to match it
 // against, so accepting it on an organization-wide surface would promote it to
 // organization admin — it must be refused there, while the tenant-bound paths
 // (which name their target and check the tenant's organization) keep accepting it.

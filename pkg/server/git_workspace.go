@@ -397,7 +397,7 @@ func (s *Server) handleGitWorkspaceDelete(w http.ResponseWriter, r *http.Request
 // removeGitWorkspaceIndexEntry removes workspaceID from the remote existence
 // index with revision CAS retries. Missing index or already-absent entry is OK
 // (idempotent). Emits a normal FS write so SSE subscribers observe the change.
-func removeGitWorkspaceIndexEntry(ctx context.Context, b *backend.Dat9Backend, workspaceID string) error {
+func removeGitWorkspaceIndexEntry(ctx context.Context, b *backend.AgentDriveBackend, workspaceID string) error {
 	if b == nil {
 		return fmt.Errorf("backend is nil")
 	}
@@ -497,7 +497,7 @@ func removeGitWorkspaceIndexEntry(ctx context.Context, b *backend.Dat9Backend, w
 
 // rewriteGitWorkspaceIndexFromStore replaces a corrupt/oversized index with a
 // fresh document built from live git_workspaces rows (excluding excludeID).
-func rewriteGitWorkspaceIndexFromStore(ctx context.Context, b *backend.Dat9Backend, excludeID string, rev int64) error {
+func rewriteGitWorkspaceIndexFromStore(ctx context.Context, b *backend.AgentDriveBackend, excludeID string, rev int64) error {
 	if b == nil || b.Store() == nil {
 		return fmt.Errorf("backend store is nil")
 	}

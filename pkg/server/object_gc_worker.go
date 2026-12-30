@@ -138,7 +138,7 @@ func (w *objectGCWorker) processCandidate(ctx context.Context, candidate meta.Ob
 	// row, so overwriting that file in one branch enqueued the shared layer
 	// object for collection and every sibling that still read it lost the
 	// bytes. The upstream fs server guards "blobs/", "layers/" and
-	// "append-log/"; drive9 writes no append-log objects.
+	// "append-log/"; agent-drive writes no append-log objects.
 	if strings.HasPrefix(candidate.StorageRef, "blobs/") || strings.HasPrefix(candidate.StorageRef, "layers/") {
 		hasFork, err := w.meta.NamespaceHasNonDeletedFork(ctx, candidate.NamespaceID)
 		if err != nil {

@@ -61,14 +61,14 @@ func TestPortCloseSyncFlushThroughInterrupt(t *testing.T) {
 					w.WriteHeader(http.StatusOK)
 				case r.Method == http.MethodHead:
 					w.Header().Set("Content-Length", "0")
-					w.Header().Set("X-Dat9-IsDir", "false")
-					w.Header().Set("X-Dat9-Revision", "1")
+					w.Header().Set("X-Agent-Drive-IsDir", "false")
+					w.Header().Set("X-Agent-Drive-Revision", "1")
 					w.WriteHeader(http.StatusOK)
 				case r.Method == http.MethodPut || r.Method == http.MethodPost:
 					puts.Add(1)
 					once.Do(func() { close(cancel) })
 					time.Sleep(25 * time.Millisecond)
-					w.Header().Set("X-Dat9-Revision", "2")
+					w.Header().Set("X-Agent-Drive-Revision", "2")
 					w.WriteHeader(http.StatusOK)
 				default:
 					http.NotFound(w, r)

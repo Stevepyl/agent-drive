@@ -19,7 +19,7 @@ import (
 	"github.com/Stevepyl/agent-drive/pkg/tenant/token"
 )
 
-// sseOutboxTestCluster sets up two drive9 server instances (simulating two pods)
+// sseOutboxTestCluster sets up two agent-drive server instances (simulating two pods)
 // sharing the same central meta DB, each with its own eventBuses and the SSE
 // notify infrastructure (poller + pod registry). A single tenant is
 // provisioned so both pods can serve SSE events for it.

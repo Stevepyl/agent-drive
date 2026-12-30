@@ -67,7 +67,7 @@ type quotaUsageResponse struct {
 
 const (
 	quotaTenantIDQueryParam = "tenant_id"
-	quotaTenantIDHeader     = "X-Drive9-Tenant-ID"
+	quotaTenantIDHeader     = "X-Agent-Drive-Tenant-ID"
 	quotaPublicKeyHeader    = "X-TiDBCloud-Public-Key"
 	quotaPrivateKeyHeader   = "X-TiDBCloud-Private-Key"
 )
@@ -555,7 +555,7 @@ func writeQuotaSetError(ctx context.Context, w http.ResponseWriter, err error, a
 	}
 	if status, msg, ok := quotaSetErrorStatusMessage(err, action); ok {
 		if errors.Is(err, errQuotaLocalUpdateFailed) {
-			logger.Warn(ctx, "drive9_quota_update_failed", zap.String("action", action), zap.Error(err))
+			logger.Warn(ctx, "agent_drive_quota_update_failed", zap.String("action", action), zap.Error(err))
 		}
 		errJSON(w, status, msg)
 		return

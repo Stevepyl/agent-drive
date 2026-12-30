@@ -15,8 +15,8 @@ import (
 )
 
 const (
-	envDB9APIURL = "DRIVE9_DB9_API_URL"
-	envDB9APIKey = "DRIVE9_DB9_API_KEY"
+	envDB9APIURL = "AGENT_DRIVE_DB9_API_URL"
+	envDB9APIKey = "AGENT_DRIVE_DB9_API_KEY"
 )
 
 type Provisioner struct {

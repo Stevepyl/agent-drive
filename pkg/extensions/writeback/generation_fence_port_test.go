@@ -172,7 +172,7 @@ func TestPortFenceConflictDoesNotLWWRebaseOldPayload(t *testing.T) {
 			if len(headRevs) > 0 {
 				rev, headRevs = headRevs[0], headRevs[1:]
 			}
-			w.Header().Set("X-Dat9-Revision", rev)
+			w.Header().Set("X-Agent-Drive-Revision", rev)
 			w.WriteHeader(http.StatusOK)
 		case http.MethodPut, http.MethodPost:
 			putCalls.Add(1)

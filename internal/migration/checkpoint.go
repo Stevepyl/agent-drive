@@ -75,7 +75,7 @@ func checkpointFromStartup(startup *Startup) Checkpoint {
 		Version: CheckpointVersion, JobID: startup.Job.JobID,
 		ConfigHash: startup.ConfigHash, VolumeID: startup.Job.VolumeID,
 		EBSRoot: startup.Job.EBSRoot, SourceSubpath: startup.Job.Subpath,
-		SourceRoot: startup.Job.Source.Root, Endpoint: startup.Config.Drive9.Endpoint,
+		SourceRoot: startup.Job.Source.Root, Endpoint: startup.Config.AgentDrive.Endpoint,
 		SpaceRef: startup.Job.Target.SpaceRef, Prefix: startup.Job.Target.Prefix,
 		CredentialRef: startup.Space.CredentialRef, HighestPhase: startup.Phase,
 	}

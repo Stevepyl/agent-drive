@@ -27,27 +27,27 @@ import (
 )
 
 const (
-	EnvTiDBCloudLocalRuntime   = "DRIVE9_TIDBCLOUD_LOCAL_RUNTIME" // docker|podman
-	EnvTiDBCloudLocalTiDBImage = "DRIVE9_TIDBCLOUD_LOCAL_TIDB_IMAGE"
-	EnvTiDBCloudLocalHost      = "DRIVE9_TIDBCLOUD_LOCAL_HOST" // host clients use to reach containers
+	EnvTiDBCloudLocalRuntime   = "AGENT_DRIVE_TIDBCLOUD_LOCAL_RUNTIME" // docker|podman
+	EnvTiDBCloudLocalTiDBImage = "AGENT_DRIVE_TIDBCLOUD_LOCAL_TIDB_IMAGE"
+	EnvTiDBCloudLocalHost      = "AGENT_DRIVE_TIDBCLOUD_LOCAL_HOST" // host clients use to reach containers
 	// EnvTiDBCloudLocalSessionID tags every tenant TiDB container with
-	// label drive9.local.session=<id> so harness scripts can clean only this run.
-	EnvTiDBCloudLocalSessionID = "DRIVE9_TIDBCLOUD_LOCAL_SESSION_ID"
+	// label agent-drive.local.session=<id> so harness scripts can clean only this run.
+	EnvTiDBCloudLocalSessionID = "AGENT_DRIVE_TIDBCLOUD_LOCAL_SESSION_ID"
 
 	// EnvTiDBCloudLocalPublicKey and EnvTiDBCloudLocalPrivateKey pin the
 	// server-owned key pair the local control plane authenticates. They must be
 	// set together. When both are unset a random pair is generated per process,
 	// so the backend never accepts a credential that ships in the source tree.
-	EnvTiDBCloudLocalPublicKey  = "DRIVE9_TIDBCLOUD_LOCAL_PUBLIC_KEY"
-	EnvTiDBCloudLocalPrivateKey = "DRIVE9_TIDBCLOUD_LOCAL_PRIVATE_KEY"
+	EnvTiDBCloudLocalPublicKey  = "AGENT_DRIVE_TIDBCLOUD_LOCAL_PUBLIC_KEY"
+	EnvTiDBCloudLocalPrivateKey = "AGENT_DRIVE_TIDBCLOUD_LOCAL_PRIVATE_KEY"
 
 	defaultLocalTiDBImage = "pingcap/tidb:v8.5.6"
 	localUserPrefix       = "local"
-	localSessionLabelKey  = "drive9.local.session"
+	localSessionLabelKey  = "agent-drive.local.session"
 
 	// localCredentialKeyPrefix and localCredentialBytes shape a generated local
 	// control-plane key pair: 16 random bytes per half, hex encoded.
-	localCredentialKeyPrefix = "drive9-local-"
+	localCredentialKeyPrefix = "agent-drive-local-"
 	localCredentialBytes     = 16
 
 	// Concurrent warm-pool grow + real-time create can race on host
@@ -59,7 +59,7 @@ const (
 
 // LocalClustersAPI simulates TiDB Cloud OpenAPI with one Docker/Podman TiDB
 // instance per cluster identity. Labels, spending limits, and org binding are
-// tracked in-process so drive9 warm-pool control paths run
+// tracked in-process so agent-drive warm-pool control paths run
 // unchanged. Each Cloud cluster is one container (multi-pool => multi-TiDB).
 type LocalClustersAPI struct {
 	runtime   string
@@ -310,7 +310,7 @@ func (a *LocalClustersAPI) ListClusters(ctx context.Context, publicKey, privateK
 				continue
 			}
 		}
-		if strings.Contains(filter, Drive9ManagedLabel) && lc.info.Labels[Drive9ManagedLabel] != "true" {
+		if strings.Contains(filter, AgentDriveManagedLabel) && lc.info.Labels[AgentDriveManagedLabel] != "true" {
 			continue
 		}
 		out = append(out, *cloneClusterInfo(&lc.info))
@@ -539,7 +539,7 @@ func parseLocalCreateBody(body []byte) (localCreateRequest, error) {
 
 func (a *LocalClustersAPI) createOne(ctx context.Context, req localCreateRequest) (*clusterInfo, error) {
 	clusterID := "local-" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
-	containerName := "drive9-tidb-" + clusterID
+	containerName := "agent-drive-tidb-" + clusterID
 
 	var (
 		port        int
@@ -589,7 +589,7 @@ func (a *LocalClustersAPI) createOne(ctx context.Context, req localCreateRequest
 	for k, v := range req.Labels {
 		labels[k] = v
 	}
-	labels[Drive9ManagedLabel] = "true"
+	labels[AgentDriveManagedLabel] = "true"
 	labels[TiDBCloudOrganizationLabel] = a.orgID
 
 	info := clusterInfo{

@@ -1,4 +1,4 @@
-// Package httperr maps drive9 backend HTTP failures onto kernel errnos
+// Package httperr maps agent-drive backend HTTP failures onto kernel errnos
 // for FUSE-facing callers. It is terminal-side machinery: the handlers
 // that talk to the backend through pkg/client convert SDK errors into
 // kernel-shaped errors here, at the boundary where those errors first

@@ -118,7 +118,7 @@ func (c *Client) streamEvents(ctx context.Context, since uint64, actor string, h
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
 	if actor != "" {
-		req.Header.Set("X-Dat9-Actor", actor)
+		req.Header.Set("X-Agent-Drive-Actor", actor)
 	}
 
 	resp, err := c.httpClient.Do(req)

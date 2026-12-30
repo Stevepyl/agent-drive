@@ -18,7 +18,7 @@ import (
 	jfsmeta "github.com/juicedata/juicefs/pkg/meta"
 	"github.com/juicedata/juicefs/pkg/vfs"
 
-	drive9extent "github.com/Stevepyl/agent-drive/pkg/extent"
+	agentdriveextent "github.com/Stevepyl/agent-drive/pkg/extent"
 	"github.com/Stevepyl/agent-drive/pkg/fs"
 )
 
@@ -66,12 +66,12 @@ func (e *Extent) jfsCtx(caller fs.Caller) vfs.LogContext {
 }
 
 // jfsCtxWithKeyedPath builds a LogContext whose meta context carries the
-// drive9 projection path (jfsmeta.Drive9PathKey): the engine's mknod/mkdir
+// agent-drive projection path (jfsmeta.AgentDrivePathKey): the engine's mknod/mkdir
 // transactions publish the file_nodes projection row server-side (without
 // it, newly created extent files are invisible to listings, other mounts,
 // and re-mounts).
 func (e *Extent) jfsCtxWithKeyedPath(caller fs.Caller, remotePath string) vfs.LogContext {
-	return vfs.NewLogContext(e.jfsMetaCtx(caller).WithValue(jfsmeta.Drive9PathKey, remotePath))
+	return vfs.NewLogContext(e.jfsMetaCtx(caller).WithValue(jfsmeta.AgentDrivePathKey, remotePath))
 }
 
 // jfsFuseContext carries the FUSE-interrupt semantics: Canceled() ignores
@@ -91,7 +91,7 @@ type jfsFuseContext struct {
 // Value surfaces the block hint for the extent transport (v1: the context
 // answered LockBlockCtxKey=true, injecting "block":true server-side).
 func (c *jfsFuseContext) Value(key any) any {
-	if key == drive9extent.LockBlockCtxKey && c.lockBlock {
+	if key == agentdriveextent.LockBlockCtxKey && c.lockBlock {
 		return true
 	}
 	return c.LogContext.Value(key)

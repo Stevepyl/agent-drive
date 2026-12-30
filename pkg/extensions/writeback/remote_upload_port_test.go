@@ -60,7 +60,7 @@ func newMultipartUploadRecorder(t *testing.T, wantPath string, wantSize int64, w
 			if gotPath != rec.wantPath {
 				t.Fatalf("direct PUT path = %q, want %q", gotPath, rec.wantPath)
 			}
-			gotExpected, err := strconv.ParseInt(r.Header.Get("X-Dat9-Expected-Revision"), 10, 64)
+			gotExpected, err := strconv.ParseInt(r.Header.Get("X-Agent-Drive-Expected-Revision"), 10, 64)
 			if err != nil {
 				t.Fatalf("direct PUT expected revision header: %v", err)
 			}
@@ -92,7 +92,7 @@ func newMultipartUploadRecorder(t *testing.T, wantPath string, wantSize int64, w
 			if gotPath != rec.wantPath {
 				t.Fatalf("stat path = %q, want %q", gotPath, rec.wantPath)
 			}
-			w.Header().Set("X-Dat9-Revision", strconv.FormatInt(rec.committedRev, 10))
+			w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(rec.committedRev, 10))
 			w.Header().Set("Content-Length", strconv.FormatInt(rec.wantSize, 10))
 			w.WriteHeader(http.StatusOK)
 			return

@@ -4,7 +4,7 @@
 // (newStack: appendlog + core over testbackend), asserting the ported
 // behaviors: cross-handle read-your-writes, O_APPEND baseline refresh,
 // alias (hardlink-path) routing, pending-then-flush publication, and the
-// preopened-reader rows. v1 rows that drove Dat9FS-internal machinery
+// preopened-reader rows. v1 rows that drove AgentDriveFS-internal machinery
 // (stageShadowLocked hooks, dirty-size markers, shadow pinning) are folded
 // into their public-path equivalents; the file headers of the ported
 // suites list them.

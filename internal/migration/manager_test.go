@@ -25,7 +25,7 @@ func testRuntimeStartup(jobIDs ...string) *RuntimeStartup {
 		spaces[jobID] = SpaceConfig{CredentialRef: jobID + "-key"}
 	}
 	config := &Config{
-		Version: ConfigVersion, Drive9: Drive9Config{Endpoint: "https://drive9.example.com"},
+		Version: ConfigVersion, AgentDrive: AgentDriveConfig{Endpoint: "https://agent-drive.example.com"},
 		JobDefaults: JobDefaults{
 			Sync: SyncDefaults{GracePeriod: Duration(DefaultGracePeriod)},
 			Performance: PerformanceDefaults{
@@ -278,7 +278,7 @@ func TestManagerMutationGatesAreIndependentPerJob(t *testing.T) {
 
 func TestBoundedRuntimeErrorRedactsHTTPBodyAndPreservesUTF8(t *testing.T) {
 	message := boundedRuntimeError(&client.StatusError{StatusCode: http.StatusServiceUnavailable, Message: "secret response body"})
-	if message != "drive9 request failed: HTTP 503" {
+	if message != "agent-drive request failed: HTTP 503" {
 		t.Fatalf("HTTP error=%q", message)
 	}
 	message = boundedRuntimeError(errors.New(strings.Repeat("界", maximumRuntimeErrorBytes+1)))

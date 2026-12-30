@@ -1090,7 +1090,7 @@ func TestCreateForkTenantPersistsPrivateEndpointDBTLS(t *testing.T) {
 		{name: "private_endpoint_explicit_skip_verify", envValue: "1", skipVerify: true, wantDBTLS: false, wantDSNTLS: "tls=skip-verify"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("DRIVE9_TIDBCLOUD_NATIVE_USE_PRIVATE_ENDPOINT", tc.envValue)
+			t.Setenv("AGENT_DRIVE_TIDBCLOUD_NATIVE_USE_PRIVATE_ENDPOINT", tc.envValue)
 			if tc.skipVerify {
 				t.Setenv(tenant.EnvDBTLSSkipVerify, "1")
 			}

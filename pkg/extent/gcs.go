@@ -247,7 +247,7 @@ func isLoopbackHost(host string) bool {
 
 func (g *gcsTokenStorage) String() string { return "gs://" + g.bucket + "/" }
 
-// Create is a no-op: drive9-server owns bucket lifecycle, and a tenant-scoped
+// Create is a no-op: agent-drive-server owns bucket lifecycle, and a tenant-scoped
 // credential is deliberately not allowed to create one.
 func (g *gcsTokenStorage) Create(context.Context) error { return nil }
 

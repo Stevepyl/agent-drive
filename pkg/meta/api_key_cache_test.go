@@ -25,9 +25,9 @@ func TestAPIKeyResolveCacheExportsHitMissAndEntries(t *testing.T) {
 	metrics.WritePrometheus(rec)
 	text := rec.Body.String()
 	for _, want := range []string{
-		`drive9_api_key_resolve_cache_requests_total{result="miss"}`,
-		`drive9_api_key_resolve_cache_requests_total{result="hit"}`,
-		`drive9_api_key_resolve_cache_entries 1.000000`,
+		`agent_drive_api_key_resolve_cache_requests_total{result="miss"}`,
+		`agent_drive_api_key_resolve_cache_requests_total{result="hit"}`,
+		`agent_drive_api_key_resolve_cache_entries 1.000000`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing API key cache metric %q:\n%s", want, text)

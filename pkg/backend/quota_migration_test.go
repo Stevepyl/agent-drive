@@ -678,7 +678,7 @@ func (f *fakeMetaQuotaStore) ExpireActiveReservations(ctx context.Context) (int6
 	return released, nil
 }
 
-func newCentralQuotaBackend(t *testing.T) (*Dat9Backend, *fakeMetaQuotaStore) {
+func newCentralQuotaBackend(t *testing.T) (*AgentDriveBackend, *fakeMetaQuotaStore) {
 	t.Helper()
 	b := newTestBackend(t)
 	fake := newFakeMetaQuotaStore()
@@ -694,7 +694,7 @@ func newCentralQuotaBackend(t *testing.T) (*Dat9Backend, *fakeMetaQuotaStore) {
 	return b, fake
 }
 
-func drainCentralQuotaMutations(t *testing.T, b *Dat9Backend) {
+func drainCentralQuotaMutations(t *testing.T, b *AgentDriveBackend) {
 	t.Helper()
 	done := make(chan struct{})
 	b.enqueueMutation(context.Background(), func(context.Context) {
@@ -707,7 +707,7 @@ func drainCentralQuotaMutations(t *testing.T, b *Dat9Backend) {
 	}
 }
 
-func assertNoTenantQuotaOutboxRows(t *testing.T, b *Dat9Backend) {
+func assertNoTenantQuotaOutboxRows(t *testing.T, b *AgentDriveBackend) {
 	t.Helper()
 	var tableExists int
 	if err := b.Store().DB().QueryRowContext(context.Background(), `SELECT COUNT(*)

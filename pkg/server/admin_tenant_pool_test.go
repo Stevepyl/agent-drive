@@ -177,7 +177,7 @@ func TestAdminTenantPoolMetadataResumeResultRank(t *testing.T) {
 }
 
 func TestAdminTenantPoolCreateUsesPrivateEndpointDBTLS(t *testing.T) {
-	t.Setenv("DRIVE9_TIDBCLOUD_NATIVE_USE_PRIVATE_ENDPOINT", "1")
+	t.Setenv("AGENT_DRIVE_TIDBCLOUD_NATIVE_USE_PRIVATE_ENDPOINT", "1")
 	rt, schemaInitRecorder := newAdminTenantPoolRuntime(t)
 	rt.prov.listPages = []*tenant.ManagedClusterListResult{
 		{},
@@ -223,7 +223,7 @@ func TestAdminTenantPoolCreateUsesPrivateEndpointDBTLS(t *testing.T) {
 }
 
 func TestTenantPoolMetadataResumeUsesPrivateEndpointDBTLS(t *testing.T) {
-	t.Setenv("DRIVE9_TIDBCLOUD_NATIVE_USE_PRIVATE_ENDPOINT", "1")
+	t.Setenv("AGENT_DRIVE_TIDBCLOUD_NATIVE_USE_PRIVATE_ENDPOINT", "1")
 	rt, schemaInitRecorder := newAdminTenantPoolRuntime(t)
 	ctx := context.Background()
 	now := time.Now().UTC()

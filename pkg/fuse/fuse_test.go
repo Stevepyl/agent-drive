@@ -951,7 +951,7 @@ func waitPluginsStarted(t *testing.T, f *FS) {
 	t.Fatal("plugins did not start in time")
 }
 
-// renameat2 flags are refused with EINVAL (v1): drive9 rename always
+// renameat2 flags are refused with EINVAL (v1): agent-drive rename always
 // replaces the target, so honoring RENAME_NOREPLACE/EXCHANGE silently
 // would clobber data; probing callers expect EINVAL and retry plain.
 func TestRenameFlagsRefused(t *testing.T) {

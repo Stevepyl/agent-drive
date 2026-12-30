@@ -95,7 +95,7 @@ func TestOpenStorageGCSAppliesTenantPrefix(t *testing.T) {
 	f, url := newGCSFake(t, http.StatusNotFound)
 	st, err := OpenStorage(&Credential{
 		Scheme:      SchemeGCS,
-		Bucket:      "prod-drive9-gcs-us-east1",
+		Bucket:      "prod-agent-drive-gcs-us-east1",
 		AccessToken: "downscoped-token",
 		Prefix:      "tenants/fs-1/t/tenant-z/",
 		Endpoint:    url + "/storage/v1/",
@@ -124,7 +124,7 @@ func TestOpenStorageGCSAppliesTenantPrefix(t *testing.T) {
 // TestOpenInnerGCSStore pins the bucket-scoped store itself: OpenStorage wraps
 // it in object.WithPrefix, so the concrete type is only visible here.
 func TestOpenInnerGCSStore(t *testing.T) {
-	st, err := openInner(&Credential{Scheme: SchemeGCS, Bucket: "prod-drive9-gcs-us-east1", AccessToken: "tok"}, nil)
+	st, err := openInner(&Credential{Scheme: SchemeGCS, Bucket: "prod-agent-drive-gcs-us-east1", AccessToken: "tok"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,10 +133,10 @@ func TestOpenInnerGCSStore(t *testing.T) {
 		t.Fatalf("type = %T, want *gcsTokenStorage", st)
 	}
 	defer gs.Shutdown()
-	if gs.bucket != "prod-drive9-gcs-us-east1" {
+	if gs.bucket != "prod-agent-drive-gcs-us-east1" {
 		t.Fatalf("bucket = %q", gs.bucket)
 	}
-	if got, want := gs.String(), "gs://prod-drive9-gcs-us-east1/"; got != want {
+	if got, want := gs.String(), "gs://prod-agent-drive-gcs-us-east1/"; got != want {
 		t.Fatalf("String() = %q, want %q", got, want)
 	}
 }
@@ -471,7 +471,7 @@ func TestOpenStorageCanonicalScheme(t *testing.T) {
 			if rs.Scheme() != SchemeGCS {
 				t.Fatalf("Scheme() = %q, want %q", rs.Scheme(), SchemeGCS)
 			}
-			if rs.String() != "drive9-gcs" {
+			if rs.String() != "agent-drive-gcs" {
 				t.Fatalf("String() = %q", rs.String())
 			}
 		})

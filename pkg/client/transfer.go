@@ -83,8 +83,8 @@ type ProgressFunc func(partNumber, totalParts int, bytesUploaded int64)
 // for tests and for callers that want to size buffers around the typical
 // small-file boundary. Do NOT use it as a fallback for the simple-PUT vs
 // V2-multipart upload decision: when the server is configured below 50KB
-// (DRIVE9_INLINE_THRESHOLD < 50000), a 50KB fallback would direct-PUT
-// files the server then rejects with `missing X-Dat9-Part-Checksums`.
+// (AGENT_DRIVE_INLINE_THRESHOLD < 50000), a 50KB fallback would direct-PUT
+// files the server then rejects with `missing X-Agent-Drive-Part-Checksums`.
 // Use Client.uploadThreshold which fails safe by forcing multipart when
 // no server value has been negotiated.
 const DefaultSmallFileThreshold = 50_000
@@ -109,7 +109,7 @@ func readPresignedErrorBody(resp *http.Response) []byte {
 // multipart is always accepted by the server regardless of its configured
 // inline_threshold, while a fixed 50KB fallback breaks correctness when
 // operators lower the server threshold below 50KB (the server then rejects
-// the simple PUT with `missing X-Dat9-Part-Checksums`). The cost is that
+// the simple PUT with `missing X-Agent-Drive-Part-Checksums`). The cost is that
 // uploads issued before /v1/status warmup is observable spend extra RTTs
 // going through initiate/presign/complete; once Warm or
 // SmallFileThreshold has populated the cache, hot paths return the
@@ -240,7 +240,7 @@ func uploadParallelism(partSize int64) int {
 func isForbiddenPresignedHeader(key string) bool {
 	return strings.EqualFold(key, "host") ||
 		strings.EqualFold(key, "authorization") ||
-		strings.EqualFold(key, "x-dat9-actor")
+		strings.EqualFold(key, "x-agent-drive-actor")
 }
 
 // presignedChecksumHeader reports whether headers already carry a checksum
@@ -490,7 +490,7 @@ func (c *Client) writeStreamConditionalWithSummaryAndPreCompleteCheck(ctx contex
 	// useDirectPUT picks the simple-PUT path. When threshold == 0 (no server
 	// value negotiated yet) we must NOT direct-PUT non-empty files, since
 	// the server may be configured below the historical 50KB default and
-	// would reject the simple PUT with `missing X-Dat9-Part-Checksums`.
+	// would reject the simple PUT with `missing X-Agent-Drive-Part-Checksums`.
 	// Multipart is always accepted, so we route any non-zero-size upload
 	// through it until /v1/status warmup populates the cache. Zero-byte
 	// files keep using simple PUT because V2 initiate rejects total_size=0.
@@ -784,15 +784,15 @@ func (c *Client) initiateUploadLegacy(ctx context.Context, path string, size int
 		return UploadPlan{}, err
 	}
 	req.Header.Set("Content-Type", "application/octet-stream")
-	req.Header.Set("X-Dat9-Content-Length", fmt.Sprintf("%d", size))
+	req.Header.Set("X-Agent-Drive-Content-Length", fmt.Sprintf("%d", size))
 	if len(checksums) > 0 {
-		req.Header.Set("X-Dat9-Part-Checksums", strings.Join(checksums, ","))
+		req.Header.Set("X-Agent-Drive-Part-Checksums", strings.Join(checksums, ","))
 	}
 	if expectedRevision >= 0 {
-		req.Header.Set("X-Dat9-Expected-Revision", fmt.Sprintf("%d", expectedRevision))
+		req.Header.Set("X-Agent-Drive-Expected-Revision", fmt.Sprintf("%d", expectedRevision))
 	}
 	if description != "" {
-		req.Header.Set("X-Dat9-Description", description)
+		req.Header.Set("X-Agent-Drive-Description", description)
 	}
 
 	resp, err := c.do(req)
@@ -1428,8 +1428,8 @@ func (c *Client) ReadStream(ctx context.Context, path string) (io.ReadCloser, er
 
 func (c *Client) readWithoutRedirect(ctx context.Context, path, rangeHeader string) (*http.Response, error) {
 	// Disable redirect following so we can detect 302. The request carries the
-	// same credentials as any other read (doWith), including X-Dat9-Actor: the
-	// actor header is read by the drive9 origin on this hop and is not forwarded
+	// same credentials as any other read (doWith), including X-Agent-Drive-Actor: the
+	// actor header is read by the agent-drive origin on this hop and is not forwarded
 	// to the object store; only the redirect response itself is inspected here.
 	req, err := c.newFSRequest(ctx, http.MethodGet, path, "", nil)
 	if err != nil {
@@ -2050,7 +2050,7 @@ func (c *Client) requestResume(ctx context.Context, uploadID string, checksums [
 	}
 	if resp != nil {
 		defer func() { _ = resp.Body.Close() }()
-		if resp.StatusCode == http.StatusBadRequest && strings.Contains(strings.ToLower(err.Error()), "missing x-dat9-part-checksums header") {
+		if resp.StatusCode == http.StatusBadRequest && strings.Contains(strings.ToLower(err.Error()), "missing x-agent-drive-part-checksums header") {
 			return c.requestResumeLegacy(ctx, uploadID, checksums)
 		}
 		return nil, err
@@ -2098,7 +2098,7 @@ func (c *Client) requestResumeLegacy(ctx context.Context, uploadID string, check
 		return nil, err
 	}
 	if len(checksums) > 0 {
-		req.Header.Set("X-Dat9-Part-Checksums", strings.Join(checksums, ","))
+		req.Header.Set("X-Agent-Drive-Part-Checksums", strings.Join(checksums, ","))
 	}
 	resp, err := c.do(req)
 	if err != nil {

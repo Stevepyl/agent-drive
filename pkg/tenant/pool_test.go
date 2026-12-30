@@ -48,10 +48,10 @@ func TestNewPoolRecordsBackendCacheCapacityMetrics(t *testing.T) {
 			rec := httptest.NewRecorder()
 			metrics.WritePrometheus(rec)
 			text := rec.Body.String()
-			if !strings.Contains(text, `drive9_service_gauge{component="tenant_pool",name="cached_backends",tenant_id="",tidbcloud_org_id="guest"} 0.000000`) {
+			if !strings.Contains(text, `agent_drive_service_gauge{component="tenant_pool",name="cached_backends",tenant_id="",tidbcloud_org_id="guest"} 0.000000`) {
 				t.Fatalf("missing initialized cached backend gauge:\n%s", text)
 			}
-			wantMax := `drive9_service_gauge{component="tenant_pool",name="max_backends",tenant_id="",tidbcloud_org_id="guest"} ` + strconv.Itoa(tt.wantMax) + `.000000`
+			wantMax := `agent_drive_service_gauge{component="tenant_pool",name="max_backends",tenant_id="",tidbcloud_org_id="guest"} ` + strconv.Itoa(tt.wantMax) + `.000000`
 			if !strings.Contains(text, wantMax) {
 				t.Fatalf("missing max backend gauge %q:\n%s", wantMax, text)
 			}
@@ -63,7 +63,7 @@ func assertCachedBackendGauge(t *testing.T, want int) {
 	t.Helper()
 	rec := httptest.NewRecorder()
 	metrics.WritePrometheus(rec)
-	wantMetric := `drive9_service_gauge{component="tenant_pool",name="cached_backends",tenant_id="",tidbcloud_org_id="guest"} ` + strconv.Itoa(want) + `.000000`
+	wantMetric := `agent_drive_service_gauge{component="tenant_pool",name="cached_backends",tenant_id="",tidbcloud_org_id="guest"} ` + strconv.Itoa(want) + `.000000`
 	if !strings.Contains(rec.Body.String(), wantMetric) {
 		t.Fatalf("missing cached backend gauge %q:\n%s", wantMetric, rec.Body.String())
 	}
@@ -724,7 +724,7 @@ func TestTenantPoolErrorResultClassifiesExpectedDatabaseErrors(t *testing.T) {
 
 func operationMetricValue(t *testing.T, output, labels string) uint64 {
 	t.Helper()
-	prefix := `drive9_service_operations_total{` + labels + `} `
+	prefix := `agent_drive_service_operations_total{` + labels + `} `
 	for _, line := range strings.Split(output, "\n") {
 		if !strings.HasPrefix(line, prefix) {
 			continue
@@ -848,11 +848,11 @@ func TestCloseEntryCleansTenantRequestCounters(t *testing.T) {
 	metrics.RecordTenantInFlightWithOrg(tenantID, "org-live-counter", "fs", 2)
 	recorder := httptest.NewRecorder()
 	metrics.WritePrometheus(recorder)
-	if !strings.Contains(recorder.Body.String(), `drive9_tenant_requests_total{`) ||
+	if !strings.Contains(recorder.Body.String(), `agent_drive_tenant_requests_total{`) ||
 		!strings.Contains(recorder.Body.String(), `tenant_id="`+tenantID+`"`) {
 		t.Fatalf("tenant request counter missing before close:\n%s", recorder.Body.String())
 	}
-	if !strings.Contains(recorder.Body.String(), `drive9_tenant_inflight_requests{`) ||
+	if !strings.Contains(recorder.Body.String(), `agent_drive_tenant_inflight_requests{`) ||
 		!strings.Contains(recorder.Body.String(), `tenant_id="`+tenantID+`"`) {
 		t.Fatalf("tenant inflight gauge missing before close:\n%s", recorder.Body.String())
 	}
@@ -862,10 +862,10 @@ func TestCloseEntryCleansTenantRequestCounters(t *testing.T) {
 
 	recorder = httptest.NewRecorder()
 	metrics.WritePrometheus(recorder)
-	if metricHasTenantID(t, recorder.Body.String(), "drive9_tenant_requests_total", tenantID) {
+	if metricHasTenantID(t, recorder.Body.String(), "agent_drive_tenant_requests_total", tenantID) {
 		t.Fatalf("tenant request counter remained after close:\n%s", recorder.Body.String())
 	}
-	if !metricHasTenantID(t, recorder.Body.String(), "drive9_tenant_inflight_requests", tenantID) {
+	if !metricHasTenantID(t, recorder.Body.String(), "agent_drive_tenant_inflight_requests", tenantID) {
 		t.Fatalf("tenant inflight gauge disappeared after close:\n%s", recorder.Body.String())
 	}
 }

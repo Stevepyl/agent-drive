@@ -504,7 +504,7 @@ func (s *layerSpill) close() {
 // partially-modified file persisted 8MiB of zeros) and releases the
 // clean ones it loaded; dirty parts are the fd's own data and stay.
 func spillLayerImage(buf *writebuffer.WriteBuffer, size int64) (*layerSpill, error) {
-	tmp, err := os.CreateTemp("", "drive9-layer-commit-*")
+	tmp, err := os.CreateTemp("", "agent-drive-layer-commit-*")
 	if err != nil {
 		return nil, err
 	}

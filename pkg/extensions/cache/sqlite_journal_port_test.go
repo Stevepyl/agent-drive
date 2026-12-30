@@ -1,4 +1,4 @@
-// v1 dat9fs SQLite persistent-journal routing rows: -wal/-journal
+// v1 agentdrivefs SQLite persistent-journal routing rows: -wal/-journal
 // sidecar reads bypass the whole-file small read cache (a rolling journal
 // must observe every landing), and the main database's cache eligibility
 // depends on an open sidecar. Retargeted to the cache extension's
@@ -26,7 +26,7 @@ func (s *stubInner) Sync(ctx context.Context) error                          { r
 func (s *stubInner) Flush(ctx context.Context) error                         { return nil }
 func (s *stubInner) Release(ctx context.Context) error                       { return nil }
 
-// v1 TestDat9FSReadSQLitePersistentJournalBypassesSmallReadCache: two
+// v1 TestAgentDriveFSReadSQLitePersistentJournalBypassesSmallReadCache: two
 // reads of a -wal path observe two different server bodies (no
 // whole-file cache between them).
 func TestPortSQLiteJournalReadBypassesSmallCache(t *testing.T) {
@@ -50,7 +50,7 @@ func TestPortSQLiteJournalReadBypassesSmallCache(t *testing.T) {
 	}
 }
 
-// v1 TestDat9FSSQLitePersistentJournalBypassesDiskReadCacheKey /
+// v1 TestAgentDriveFSSQLitePersistentJournalBypassesDiskReadCacheKey /
 // MainDatabaseDiskReadCacheDependsOnOpenSidecar: -wal/-journal names and
 // a main database with an open sidecar are ineligible for the disk tier.
 // The new cache keys by path+revision without the sqlite predicate —
@@ -77,7 +77,7 @@ func newHandleCache(t *testing.T) *Cache {
 	return c
 }
 
-// v1 TestDat9FSMainDatabaseDiskReadCacheDependsOnOpenSidecar: while a
+// v1 TestAgentDriveFSMainDatabaseDiskReadCacheDependsOnOpenSidecar: while a
 // -wal handle is open, the main database bypasses the stable read tiers.
 func TestPortMainDatabaseBypassWithOpenSidecar(t *testing.T) {
 	c := newHandleCache(t)

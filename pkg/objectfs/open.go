@@ -38,7 +38,7 @@ func ensureRclone() {
 	})
 }
 
-// SessionCredentials are short-lived STS keys minted by drive9-server.
+// SessionCredentials are short-lived STS keys minted by agent-drive-server.
 type SessionCredentials struct {
 	AccessKeyID     string
 	SecretAccessKey string

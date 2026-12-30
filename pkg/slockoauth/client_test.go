@@ -19,9 +19,9 @@ func newTestClient(t *testing.T, h http.Handler) (*Client, *httptest.Server) {
 	c, err := New(Config{
 		Origin:       "https://app.slock.ai",
 		APIOrigin:    srv.URL,
-		ClientID:     "drive9",
+		ClientID:     "agent-drive",
 		ClientSecret: "secret",
-		PublicURL:    "https://drive9.example.com",
+		PublicURL:    "https://agent-drive.example.com",
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -33,9 +33,9 @@ func TestLoginURL(t *testing.T) {
 	c, err := New(Config{
 		Origin:       "https://app.slock.ai/",
 		APIOrigin:    "https://api.slock.ai/",
-		ClientID:     "drive9",
+		ClientID:     "agent-drive",
 		ClientSecret: "secret",
-		PublicURL:    "https://drive9.example.com/",
+		PublicURL:    "https://agent-drive.example.com/",
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -44,10 +44,10 @@ func TestLoginURL(t *testing.T) {
 	if !strings.HasPrefix(got, "https://app.slock.ai/login-with-slock/setup?") {
 		t.Fatalf("LoginURL = %q", got)
 	}
-	if !strings.Contains(got, "client_id=drive9") {
+	if !strings.Contains(got, "client_id=agent-drive") {
 		t.Fatalf("LoginURL missing client_id: %q", got)
 	}
-	if !strings.Contains(got, "return_to=https%3A%2F%2Fdrive9.example.com%2Fv1%2Fauth%2Fslock%2Fcallback") {
+	if !strings.Contains(got, "return_to=https%3A%2F%2Fagent-drive.example.com%2Fv1%2Fauth%2Fslock%2Fcallback") {
 		t.Fatalf("LoginURL missing callback: %q", got)
 	}
 }
@@ -55,7 +55,7 @@ func TestLoginURL(t *testing.T) {
 func TestNewTrimsClientSecret(t *testing.T) {
 	reqErr := make(chan error, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		want := "Basic " + base64.StdEncoding.EncodeToString([]byte("drive9:secret"))
+		want := "Basic " + base64.StdEncoding.EncodeToString([]byte("agent-drive:secret"))
 		if r.Header.Get("Authorization") != want {
 			reqErr <- fmt.Errorf("Authorization = %q, want %q", r.Header.Get("Authorization"), want)
 			return
@@ -67,9 +67,9 @@ func TestNewTrimsClientSecret(t *testing.T) {
 	c, err := New(Config{
 		Origin:       "https://app.slock.ai",
 		APIOrigin:    srv.URL,
-		ClientID:     "drive9",
+		ClientID:     "agent-drive",
 		ClientSecret: " secret ",
-		PublicURL:    "https://drive9.example.com",
+		PublicURL:    "https://agent-drive.example.com",
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -123,7 +123,7 @@ func TestExchangeCodeSuccess(t *testing.T) {
 
 func TestExchangeCodeFailures(t *testing.T) {
 	t.Run("empty code", func(t *testing.T) {
-		c, _ := New(Config{Origin: "http://slock", APIOrigin: "http://api", ClientID: "drive9", ClientSecret: "secret", PublicURL: "http://drive9"})
+		c, _ := New(Config{Origin: "http://slock", APIOrigin: "http://api", ClientID: "agent-drive", ClientSecret: "secret", PublicURL: "http://agent-drive"})
 		if _, err := c.ExchangeCode(context.Background(), " "); err == nil {
 			t.Fatal("expected error")
 		}
@@ -161,7 +161,7 @@ func TestUserinfoSuccess(t *testing.T) {
 			return
 		}
 		reqErr <- nil
-		_, _ = w.Write([]byte(`{"sub":"sub-1","type":"agent","client_id":"drive9","server_id":"server-1","server_slug":"dev","preferred_username":"assistant","name":"Assistant"}`))
+		_, _ = w.Write([]byte(`{"sub":"sub-1","type":"agent","client_id":"agent-drive","server_id":"server-1","server_slug":"dev","preferred_username":"assistant","name":"Assistant"}`))
 	}))
 
 	info, err := c.Userinfo(context.Background(), "tok")
@@ -182,9 +182,9 @@ func TestUserinfoValidation(t *testing.T) {
 		name string
 		body string
 	}{
-		{name: "missing sub", body: `{"type":"agent","client_id":"drive9","server_id":"server-1"}`},
-		{name: "missing server", body: `{"sub":"sub-1","type":"agent","client_id":"drive9"}`},
-		{name: "bad type", body: `{"sub":"sub-1","type":"bot","client_id":"drive9","server_id":"server-1"}`},
+		{name: "missing sub", body: `{"type":"agent","client_id":"agent-drive","server_id":"server-1"}`},
+		{name: "missing server", body: `{"sub":"sub-1","type":"agent","client_id":"agent-drive"}`},
+		{name: "bad type", body: `{"sub":"sub-1","type":"bot","client_id":"agent-drive","server_id":"server-1"}`},
 		{name: "bad client", body: `{"sub":"sub-1","type":"agent","client_id":"other","server_id":"server-1"}`},
 		{name: "bad json", body: `{`},
 	}

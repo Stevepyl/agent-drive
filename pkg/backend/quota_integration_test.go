@@ -14,7 +14,7 @@ import (
 	"github.com/Stevepyl/agent-drive/pkg/meta"
 )
 
-func newServerQuotaBackend(t *testing.T, opts Options) (*Dat9Backend, *fakeMetaQuotaStore) {
+func newServerQuotaBackend(t *testing.T, opts Options) (*AgentDriveBackend, *fakeMetaQuotaStore) {
 	t.Helper()
 	b := newTestBackendWithOptions(t, opts)
 	fake := newFakeMetaQuotaStore()
@@ -30,7 +30,7 @@ func newServerQuotaBackend(t *testing.T, opts Options) (*Dat9Backend, *fakeMetaQ
 	return b, fake
 }
 
-func reloadQuotaConfigForTest(t *testing.T, b *Dat9Backend, ctx context.Context) {
+func reloadQuotaConfigForTest(t *testing.T, b *AgentDriveBackend, ctx context.Context) {
 	t.Helper()
 	if b.quotaConfigCache == nil {
 		t.Fatal("quota config cache is nil")

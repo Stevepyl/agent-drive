@@ -1,4 +1,4 @@
-// Package migration implements Drive9 Migration V1 EBS subpath workers.
+// Package migration implements AgentDrive Migration V1 EBS subpath workers.
 package migration
 
 import (
@@ -24,9 +24,9 @@ import (
 const (
 	ConfigVersion               = "v4"
 	DefaultGracePeriod          = time.Minute
-	DefaultCredentialRoot       = "/var/run/secrets/drive9-migration"
-	MigrationNodeNameEnv        = "DRIVE9_MIGRATION_NODE_NAME"
-	MigrationPhaseEnv           = "DRIVE9_MIGRATION_PHASE"
+	DefaultCredentialRoot       = "/var/run/secrets/agent-drive-migration"
+	MigrationNodeNameEnv        = "AGENT_DRIVE_MIGRATION_NODE_NAME"
+	MigrationPhaseEnv           = "AGENT_DRIVE_MIGRATION_PHASE"
 	minimumGracePeriod          = 30 * time.Second
 	maximumGracePeriod          = 10 * time.Minute
 	maximumConfigBytes    int64 = 1 << 20
@@ -58,7 +58,7 @@ func (d *Duration) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-type Drive9Config struct {
+type AgentDriveConfig struct {
 	Endpoint string `yaml:"endpoint" json:"endpoint"`
 }
 
@@ -91,7 +91,7 @@ type TargetConfig struct {
 	Prefix   string `yaml:"prefix" json:"prefix"`
 }
 
-// JobConfig is one configured EBS subpath to Drive9 target mapping.
+// JobConfig is one configured EBS subpath to AgentDrive target mapping.
 type JobConfig struct {
 	JobID   string       `yaml:"job_id" json:"job_id"`
 	Subpath string       `yaml:"subpath" json:"subpath"`
@@ -106,7 +106,7 @@ type EBSSourceConfig struct {
 	Jobs     []JobConfig `yaml:"jobs" json:"jobs"`
 }
 
-// Job is one resolved EBS subpath to Drive9 Space/Prefix mapping.
+// Job is one resolved EBS subpath to AgentDrive Space/Prefix mapping.
 type Job struct {
 	JobID    string       `json:"job_id"`
 	VolumeID string       `json:"volume_id"`
@@ -120,7 +120,7 @@ type Job struct {
 // Config is the strict version-v4 static startup configuration.
 type Config struct {
 	Version     string                 `yaml:"version" json:"version"`
-	Drive9      Drive9Config           `yaml:"drive9" json:"drive9"`
+	AgentDrive  AgentDriveConfig       `yaml:"agent_drive" json:"agent_drive"`
 	JobDefaults JobDefaults            `yaml:"job_defaults" json:"job_defaults"`
 	Spaces      map[string]SpaceConfig `yaml:"spaces" json:"spaces"`
 	EBSSources  []EBSSourceConfig      `yaml:"ebs_sources" json:"ebs_sources"`
@@ -165,11 +165,11 @@ func (c *Config) validate() error {
 	if c.Version != ConfigVersion {
 		return fmt.Errorf("config version must be %q", ConfigVersion)
 	}
-	endpoint, err := url.Parse(c.Drive9.Endpoint)
+	endpoint, err := url.Parse(c.AgentDrive.Endpoint)
 	if err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Host == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
-		return fmt.Errorf("drive9 endpoint must be an absolute HTTP(S) URL without credentials, query, or fragment")
+		return fmt.Errorf("agent-drive endpoint must be an absolute HTTP(S) URL without credentials, query, or fragment")
 	}
-	c.Drive9.Endpoint = strings.TrimRight(c.Drive9.Endpoint, "/")
+	c.AgentDrive.Endpoint = strings.TrimRight(c.AgentDrive.Endpoint, "/")
 	if c.JobDefaults.Sync.GracePeriod == 0 {
 		c.JobDefaults.Sync.GracePeriod = Duration(DefaultGracePeriod)
 	}
@@ -436,13 +436,13 @@ func ConfigHash(cfg *Config, job Job) (string, error) {
 		Target   TargetConfig `json:"target"`
 	}
 	body, err := json.Marshal(struct {
-		Version     string       `json:"version"`
-		Drive9      Drive9Config `json:"drive9"`
-		JobDefaults JobDefaults  `json:"job_defaults"`
-		Job         stableJob    `json:"job"`
-		Space       SpaceConfig  `json:"space"`
+		Version     string           `json:"version"`
+		AgentDrive  AgentDriveConfig `json:"agent_drive"`
+		JobDefaults JobDefaults      `json:"job_defaults"`
+		Job         stableJob        `json:"job"`
+		Space       SpaceConfig      `json:"space"`
 	}{
-		Version: cfg.Version, Drive9: cfg.Drive9, JobDefaults: cfg.JobDefaults,
+		Version: cfg.Version, AgentDrive: cfg.AgentDrive, JobDefaults: cfg.JobDefaults,
 		Job: stableJob{
 			JobID: job.JobID, VolumeID: job.VolumeID, EBSRoot: job.EBSRoot,
 			Subpath: job.Subpath, Source: job.Source, Target: job.Target,

@@ -681,8 +681,8 @@ func TestResolveObjectCacheDir(t *testing.T) {
 	if !filepath.IsAbs(def) {
 		t.Fatal("default cache dir should be absolute")
 	}
-	if !strings.Contains(def, filepath.Join(".cache", "drive9", "object")) {
-		t.Fatalf("default = %q, want under ~/.cache/drive9/object", def)
+	if !strings.Contains(def, filepath.Join(".cache", "agent-drive", "object")) {
+		t.Fatalf("default = %q, want under ~/.cache/agent-drive/object", def)
 	}
 	other := resolveObjectCacheDir("", "s3://other/prefix/")
 	if def == other {

@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	defaultVideoExtractPrompt = `你正在看一段视频的截图帧。请综合所有帧，描述视频的视觉内容，输出用于 Drive9 文件搜索的结构化 JSON。只输出一个 JSON 对象，不要 Markdown，不要解释。字段固定为：
+	defaultVideoExtractPrompt = `你正在看一段视频的截图帧。请综合所有帧，描述视频的视觉内容，输出用于 Agent Drive 文件搜索的结构化 JSON。只输出一个 JSON 对象，不要 Markdown，不要解释。字段固定为：
 {
   "caption_zh": "中文一句话摘要，<=120字",
   "description_zh": "中文详细描述，覆盖场景、人物、动作、物体、颜色、风格、地点线索，<=1200字",
@@ -151,7 +151,7 @@ func (e *OpenAIVideoTextExtractor) ExtractVideoText(ctx context.Context, req Vid
 // extractFrames writes video bytes to a temp file and uses FFmpeg to extract
 // JPEG frames at the configured interval.
 func (e *OpenAIVideoTextExtractor) extractFrames(ctx context.Context, data []byte, contentType string) ([][]byte, error) {
-	tmpDir, err := os.MkdirTemp("", "drive9-video-extract-*")
+	tmpDir, err := os.MkdirTemp("", "agent-drive-video-extract-*")
 	if err != nil {
 		return nil, fmt.Errorf("create temp dir: %w", err)
 	}

@@ -17,7 +17,7 @@ import (
 // remote-durable shadow upload is generation-fenced — a stale generation is
 // rejected without touching the network, and a missing generation never
 // uploads at all. (The close-sync flush-tier tests around them exercise
-// Dat9FS internals whose chain-level equivalents are covered by
+// AgentDriveFS internals whose chain-level equivalents are covered by
 // writeback_test.go's close-sync and fsync suites.)
 
 func TestShadowRemoteDurabilityRejectsStaleGeneration(t *testing.T) {

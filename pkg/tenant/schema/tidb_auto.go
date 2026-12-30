@@ -43,12 +43,12 @@ const (
 
 	// EnvTiDBAutoEmbeddingModel overrides the model used by TiDB EMBED_TEXT
 	// generated columns in database-managed auto-embedding mode.
-	EnvTiDBAutoEmbeddingModel = "DRIVE9_TIDB_AUTO_EMBEDDING_MODEL"
+	EnvTiDBAutoEmbeddingModel = "AGENT_DRIVE_TIDB_AUTO_EMBEDDING_MODEL"
 	// EnvTiDBAutoEmbeddingDimensions overrides VECTOR(n) and the provider
 	// options for database-managed auto-embedding mode.
-	EnvTiDBAutoEmbeddingDimensions = "DRIVE9_TIDB_AUTO_EMBEDDING_DIMENSIONS"
-	EnvTiDBAutoEmbeddingAPIKey     = "DRIVE9_TIDB_AUTO_EMBEDDING_API_KEY"
-	EnvTiDBAutoEmbeddingAPIBase    = "DRIVE9_TIDB_AUTO_EMBEDDING_API_BASE"
+	EnvTiDBAutoEmbeddingDimensions = "AGENT_DRIVE_TIDB_AUTO_EMBEDDING_DIMENSIONS"
+	EnvTiDBAutoEmbeddingAPIKey     = "AGENT_DRIVE_TIDB_AUTO_EMBEDDING_API_KEY"
+	EnvTiDBAutoEmbeddingAPIBase    = "AGENT_DRIVE_TIDB_AUTO_EMBEDDING_API_BASE"
 )
 
 // TiDBAutoEmbeddingConfig describes the model contract baked into TiDB
@@ -745,8 +745,8 @@ func (e *tidbSchemaDiffError) Error() string {
 // you change columns, indexes, generated expressions, or
 // constraints here, rerun:
 //
-//	drive9-server schema dump-init-sql --provider tidb_zero
-//	drive9-server schema dump-init-sql --provider tidb_cloud_native
+//	agent-drive-server schema dump-init-sql --provider tidb_zero
+//	agent-drive-server schema dump-init-sql --provider tidb_cloud_native
 //
 // and update external schema definitions with the exported SQL.
 func tidbAutoEmbeddingSchemaStatements() []string {
@@ -1007,7 +1007,7 @@ func DetectTiDBEmbeddingMode(db *sql.DB) (TiDBEmbeddingMode, error) {
 }
 
 // ValidateTiDBSchemaForMode validates that an already-open TiDB connection
-// matches exactly one supported dat9 embedding contract for the requested mode.
+// matches exactly one supported agent-drive embedding contract for the requested mode.
 func ValidateTiDBSchemaForMode(ctx context.Context, db *sql.DB, mode TiDBEmbeddingMode) error {
 	return validateTiDBSchemaForModeWithConfig(ctx, db, mode, currentTiDBAutoEmbeddingRenderConfig())
 }

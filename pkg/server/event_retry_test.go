@@ -149,7 +149,7 @@ func TestEventRetryTenantCapDropsOldest(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	metrics.WritePrometheus(rec)
-	if !strings.Contains(rec.Body.String(), `drive9_sse_event_retry_dropped_total{reason="tenant_cap",tenant_id="tenant-cap-tenant",tidbcloud_org_id="guest"} 1`) {
+	if !strings.Contains(rec.Body.String(), `agent_drive_sse_event_retry_dropped_total{reason="tenant_cap",tenant_id="tenant-cap-tenant",tidbcloud_org_id="guest"} 1`) {
 		t.Fatalf("expected per-tenant drop counter series:\n%s", rec.Body.String())
 	}
 }
@@ -414,7 +414,7 @@ func TestEventRetryExpiredEntryDropped(t *testing.T) {
 
 	mrec := httptest.NewRecorder()
 	metrics.WritePrometheus(mrec)
-	if !strings.Contains(mrec.Body.String(), `drive9_sse_event_retry_dropped_total{reason="expired",tenant_id="expired-tenant",tidbcloud_org_id="guest"} 1`) {
+	if !strings.Contains(mrec.Body.String(), `agent_drive_sse_event_retry_dropped_total{reason="expired",tenant_id="expired-tenant",tidbcloud_org_id="guest"} 1`) {
 		t.Fatalf("expected expired drop counter series:\n%s", mrec.Body.String())
 	}
 }
@@ -447,10 +447,10 @@ func TestEventRetryEnqueueAfterStopDropped(t *testing.T) {
 	rec := httptest.NewRecorder()
 	metrics.WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_sse_event_retry_dropped_total{reason="stopped",tenant_id="stopped-tenant",tidbcloud_org_id="guest"} 1`) {
+	if !strings.Contains(text, `agent_drive_sse_event_retry_dropped_total{reason="stopped",tenant_id="stopped-tenant",tidbcloud_org_id="guest"} 1`) {
 		t.Fatalf("expected stopped drop counter series:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_sse_event_retry_dropped_total{reason="shutdown",tenant_id="stopped-tenant",tidbcloud_org_id="guest"} 1`) {
+	if !strings.Contains(text, `agent_drive_sse_event_retry_dropped_total{reason="shutdown",tenant_id="stopped-tenant",tidbcloud_org_id="guest"} 1`) {
 		t.Fatalf("expected shutdown drop counter series:\n%s", text)
 	}
 }
@@ -529,7 +529,7 @@ func TestEventRetryTenantGoneDropped(t *testing.T) {
 	}
 	m := httptest.NewRecorder()
 	metrics.WritePrometheus(m)
-	if !strings.Contains(m.Body.String(), `drive9_sse_event_retry_dropped_total{reason="tenant_gone",tenant_id="gone-tenant",tidbcloud_org_id="guest"} 1`) {
+	if !strings.Contains(m.Body.String(), `agent_drive_sse_event_retry_dropped_total{reason="tenant_gone",tenant_id="gone-tenant",tidbcloud_org_id="guest"} 1`) {
 		t.Fatalf("expected tenant_gone drop counter series:\n%s", m.Body.String())
 	}
 }

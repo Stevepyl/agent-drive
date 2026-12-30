@@ -13,7 +13,7 @@ import (
 )
 
 func TestProcStatusGroups(t *testing.T) {
-	status := []byte("Name:\tdrive9\nGroups:\t10 20 30\n")
+	status := []byte("Name:\tagent-drive\nGroups:\t10 20 30\n")
 	groups := procStatusGroups(status)
 	if len(groups) != 3 || groups[0] != 10 || groups[1] != 20 || groups[2] != 30 {
 		t.Fatalf("procStatusGroups = %v, want [10 20 30]", groups)
@@ -25,7 +25,7 @@ func TestProcStatusGroups(t *testing.T) {
 		t.Fatal("partial group match: 2 matched inside 10 20 30")
 	}
 	// Missing or malformed Groups lines parse to nil (conservative).
-	if got := procStatusGroups([]byte("Name:\tdrive9\n")); got != nil {
+	if got := procStatusGroups([]byte("Name:\tagent-drive\n")); got != nil {
 		t.Fatalf("status without Groups line = %v, want nil", got)
 	}
 	if got := procStatusGroups([]byte("Groups:\tnot-a-number\n")); len(got) != 0 {
@@ -50,7 +50,7 @@ func TestProcessSupplementaryGroupsConservativeFallbackWhenProcUnavailable(t *te
 
 	// A parseable status supplies exactly its groups.
 	readProcessStatusFile = func(string) ([]byte, error) {
-		return []byte("Name:\tdrive9\nGroups:\t10 20 30\n"), nil
+		return []byte("Name:\tagent-drive\nGroups:\t10 20 30\n"), nil
 	}
 	if got := processSupplementaryGroups(uint32(os.Getpid())); len(got) != 3 || got[2] != 30 {
 		t.Fatalf("groups from stubbed status = %v, want [10 20 30]", got)

@@ -253,15 +253,15 @@ func TestPortEntryTTLHintAndDirKeepCache(t *testing.T) {
 // v1 TestRemotePathPrefixesExtentProjection: engine-facing paths carry the
 // remote-root prefix; a root mount passes through.
 func TestPortRemotePathPrefixesExtentProjection(t *testing.T) {
-	e, err := New(Options{RemoteRoot: "/drive9-fuse-supervise-1"})
+	e, err := New(Options{RemoteRoot: "/agent-drive-fuse-supervise-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := e.remotePath("/cache-invalidation-x/rename-src.txt")
-	if want := "/drive9-fuse-supervise-1/cache-invalidation-x/rename-src.txt"; got != want {
+	if want := "/agent-drive-fuse-supervise-1/cache-invalidation-x/rename-src.txt"; got != want {
 		t.Fatalf("remotePath = %q, want %q", got, want)
 	}
-	if got := e.remotePath("/"); got != "/drive9-fuse-supervise-1" {
+	if got := e.remotePath("/"); got != "/agent-drive-fuse-supervise-1" {
 		t.Fatalf("root remotePath = %q, want the prefix itself", got)
 	}
 	rooted, err := New(Options{RemoteRoot: "/"})
@@ -404,9 +404,9 @@ func TestPortOpenInoFollowsLayoutNotGlob(t *testing.T) {
 			var stats atomic.Int32
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				stats.Add(1)
-				w.Header().Set("X-Dat9-Content-Layout", tc.layout)
+				w.Header().Set("X-Agent-Drive-Content-Layout", tc.layout)
 				if tc.ino != "" {
-					w.Header().Set("X-Dat9-Extent-Ino", tc.ino)
+					w.Header().Set("X-Agent-Drive-Extent-Ino", tc.ino)
 				}
 				w.WriteHeader(http.StatusOK)
 			}))

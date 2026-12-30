@@ -31,7 +31,7 @@ func mappingConfig(t *testing.T, jobs string) *Config {
 		t.Fatal(err)
 	}
 	cfg := &Config{
-		Version: ConfigVersion, Drive9: Drive9Config{Endpoint: "https://drive9.example.com"},
+		Version: ConfigVersion, AgentDrive: AgentDriveConfig{Endpoint: "https://agent-drive.example.com"},
 		JobDefaults: JobDefaults{
 			Sync: SyncDefaults{GracePeriod: Duration(DefaultGracePeriod)},
 			Performance: PerformanceDefaults{
@@ -109,7 +109,7 @@ func TestValidateMappingsRejectsOverlapRootSharingAndControlPrefix(t *testing.T)
 			jobs: `  - volume_id: vol-001
     node_name: node-a
     source: {type: ebs, root: /ebs/001}
-    target: {space_ref: space-001, prefix: /.drive9-migration/jobs}
+    target: {space_ref: space-001, prefix: /.agent-drive-migration/jobs}
 `,
 		},
 		{
@@ -281,7 +281,7 @@ func authenticatedTargetRuntime(t *testing.T, tenantA, tenantB, prefixA, prefixB
 		})
 	}
 	cfg := &Config{
-		Version: ConfigVersion, Drive9: Drive9Config{Endpoint: server.URL},
+		Version: ConfigVersion, AgentDrive: AgentDriveConfig{Endpoint: server.URL},
 		JobDefaults: JobDefaults{
 			Sync:        SyncDefaults{GracePeriod: Duration(DefaultGracePeriod)},
 			Performance: PerformanceDefaults{MaxBytesPerSecond: 1024, SmallFileWorkers: 1, LargeFileWorkers: 1},
@@ -306,10 +306,10 @@ func authenticatedTargetRuntime(t *testing.T, tenantA, tenantB, prefixA, prefixB
 	return runtime, server.Close
 }
 
-func TestValidateTargetPrefixUsesDrive9PathRules(t *testing.T) {
+func TestValidateTargetPrefixUsesAgentDrivePathRules(t *testing.T) {
 	for _, prefix := range []string{"/bad\\path", "/bad\x01path", "/dot/../path"} {
 		if _, err := validateTargetPrefix(prefix); err == nil {
-			t.Fatalf("invalid Drive9 prefix %q was accepted", prefix)
+			t.Fatalf("invalid AgentDrive prefix %q was accepted", prefix)
 		}
 	}
 }
@@ -331,7 +331,7 @@ func TestValidateMappingsAllowsSameNodeLocalMountPathOnDifferentNodes(t *testing
 
 func preflightStartup(t *testing.T, endpoint, root string) *Startup {
 	t.Helper()
-	body := strings.Replace(validConfigYAML, "https://drive9.example.com", endpoint, 1)
+	body := strings.Replace(validConfigYAML, "https://agent-drive.example.com", endpoint, 1)
 	if body == validConfigYAML {
 		t.Fatal("preflight endpoint substitution did not apply")
 	}
@@ -371,7 +371,7 @@ func TestPreflightChecksSelectedSourceClientCapabilitiesAndEmptyTarget(t *testin
 			_, _ = w.Write([]byte(`{"tenant_id":"tenant-a","max_upload_bytes":1048576,"inline_threshold":1024,"migration_capabilities":{"checksum_read":true,"checksum_complete":true,"conditional_create":true,"conditional_update":true,"event_ingest":false}}`))
 		case r.Method == http.MethodGet && r.URL.Query().Get("list") == "1":
 			listHits.Add(1)
-			_ = json.NewEncoder(w).Encode(map[string]any{"entries": []client.FileInfo{{Name: ".drive9-migration", IsDir: true}}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"entries": []client.FileInfo{{Name: ".agent-drive-migration", IsDir: true}}})
 		case r.Method == http.MethodHead && strings.HasSuffix(r.URL.Path, "/checkpoint.json"):
 			http.NotFound(w, r)
 		default:
@@ -603,11 +603,11 @@ func TestPreflightAllowsNonEmptyTargetOnlyForMatchingCheckpoint(t *testing.T) {
 		case r.URL.Path == "/v1/status":
 			_, _ = w.Write([]byte(`{"tenant_id":"tenant-a","max_upload_bytes":1048576,"inline_threshold":1024,"migration_capabilities":{"checksum_read":true,"checksum_complete":true,"conditional_create":true,"conditional_update":true}}`))
 		case r.Method == http.MethodGet && r.URL.Query().Get("list") == "1":
-			_ = json.NewEncoder(w).Encode(map[string]any{"entries": []client.FileInfo{{Name: "business", IsDir: false}, {Name: ".drive9-migration", IsDir: true}}})
-		case r.URL.Path == "/v1/fs/.drive9-migration/jobs/vol-001/checkpoint.json" && r.Method == http.MethodHead:
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "7")
-		case r.URL.Path == "/v1/fs/.drive9-migration/jobs/vol-001/checkpoint.json" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{"entries": []client.FileInfo{{Name: "business", IsDir: false}, {Name: ".agent-drive-migration", IsDir: true}}})
+		case r.URL.Path == "/v1/fs/.agent-drive-migration/jobs/vol-001/checkpoint.json" && r.Method == http.MethodHead:
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "7")
+		case r.URL.Path == "/v1/fs/.agent-drive-migration/jobs/vol-001/checkpoint.json" && r.Method == http.MethodGet:
 			_, _ = w.Write(checkpointBody)
 		default:
 			http.Error(w, "unexpected request", http.StatusMethodNotAllowed)
@@ -687,7 +687,7 @@ func TestPreflightRequiredCapabilitiesFailClosedAndEventIsOptional(t *testing.T)
 
 func TestPreflightRejectsBusinessTargetAndRootControlCollision(t *testing.T) {
 	root := t.TempDir()
-	if err := os.Mkdir(filepath.Join(root, ".drive9-migration"), 0o700); err != nil {
+	if err := os.Mkdir(filepath.Join(root, ".agent-drive-migration"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	var hits atomic.Int32
@@ -712,7 +712,7 @@ func TestPreflightRejectsBusinessTargetAndRootControlCollision(t *testing.T) {
 		t.Fatalf("control collision made %d remote calls", hits.Load())
 	}
 
-	if err := os.Remove(filepath.Join(root, ".drive9-migration")); err != nil {
+	if err := os.Remove(filepath.Join(root, ".agent-drive-migration")); err != nil {
 		t.Fatal(err)
 	}
 	_, err = Preflight(context.Background(), preflightStartup(t, srv.URL, root))
@@ -801,13 +801,13 @@ func TestPlanRetainsAllJobResultsOnPartialFailure(t *testing.T) {
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"entries": []client.FileInfo{{Name: ".drive9-migration", IsDir: true}}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"entries": []client.FileInfo{{Name: ".agent-drive-migration", IsDir: true}}})
 		default:
 			http.Error(w, "unexpected", http.StatusMethodNotAllowed)
 		}
 	}))
 	defer server.Close()
-	body := strings.Replace(validV4ConfigYAML, "https://drive9.example.com", server.URL, 1)
+	body := strings.Replace(validV4ConfigYAML, "https://agent-drive.example.com", server.URL, 1)
 	body = strings.Replace(body, "/ebs/001", root, 1)
 	secretRoot := t.TempDir()
 	if err := os.WriteFile(filepath.Join(secretRoot, "space-a-key"), []byte("owner-key\n"), 0o600); err != nil {

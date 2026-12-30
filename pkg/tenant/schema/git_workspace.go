@@ -1,8 +1,8 @@
 package schema
 
 // GitWorkspaceTiDBSchemaStatements returns the tenant-local tables used by
-// drive9 git fast workspaces. They intentionally sit beside file_nodes rather
-// than reusing it: clean git objects are not drive9 file contents until they
+// agent-drive git fast workspaces. They intentionally sit beside file_nodes rather
+// than reusing it: clean git objects are not agent-drive file contents until they
 // become dirty overlay entries.
 func GitWorkspaceTiDBSchemaStatements() []string {
 	return []string{

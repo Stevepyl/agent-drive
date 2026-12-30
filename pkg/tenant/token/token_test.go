@@ -109,25 +109,18 @@ func TestParseAndVerifyTokenRejectsLegacyThreeSegmentJWT(t *testing.T) {
 	}
 }
 
-func TestParseAndVerifyTokenAcceptsLegacyDat9Prefix(t *testing.T) {
+func TestParseAndVerifyTokenRejectsUnknownPrefix(t *testing.T) {
 	secret := testTokenSecret(t)
 	tok, err := IssueToken(secret, "tenant-1", 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	jwtB64 := strings.TrimPrefix(tok, TokenPrefix)
-	legacyTok := LegacyTokenPrefix + jwtB64
-
-	claims, err := ParseAndVerifyToken(secret, legacyTok)
-	if err != nil {
-		t.Fatalf("legacy dat9_ token not accepted: %v", err)
-	}
-	if claims.TenantID != "tenant-1" {
-		t.Fatalf("tenant = %q, want tenant-1", claims.TenantID)
+	if _, err := ParseAndVerifyToken(secret, "unknown_"+strings.TrimPrefix(tok, TokenPrefix)); err == nil {
+		t.Fatal("accepted an unknown token prefix")
 	}
 }
 
-func TestIssueTokenProducesDrive9Prefix(t *testing.T) {
+func TestIssueTokenProducesAgentDrivePrefix(t *testing.T) {
 	secret := testTokenSecret(t)
 	tok, err := IssueToken(secret, "tenant-1", 1)
 	if err != nil {

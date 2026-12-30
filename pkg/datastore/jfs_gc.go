@@ -140,7 +140,7 @@ func (s *Store) jfsEnqueueFileGCTx(tx *sql.Tx, ino, length uint64) error {
 const jfsDeleteChunkBatch = 64
 
 // jfsReclaimOrphanedInoTx records a jfs inode for reclamation when the extent
-// tree no longer references it but the drive9 projection still did: the orphan
+// tree no longer references it but the agent-drive projection still did: the orphan
 // cleanup paths delete such a projection row, and that row may have been the
 // last thing naming the inode's chunks. Without a jfs_delfile record nothing
 // would ever find them again — no edge for jfsDeleteSubtreeTx, no row for

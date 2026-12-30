@@ -1,4 +1,4 @@
-// v1 dat9fs_test.go disk-tier family (TestDat9FSDiskReadCache*,
+// v1 agentdrivefs_test.go disk-tier family (TestAgentDriveFSDiskReadCache*,
 // TestReadWholeFilePopulatesDiskReadCacheTier) and the v1 parallel-block
 // read row, ported against the extensions read plane: the whole-file disk
 // tier below the mem tier, readDiskCachedRange for large files, the
@@ -110,7 +110,7 @@ func TestPortWholeFileReadPopulatesDiskTier(t *testing.T) {
 	}
 }
 
-// v1 TestDat9FSDiskReadCacheRangeReadThrough: a large-file range read is
+// v1 TestAgentDriveFSDiskReadCacheRangeReadThrough: a large-file range read is
 // fetched once and served from the disk tier on repeat.
 func TestPortDiskRangeReadThrough(t *testing.T) {
 	data := bytes.Repeat([]byte("x"), 256)
@@ -135,7 +135,7 @@ func TestPortDiskRangeReadThrough(t *testing.T) {
 	}
 }
 
-// v1 TestDat9FSDiskReadCacheSingleRangeFinalEOFRead: a read crossing EOF is
+// v1 TestAgentDriveFSDiskReadCacheSingleRangeFinalEOFRead: a read crossing EOF is
 // clipped to the open-time size and cached under its trimmed bounds.
 func TestPortDiskRangeFinalEOFReadTrimmedAndCached(t *testing.T) {
 	data := make([]byte, 256)
@@ -260,7 +260,7 @@ func portDiskUnitHandle(c *Cache, inner fs.Handle, rev int64, size int64) *cachi
 	return &cachingHandle{cache: c, inner: inner, path: "/f", rev: rev, size: size}
 }
 
-// v1 TestDat9FSDiskReadCacheRejectsShortBackendResponse: a short fetch is
+// v1 TestAgentDriveFSDiskReadCacheRejectsShortBackendResponse: a short fetch is
 // served directly and must not poison the tier with a truncated entry.
 func TestPortDiskRangeShortFetchServedButNotCached(t *testing.T) {
 	c := newPortDiskUnitCache(t, 64)
@@ -280,7 +280,7 @@ func TestPortDiskRangeShortFetchServedButNotCached(t *testing.T) {
 	}
 }
 
-// v1 TestDat9FSDiskReadCacheRejectsShortBackendResponse (error half): a
+// v1 TestAgentDriveFSDiskReadCacheRejectsShortBackendResponse (error half): a
 // failed range fetch defers to the direct read and surfaces its error.
 func TestPortDiskRangeFetchErrorDefersToDirectRead(t *testing.T) {
 	c := newPortDiskUnitCache(t, 64)
@@ -296,7 +296,7 @@ func TestPortDiskRangeFetchErrorDefersToDirectRead(t *testing.T) {
 	}
 }
 
-// v1 TestDat9FSDiskReadCacheRevisionInvalidatesByKey: revisions key their
+// v1 TestAgentDriveFSDiskReadCacheRevisionInvalidatesByKey: revisions key their
 // own blocks; a revision bump cannot serve the previous image.
 func TestPortDiskRangeRevisionKeysAreDistinct(t *testing.T) {
 	c := newPortDiskUnitCache(t, 64)
@@ -325,7 +325,7 @@ func TestPortDiskRangeRevisionKeysAreDistinct(t *testing.T) {
 	}
 }
 
-// v1 TestDat9FSDiskReadCacheCorruptionRefetches: a checksum mismatch evicts
+// v1 TestAgentDriveFSDiskReadCacheCorruptionRefetches: a checksum mismatch evicts
 // the block (and removes its file) so the next read refetches.
 func TestPortDiskCacheCorruptionRefetches(t *testing.T) {
 	dsk := newPortDiskCache(t, 1<<20)
@@ -527,7 +527,7 @@ func TestPortDiskCachePutAsyncServesPendingWindow(t *testing.T) {
 	}
 }
 
-// v1 TestDat9FSParallelDiskReadFetchesBlocksInParallelAndCaches: the
+// v1 TestAgentDriveFSParallelDiskReadFetchesBlocksInParallelAndCaches: the
 // parallel block machinery now lives in the Prefetcher — the window after a
 // sequential read is fetched as bounded parallel range requests with exact
 // block bounds, and the blocks serve subsequent reads. (Design divergence:
@@ -603,8 +603,8 @@ func TestPortPrefetchParallelFetchBoundsAndCachesBlocks(t *testing.T) {
 	}
 }
 
-// v1 TestDat9FSDiskReadCacheConcurrentSameKeyDedupsBackendRead +
-// TestDat9FSReadSingleFlight*: concurrent same-key range reads shared one
+// v1 TestAgentDriveFSDiskReadCacheConcurrentSameKeyDedupsBackendRead +
+// TestAgentDriveFSReadSingleFlight*: concurrent same-key range reads shared one
 // backend fetch (v1 readFlight singleflight).
 func TestPortReadSingleFlightDedupsConcurrentSameKeyRangeReads(t *testing.T) {
 	t.Skip("pinned: the extensions read plane has no same-key singleflight — fusecomp/singleflight is wired only into core namespace ops, not the cache's range reads. Restore the read-path dedup in production, then drop this skip.")
@@ -648,7 +648,7 @@ func TestPortRemoteReadLimiterCapsConcurrentRangeReads(t *testing.T) {
 	}
 }
 
-// v1 TestDat9FSDiskReadCacheUnverifiedRevisionMatchServesCachedAfterHead /
+// v1 TestAgentDriveFSDiskReadCacheUnverifiedRevisionMatchServesCachedAfterHead /
 // MismatchRefetches / RevalidatesWhenLocalEventsUntrusted: an unverified
 // stat cache forced a HEAD before cached bytes were served.
 func TestPortDiskTierUnverifiedStatRevalidation(t *testing.T) {

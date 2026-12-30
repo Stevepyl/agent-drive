@@ -82,7 +82,7 @@ func contentTypeFromPath(path string) string {
 
 // SupportsAsyncImageExtract reports whether this backend instance has the
 // runtime dependencies needed to extract image text.
-func (b *Dat9Backend) SupportsAsyncImageExtract() bool {
+func (b *AgentDriveBackend) SupportsAsyncImageExtract() bool {
 	return b.imageExtractEnabled && b.imageExtractor != nil
 }
 
@@ -90,7 +90,7 @@ func (b *Dat9Backend) SupportsAsyncImageExtract() bool {
 // revision-scoped task. Normal terminal business outcomes return a nil error
 // and a non-empty result label. Runtime misconfiguration, misrouting, and
 // transient failures return a retryable error.
-func (b *Dat9Backend) ProcessImageExtractTask(ctx context.Context, task ImageExtractTaskSpec) (ImageExtractResult, error) {
+func (b *AgentDriveBackend) ProcessImageExtractTask(ctx context.Context, task ImageExtractTaskSpec) (ImageExtractResult, error) {
 	if !b.SupportsAsyncImageExtract() {
 		return ImageExtractResultRuntimeNotConfigured, fmt.Errorf("async image extract runtime not configured")
 	}
@@ -199,7 +199,7 @@ func injectedImageExtractWritebackError(name string) error {
 	return injected
 }
 
-func (b *Dat9Backend) loadImageBytesForExtract(ctx context.Context, f *datastore.File) ([]byte, error) {
+func (b *AgentDriveBackend) loadImageBytesForExtract(ctx context.Context, f *datastore.File) ([]byte, error) {
 	if b.imageExtractMaxSize > 0 && f.SizeBytes > b.imageExtractMaxSize {
 		return nil, nil
 	}

@@ -106,7 +106,7 @@ func TestTargetScannerConfinesPrefixExcludesControlAndBatches(t *testing.T) {
 	fixture := &inventoryFixture{
 		directories: map[string][]client.FileInfo{
 			"/": {
-				{Name: ".drive9-migration", IsDir: true, HasMode: true, Mode: 0o755},
+				{Name: ".agent-drive-migration", IsDir: true, HasMode: true, Mode: 0o755},
 				{Name: "dir", IsDir: true, HasMode: true, Mode: 0o755, ResourceID: "id-/dir/"},
 			},
 			"/dir": make([]client.FileInfo, 300),

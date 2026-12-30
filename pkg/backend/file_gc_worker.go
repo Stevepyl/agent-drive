@@ -37,13 +37,13 @@ type FileGCWorkerOptions struct {
 // ProcessOneFileGCTask processes at most one queued cleanup task. It is exposed
 // for deterministic tests, admin-triggered drain paths, and the unified tenant
 // worker's kick-driven drain.
-func (b *Dat9Backend) ProcessOneFileGCTask(ctx context.Context) (bool, error) {
+func (b *AgentDriveBackend) ProcessOneFileGCTask(ctx context.Context) (bool, error) {
 	opts := FileGCWorkerOptions{}
 	opts.normalize()
 	return b.processOneFileGCTask(ctx, opts)
 }
 
-func (b *Dat9Backend) processOneFileGCTask(ctx context.Context, opts FileGCWorkerOptions) (processed bool, err error) {
+func (b *AgentDriveBackend) processOneFileGCTask(ctx context.Context, opts FileGCWorkerOptions) (processed bool, err error) {
 	start := time.Now()
 	task, found, err := b.store.ClaimFileGCTask(ctx, time.Now().UTC(), opts.LeaseDuration)
 	if err != nil {
@@ -74,7 +74,7 @@ func (b *Dat9Backend) processOneFileGCTask(ctx context.Context, opts FileGCWorke
 	return true, err
 }
 
-func (b *Dat9Backend) processFileGCTask(ctx context.Context, task *datastore.FileGCTask) error {
+func (b *AgentDriveBackend) processFileGCTask(ctx context.Context, task *datastore.FileGCTask) error {
 	if task == nil {
 		return fmt.Errorf("file gc task is required")
 	}
@@ -99,7 +99,7 @@ func (b *Dat9Backend) processFileGCTask(ctx context.Context, task *datastore.Fil
 	return nil
 }
 
-func (b *Dat9Backend) deleteCentralFileMetaForGCTask(ctx context.Context, task *datastore.FileGCTask) error {
+func (b *AgentDriveBackend) deleteCentralFileMetaForGCTask(ctx context.Context, task *datastore.FileGCTask) error {
 	if b.metaStore == nil || b.tenantID == "" {
 		return nil
 	}
@@ -128,7 +128,7 @@ func (b *Dat9Backend) deleteCentralFileMetaForGCTask(ctx context.Context, task *
 	})
 }
 
-func (b *Dat9Backend) checkNoPendingCentralFileMutation(ctx context.Context, fileID string) error {
+func (b *AgentDriveBackend) checkNoPendingCentralFileMutation(ctx context.Context, fileID string) error {
 	pending, err := b.metaStore.HasPendingFileMutation(ctx, b.tenantID, fileID)
 	if err != nil {
 		return err
@@ -139,7 +139,7 @@ func (b *Dat9Backend) checkNoPendingCentralFileMutation(ctx context.Context, fil
 	return nil
 }
 
-func (b *Dat9Backend) applyCentralFileDeleteCountersTx(tx *sql.Tx, sizeBytes int64, isMedia bool) error {
+func (b *AgentDriveBackend) applyCentralFileDeleteCountersTx(tx *sql.Tx, sizeBytes int64, isMedia bool) error {
 	if sizeBytes != 0 {
 		if err := b.metaStore.IncrStorageBytesTx(tx, b.tenantID, -sizeBytes); err != nil {
 			return err

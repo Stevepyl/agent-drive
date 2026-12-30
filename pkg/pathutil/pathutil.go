@@ -1,4 +1,4 @@
-// Package pathutil provides path canonicalization and validation for dat9.
+// Package pathutil provides path canonicalization and validation for agent-drive.
 // Paths follow the inode model convention: directories end with "/", files do not.
 package pathutil
 

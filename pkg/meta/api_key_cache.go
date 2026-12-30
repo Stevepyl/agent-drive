@@ -24,7 +24,7 @@ const defaultAPIKeyResolveCacheTTL = 10 * time.Second
 // envAPIKeyResolveCacheTTLMS overrides defaultAPIKeyResolveCacheTTL (in
 // milliseconds). Empty, invalid, or non-positive values fall back to the
 // default, mirroring the env parsing idiom in pkg/mysqlutil.
-const envAPIKeyResolveCacheTTLMS = "DRIVE9_META_AUTH_CACHE_TTL_MS"
+const envAPIKeyResolveCacheTTLMS = "AGENT_DRIVE_META_AUTH_CACHE_TTL_MS"
 
 type apiKeyResolveCacheEntry struct {
 	rec       TenantWithAPIKey

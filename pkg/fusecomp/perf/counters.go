@@ -407,7 +407,7 @@ func (p *Counters) GitWorkspaceLine() string {
 		return ""
 	}
 	snap := p.snapshot()
-	return fmt.Sprintf("drive9: perf git_workspace refresh=%d forced_refresh=%d",
+	return fmt.Sprintf("agent-drive: perf git_workspace refresh=%d forced_refresh=%d",
 		snap.Counters["git_workspace_refresh"], snap.Counters["git_workspace_forced_refresh"])
 }
 
@@ -426,8 +426,8 @@ func (p *Counters) RecordGitWorkspaceRefresh(forced bool) {
 // PerfLines renders v1's machine-readable per-op accounting lines (the
 // write-path budget smoke greps exactly this format):
 //
-//	drive9: perf remote <op> count=N errors=N bytes=N avg=<dur>
-//	drive9: perf fuse <op> count=N errors=N bytes=N avg=<dur>
+//	agent-drive: perf remote <op> count=N errors=N bytes=N avg=<dur>
+//	agent-drive: perf fuse <op> count=N errors=N bytes=N avg=<dur>
 func (p *Counters) PerfLines() []string {
 	if !p.isEnabled() {
 		return nil
@@ -449,7 +449,7 @@ func (p *Counters) PerfLines() []string {
 			if st.count > 0 {
 				avg = time.Duration(st.totalNS / st.count)
 			}
-			lines = append(lines, fmt.Sprintf("drive9: perf %s %s count=%d errors=%d bytes=%d avg=%s",
+			lines = append(lines, fmt.Sprintf("agent-drive: perf %s %s count=%d errors=%d bytes=%d avg=%s",
 				group, n, st.count, st.errors, st.bytes, avg))
 		}
 	}
@@ -458,13 +458,13 @@ func (p *Counters) PerfLines() []string {
 	return lines
 }
 
-// CommitLine renders v1's commit-queue accounting line: "drive9: perf
+// CommitLine renders v1's commit-queue accounting line: "agent-drive: perf
 // commit enqueue=N enqueue_errors=N retries=N success=N failure=N".
 func (p *Counters) CommitLine() string {
 	if !p.isEnabled() {
 		return ""
 	}
-	return fmt.Sprintf("drive9: perf commit enqueue=%d enqueue_errors=%d retries=%d success=%d failure=%d",
+	return fmt.Sprintf("agent-drive: perf commit enqueue=%d enqueue_errors=%d retries=%d success=%d failure=%d",
 		p.commitEnqueue.load(), p.commitEnqueueError.load(), p.commitRetry.load(),
 		p.commitSuccess.load(), p.commitFailure.load())
 }

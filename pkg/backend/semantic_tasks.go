@@ -16,12 +16,12 @@ import (
 // The enqueue helpers report whether a task row was actually created (the
 // store dedupes identical queued tasks), so callers can fire the post-commit
 // semantic task notifier only when there is new work to claim.
-func (b *Dat9Backend) enqueueEmbedTaskTx(tx *sql.Tx, fileID string, revision int64) (bool, error) {
+func (b *AgentDriveBackend) enqueueEmbedTaskTx(tx *sql.Tx, fileID string, revision int64) (bool, error) {
 	now := time.Now().UTC()
 	return b.store.EnqueueSemanticTaskTx(tx, newEmbedTask(b.genID(), fileID, revision, now))
 }
 
-func (b *Dat9Backend) enqueueImgExtractTaskTx(tx *sql.Tx, fileID string, revision int64, path, contentType string) (bool, error) {
+func (b *AgentDriveBackend) enqueueImgExtractTaskTx(tx *sql.Tx, fileID string, revision int64, path, contentType string) (bool, error) {
 	now := time.Now().UTC()
 	task, err := newImgExtractTask(b.genID(), fileID, revision, path, contentType, now)
 	if err != nil {
@@ -30,7 +30,7 @@ func (b *Dat9Backend) enqueueImgExtractTaskTx(tx *sql.Tx, fileID string, revisio
 	return b.store.EnqueueSemanticTaskTx(tx, task)
 }
 
-func (b *Dat9Backend) enqueueAudioExtractTaskTx(tx *sql.Tx, fileID string, revision int64, path, contentType string) (bool, error) {
+func (b *AgentDriveBackend) enqueueAudioExtractTaskTx(tx *sql.Tx, fileID string, revision int64, path, contentType string) (bool, error) {
 	now := time.Now().UTC()
 	task, err := newAudioExtractTask(b.genID(), fileID, revision, path, contentType, now)
 	if err != nil {
@@ -39,7 +39,7 @@ func (b *Dat9Backend) enqueueAudioExtractTaskTx(tx *sql.Tx, fileID string, revis
 	return b.store.EnqueueSemanticTaskTx(tx, task)
 }
 
-func (b *Dat9Backend) enqueueVideoExtractTaskTx(tx *sql.Tx, fileID string, revision int64, path, contentType string) (bool, error) {
+func (b *AgentDriveBackend) enqueueVideoExtractTaskTx(tx *sql.Tx, fileID string, revision int64, path, contentType string) (bool, error) {
 	now := time.Now().UTC()
 	task, err := newVideoExtractTask(b.genID(), fileID, revision, path, contentType, now)
 	if err != nil {
@@ -55,7 +55,7 @@ func (b *Dat9Backend) enqueueVideoExtractTaskTx(tx *sql.Tx, fileID string, revis
 // no extraction tasks are enqueued but the file write itself succeeds normally.
 // currentMediaDelta accounts for the current transaction when server quota
 // usage has not converged yet.
-func (b *Dat9Backend) enqueueExtractSemanticTasksTx(ctx context.Context, tx *sql.Tx, fileID string, revision int64, path, contentType string, currentMediaDelta int64) (bool, error) {
+func (b *AgentDriveBackend) enqueueExtractSemanticTasksTx(ctx context.Context, tx *sql.Tx, fileID string, revision int64, path, contentType string, currentMediaDelta int64) (bool, error) {
 	isImage := b.hasAsyncImageTextSource(path, contentType)
 	isVideo := b.shouldEnqueueVideoExtractTask(path, contentType)
 	// When video visual extraction is enabled for this file, skip audio
@@ -107,14 +107,14 @@ func (b *Dat9Backend) enqueueExtractSemanticTasksTx(ctx context.Context, tx *sql
 	return enqueued, nil
 }
 
-func (b *Dat9Backend) shouldEnqueueAudioExtractTask(path, contentType string) bool {
+func (b *AgentDriveBackend) shouldEnqueueAudioExtractTask(path, contentType string) bool {
 	if !b.SupportsAsyncAudioExtract() {
 		return false
 	}
 	return isSupportedAudioForSemanticTask(path, contentType)
 }
 
-func (b *Dat9Backend) shouldEnqueueVideoExtractTask(path, contentType string) bool {
+func (b *AgentDriveBackend) shouldEnqueueVideoExtractTask(path, contentType string) bool {
 	if !b.SupportsAsyncVideoExtract() {
 		return false
 	}
@@ -149,7 +149,7 @@ func newEmbedTask(taskID, fileID string, revision int64, now time.Time) *semanti
 // description without bumping the revision, so neither the terminal-row
 // dedupe of plain enqueue nor the active-lease exemption of ensure can
 // apply: both would leave the new description without an embedding.
-func (b *Dat9Backend) forceRequeueEmbedTaskTx(tx *sql.Tx, fileID string, revision int64) (bool, error) {
+func (b *AgentDriveBackend) forceRequeueEmbedTaskTx(tx *sql.Tx, fileID string, revision int64) (bool, error) {
 	return b.store.ForceRequeueSemanticTaskTx(tx, newEmbedTask(b.genID(), fileID, revision, time.Now().UTC()))
 }
 
@@ -228,7 +228,7 @@ func newVideoExtractTask(taskID, fileID string, revision int64, path, contentTyp
 	}, nil
 }
 
-func (b *Dat9Backend) shouldEnqueueEmbedForRevision(path, contentType, contentText, description string) bool {
+func (b *AgentDriveBackend) shouldEnqueueEmbedForRevision(path, contentType, contentText, description string) bool {
 	if !b.appSemanticTasksEnabled {
 		return false
 	}
@@ -241,7 +241,7 @@ func (b *Dat9Backend) shouldEnqueueEmbedForRevision(path, contentType, contentTe
 	return b.hasAsyncImageTextSource(path, contentType)
 }
 
-func (b *Dat9Backend) hasAsyncImageTextSource(path, contentType string) bool {
+func (b *AgentDriveBackend) hasAsyncImageTextSource(path, contentType string) bool {
 	if !b.imageExtractEnabled || b.imageExtractor == nil {
 		return false
 	}
@@ -258,7 +258,7 @@ func (b *Dat9Backend) hasAsyncImageTextSource(path, contentType string) bool {
 // It does not include app-managed embed work; embed routing uses the worker
 // embedder, not the backend. A nil return means this backend contributes no
 // auto semantic tasks. The returned slice must be treated as read-only.
-func (b *Dat9Backend) AutoSemanticTaskTypes() []semantic.TaskType {
+func (b *AgentDriveBackend) AutoSemanticTaskTypes() []semantic.TaskType {
 	if b == nil || !b.UsesDatabaseAutoEmbedding() {
 		return nil
 	}

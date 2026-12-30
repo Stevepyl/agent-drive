@@ -594,7 +594,7 @@ func TestScannerRetainsRawLocalSpellingForNormalizedLogicalPath(t *testing.T) {
 	}
 	for _, invalid := range []string{"bad\\name", "bad\x01name"} {
 		if _, ok := canonicalSourcePath(invalid); ok {
-			t.Fatalf("invalid Drive9 path %q was accepted", invalid)
+			t.Fatalf("invalid AgentDrive path %q was accepted", invalid)
 		}
 	}
 }

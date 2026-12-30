@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	drive9fuse "github.com/Stevepyl/agent-drive/pkg/fuse"
+	agentdrivefuse "github.com/Stevepyl/agent-drive/pkg/fuse"
 	"github.com/Stevepyl/agent-drive/pkg/mountstate"
 )
 
@@ -54,9 +54,9 @@ func TestClassifyExitSignal(t *testing.T) {
 	s := &supervisor{cfg: applyDefaults(Config{MountPoint: t.TempDir()})}
 	// Simulate ExitError with signaled status is hard without real process;
 	// check MountExitError path.
-	err := drive9fuse.ExitServeAbnormalErr("x")
+	err := agentdrivefuse.ExitServeAbnormalErr("x")
 	code, reason := s.classifyExit(err)
-	if code != drive9fuse.ExitServeAbnormal {
+	if code != agentdrivefuse.ExitServeAbnormal {
 		t.Fatalf("code=%d reason=%s", code, reason)
 	}
 }

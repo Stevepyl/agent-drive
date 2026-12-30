@@ -41,8 +41,8 @@ func (s *controlledServer) handler() http.HandlerFunc {
 		case r.Method == http.MethodHead:
 			s.heads.Add(1)
 			w.Header().Set("Content-Length", "5")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "2")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "2")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodGet:
 			// The open-existing preload reads the base through the
@@ -52,7 +52,7 @@ func (s *controlledServer) handler() http.HandlerFunc {
 			s.puts.Add(1)
 			once.Do(func() { close(s.putStarted) })
 			<-s.release
-			w.Header().Set("X-Dat9-Revision", "3")
+			w.Header().Set("X-Agent-Drive-Revision", "3")
 			w.WriteHeader(http.StatusOK)
 		default:
 			http.NotFound(w, r)

@@ -6,7 +6,7 @@ import (
 )
 
 // Request describes a source object that may be parsed into smaller derived
-// artifacts. SourcePath is the logical dat9 path of the original L2 file.
+// artifacts. SourcePath is the logical agent-drive path of the original L2 file.
 type Request struct {
 	SourcePath string
 	MediaType  string

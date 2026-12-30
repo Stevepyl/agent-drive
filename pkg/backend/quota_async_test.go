@@ -9,7 +9,7 @@ import (
 )
 
 func TestEnqueueMutation_Async(t *testing.T) {
-	b := &Dat9Backend{}
+	b := &AgentDriveBackend{}
 	b.startMutationWorker()
 	defer b.stopMutationWorker()
 
@@ -31,7 +31,7 @@ func TestEnqueueMutation_Async(t *testing.T) {
 
 func TestEnqueueMutation_InlineFallback(t *testing.T) {
 	// No mutation worker started — should run inline.
-	b := &Dat9Backend{}
+	b := &AgentDriveBackend{}
 	var executed atomic.Int64
 	b.enqueueMutation(context.Background(), func(context.Context) {
 		executed.Add(1)
@@ -42,7 +42,7 @@ func TestEnqueueMutation_InlineFallback(t *testing.T) {
 }
 
 func TestEnqueueMutation_FIFO_SingleWorker(t *testing.T) {
-	b := &Dat9Backend{}
+	b := &AgentDriveBackend{}
 	b.startMutationWorker()
 	defer b.stopMutationWorker()
 
@@ -79,7 +79,7 @@ func TestEnqueueMutation_FIFO_SingleWorker(t *testing.T) {
 // goroutine A could log log_id=1, stall, goroutine B logs log_id=2 and
 // enqueues first, causing the worker to apply log_id=2 before log_id=1.
 func TestMutationMu_ConcurrentOrdering(t *testing.T) {
-	b := &Dat9Backend{}
+	b := &AgentDriveBackend{}
 	b.startMutationWorker()
 	defer b.stopMutationWorker()
 
@@ -138,7 +138,7 @@ func TestMutationMu_ConcurrentOrdering(t *testing.T) {
 }
 
 func TestStopMutationWorker_DrainsPending(t *testing.T) {
-	b := &Dat9Backend{}
+	b := &AgentDriveBackend{}
 	b.startMutationWorker()
 
 	var executed atomic.Int64
@@ -155,7 +155,7 @@ func TestStopMutationWorker_DrainsPending(t *testing.T) {
 }
 
 func TestStopMutationWorker_Idempotent(t *testing.T) {
-	b := &Dat9Backend{}
+	b := &AgentDriveBackend{}
 	b.startMutationWorker()
 	b.stopMutationWorker()
 	b.stopMutationWorker() // Should not panic.

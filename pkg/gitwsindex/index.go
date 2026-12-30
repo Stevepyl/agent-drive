@@ -1,4 +1,4 @@
-// Package gitwsindex is the shared wire type for /.drive9/git-workspaces/index.json.
+// Package gitwsindex is the shared wire type for /.agent-drive/git-workspaces/index.json.
 // Client and server both mutate this document; unknown keys must survive a rewrite.
 package gitwsindex
 
@@ -14,7 +14,7 @@ import (
 var ErrUnreadable = errors.New("git workspace index is unreadable")
 
 const (
-	Path       = "/.drive9/git-workspaces/index.json"
+	Path       = "/.agent-drive/git-workspaces/index.json"
 	MaxBytes   = 1 << 20
 	MaxEntries = 4096
 )

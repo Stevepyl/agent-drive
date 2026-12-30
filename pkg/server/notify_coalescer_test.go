@@ -200,9 +200,9 @@ func TestTenantNotifyCoalescerFlushFailureFallsBackToPerRow(t *testing.T) {
 	metrics.WritePrometheus(metricRec)
 	metricText := metricRec.Body.String()
 	for _, want := range []string{
-		`drive9_notify_coalescer_flush_total{result="fallback"}`,
-		`drive9_notify_coalescer_per_row_fallback_total{result="ok"}`,
-		`drive9_notify_coalescer_per_row_fallback_total{result="error"}`,
+		`agent_drive_notify_coalescer_flush_total{result="fallback"}`,
+		`agent_drive_notify_coalescer_per_row_fallback_total{result="ok"}`,
+		`agent_drive_notify_coalescer_per_row_fallback_total{result="error"}`,
 	} {
 		if !strings.Contains(metricText, want) {
 			t.Fatalf("missing notify coalescer metric %q: %s", want, metricText)
@@ -238,7 +238,7 @@ func TestTenantNotifyCoalescerPendingIncludesInflightFlush(t *testing.T) {
 
 	metricRec := httptest.NewRecorder()
 	metrics.WritePrometheus(metricRec)
-	if !strings.Contains(metricRec.Body.String(), `drive9_notify_coalescer_pending 1.000000`) {
+	if !strings.Contains(metricRec.Body.String(), `agent_drive_notify_coalescer_pending 1.000000`) {
 		t.Fatalf("in-flight flush disappeared from pending gauge: %s", metricRec.Body.String())
 	}
 	close(blocker.release)

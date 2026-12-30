@@ -28,7 +28,7 @@ import (
 func newTestClient(t *testing.T) (*Client, func()) {
 	t.Helper()
 
-	s3Dir, err := os.MkdirTemp("", "dat9-client-s3-*")
+	s3Dir, err := os.MkdirTemp("", "agent-drive-client-s3-*")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,9 +383,9 @@ func TestStatMetadataCompatFallsBackOnUnexpectedContentType(t *testing.T) {
 			_, _ = w.Write([]byte("legacy response"))
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/legacy.txt":
 			w.Header().Set("Content-Length", "14")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "7")
-			w.Header().Set("X-Dat9-Mtime", "1700000000")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "7")
+			w.Header().Set("X-Agent-Drive-Mtime", "1700000000")
 			w.WriteHeader(http.StatusOK)
 		default:
 			http.NotFound(w, r)
@@ -423,9 +423,9 @@ func TestStatMetadataCompatFallsBackOnNonJSONContentType(t *testing.T) {
 			_, _ = w.Write([]byte(`{"size":0,"revision":0}`))
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/legacy.json":
 			w.Header().Set("Content-Length", "22")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "9")
-			w.Header().Set("X-Dat9-Mtime", "1700000123")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "9")
+			w.Header().Set("X-Agent-Drive-Mtime", "1700000123")
 			w.WriteHeader(http.StatusOK)
 		default:
 			http.NotFound(w, r)
@@ -597,10 +597,10 @@ func TestStatCtxEscapesControlWhitespaceInPath(t *testing.T) {
 func TestCopyCtxEncodesControlWhitespaceSourceHeader(t *testing.T) {
 	const source = "/source\nname\twith\rwhitespace.txt"
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if got := r.Header.Get("X-Dat9-Copy-Source"); got != base64.RawURLEncoding.EncodeToString([]byte(source)) {
+		if got := r.Header.Get("X-Agent-Drive-Copy-Source"); got != base64.RawURLEncoding.EncodeToString([]byte(source)) {
 			t.Fatalf("source header = %q, want base64url encoding", got)
 		}
-		if got := r.Header.Get("X-Dat9-Path-Encoding"); got != "base64url" {
+		if got := r.Header.Get("X-Agent-Drive-Path-Encoding"); got != "base64url" {
 			t.Fatalf("path encoding = %q, want base64url", got)
 		}
 		w.WriteHeader(http.StatusOK)
@@ -615,14 +615,14 @@ func TestCopyCtxEncodesControlWhitespaceSourceHeader(t *testing.T) {
 func TestCopyCtxEncodesDELSourceHeader(t *testing.T) {
 	const source = "/source/del\x7fname.txt"
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got, err := sourcePathFromRequestHeader(r, "X-Dat9-Copy-Source")
+		got, err := sourcePathFromRequestHeader(r, "X-Agent-Drive-Copy-Source")
 		if err != nil {
 			t.Fatalf("decode source header: %v", err)
 		}
 		if got != source {
 			t.Fatalf("source path = %q, want %q", got, source)
 		}
-		if got := r.Header.Get("X-Dat9-Path-Encoding"); got != pathHeaderEncodingBase64URL {
+		if got := r.Header.Get("X-Agent-Drive-Path-Encoding"); got != pathHeaderEncodingBase64URL {
 			t.Fatalf("path encoding = %q, want %q", got, pathHeaderEncodingBase64URL)
 		}
 		w.WriteHeader(http.StatusOK)
@@ -644,7 +644,7 @@ func TestCopyCtxPreservesEdgeSpacesInSourceHeader(t *testing.T) {
 	for _, source := range tests {
 		t.Run(source, func(t *testing.T) {
 			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				got, err := sourcePathFromRequestHeader(r, "X-Dat9-Copy-Source")
+				got, err := sourcePathFromRequestHeader(r, "X-Agent-Drive-Copy-Source")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -664,7 +664,7 @@ func TestCopyCtxPreservesEdgeSpacesInSourceHeader(t *testing.T) {
 
 func sourcePathFromRequestHeader(r *http.Request, header string) (string, error) {
 	raw := r.Header.Get(header)
-	if r.Header.Get("X-Dat9-Path-Encoding") == "" {
+	if r.Header.Get("X-Agent-Drive-Path-Encoding") == "" {
 		return raw, nil
 	}
 	decoded, err := base64.RawURLEncoding.DecodeString(raw)
@@ -781,7 +781,7 @@ func TestHardlinkCtxPostsHardlinkAction(t *testing.T) {
 		if got := r.URL.Query().Get("hardlink"); got != "1" {
 			t.Errorf("hardlink query = %q, want 1", got)
 		}
-		gotSource = r.Header.Get("X-Dat9-Hardlink-Source")
+		gotSource = r.Header.Get("X-Agent-Drive-Hardlink-Source")
 		_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok"})
 	}))
 	defer ts.Close()
@@ -920,10 +920,10 @@ func TestStatCtxParsesResourceIDAndNlink(t *testing.T) {
 			t.Errorf("method = %s, want HEAD", r.Method)
 		}
 		w.Header().Set("Content-Length", "12")
-		w.Header().Set("X-Dat9-IsDir", "false")
-		w.Header().Set("X-Dat9-Revision", "7")
-		w.Header().Set("X-Dat9-Resource-ID", "file-1")
-		w.Header().Set("X-Dat9-Nlink", "3")
+		w.Header().Set("X-Agent-Drive-IsDir", "false")
+		w.Header().Set("X-Agent-Drive-Revision", "7")
+		w.Header().Set("X-Agent-Drive-Resource-ID", "file-1")
+		w.Header().Set("X-Agent-Drive-Nlink", "3")
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer ts.Close()
@@ -1306,7 +1306,7 @@ func TestUploadThresholdReturnsZeroBeforeWarm(t *testing.T) {
 	// uploadThreshold must NOT fall back to DefaultSmallFileThreshold
 	// before /v1/status warmup. If the operator configured the server
 	// below 50KB, falling back to 50KB would direct-PUT files the server
-	// then rejects with `missing X-Dat9-Part-Checksums`. Returning 0 is
+	// then rejects with `missing X-Agent-Drive-Part-Checksums`. Returning 0 is
 	// the documented "force multipart" signal that callers honor.
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/status", func(w http.ResponseWriter, r *http.Request) {
@@ -1345,12 +1345,12 @@ func TestUploadThresholdHonoursLoweredServerThreshold(t *testing.T) {
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
-		// Server-side: any PUT >= threshold without X-Dat9-Part-Checksums
+		// Server-side: any PUT >= threshold without X-Agent-Drive-Part-Checksums
 		// is rejected. Mirrors the production gate at server.go:776.
 		cl := r.ContentLength
-		if cl >= serverThreshold && r.Header.Get("X-Dat9-Part-Checksums") == "" {
+		if cl >= serverThreshold && r.Header.Get("X-Agent-Drive-Part-Checksums") == "" {
 			directPUTs++
-			http.Error(w, "missing X-Dat9-Part-Checksums header", http.StatusBadRequest)
+			http.Error(w, "missing X-Agent-Drive-Part-Checksums header", http.StatusBadRequest)
 			return
 		}
 		_, _ = io.Copy(io.Discard, r.Body)

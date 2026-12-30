@@ -368,7 +368,7 @@ func shouldKeepForgetMapping(entry *InodeEntry) bool {
 		return true
 	}
 	// JuiceFS uses the juicefs inode as the FUSE nodeid, so Forget cannot
-	// drop the identity. Dat9FS allocates its own nodeids and must keep the
+	// drop the identity. AgentDriveFS allocates its own nodeids and must keep the
 	// juicefs Ino mapping (and last known length) across kernel Forget.
 	if entry.ExtentIno != 0 {
 		return true
@@ -797,7 +797,7 @@ func (m *InodeToPath) RestoreLocalTimes(ino uint64, snap *localTimeOverrides) {
 }
 
 // ReplacesIdentity reports whether binding the observed resourceID/isDir to
-// the inode would replace a known identity — i.e. a different drive9 object
+// the inode would replace a known identity — i.e. a different agent-drive object
 // (kind change or both resource ids known and different) now owns the path.
 func (m *InodeToPath) ReplacesIdentity(ino uint64, resourceID string, isDir bool) bool {
 	m.mu.RLock()
@@ -827,7 +827,7 @@ func (m *InodeToPath) dropIdentityLocked(entry *InodeEntry) {
 
 // SetIdentityWithKind is SetIdentity with the object kind of the incoming
 // observation. A kind change or a known-and-different resource id means a
-// different drive9 object now owns this inode: the old identity index entry
+// different agent-drive object now owns this inode: the old identity index entry
 // and the previous object's explicit time overrides are dropped so the
 // replacement's metadata is adopted.
 func (m *InodeToPath) SetIdentityWithKind(ino uint64, resourceID string, nlink uint32, isDir bool) {
@@ -1172,7 +1172,7 @@ func (m *InodeToPath) updateEntryLocked(entry *InodeEntry, path, resourceID stri
 		entry.Size = size
 	}
 	// Clear the previous object's time overrides BEFORE the mtime line
-	// below: an identity replacement (different drive9 file at this path)
+	// below: an identity replacement (different agent-drive file at this path)
 	// adopts the incoming listing metadata instead.
 	replaced := identityReplacedLocked(entry, inodeResourceKey(resourceID, isDir))
 	if replaced {
@@ -1205,7 +1205,7 @@ func (m *InodeToPath) updateEntryLocked(entry *InodeEntry, path, resourceID stri
 }
 
 // identityReplacedLocked reports whether both the entry's current identity
-// and the incoming key are known and differ — i.e. a different drive9 object
+// and the incoming key are known and differ — i.e. a different agent-drive object
 // now owns this path.
 func identityReplacedLocked(entry *InodeEntry, key string) bool {
 	return entry.ResourceID != "" && key != "" && entry.ResourceID != key
@@ -1219,7 +1219,7 @@ func (m *InodeToPath) setIdentityLocked(entry *InodeEntry, resourceID string) {
 	if entry.ResourceID != "" && m.byID[entry.ResourceID] == entry.Ino {
 		delete(m.byID, entry.ResourceID)
 	}
-	// A *different* drive9 file now owns this path, so a JuiceFS inode recorded
+	// A *different* agent-drive file now owns this path, so a JuiceFS inode recorded
 	// for the previous one is stale and would route later opens to a replaced
 	// (possibly drained) extent inode. Only clear when both identities are
 	// known: create-shaped entries carry no resource id yet and must keep the

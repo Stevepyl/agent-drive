@@ -55,38 +55,38 @@ func TestMintDataCredentialRequiresSTSOrStatic(t *testing.T) {
 func TestMintDataCredentialStaticMinIORefusedByDefault(t *testing.T) {
 	aws, err := s3client.New(context.Background(), s3client.AWSConfig{
 		Region:          "us-east-1",
-		Bucket:          "drive9-local",
+		Bucket:          "agent-drive-local",
 		Endpoint:        "http://127.0.0.1:19000",
 		ForcePathStyle:  true,
-		AccessKeyID:     "drive9minio",
-		SecretAccessKey: "drive9minio",
+		AccessKeyID:     "agent-drive-minio",
+		SecretAccessKey: "agent-drive-minio",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("DRIVE9_EXTENT_ALLOW_STATIC_CREDENTIALS", "")
-	t.Setenv("DRIVE9_TENANT_PROVIDER", "")
+	t.Setenv("AGENT_DRIVE_EXTENT_ALLOW_STATIC_CREDENTIALS", "")
+	t.Setenv("AGENT_DRIVE_TENANT_PROVIDER", "")
 	if _, err := mintDataCredential(aws, "tenant-z"); err == nil {
 		t.Fatal("static credentials must not be handed to a tenant without an explicit opt-in")
 	}
 	// A provisioning mode is not a trust boundary: the local provider alone
 	// must stay refused, so the operator's opt-in is always explicit.
-	t.Setenv("DRIVE9_TENANT_PROVIDER", "local")
+	t.Setenv("AGENT_DRIVE_TENANT_PROVIDER", "local")
 	if _, err := mintDataCredential(aws, "tenant-z"); err == nil {
-		t.Fatal("DRIVE9_TENANT_PROVIDER=local must not authorise unscoped static keys")
+		t.Fatal("AGENT_DRIVE_TENANT_PROVIDER=local must not authorise unscoped static keys")
 	}
-	t.Setenv("DRIVE9_TENANT_PROVIDER", "")
+	t.Setenv("AGENT_DRIVE_TENANT_PROVIDER", "")
 }
 
 func TestMintDataCredentialStaticMinIO(t *testing.T) {
-	t.Setenv("DRIVE9_EXTENT_ALLOW_STATIC_CREDENTIALS", "1")
+	t.Setenv("AGENT_DRIVE_EXTENT_ALLOW_STATIC_CREDENTIALS", "1")
 	aws, err := s3client.New(context.Background(), s3client.AWSConfig{
 		Region:          "us-east-1",
-		Bucket:          "drive9-local",
+		Bucket:          "agent-drive-local",
 		Endpoint:        "http://127.0.0.1:19000",
 		ForcePathStyle:  true,
-		AccessKeyID:     "drive9minio",
-		SecretAccessKey: "drive9minio",
+		AccessKeyID:     "agent-drive-minio",
+		SecretAccessKey: "agent-drive-minio",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +98,7 @@ func TestMintDataCredentialStaticMinIO(t *testing.T) {
 	if cred.Scheme != extent.SchemeS3 {
 		t.Fatalf("scheme=%s, want s3", cred.Scheme)
 	}
-	if cred.AccessKeyID != "drive9minio" || cred.SecretAccessKey != "drive9minio" {
+	if cred.AccessKeyID != "agent-drive-minio" || cred.SecretAccessKey != "agent-drive-minio" {
 		t.Fatalf("static keys not passed through: ak=%q", cred.AccessKeyID)
 	}
 	if cred.ExpiresAt != "" {
@@ -110,7 +110,7 @@ func TestMintDataCredentialStaticMinIO(t *testing.T) {
 	if cred.Endpoint != "http://127.0.0.1:19000" {
 		t.Fatalf("endpoint=%s", cred.Endpoint)
 	}
-	if cred.Bucket != "drive9-local" {
+	if cred.Bucket != "agent-drive-local" {
 		t.Fatalf("bucket=%s", cred.Bucket)
 	}
 	if !cred.ForcePathStyle {

@@ -132,7 +132,7 @@ func (c *Client) initiateAppend(ctx context.Context, path string, appendSize int
 }
 
 func (c *Client) appendByRewrite(ctx context.Context, path string, r io.Reader, appendSize int64, finalSize int64, expectedRevision int64, progress ProgressFunc) error {
-	tmp, err := os.CreateTemp("", "drive9-append-*")
+	tmp, err := os.CreateTemp("", "agent-drive-append-*")
 	if err != nil {
 		return fmt.Errorf("create append temp file: %w", err)
 	}

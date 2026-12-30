@@ -25,7 +25,7 @@ func ExitReasonPath(mountPoint string) string {
 }
 
 func exitReasonPathForCanonical(canonical string) string {
-	return filepath.Join(stateDir(), "drive9-mount-"+hash8(canonical)+".exit.json")
+	return filepath.Join(stateDir(), "agent-drive-mount-"+hash8(canonical)+".exit.json")
 }
 
 func WriteExitReason(mountPoint string, rec ExitReason) error {

@@ -152,11 +152,11 @@ func (r *failpointMultipartRemote) serveHTTP(w http.ResponseWriter, request *htt
 			return
 		}
 		w.Header().Set("Content-Length", strconv.Itoa(len(r.body)))
-		w.Header().Set("X-Dat9-IsDir", "false")
-		w.Header().Set("X-Dat9-Revision", strconv.FormatInt(r.revision, 10))
-		w.Header().Set("X-Dat9-Resource-ID", "resource-file")
-		w.Header().Set("X-Dat9-Mode", strconv.FormatUint(0o100600, 10))
-		w.Header().Set("X-Dat9-Checksum-SHA256", r.checksum)
+		w.Header().Set("X-Agent-Drive-IsDir", "false")
+		w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(r.revision, 10))
+		w.Header().Set("X-Agent-Drive-Resource-ID", "resource-file")
+		w.Header().Set("X-Agent-Drive-Mode", strconv.FormatUint(0o100600, 10))
+		w.Header().Set("X-Agent-Drive-Checksum-SHA256", r.checksum)
 		w.WriteHeader(http.StatusOK)
 	case request.Method == http.MethodPost && request.URL.Path == "/v2/uploads/initiate":
 		var input struct {

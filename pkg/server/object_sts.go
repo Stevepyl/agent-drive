@@ -129,7 +129,7 @@ func mintAWSS3Session(ctx context.Context, backend *meta.OrgObjectBackend, secre
 	case meta.ObjectCredentialRole:
 		in := &awssts.AssumeRoleInput{
 			RoleArn:         aws.String(backend.RoleARN),
-			RoleSessionName: aws.String("drive9-object"),
+			RoleSessionName: aws.String("agent-drive-object"),
 			DurationSeconds: aws.Int32(int32(ttl)),
 			Policy:          aws.String(policy),
 		}
@@ -149,7 +149,7 @@ func mintAWSS3Session(ctx context.Context, backend *meta.OrgObjectBackend, secre
 		}
 	default:
 		out, err := cli.GetFederationToken(ctx, &awssts.GetFederationTokenInput{
-			Name:            aws.String("drive9-object"),
+			Name:            aws.String("agent-drive-object"),
 			DurationSeconds: aws.Int32(int32(ttl)),
 			Policy:          aws.String(policy),
 		})
@@ -204,7 +204,7 @@ func mintTencentCOSSession(ctx context.Context, backend *meta.OrgObjectBackend, 
 		}
 		req := tcsts.NewAssumeRoleRequest()
 		req.RoleArn = tccommon.StringPtr(backend.RoleARN)
-		req.RoleSessionName = tccommon.StringPtr("drive9object")
+		req.RoleSessionName = tccommon.StringPtr("agent-drive-object")
 		req.DurationSeconds = tccommon.Uint64Ptr(uint64(ttl))
 		req.Policy = tccommon.StringPtr(policy)
 		if externalID != "" {
@@ -217,7 +217,7 @@ func mintTencentCOSSession(ctx context.Context, backend *meta.OrgObjectBackend, 
 		return tencentCredentials(out.Response.Credentials, out.Response.Expiration)
 	}
 	req := tcsts.NewGetFederationTokenRequest()
-	req.Name = tccommon.StringPtr("drive9object")
+	req.Name = tccommon.StringPtr("agent-drive-object")
 	req.DurationSeconds = tccommon.Uint64Ptr(uint64(ttl))
 	req.Policy = tccommon.StringPtr(policy)
 	out, err := cli.GetFederationTokenWithContext(ctx, req)
@@ -270,7 +270,7 @@ func mintAliyunOSSSession(ctx context.Context, backend *meta.OrgObjectBackend, s
 	req := alists.CreateAssumeRoleRequest()
 	req.Scheme = "https"
 	req.RoleArn = backend.RoleARN
-	req.RoleSessionName = "drive9-object"
+	req.RoleSessionName = "agent-drive-object"
 	req.DurationSeconds = requests.NewInteger(ttl)
 	req.Policy = ossSessionPolicy(backend.Bucket, prefix, write)
 	if externalID != "" {

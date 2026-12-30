@@ -22,7 +22,7 @@ func TestUpsertAndRemoveGitWorkspaceIndex(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Client paths are under /v1/fs/...
 		path := r.URL.Path
-		if path != "/v1/fs"+GitWorkspaceIndexPath && path != GitWorkspaceIndexPath && path != "/v1/fs/.drive9/git-workspaces/index.json" {
+		if path != "/v1/fs"+GitWorkspaceIndexPath && path != GitWorkspaceIndexPath && path != "/v1/fs/.agent-drive/git-workspaces/index.json" {
 			http.NotFound(w, r)
 			return
 		}
@@ -34,7 +34,7 @@ func TestUpsertAndRemoveGitWorkspaceIndex(t *testing.T) {
 				http.NotFound(w, r)
 				return
 			}
-			w.Header().Set("X-Dat9-Revision", strconv.FormatInt(rev, 10))
+			w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(rev, 10))
 			w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 			w.WriteHeader(http.StatusOK)
 		case http.MethodGet:
@@ -42,12 +42,12 @@ func TestUpsertAndRemoveGitWorkspaceIndex(t *testing.T) {
 				http.NotFound(w, r)
 				return
 			}
-			w.Header().Set("X-Dat9-Revision", strconv.FormatInt(rev, 10))
+			w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(rev, 10))
 			_, _ = w.Write(body)
 		case http.MethodPut:
 			data, _ := io.ReadAll(r.Body)
 			// honor create-only expected revision 0
-			if exp := r.Header.Get("X-Dat9-Expected-Revision"); exp != "" {
+			if exp := r.Header.Get("X-Agent-Drive-Expected-Revision"); exp != "" {
 				want, _ := strconv.ParseInt(exp, 10, 64)
 				if want == 0 && exists {
 					http.Error(w, "conflict", http.StatusConflict)
@@ -62,7 +62,7 @@ func TestUpsertAndRemoveGitWorkspaceIndex(t *testing.T) {
 			exists = true
 			rev++
 			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("X-Dat9-Revision", strconv.FormatInt(rev, 10))
+			w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(rev, 10))
 			_ = json.NewEncoder(w).Encode(map[string]any{"revision": rev})
 		case http.MethodDelete:
 			exists = false
@@ -107,7 +107,7 @@ func TestReadGitWorkspaceIndexRejectsOversizedDocument(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodHead {
 			w.Header().Set("Content-Length", strconv.Itoa(MaxGitWorkspaceIndexBytes+1))
-			w.Header().Set("X-Dat9-Revision", "1")
+			w.Header().Set("X-Agent-Drive-Revision", "1")
 			w.WriteHeader(http.StatusOK)
 			return
 		}
@@ -158,7 +158,7 @@ func TestUpsertPreservesUnknownIndexFields(t *testing.T) {
 				http.NotFound(w, r)
 				return
 			}
-			w.Header().Set("X-Dat9-Revision", strconv.FormatInt(rev, 10))
+			w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(rev, 10))
 			w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 			w.WriteHeader(http.StatusOK)
 		case http.MethodGet:
@@ -166,7 +166,7 @@ func TestUpsertPreservesUnknownIndexFields(t *testing.T) {
 				http.NotFound(w, r)
 				return
 			}
-			w.Header().Set("X-Dat9-Revision", strconv.FormatInt(rev, 10))
+			w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(rev, 10))
 			_, _ = w.Write(body)
 		case http.MethodPut:
 			data, _ := io.ReadAll(r.Body)
@@ -174,7 +174,7 @@ func TestUpsertPreservesUnknownIndexFields(t *testing.T) {
 			exists = true
 			rev++
 			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("X-Dat9-Revision", strconv.FormatInt(rev, 10))
+			w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(rev, 10))
 			_ = json.NewEncoder(w).Encode(map[string]any{"revision": rev})
 		default:
 			http.Error(w, "method", http.StatusMethodNotAllowed)

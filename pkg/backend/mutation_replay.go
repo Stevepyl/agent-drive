@@ -24,7 +24,7 @@ const (
 )
 
 func replayPollInterval() time.Duration {
-	d := envDurationMS("DRIVE9_QUOTA_REPLAY_POLL_MS", defaultReplayPollInterval)
+	d := envDurationMS("AGENT_DRIVE_QUOTA_REPLAY_POLL_MS", defaultReplayPollInterval)
 	if d <= 0 {
 		return defaultReplayPollInterval
 	}
@@ -32,7 +32,7 @@ func replayPollInterval() time.Duration {
 }
 
 func replayMinAge() time.Duration {
-	d := envDurationMS("DRIVE9_QUOTA_REPLAY_MIN_AGE_MS", defaultReplayMinAge)
+	d := envDurationMS("AGENT_DRIVE_QUOTA_REPLAY_MIN_AGE_MS", defaultReplayMinAge)
 	if d <= 0 {
 		return defaultReplayMinAge
 	}
@@ -40,7 +40,7 @@ func replayMinAge() time.Duration {
 }
 
 func replayObserveEvery() time.Duration {
-	d := envDurationMS("DRIVE9_QUOTA_REPLAY_OBSERVE_MS", defaultReplayObserveEvery)
+	d := envDurationMS("AGENT_DRIVE_QUOTA_REPLAY_OBSERVE_MS", defaultReplayObserveEvery)
 	if d <= 0 {
 		return defaultReplayObserveEvery
 	}

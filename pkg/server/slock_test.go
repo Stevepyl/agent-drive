@@ -22,7 +22,7 @@ type fakeSlockOAuth struct {
 }
 
 func (f *fakeSlockOAuth) LoginURL() string {
-	return "https://slock.example/login-with-slock/setup?client_id=drive9"
+	return "https://slock.example/login-with-slock/setup?client_id=agent-drive"
 }
 
 func (f *fakeSlockOAuth) ExchangeCode(_ context.Context, code string) (slockoauth.Token, error) {
@@ -130,7 +130,7 @@ func TestSlockRoutesNotConfigured(t *testing.T) {
 }
 
 func TestSlockCallbackRequiresCode(t *testing.T) {
-	info := slockoauth.UserInfo{Sub: "sub-1", Type: "agent", ClientID: "drive9", ServerID: "server-1"}
+	info := slockoauth.UserInfo{Sub: "sub-1", Type: "agent", ClientID: "agent-drive", ServerID: "server-1"}
 	srv, _, _ := newSlockTestServer(t, info)
 	ts := httptest.NewServer(srv)
 	defer ts.Close()
@@ -146,7 +146,7 @@ func TestSlockCallbackCreatesTenantBindingAndOwnerKey(t *testing.T) {
 	info := slockoauth.UserInfo{
 		Sub:               "sub-1",
 		Type:              "agent",
-		ClientID:          "drive9",
+		ClientID:          "agent-drive",
 		ServerID:          "server-1",
 		ServerSlug:        "dev",
 		PreferredUsername: "assistant",
@@ -208,7 +208,7 @@ func TestSlockCallbackCreatesTenantBindingAndOwnerKey(t *testing.T) {
 }
 
 func TestSlockCallbackReusesExistingBinding(t *testing.T) {
-	info := slockoauth.UserInfo{Sub: "sub-1", Type: "agent", ClientID: "drive9", ServerID: "server-1"}
+	info := slockoauth.UserInfo{Sub: "sub-1", Type: "agent", ClientID: "agent-drive", ServerID: "server-1"}
 	srv, metaStore, _ := newSlockTestServer(t, info)
 	ts := httptest.NewServer(srv)
 	defer ts.Close()
@@ -258,7 +258,7 @@ func TestSlockCallbackReusesExistingBinding(t *testing.T) {
 }
 
 func TestSlockCallbackReprovisionsFailedBinding(t *testing.T) {
-	info := slockoauth.UserInfo{Sub: "sub-1", Type: "agent", ClientID: "drive9", ServerID: "server-1"}
+	info := slockoauth.UserInfo{Sub: "sub-1", Type: "agent", ClientID: "agent-drive", ServerID: "server-1"}
 	srv, metaStore, _ := newSlockTestServer(t, info)
 	ts := httptest.NewServer(srv)
 	defer ts.Close()
@@ -328,7 +328,7 @@ func TestSlockCallbackRejectsOversizedSubjectBeforeProvision(t *testing.T) {
 	info := slockoauth.UserInfo{
 		Sub:      strings.Repeat("sub", 160),
 		Type:     "agent",
-		ClientID: "drive9",
+		ClientID: "agent-drive",
 		ServerID: strings.Repeat("server", 80),
 	}
 	srv := NewWithConfig(Config{
@@ -370,7 +370,7 @@ func TestSlockCallbackRejectsOversizedMetadataBeforeProvision(t *testing.T) {
 	info := slockoauth.UserInfo{
 		Sub:               "sub-1",
 		Type:              "agent",
-		ClientID:          "drive9",
+		ClientID:          "agent-drive",
 		ServerID:          "server-1",
 		Name:              strings.Repeat("n", maxExternalMetadataBytes),
 		PreferredUsername: "assistant",
@@ -397,7 +397,7 @@ func TestSlockCallbackRejectsOversizedMetadataBeforeProvision(t *testing.T) {
 }
 
 func TestSlockCallbackHTMLResponse(t *testing.T) {
-	info := slockoauth.UserInfo{Sub: "sub-1", Type: "agent", ClientID: "drive9", ServerID: "server-1"}
+	info := slockoauth.UserInfo{Sub: "sub-1", Type: "agent", ClientID: "agent-drive", ServerID: "server-1"}
 	srv, _, _ := newSlockTestServer(t, info)
 	ts := httptest.NewServer(srv)
 	defer ts.Close()
@@ -440,7 +440,7 @@ func TestSlockCallbackHTMLResponse(t *testing.T) {
 // authorization code must come back with the matching nonce, or an attacker who
 // can make the victim's browser start a login can hand it their own code.
 func TestSlockCallbackRequiresMatchingState(t *testing.T) {
-	info := slockoauth.UserInfo{Sub: "sub-1", Type: "agent", ClientID: "drive9", ServerID: "server-1"}
+	info := slockoauth.UserInfo{Sub: "sub-1", Type: "agent", ClientID: "agent-drive", ServerID: "server-1"}
 	srv, _, _ := newSlockTestServer(t, info)
 	ts := httptest.NewServer(srv)
 	defer ts.Close()
@@ -497,7 +497,7 @@ func TestSlockOAuthCookieSecureHonoursForwardedProto(t *testing.T) {
 		t.Fatal("a second X-Forwarded-Proto field claiming https must mark the cookie Secure")
 	}
 	req.Header.Set("X-Forwarded-Proto", "http")
-	if !slockOAuthCookieSecure(req, "https://drive9.example.com") {
+	if !slockOAuthCookieSecure(req, "https://agent-drive.example.com") {
 		t.Fatal("an https public URL must already make the cookie Secure")
 	}
 }

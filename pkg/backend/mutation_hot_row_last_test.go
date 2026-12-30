@@ -14,9 +14,9 @@ import (
 func TestMutationBatchAggregatesCounterDeltasSortedByTenant(t *testing.T) {
 	fake := newFakeMetaQuotaStore()
 
-	bA := &Dat9Backend{}
+	bA := &AgentDriveBackend{}
 	bA.SetMetaQuotaStore(context.Background(), "agg-tenant-a", fake)
-	bB := &Dat9Backend{}
+	bB := &AgentDriveBackend{}
 	bB.SetMetaQuotaStore(context.Background(), "agg-tenant-b", fake)
 
 	fixedDeltas := func(d quotaCounterDeltas) func(context.Context, *sql.Tx) (quotaCounterDeltas, error) {
@@ -58,7 +58,7 @@ func TestMutationBatchAggregatesCounterDeltasSortedByTenant(t *testing.T) {
 // create's in-tx upsert.
 func TestMutationBatchCreateThenOverwriteSumsDeltas(t *testing.T) {
 	fake := newFakeMetaQuotaStore()
-	b := &Dat9Backend{}
+	b := &AgentDriveBackend{}
 	b.SetMetaQuotaStore(context.Background(), "hot-tenant", fake)
 
 	items := []quotaMutationItem{
@@ -102,7 +102,7 @@ func TestMutationBatchCreateThenOverwriteSumsDeltas(t *testing.T) {
 // mutation is still marked applied.
 func TestMutationBatchNoOpOverwriteSkipsUpsertAndCounters(t *testing.T) {
 	fake := newFakeMetaQuotaStore()
-	b := &Dat9Backend{}
+	b := &AgentDriveBackend{}
 	b.SetMetaQuotaStore(context.Background(), "noop-tenant", fake)
 	if err := fake.UpsertFileMeta(context.Background(), &FileMetaView{
 		TenantID: "noop-tenant", FileID: "f1", SizeBytes: 100, IsMedia: true,
@@ -151,7 +151,7 @@ func TestInlineApplyFlushesCountersBeforeMark(t *testing.T) {
 		t.Skip("mutation dispatcher is running (leaked by another test)")
 	}
 	fake := newFakeMetaQuotaStore()
-	b := &Dat9Backend{}
+	b := &AgentDriveBackend{}
 	b.SetMetaQuotaStore(context.Background(), "inline-deltas-tenant", fake)
 
 	err := b.logAndEnqueueMutation(context.Background(), "file_create",

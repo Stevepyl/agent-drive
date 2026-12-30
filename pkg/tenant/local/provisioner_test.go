@@ -18,8 +18,8 @@ func TestDatabaseName(t *testing.T) {
 	if err != nil {
 		t.Fatalf("databaseName: %v", err)
 	}
-	if got != "drive9_abc12_def" {
-		t.Fatalf("databaseName = %q, want drive9_abc12_def", got)
+	if got != "agent_drive_abc12_def" {
+		t.Fatalf("databaseName = %q, want agent_drive_abc12_def", got)
 	}
 	if _, err := databaseName("???"); err == nil {
 		t.Fatal("expected error for non-alnum tenant id")
@@ -27,7 +27,7 @@ func TestDatabaseName(t *testing.T) {
 	if !validTenantDatabaseName(got) {
 		t.Fatalf("validTenantDatabaseName(%q) = false", got)
 	}
-	if validTenantDatabaseName("mysql") || validTenantDatabaseName("drive9_") {
+	if validTenantDatabaseName("mysql") || validTenantDatabaseName("agent_drive_") {
 		t.Fatal("validTenantDatabaseName accepted a non-tenant name")
 	}
 }
@@ -178,7 +178,7 @@ func TestProvisionAndDeprovision(t *testing.T) {
 		}
 	}
 	checkCredential(t)
-	// A pre-existing account with an unknown password (created outside drive9, or
+	// A pre-existing account with an unknown password (created outside agent-drive, or
 	// under a different secret with a restricted admin whose USER_PRIVILEGES view is
 	// filtered) must not produce a "successful" credential that cannot authenticate:
 	// the creation branch is idempotent, so the only way to honour the contract is to
@@ -212,7 +212,7 @@ func TestProvisionAndDeprovision(t *testing.T) {
 		t.Fatal("a changed tenant secret rotated the existing account instead of failing closed")
 	}
 	checkCredential(t)
-	if scope := localTenantGrantScope("drive9_abc_def"); strings.Contains(scope, "drive9_abc_def") {
+	if scope := localTenantGrantScope("agent_drive_abc_def"); strings.Contains(scope, "agent_drive_abc_def") {
 		t.Fatalf("grant scope %q does not escape the wildcard", scope)
 	}
 	tenantDSN := info.Username + ":" + info.Password + "@tcp(" + info.Host + ":" + strconv.Itoa(info.Port) + ")/" + info.DBName + "?parseTime=true"
@@ -245,12 +245,12 @@ func TestProvisionAndDeprovision(t *testing.T) {
 	// not see any schema but its own.
 	var visible int
 	if err := tenantDB.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name LIKE 'drive9\_%' AND schema_name <> ?`,
+		`SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name LIKE 'agent\_drive\_%' AND schema_name <> ?`,
 		info.DBName).Scan(&visible); err != nil {
 		t.Fatalf("enumerate schemata: %v", err)
 	}
 	if visible != 0 {
-		t.Fatalf("tenant account sees %d other drive9 schemas", visible)
+		t.Fatalf("tenant account sees %d other agent-drive schemas", visible)
 	}
 	// Interruption between account creation and the caller persisting the credential:
 	// the database and account exist, the metadata store does not know them yet, and

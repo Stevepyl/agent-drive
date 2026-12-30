@@ -31,9 +31,9 @@ func setBuildInfoForTest(t *testing.T, version, gitHash, gitBranch, buildTime st
 func TestStringIncludesAllFields(t *testing.T) {
 	setBuildInfoForTest(t, "v1.2.3", "abc123", "feature/build-info", "2026-04-16T08:15:00Z")
 
-	got := String("drive9-server")
+	got := String("agent-drive-server")
 	checks := []string{
-		"component: drive9-server\n",
+		"component: agent-drive-server\n",
 		"version: v1.2.3\n",
 		"git_hash: abc123\n",
 		"git_branch: feature/build-info\n",
@@ -51,15 +51,15 @@ func TestFieldsIncludeAllValues(t *testing.T) {
 	setBuildInfoForTest(t, "v9.9.9", "deadbeef", "main", "2026-04-16T09:00:00Z")
 
 	core, recorded := observer.New(zap.InfoLevel)
-	zap.New(core).Info("build_info", Fields("drive9-server")...)
+	zap.New(core).Info("build_info", Fields("agent-drive-server")...)
 
 	entries := recorded.All()
 	if len(entries) != 1 {
 		t.Fatalf("entries = %d, want 1", len(entries))
 	}
 	ctx := entries[0].ContextMap()
-	if ctx["component"] != "drive9-server" {
-		t.Fatalf("component = %v, want drive9-server", ctx["component"])
+	if ctx["component"] != "agent-drive-server" {
+		t.Fatalf("component = %v, want agent-drive-server", ctx["component"])
 	}
 	if ctx["version"] != "v9.9.9" {
 		t.Fatalf("version = %v, want v9.9.9", ctx["version"])

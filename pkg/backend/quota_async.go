@@ -17,7 +17,7 @@ import (
 // convergence backstop.
 //
 // Called once from SetMetaQuotaStore when server quota is active.
-func (b *Dat9Backend) startMutationWorker() {
+func (b *AgentDriveBackend) startMutationWorker() {
 	b.mutationMu.Lock()
 	defer b.mutationMu.Unlock()
 	b.mutationWorkerOn = true
@@ -30,7 +30,7 @@ func (b *Dat9Backend) startMutationWorker() {
 //
 // Callers hold mutationMu (or are otherwise serialized), so the closed check
 // and mutationWG.Add stay ordered against stopMutationWorker's Wait.
-func (b *Dat9Backend) enqueueMutation(ctx context.Context, fn func(context.Context)) {
+func (b *AgentDriveBackend) enqueueMutation(ctx context.Context, fn func(context.Context)) {
 	b.enqueueMutationItem(ctx, quotaMutationItem{backend: b, tenantID: b.tenantID, raw: fn})
 }
 
@@ -43,7 +43,7 @@ func (b *Dat9Backend) enqueueMutation(ctx context.Context, fn func(context.Conte
 //
 // Callers must hold mutationMu: mutationWG.Add must not start once
 // stopMutationWorker has set mutationClosed and entered Wait.
-func (b *Dat9Backend) enqueueMutationItem(ctx context.Context, item quotaMutationItem) {
+func (b *AgentDriveBackend) enqueueMutationItem(ctx context.Context, item quotaMutationItem) {
 	d := currentMutationDispatcher()
 	if !b.mutationWorkerOn || b.mutationClosed || d == nil {
 		b.applyQuotaMutationItem(ctx, &item)
@@ -54,7 +54,7 @@ func (b *Dat9Backend) enqueueMutationItem(ctx context.Context, item quotaMutatio
 }
 
 // applyQuotaMutationItem applies an item synchronously (the inline fallback).
-func (b *Dat9Backend) applyQuotaMutationItem(ctx context.Context, item *quotaMutationItem) {
+func (b *AgentDriveBackend) applyQuotaMutationItem(ctx context.Context, item *quotaMutationItem) {
 	if item.raw != nil {
 		item.raw(ctx)
 		return
@@ -66,7 +66,7 @@ func (b *Dat9Backend) applyQuotaMutationItem(ctx context.Context, item *quotaMut
 // apply) and waits for already-enqueued items to be fully processed by the
 // dispatcher — including post-apply bookkeeping — so Close never abandons
 // in-flight quota mutations. Idempotent.
-func (b *Dat9Backend) stopMutationWorker() {
+func (b *AgentDriveBackend) stopMutationWorker() {
 	b.mutationMu.Lock()
 	if !b.mutationWorkerOn {
 		b.mutationMu.Unlock()

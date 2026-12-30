@@ -56,12 +56,12 @@ func TestPortRecoveryReuploadsSnapshotAtRecordedBase(t *testing.T) {
 				return
 			}
 			puts.Add(1)
-			if r.Header.Get("X-Dat9-Expected-Revision") != "7" {
+			if r.Header.Get("X-Agent-Drive-Expected-Revision") != "7" {
 				badBase.Store(true)
 			}
 			_, _ = w.Write([]byte(`{"revision":8}`))
 		case http.MethodHead:
-			w.Header().Set("X-Dat9-Revision", "7")
+			w.Header().Set("X-Agent-Drive-Revision", "7")
 			w.Header().Set("Content-Length", "12")
 			w.WriteHeader(http.StatusOK)
 		default:
@@ -110,7 +110,7 @@ func TestPortRecoveryConflictMarksEntryNotSilentRebase(t *testing.T) {
 			// Remote advanced: rev 9 (the queue may LWW-resolve; the row
 			// asserts the conflict path engaged at all — the fenced
 			// no-rebase behavior is pinned by the generation-fence suite).
-			w.Header().Set("X-Dat9-Revision", "9")
+			w.Header().Set("X-Agent-Drive-Revision", "9")
 			w.WriteHeader(http.StatusOK)
 		default:
 			http.NotFound(w, r)
@@ -156,7 +156,7 @@ func TestPortRecoverySurvivesSecondRestart(t *testing.T) {
 		case http.MethodPut, http.MethodPost:
 			_, _ = w.Write([]byte(`{"revision":2}`))
 		case http.MethodHead:
-			w.Header().Set("X-Dat9-Revision", "1")
+			w.Header().Set("X-Agent-Drive-Revision", "1")
 			w.WriteHeader(http.StatusOK)
 		default:
 			http.NotFound(w, r)

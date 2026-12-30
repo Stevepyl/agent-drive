@@ -17,15 +17,15 @@ import (
 	"testing"
 	"time"
 
-	drive9 "github.com/Stevepyl/agent-drive/pkg/client"
+	agentdrive "github.com/Stevepyl/agent-drive/pkg/client"
 	"github.com/Stevepyl/agent-drive/pkg/journal"
 )
 
 func ExampleClient_constructionStatusAndRawRequests() {
 	ctx := context.Background()
 
-	c := drive9.New("https://drive9.example.com", "owner-or-fs-scoped-api-key")
-	_ = drive9.NewWithToken("https://drive9.example.com", "delegated-vault-jwt")
+	c := agentdrive.New("https://agent-drive.example.com", "owner-or-fs-scoped-api-key")
+	_ = agentdrive.NewWithToken("https://agent-drive.example.com", "delegated-vault-jwt")
 
 	c.SetActor("agent-a")
 	_ = c.BaseURL()
@@ -53,7 +53,7 @@ func ExampleClient_constructionStatusAndRawRequests() {
 
 func ExampleClient_filesystemCRUDAndMetadata() {
 	ctx := context.Background()
-	c := drive9.New("https://drive9.example.com", "api-key")
+	c := agentdrive.New("https://agent-drive.example.com", "api-key")
 	desc := "updated description"
 
 	_ = c.Mkdir("/workspace")
@@ -65,7 +65,7 @@ func ExampleClient_filesystemCRUDAndMetadata() {
 	_ = c.WriteCtxConditionalWithTags(ctx, "/workspace/tagged.txt", []byte("tagged"), -1, map[string]string{"kind": "note"})
 	_ = c.WriteCtxConditionalWithDescription(ctx, "/workspace/described.txt", []byte("body"), -1, "short description")
 	_, _ = c.WriteCtxConditionalWithRevision(ctx, "/workspace/revision.txt", []byte("body"), -1)
-	batchItems := []drive9.BatchWriteItem{
+	batchItems := []agentdrive.BatchWriteItem{
 		{Path: "/workspace/batch-a.txt", ExpectedRevision: 0, Data: []byte("a")},
 		{Path: "/workspace/batch-b.txt", ExpectedRevision: -1, Data: []byte("b")},
 	}
@@ -92,7 +92,7 @@ func ExampleClient_filesystemCRUDAndMetadata() {
 
 	_, _ = c.List("/workspace/")
 	_, _ = c.ListCtx(ctx, "/workspace/")
-	listResult, _ := c.ListWithOptionsCtx(ctx, "/workspace/", drive9.ListOptions{MaxResponseBytes: 1 << 20})
+	listResult, _ := c.ListWithOptionsCtx(ctx, "/workspace/", agentdrive.ListOptions{MaxResponseBytes: 1 << 20})
 	_ = listResult.ResponseBytes
 	_, _ = c.BatchStatCtx(ctx, []string{"/workspace/a.txt", "/workspace/b.txt"})
 	_, _ = c.BatchReadSmallCtx(ctx, []string{"/workspace/a.txt"}, 1<<20)
@@ -116,8 +116,8 @@ func ExampleClient_filesystemCRUDAndMetadata() {
 	_ = c.HardlinkCtx(ctx, "/workspace/a.txt", "/workspace/a-hardlink-ctx.txt")
 	_ = c.Chmod("/workspace/a.txt", 0o640)
 	_ = c.ChmodCtx(ctx, "/workspace/a.txt", 0o644)
-	_ = c.SetMetadata("/workspace/a.txt", drive9.SetMetadataOptions{Tags: map[string]string{"owner": "alice"}})
-	_ = c.SetMetadataCtx(ctx, "/workspace/a.txt", drive9.SetMetadataOptions{Description: &desc})
+	_ = c.SetMetadata("/workspace/a.txt", agentdrive.SetMetadataOptions{Tags: map[string]string{"owner": "alice"}})
+	_ = c.SetMetadataCtx(ctx, "/workspace/a.txt", agentdrive.SetMetadataOptions{Description: &desc})
 
 	_, _ = c.SQL("select path, size_bytes from files limit 10")
 	_, _ = c.Grep("deployment checklist", "/workspace/", 20)
@@ -138,7 +138,7 @@ func ExampleClient_filesystemCRUDAndMetadata() {
 
 func ExampleClient_transfersAppendPatchAndStreaming() {
 	ctx := context.Background()
-	c := drive9.New("https://drive9.example.com", "api-key")
+	c := agentdrive.New("https://agent-drive.example.com", "api-key")
 	body := []byte("payload")
 	reader := bytes.NewReader(body)
 
@@ -162,8 +162,8 @@ func ExampleClient_transfersAppendPatchAndStreaming() {
 		bytes.NewReader(body),
 		int64(len(body)),
 		nil,
-		drive9.WithTags(map[string]string{"kind": "summary"}),
-		drive9.WithDescription("summary upload"),
+		agentdrive.WithTags(map[string]string{"kind": "summary"}),
+		agentdrive.WithDescription("summary upload"),
 	)
 	_, _ = c.WriteStreamWithSummaryAndTags(ctx, "/uploads/tag-summary.bin", bytes.NewReader(body), int64(len(body)), nil, map[string]string{"kind": "summary"})
 	_, _ = c.WriteStreamWithSummaryAndDescription(ctx, "/uploads/desc-summary.bin", bytes.NewReader(body), int64(len(body)), nil, "description")
@@ -205,8 +205,8 @@ func ExampleClient_transfersAppendPatchAndStreaming() {
 			return bytes.Repeat([]byte{byte(partNumber)}, int(partSize)), nil
 		},
 		nil,
-		drive9.WithPartSize(8<<20),
-		drive9.WithExpectedRevision(12),
+		agentdrive.WithPartSize(8<<20),
+		agentdrive.WithExpectedRevision(12),
 	)
 
 	sw := c.NewStreamWriter(ctx, "/streams/object.bin", int64(len(body)))
@@ -223,7 +223,7 @@ func ExampleClient_transfersAppendPatchAndStreaming() {
 
 func ExampleClient_migrationContract() {
 	ctx := context.Background()
-	c := drive9.New("https://drive9.example.com", "owner-api-key")
+	c := agentdrive.New("https://agent-drive.example.com", "owner-api-key")
 
 	tenantID, err := c.GetMigrationTenantID(ctx)
 	if err != nil || tenantID == "" {
@@ -239,7 +239,7 @@ func ExampleClient_migrationContract() {
 		return
 	}
 
-	stats, err := c.BatchStatWithOptionsCtx(ctx, []string{"/migration/existing.bin"}, drive9.BatchStatOptions{
+	stats, err := c.BatchStatWithOptionsCtx(ctx, []string{"/migration/existing.bin"}, agentdrive.BatchStatOptions{
 		IncludeChecksum: true,
 	})
 	if err != nil {
@@ -279,7 +279,7 @@ func ExampleClient_migrationContract() {
 	if !capabilities.EventIngest {
 		return
 	}
-	_ = c.PostMigrationEvent(ctx, drive9.MigrationEvent{
+	_ = c.PostMigrationEvent(ctx, agentdrive.MigrationEvent{
 		EventID:            "repair-01",
 		EmittedAt:          time.Now().UTC().Format(time.RFC3339Nano),
 		Phase:              "DUAL_WRITE_REPAIRING",
@@ -295,21 +295,21 @@ func ExampleClient_migrationContract() {
 
 func ExampleClient_exec() {
 	ctx := context.Background()
-	c := drive9.New("https://drive9.example.com", "owner-api-key")
+	c := agentdrive.New("https://agent-drive.example.com", "owner-api-key")
 
-	// Command runs through /bin/sh -c in /workspace, which is the Drive9
+	// Command runs through /bin/sh -c in /workspace, which is the Agent Drive
 	// directory Workspace.Root. Use Argv instead to skip the shell.
 	var stdout, stderr bytes.Buffer
-	result, err := c.Exec(ctx, drive9.ExecRequest{
+	result, err := c.Exec(ctx, agentdrive.ExecRequest{
 		Command:   "go test ./...",
-		Workspace: drive9.RuntimeWorkspace{Root: "/projects/example"},
+		Workspace: agentdrive.RuntimeWorkspace{Root: "/projects/example"},
 		TimeoutMS: int64((15 * time.Minute) / time.Millisecond),
-	}, drive9.ExecOptions{Stdout: &stdout, Stderr: &stderr})
+	}, agentdrive.ExecOptions{Stdout: &stdout, Stderr: &stderr})
 	switch {
-	case drive9.IsRuntimeBusy(err):
+	case agentdrive.IsRuntimeBusy(err):
 		// Too many commands are running; nothing started, retry later.
 		return
-	case drive9.IsRuntimeOutcomeUnknown(err):
+	case agentdrive.IsRuntimeOutcomeUnknown(err):
 		// The command may have run. Reconcile instead of resubmitting.
 		return
 	case err != nil:
@@ -320,7 +320,7 @@ func ExampleClient_exec() {
 }
 
 func ExampleClient_cancelRuntimeExecution() {
-	c := drive9.New("https://drive9.example.com", "workspace-scoped-api-key")
+	c := agentdrive.New("https://agent-drive.example.com", "workspace-scoped-api-key")
 	cancelCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
@@ -336,34 +336,34 @@ func ExampleClient_cancelRuntimeExecution() {
 // happen client-side; the server stays file-level.
 func ExampleClient_archive() {
 	ctx := context.Background()
-	c := drive9.New("https://drive9.example.com", "api-key")
+	c := agentdrive.New("https://agent-drive.example.com", "api-key")
 	var out = io.Discard // replace with os.Stdout or *os.File
 
 	// Default: tar.gz, no filtering.
-	_ = c.ArchiveDir(ctx, "/proj", out, drive9.ArchiveOptions{})
+	_ = c.ArchiveDir(ctx, "/proj", out, agentdrive.ArchiveOptions{})
 
 	// Zip format.
-	_ = c.ArchiveDir(ctx, "/proj", out, drive9.ArchiveOptions{
-		Format: drive9.ArchiveFormatZip,
+	_ = c.ArchiveDir(ctx, "/proj", out, agentdrive.ArchiveOptions{
+		Format: agentdrive.ArchiveFormatZip,
 	})
 
 	// Exclude node_modules and .git from the archive.
-	_ = c.ArchiveDir(ctx, "/proj", out, drive9.ArchiveOptions{
+	_ = c.ArchiveDir(ctx, "/proj", out, agentdrive.ArchiveOptions{
 		Exclude: []string{"**/node_modules/**", "**/.git/**"},
 	})
 
 	// Include only Go source files under src/ plus go.mod at the root.
-	_ = c.ArchiveDir(ctx, "/proj", out, drive9.ArchiveOptions{
+	_ = c.ArchiveDir(ctx, "/proj", out, agentdrive.ArchiveOptions{
 		Include: []string{"src/**", "go.mod"},
 	})
 
 	// Flat mode: strip the directory hierarchy, archive basenames only.
-	_ = c.ArchiveDir(ctx, "/proj", out, drive9.ArchiveOptions{Flat: true})
+	_ = c.ArchiveDir(ctx, "/proj", out, agentdrive.ArchiveOptions{Flat: true})
 
 	// Override restores a path that an exclude would drop (the override list
 	// is typically populated from a profile's [remote] rules; callers can pass
 	// it directly when not using --profile).
-	_ = c.ArchiveDir(ctx, "/proj", out, drive9.ArchiveOptions{
+	_ = c.ArchiveDir(ctx, "/proj", out, agentdrive.ArchiveOptions{
 		Exclude:  []string{"**/node_modules/**"},
 		Override: []string{"proj/node_modules/.package-lock.json"},
 	})
@@ -371,12 +371,12 @@ func ExampleClient_archive() {
 
 func ExampleClient_tokensAndVault() {
 	ctx := context.Background()
-	owner := drive9.New("https://drive9.example.com", "owner-api-key")
+	owner := agentdrive.New("https://agent-drive.example.com", "owner-api-key")
 
-	issued, err := owner.IssueScopedToken(ctx, drive9.IssueScopedTokenRequest{
+	issued, err := owner.IssueScopedToken(ctx, agentdrive.IssueScopedTokenRequest{
 		Subject:    "agent-a",
 		TTLSeconds: int64((30 * time.Minute).Seconds()),
-		Scopes: []drive9.FSScopeGrant{
+		Scopes: []agentdrive.FSScopeGrant{
 			{Prefix: "/workspace/run-42/", Ops: []string{"read", "write"}},
 		},
 	})
@@ -392,7 +392,7 @@ func ExampleClient_tokensAndVault() {
 	_, _ = owner.ReadVaultSecretFieldAsOwner(ctx, "prod-db", "DB_URL")
 	_, _ = owner.IssueVaultToken(ctx, "agent-a", "task-1", []string{"prod-db/DB_URL"}, time.Hour)
 	_ = owner.RevokeVaultToken(ctx, "token-id")
-	grant, err := owner.IssueVaultGrant(ctx, drive9.VaultGrantIssueRequest{
+	grant, err := owner.IssueVaultGrant(ctx, agentdrive.VaultGrantIssueRequest{
 		Agent:      "agent-a",
 		Scope:      []string{"prod-db/DB_URL"},
 		Perm:       "read",
@@ -404,7 +404,7 @@ func ExampleClient_tokensAndVault() {
 	}
 	_, _ = owner.QueryVaultAudit(ctx, "prod-db", 100)
 
-	delegated := drive9.NewWithToken("https://drive9.example.com", "delegated-vault-jwt")
+	delegated := agentdrive.NewWithToken("https://agent-drive.example.com", "delegated-vault-jwt")
 	_, _ = delegated.ListReadableVaultSecrets(ctx)
 	_, _ = delegated.ReadVaultSecret(ctx, "prod-db")
 	_, _ = delegated.ReadVaultSecretField(ctx, "prod-db", "DB_URL")
@@ -413,14 +413,14 @@ func ExampleClient_tokensAndVault() {
 
 func ExampleClient_quota() {
 	ctx := context.Background()
-	serverURL := "https://drive9.example.com"
+	serverURL := "https://agent-drive.example.com"
 
 	tidbCloudPublicKey := "tidbcloud-public-key"
 	tidbCloudPrivateKey := "tidbcloud-private-key"
 	tenantID := "tnt_abc123"
-	credentialClient := drive9.New(serverURL, "")
+	credentialClient := agentdrive.New(serverURL, "")
 
-	tenant, err := credentialClient.AdminGetTenant(ctx, drive9.QuotaRequest{
+	tenant, err := credentialClient.AdminGetTenant(ctx, agentdrive.QuotaRequest{
 		TenantID:   tenantID,
 		PublicKey:  tidbCloudPublicKey,
 		PrivateKey: tidbCloudPrivateKey,
@@ -446,28 +446,28 @@ func ExampleClient_quota() {
 	spendingLimit := int64(10000)
 	enabled := true
 	prompt := "extract structured attributes"
-	_, _ = credentialClient.AdminGetTenantExtractConfig(ctx, drive9.AdminTenantExtractConfigGetRequest{
-		TenantID: tenantID, MediaType: drive9.ExtractMediaTypeImage,
+	_, _ = credentialClient.AdminGetTenantExtractConfig(ctx, agentdrive.AdminTenantExtractConfigGetRequest{
+		TenantID: tenantID, MediaType: agentdrive.ExtractMediaTypeImage,
 		PublicKey: tidbCloudPublicKey, PrivateKey: tidbCloudPrivateKey,
 	})
-	for _, mediaType := range []drive9.ExtractMediaType{drive9.ExtractMediaTypeImage, drive9.ExtractMediaTypeVideo} {
-		_, _ = credentialClient.AdminSetTenantExtractConfig(ctx, drive9.AdminTenantExtractConfigSetRequest{
+	for _, mediaType := range []agentdrive.ExtractMediaType{agentdrive.ExtractMediaTypeImage, agentdrive.ExtractMediaTypeVideo} {
+		_, _ = credentialClient.AdminSetTenantExtractConfig(ctx, agentdrive.AdminTenantExtractConfigSetRequest{
 			TenantID: tenantID, MediaType: mediaType,
 			PublicKey: tidbCloudPublicKey, PrivateKey: tidbCloudPrivateKey,
 			Enabled: &enabled, Prompt: &prompt,
 		})
 	}
-	_, _ = credentialClient.AdminGetTenantEmbeddingConfig(ctx, drive9.AdminTenantEmbeddingConfigGetRequest{
+	_, _ = credentialClient.AdminGetTenantEmbeddingConfig(ctx, agentdrive.AdminTenantEmbeddingConfigGetRequest{
 		TenantID: tenantID, PublicKey: tidbCloudPublicKey, PrivateKey: tidbCloudPrivateKey,
 	})
 	embedAPIBase := "https://embedding.example.com/v1"
 	embedAPIKey := "embedding-provider-key"
 	embedModel := "embedding-model"
-	_, _ = credentialClient.AdminSetTenantEmbeddingConfig(ctx, drive9.AdminTenantEmbeddingConfigSetRequest{
+	_, _ = credentialClient.AdminSetTenantEmbeddingConfig(ctx, agentdrive.AdminTenantEmbeddingConfigSetRequest{
 		TenantID: tenantID, PublicKey: tidbCloudPublicKey, PrivateKey: tidbCloudPrivateKey,
 		Enabled: true, APIBase: &embedAPIBase, APIKey: &embedAPIKey, Model: &embedModel,
 	})
-	_, _ = credentialClient.AdminSetTenantQuota(ctx, drive9.QuotaSetRequest{
+	_, _ = credentialClient.AdminSetTenantQuota(ctx, agentdrive.QuotaSetRequest{
 		TenantID:               tenantID,
 		PublicKey:              tidbCloudPublicKey,
 		PrivateKey:             tidbCloudPrivateKey,
@@ -481,7 +481,7 @@ func ExampleClient_quota() {
 
 	// Tenant logs: the server fills the environment, organization and tenant
 	// filters; the caller only chooses the keyword and the window.
-	logs, logErr := credentialClient.AdminGetTenantLogs(ctx, drive9.AdminTenantLogsRequest{
+	logs, logErr := credentialClient.AdminGetTenantLogs(ctx, agentdrive.AdminTenantLogsRequest{
 		TenantID:   tenantID,
 		PublicKey:  tidbCloudPublicKey,
 		PrivateKey: tidbCloudPrivateKey,
@@ -497,12 +497,12 @@ func ExampleClient_quota() {
 	}
 
 	poolSize := 10
-	_, _ = credentialClient.AdminCreateTenantPool(ctx, drive9.AdminTenantPoolRequest{
+	_, _ = credentialClient.AdminCreateTenantPool(ctx, agentdrive.AdminTenantPoolRequest{
 		PublicKey:  tidbCloudPublicKey,
 		PrivateKey: tidbCloudPrivateKey,
 		PoolSize:   &poolSize,
 	})
-	pool, err := credentialClient.AdminGetTenantPool(ctx, drive9.AdminTenantPoolRequest{
+	pool, err := credentialClient.AdminGetTenantPool(ctx, agentdrive.AdminTenantPoolRequest{
 		PublicKey:  tidbCloudPublicKey,
 		PrivateKey: tidbCloudPrivateKey,
 	})
@@ -511,24 +511,24 @@ func ExampleClient_quota() {
 		_ = pool.FreeSize
 	}
 	updatedPoolSize := 20
-	_, _ = credentialClient.AdminUpdateTenantPool(ctx, drive9.AdminTenantPoolRequest{
+	_, _ = credentialClient.AdminUpdateTenantPool(ctx, agentdrive.AdminTenantPoolRequest{
 		PublicKey:  tidbCloudPublicKey,
 		PrivateKey: tidbCloudPrivateKey,
 		PoolSize:   &updatedPoolSize,
 	})
-	_, _ = credentialClient.AdminDeleteTenantPool(ctx, drive9.AdminTenantPoolRequest{
+	_, _ = credentialClient.AdminDeleteTenantPool(ctx, agentdrive.AdminTenantPoolRequest{
 		PublicKey:  tidbCloudPublicKey,
 		PrivateKey: tidbCloudPrivateKey,
 	})
 
 	_, _ = credentialClient.AdminListObjectBackends(ctx, tidbCloudPublicKey, tidbCloudPrivateKey)
-	created, err := credentialClient.AdminCreateObjectBackend(ctx, drive9.AdminObjectBackendCreateRequest{
+	created, err := credentialClient.AdminCreateObjectBackend(ctx, agentdrive.AdminObjectBackendCreateRequest{
 		PublicKey:      tidbCloudPublicKey,
 		PrivateKey:     tidbCloudPrivateKey,
 		Scheme:         "s3",
 		Bucket:         "example",
 		CredentialKind: "role",
-		RoleARN:        "arn:aws:iam::123:role/drive9-object",
+		RoleARN:        "arn:aws:iam::123:role/agent-drive-object",
 		STSEndpoint:    "https://sts.amazonaws.com",
 		MaxSessionTTL:  3600,
 	})
@@ -537,7 +537,7 @@ func ExampleClient_quota() {
 		_, _ = credentialClient.AdminGetObjectBackend(ctx, created.ID, tidbCloudPublicKey, tidbCloudPrivateKey)
 		region := "us-west-2"
 		secret := "rotated-secret"
-		_, _ = credentialClient.AdminUpdateObjectBackend(ctx, created.ID, drive9.AdminObjectBackendUpdateRequest{
+		_, _ = credentialClient.AdminUpdateObjectBackend(ctx, created.ID, agentdrive.AdminObjectBackendUpdateRequest{
 			PublicKey: tidbCloudPublicKey, PrivateKey: tidbCloudPrivateKey, Region: &region, SecretAccessKey: &secret,
 		})
 		_ = credentialClient.AdminDeleteObjectBackend(ctx, created.ID, tidbCloudPublicKey, tidbCloudPrivateKey)
@@ -546,22 +546,22 @@ func ExampleClient_quota() {
 	_, _ = credentialClient.AdminSetObjectNamespace(ctx, tenantID, "customer-prefix", tidbCloudPublicKey, tidbCloudPrivateKey)
 	_ = credentialClient.AdminClearObjectNamespace(ctx, tenantID, tidbCloudPublicKey, tidbCloudPrivateKey)
 
-	fsClient := drive9.New(serverURL, "api-key")
+	fsClient := agentdrive.New(serverURL, "api-key")
 	_, _ = fsClient.MintObjectCredentials(ctx, "s3://example/customer-prefix/a.txt", false)
 }
 
 func ExampleClient_eventsLayersGitAndJournal() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	c := drive9.New("https://drive9.example.com", "api-key")
+	c := agentdrive.New("https://agent-drive.example.com", "api-key")
 
-	go c.WatchEvents(ctx, "agent-a", func(change *drive9.ChangeEvent, reset *drive9.ResetEvent) {})
-	go c.WatchEventsWithLifecycle(ctx, "agent-a", func(change *drive9.ChangeEvent, reset *drive9.ResetEvent) {}, drive9.EventLifecycle{
+	go c.WatchEvents(ctx, "agent-a", func(change *agentdrive.ChangeEvent, reset *agentdrive.ResetEvent) {})
+	go c.WatchEventsWithLifecycle(ctx, "agent-a", func(change *agentdrive.ChangeEvent, reset *agentdrive.ResetEvent) {}, agentdrive.EventLifecycle{
 		OnCurrent:      func(seq uint64) {},
 		OnDisconnected: func(err error) {},
 	})
 
-	layer, err := c.CreateFSLayer(ctx, drive9.FSLayerCreateRequest{
+	layer, err := c.CreateFSLayer(ctx, agentdrive.FSLayerCreateRequest{
 		BaseRootPath: "/workspace/",
 		Name:         "agent-a-work",
 		ActorID:      "agent-a",
@@ -569,7 +569,7 @@ func ExampleClient_eventsLayersGitAndJournal() {
 	if err == nil {
 		_, _ = c.ListFSLayers(ctx)
 		_, _ = c.GetFSLayer(ctx, layer.LayerID)
-		_, _ = c.UpsertFSLayerEntry(ctx, layer.LayerID, drive9.FSLayerEntryRequest{
+		_, _ = c.UpsertFSLayerEntry(ctx, layer.LayerID, agentdrive.FSLayerEntryRequest{
 			Path:        "/workspace/note.txt",
 			Op:          "upsert",
 			Kind:        "file",
@@ -590,10 +590,10 @@ func ExampleClient_eventsLayersGitAndJournal() {
 		_, _ = c.DiffFSLayerAtSeq(ctx, layer.LayerID, 1)
 		_, _ = c.ReplayFSLayer(ctx, layer.LayerID)
 		_, _ = c.ReplayFSLayerAtSeq(ctx, layer.LayerID, 1)
-		checkpoint, err := c.CheckpointFSLayer(ctx, layer.LayerID, drive9.FSLayerCheckpointRequest{Label: "before-commit"})
+		checkpoint, err := c.CheckpointFSLayer(ctx, layer.LayerID, agentdrive.FSLayerCheckpointRequest{Label: "before-commit"})
 		if err == nil {
 			_, _ = c.GetFSLayerCheckpoint(ctx, checkpoint.CheckpointID)
-			child, err := c.ForkFSLayer(ctx, layer.LayerID, drive9.FSLayerForkRequest{
+			child, err := c.ForkFSLayer(ctx, layer.LayerID, agentdrive.FSLayerForkRequest{
 				Name:         "agent-a-child",
 				CheckpointID: checkpoint.CheckpointID,
 			})
@@ -607,7 +607,7 @@ func ExampleClient_eventsLayersGitAndJournal() {
 		_, _ = c.CommitFSLayer(ctx, layer.LayerID)
 	}
 
-	ws, err := c.UpsertGitWorkspace(ctx, drive9.GitWorkspaceRequest{
+	ws, err := c.UpsertGitWorkspace(ctx, agentdrive.GitWorkspaceRequest{
 		RootPath:   "/repos/agent-drive-cookbook/",
 		RepoURL:    "https://github.com/Stevepyl/agent-drive.git",
 		RemoteName: "origin",
@@ -618,16 +618,16 @@ func ExampleClient_eventsLayersGitAndJournal() {
 		_, _ = c.GetGitWorkspace(ctx, ws.WorkspaceID)
 		_, _ = c.ListGitWorkspaces(ctx)
 		// Existence-only index used by FUSE on-demand arming (not runtime content).
-		_ = c.UpsertGitWorkspaceIndexEntry(ctx, drive9.GitWorkspaceIndexEntry{
+		_ = c.UpsertGitWorkspaceIndexEntry(ctx, agentdrive.GitWorkspaceIndexEntry{
 			WorkspaceID:   ws.WorkspaceID,
 			RootPath:      ws.RootPath,
 			WorkspaceKind: "main",
 		})
 		_, _, _, _ = c.StatGitWorkspaceIndex(ctx)
 		_, _, _ = c.ReadGitWorkspaceIndex(ctx)
-		_ = c.ReplaceGitTree(ctx, ws.WorkspaceID, drive9.GitTreeReplaceRequest{
+		_ = c.ReplaceGitTree(ctx, ws.WorkspaceID, agentdrive.GitTreeReplaceRequest{
 			CommitSHA: "abc123",
-			Nodes: []drive9.GitTreeNode{{
+			Nodes: []agentdrive.GitTreeNode{{
 				Path:      "README.md",
 				Name:      "README.md",
 				Kind:      "blob",
@@ -637,17 +637,17 @@ func ExampleClient_eventsLayersGitAndJournal() {
 			}},
 		})
 		_, _ = c.ListGitTree(ctx, ws.WorkspaceID, "abc123")
-		_, _ = c.UpsertGitState(ctx, ws.WorkspaceID, drive9.GitStateRequest{
+		_, _ = c.UpsertGitState(ctx, ws.WorkspaceID, agentdrive.GitStateRequest{
 			CheckpointCommit: "abc123",
 			Content:          []byte("git state"),
 		})
 		_, _ = c.GetGitState(ctx, ws.WorkspaceID)
-		pack, err := c.PutGitObjectPack(ctx, ws.WorkspaceID, drive9.GitObjectPackRequest{Content: []byte("pack")})
+		pack, err := c.PutGitObjectPack(ctx, ws.WorkspaceID, agentdrive.GitObjectPackRequest{Content: []byte("pack")})
 		if err == nil {
 			_, _ = c.GetGitObjectPack(ctx, ws.WorkspaceID, pack.PackID)
 		}
 		_, _ = c.ListGitObjectPacks(ctx, ws.WorkspaceID)
-		_, _ = c.PutGitOverlayEntry(ctx, ws.WorkspaceID, drive9.GitOverlayEntryRequest{
+		_, _ = c.PutGitOverlayEntry(ctx, ws.WorkspaceID, agentdrive.GitOverlayEntryRequest{
 			Path:          "README.md",
 			Op:            "upsert",
 			Kind:          "blob",
@@ -688,19 +688,19 @@ func ExampleClient_eventsLayersGitAndJournal() {
 }
 
 func Example_errorHelpers() {
-	var err error = &drive9.StatusError{StatusCode: http.StatusNotFound, Message: "not found"}
-	_ = drive9.IsNotFound(err)
+	var err error = &agentdrive.StatusError{StatusCode: http.StatusNotFound, Message: "not found"}
+	_ = agentdrive.IsNotFound(err)
 
-	err = &drive9.StatusError{StatusCode: http.StatusConflict, Message: "conflict"}
-	_ = errors.Is(err, drive9.ErrConflict)
+	err = &agentdrive.StatusError{StatusCode: http.StatusConflict, Message: "conflict"}
+	_ = errors.Is(err, agentdrive.ErrConflict)
 
-	_ = drive9.IsPresignExpired(err)
-	_ = drive9.IsReadTargetNoRedirect(err)
+	_ = agentdrive.IsPresignExpired(err)
+	_ = agentdrive.IsReadTargetNoRedirect(err)
 }
 
 func Example_localFileTransferShape() {
 	ctx := context.Background()
-	c := drive9.New("https://drive9.example.com", "api-key")
+	c := agentdrive.New("https://agent-drive.example.com", "api-key")
 
 	f, err := os.Open("artifact.bin")
 	if err != nil {
@@ -724,7 +724,7 @@ func Example_localFileTransferShape() {
 
 func ExampleClient_extentDataPlane() {
 	ctx := context.Background()
-	c := drive9.New("https://drive9.example.com", "api-key")
+	c := agentdrive.New("https://agent-drive.example.com", "api-key")
 
 	// POST /v1/data-credential returns the tenant-prefix object-store session
 	// the extent data plane uses for its JuiceFS chunks.
@@ -734,7 +734,7 @@ func ExampleClient_extentDataPlane() {
 	}
 
 	// POST /v1/extent/meta runs one JuiceFS metadata operation; op travels in
-	// X-Drive9-Extent-Op and the body is operation specific.
+	// X-Agent-Drive-Extent-Op and the body is operation specific.
 	raw, err := c.ExtentMeta(ctx, "lookup", map[string]any{"path": "/workspace/a.db"})
 	if err == nil {
 		_ = json.Valid(raw)
@@ -951,7 +951,7 @@ var coveredClientMethods = map[string]bool{
 }
 
 func TestClientMethodExampleCoverage(t *testing.T) {
-	clientType := reflect.TypeOf((*drive9.Client)(nil))
+	clientType := reflect.TypeOf((*agentdrive.Client)(nil))
 	var missing []string
 	for i := 0; i < clientType.NumMethod(); i++ {
 		method := clientType.Method(i)
@@ -975,7 +975,7 @@ func TestStreamWriterMethodExampleCoverage(t *testing.T) {
 		"Started":   true,
 		"WritePart": true,
 	}
-	streamType := reflect.TypeOf((*drive9.StreamWriter)(nil))
+	streamType := reflect.TypeOf((*agentdrive.StreamWriter)(nil))
 	var missing []string
 	for i := 0; i < streamType.NumMethod(); i++ {
 		method := streamType.Method(i)

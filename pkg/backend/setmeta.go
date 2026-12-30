@@ -38,7 +38,7 @@ type FileMetadataUpdate struct {
 // force-requeues a semantic task pinned to the current revision;
 // auto-embedding mode lets the database derive the new vector). It returns
 // the current revision.
-func (b *Dat9Backend) SetFileMetadataCtx(ctx context.Context, path string, upd FileMetadataUpdate) (revision int64, err error) {
+func (b *AgentDriveBackend) SetFileMetadataCtx(ctx context.Context, path string, upd FileMetadataUpdate) (revision int64, err error) {
 	start := time.Now()
 	defer func() { observeBackend(ctx, b.tenantID, b.tidbCloudOrgID, "set_metadata", err, start) }()
 

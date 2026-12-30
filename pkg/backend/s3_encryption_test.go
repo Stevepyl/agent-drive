@@ -42,10 +42,10 @@ func (c *recordingS3Client) CreateMultipartUpload(ctx context.Context, key strin
 	return c.S3Client.CreateMultipartUpload(ctx, key, algo, encOpts)
 }
 
-func newTestBackendWithRecordingS3(t *testing.T, smallInDB bool, opts Options) (*Dat9Backend, *recordingS3Client) {
+func newTestBackendWithRecordingS3(t *testing.T, smallInDB bool, opts Options) (*AgentDriveBackend, *recordingS3Client) {
 	t.Helper()
 
-	s3Dir, err := os.MkdirTemp("", "dat9-s3-encryption-*")
+	s3Dir, err := os.MkdirTemp("", "agent-drive-s3-encryption-*")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +426,7 @@ func TestReadPlanDoesNotUseEncryptionHeaders(t *testing.T) {
 	}
 }
 
-func insertLegacyS3File(t *testing.T, b *Dat9Backend, path, fileID string) {
+func insertLegacyS3File(t *testing.T, b *AgentDriveBackend, path, fileID string) {
 	t.Helper()
 	now := time.Now().UTC()
 	if err := b.store.InsertFile(context.Background(), &datastore.File{

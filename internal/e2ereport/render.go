@@ -17,7 +17,7 @@ func (r RunReport) Markdown() string {
 	case len(r.PerfRegressed) > 0:
 		overall = "⚠️ performance regression"
 	}
-	fmt.Fprintf(&b, "## drive9 e2e product-quality report\n\n")
+	fmt.Fprintf(&b, "## agent-drive e2e product-quality report\n\n")
 	fmt.Fprintf(&b, "- overall: **%s**\n- trigger: `%s`\n", overall, triggerName(r.Context.Trigger))
 	if r.Context.RunURL != "" {
 		fmt.Fprintf(&b, "- run: %s\n", r.Context.RunURL)
@@ -57,7 +57,7 @@ func (r RunReport) IssueBody() string {
 	if r.OverallSuccess && len(r.PerfRegressed) > 0 {
 		kind = "performance regression"
 	}
-	fmt.Fprintf(&b, "### drive9 e2e %s %s\n\n", triggerName(r.Context.Trigger), kind)
+	fmt.Fprintf(&b, "### agent-drive e2e %s %s\n\n", triggerName(r.Context.Trigger), kind)
 	fmt.Fprintf(&b, "- signature: `%s`\n", r.FailureSignature())
 	if r.Context.SHA != "" {
 		fmt.Fprintf(&b, "- commit: `%s`\n", r.Context.SHA)
@@ -93,10 +93,10 @@ func (r RunReport) IssueBody() string {
 // run URL, artifact URL, blocking level.
 func (r RunReport) FeishuCard() map[string]any {
 	headerColor := "red"
-	title := fmt.Sprintf("drive9 e2e %s failure", triggerName(r.Context.Trigger))
+	title := fmt.Sprintf("agent-drive e2e %s failure", triggerName(r.Context.Trigger))
 	if r.OverallSuccess && len(r.PerfRegressed) > 0 {
 		headerColor = "orange"
-		title = fmt.Sprintf("drive9 e2e %s performance regression", triggerName(r.Context.Trigger))
+		title = fmt.Sprintf("agent-drive e2e %s performance regression", triggerName(r.Context.Trigger))
 	}
 
 	var summary []string

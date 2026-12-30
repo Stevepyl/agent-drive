@@ -84,10 +84,10 @@ func ExecuteCompact(ctx context.Context, rt *Runtime, ino uint64, indx uint32) e
 	return nil
 }
 
-// commitCompactFn is jfsmeta.Drive9CommitCompact, replaceable in tests so the
+// commitCompactFn is jfsmeta.AgentDriveCommitCompact, replaceable in tests so the
 // CAS-lost end state can be driven deterministically: reaching it otherwise
 // needs two executors racing one chunk.
-var commitCompactFn = jfsmeta.Drive9CommitCompact
+var commitCompactFn = jfsmeta.AgentDriveCommitCompact
 
 // SetCommitCompactForTest replaces the CAS-commit call and returns a restore
 // function.
@@ -107,7 +107,7 @@ func enqueueSliceGC(rt *Runtime, id uint64, size uint32) {
 	var resp struct {
 		Errno int `json:"errno"`
 	}
-	if st := rt.Transport.Call(jfsmeta.Background(), jfsmeta.Drive9OpDeleteSlice,
+	if st := rt.Transport.Call(jfsmeta.Background(), jfsmeta.AgentDriveOpDeleteSlice,
 		map[string]any{"id": id, "size": size}, &resp); st != 0 || resp.Errno != 0 {
 		logrus.Warnf("extent compact: enqueue GC for slice %d (%d bytes) failed: status=%d errno=%d", id, size, st, resp.Errno)
 	}
@@ -123,7 +123,7 @@ func capJuiceCompactOrigin(origin []byte) []byte {
 	return origin
 }
 
-func readChunkRaw(tr jfsmeta.Drive9Transport, ctx jfsmeta.Context, ino uint64, indx uint32) ([]byte, error) {
+func readChunkRaw(tr jfsmeta.AgentDriveTransport, ctx jfsmeta.Context, ino uint64, indx uint32) ([]byte, error) {
 	if tr == nil {
 		return nil, fmt.Errorf("compact: missing transport")
 	}
@@ -131,7 +131,7 @@ func readChunkRaw(tr jfsmeta.Drive9Transport, ctx jfsmeta.Context, ino uint64, i
 		Errno  int    `json:"errno"`
 		Slices []byte `json:"slices"`
 	}
-	st := tr.Call(ctx, jfsmeta.Drive9OpRead, map[string]any{"inode": ino, "indx": indx}, &resp)
+	st := tr.Call(ctx, jfsmeta.AgentDriveOpRead, map[string]any{"inode": ino, "indx": indx}, &resp)
 	if st != 0 {
 		return nil, st
 	}
@@ -153,7 +153,7 @@ type ClaimCompact struct {
 	Receipt string `json:"receipt,omitempty"`
 }
 
-func ClaimNextCompact(tr jfsmeta.Drive9Transport) (ino uint64, indx uint32, taskID, receipt string, err error) {
+func ClaimNextCompact(tr jfsmeta.AgentDriveTransport) (ino uint64, indx uint32, taskID, receipt string, err error) {
 	if tr == nil {
 		return 0, 0, "", "", fmt.Errorf("compact: missing transport")
 	}
@@ -184,7 +184,7 @@ func ClaimNextCompact(tr jfsmeta.Drive9Transport) (ino uint64, indx uint32, task
 // work (drained, or already thin): leaving the row LEASED there meant the lease
 // expired, the task was reclaimed, it no-opped again, and one row per
 // (inode, chunk) stayed in the table for the life of the tenant.
-func CompleteCompact(tr jfsmeta.Drive9Transport, taskID, receipt string) error {
+func CompleteCompact(tr jfsmeta.AgentDriveTransport, taskID, receipt string) error {
 	if tr == nil || taskID == "" {
 		return nil
 	}
@@ -211,7 +211,7 @@ func CompleteCompact(tr jfsmeta.Drive9Transport, taskID, receipt string) error {
 // RequeueCompact returns a task to the queue after a failed attempt. It counts
 // the attempt, so a chunk that keeps failing reaches max_attempts and parks as
 // FAILED instead of being retried forever by every mount.
-func RequeueCompact(tr jfsmeta.Drive9Transport, taskID, receipt string, cause error) error {
+func RequeueCompact(tr jfsmeta.AgentDriveTransport, taskID, receipt string, cause error) error {
 	if tr == nil || taskID == "" {
 		return nil
 	}

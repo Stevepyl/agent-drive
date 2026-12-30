@@ -8,7 +8,7 @@ import (
 )
 
 // userHZ is the Linux clock-tick frequency assumed for converting /proc CPU
-// counters to seconds. It is 100 on effectively all Linux kernels drive9 runs on
+// counters to seconds. It is 100 on effectively all Linux kernels agent-drive runs on
 // (the value sysconf(_SC_CLK_TCK) returns); reading it precisely needs cgo, which
 // this pure-Go collector avoids.
 const userHZ = 100.0

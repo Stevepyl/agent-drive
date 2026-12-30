@@ -245,7 +245,7 @@ func boundedRuntimeError(err error) string {
 	message := err.Error()
 	var status *client.StatusError
 	if errors.As(err, &status) {
-		message = fmt.Sprintf("drive9 request failed: HTTP %d", status.StatusCode)
+		message = fmt.Sprintf("agent-drive request failed: HTTP %d", status.StatusCode)
 	}
 	message = strings.Join(strings.Fields(message), " ")
 	runes := []rune(message)

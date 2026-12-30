@@ -72,7 +72,7 @@ type Config struct {
 	VaultMasterKeyPrevious [][]byte
 	VaultIssuerURL         string // canonical server URL placed in grant `iss` claim; empty = server hostname unknown, grants disabled
 	PublicURL              string // externally reachable base URL for client responses (e.g., slock callback server_url)
-	Backend                *backend.Dat9Backend
+	Backend                *backend.AgentDriveBackend
 	LocalS3                *s3client.LocalS3Client
 	S3Dir                  string
 	MaxUploadBytes         int64
@@ -126,7 +126,7 @@ type Config struct {
 	// SSENotifyRetention is how long outbox rows are kept before leader-gated
 	// pruning (default 1h).
 	// FSEventsRetention is how long fs_events rows are kept before pruning
-	// (default 1h; production sets 168h via DRIVE9_FS_EVENTS_RETENTION). It is
+	// (default 1h; production sets 168h via AGENT_DRIVE_FS_EVENTS_RETENTION). It is
 	// deliberately independent of SSENotifyRetention: fs_events is the durable
 	// replay log, the outbox is a lossy wake-up hint.
 	// SSELivenessPollInterval enables an optional per-connection liveness poll
@@ -142,7 +142,7 @@ type Config struct {
 	SafetyNetScanInterval           time.Duration
 	SSENotifyRetention              time.Duration
 	// FSEventsRetention is how long fs_events rows are kept before pruning
-	// (default 1h; production sets 168h via DRIVE9_FS_EVENTS_RETENTION).
+	// (default 1h; production sets 168h via AGENT_DRIVE_FS_EVENTS_RETENTION).
 	FSEventsRetention time.Duration
 	// SSELivenessPollInterval enables an optional per-connection liveness
 	// poll for connected SSE clients (default 0 = off).
@@ -197,7 +197,7 @@ func (s *Server) provisionerForTenantProvider(provider string) tenant.Provisione
 }
 
 type Server struct {
-	fallback              *backend.Dat9Backend
+	fallback              *backend.AgentDriveBackend
 	meta                  *meta.Store
 	pool                  *tenant.Pool
 	provisioner           tenant.Provisioner
@@ -388,7 +388,7 @@ const (
 	provisionFailureClusterCleanupTimeout       = 2 * time.Minute
 )
 
-func New(b *backend.Dat9Backend) *Server {
+func New(b *backend.AgentDriveBackend) *Server {
 	return NewWithConfig(Config{Backend: b})
 }
 
@@ -486,7 +486,7 @@ func NewWithConfig(cfg Config) *Server {
 		s.fsEventsRetention = defaultFSEventsRetention
 	}
 	// Log the effective retention at startup so a missing
-	// DRIVE9_FS_EVENTS_RETENTION env var is visible instead of silently
+	// AGENT_DRIVE_FS_EVENTS_RETENTION env var is visible instead of silently
 	// reverting to the default.
 	logger.Info(context.Background(), "fs_events_retention_configured",
 		zap.Duration("retention", s.fsEventsRetention))
@@ -752,7 +752,7 @@ func (s *Server) startNotifyInfrastructure(cfg Config) {
 	// shard workers aggregate async quota applies into single metadb
 	// transactions. Started on every multi-tenant pod (not leader-gated) and
 	// stopped from the server binary after the tenant pool closes
-	// (cmd/drive9-server/main.go), because backend.Close drains queued items
+	// (cmd/agent-drive-server/main.go), because backend.Close drains queued items
 	// through the dispatcher first.
 	backend.StartMutationDispatcher()
 
@@ -1118,7 +1118,7 @@ func (s *Server) startLeaderWorkers() {
 }
 
 // defaultFSEventsRetention is how long fs_events rows are kept before pruning
-// when DRIVE9_FS_EVENTS_RETENTION is unset. fs_events is the durable replay
+// when AGENT_DRIVE_FS_EVENTS_RETENTION is unset. fs_events is the durable replay
 // log: production deployments set 168h (7 days) so consumer outages within a
 // week remain replayable. Both sweep paths (the lazy write-path sweep in
 // publishEvent and the tenant worker's piggyback maintenance) read the same
@@ -1544,7 +1544,7 @@ func tenantDSN(user, password, host string, port int, dbName string, tlsEnabled 
 	return tenant.FormatTenantMySQLDSN(user, password, host, port, dbName, tlsEnabled, provider)
 }
 
-func injectFallbackBackend(b *backend.Dat9Backend, next http.Handler) http.Handler {
+func injectFallbackBackend(b *backend.AgentDriveBackend, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		scope := &TenantScope{
 			TenantID:           "local",
@@ -1566,15 +1566,15 @@ const (
 	// envTLSCertFile and envTLSKeyFile make the API listener serve HTTPS
 	// directly. Without them the API is plaintext and TLS must be terminated in
 	// front of it.
-	envTLSCertFile = "DRIVE9_TLS_CERT_FILE"
-	envTLSKeyFile  = "DRIVE9_TLS_KEY_FILE"
+	envTLSCertFile = "AGENT_DRIVE_TLS_CERT_FILE"
+	envTLSKeyFile  = "AGENT_DRIVE_TLS_KEY_FILE"
 )
 
 // isLoopbackListenAddr reports whether addr only accepts loopback connections.
 // EnvTLSAllowPlaintext opts a deployment into serving the API over plaintext on a
 // non-loopback address, which is correct only when TLS is terminated in front of
 // this server (NLB/ALB/ingress).
-const EnvTLSAllowPlaintext = "DRIVE9_TLS_ALLOW_PLAINTEXT"
+const EnvTLSAllowPlaintext = "AGENT_DRIVE_TLS_ALLOW_PLAINTEXT"
 
 // tlsPlaintextAllowed reports whether the operator explicitly allowed a plaintext
 // listener on a non-loopback address. Parsing is fail-closed: only an affirmative
@@ -1968,11 +1968,11 @@ func isScopedFSPostQueryAllowed(q url.Values) bool {
 		return queryKeysSubsetOf(q, []string{"append"})
 	case "copy":
 		// handleCopy reads only ?copy (source path is in
-		// X-Dat9-Copy-Source header, not query).
+		// X-Agent-Drive-Copy-Source header, not query).
 		return queryKeysSubsetOf(q, []string{"copy"})
 	case "rename":
 		// handleRename reads only ?rename (source path is in
-		// X-Dat9-Rename-Source header, not query).
+		// X-Agent-Drive-Rename-Source header, not query).
 		return queryKeysSubsetOf(q, []string{"rename"})
 	case "mkdir":
 		// handleMkdir reads ?mkdir and ?mode.
@@ -1995,7 +1995,7 @@ func isScopedFSPostQueryAllowed(q url.Values) bool {
 		return queryKeysSubsetOf(q, []string{"symlink"})
 	case "hardlink":
 		// handleHardlink reads only ?hardlink; source path is in
-		// X-Dat9-Hardlink-Source.
+		// X-Agent-Drive-Hardlink-Source.
 		return queryKeysSubsetOf(q, []string{"hardlink"})
 	default:
 		return false
@@ -2206,7 +2206,7 @@ func schemaInitStatusErrorMessage(err error) string {
 	return msg
 }
 
-func backendFromRequest(r *http.Request) *backend.Dat9Backend {
+func backendFromRequest(r *http.Request) *backend.AgentDriveBackend {
 	scope := ScopeFromContext(r.Context())
 	if scope == nil {
 		return nil
@@ -2343,10 +2343,10 @@ func (s *Server) handleRead(w http.ResponseWriter, r *http.Request, path string)
 	}
 
 	if plan.ExtentIno != 0 {
-		w.Header().Set("X-Dat9-Content-Layout", "extent")
-		w.Header().Set("X-Dat9-Storage-Type", "extent")
-		w.Header().Set("X-Dat9-Extent-Ino", strconv.FormatUint(plan.ExtentIno, 10))
-		w.Header().Set("X-Dat9-Extent-Length", strconv.FormatInt(plan.Size, 10))
+		w.Header().Set("X-Agent-Drive-Content-Layout", "extent")
+		w.Header().Set("X-Agent-Drive-Storage-Type", "extent")
+		w.Header().Set("X-Agent-Drive-Extent-Ino", strconv.FormatUint(plan.ExtentIno, 10))
+		w.Header().Set("X-Agent-Drive-Extent-Length", strconv.FormatInt(plan.Size, 10))
 		logger.Info(r.Context(), "server_event", eventFields(r.Context(), "read_extent_hint", "path", path, "extent_ino", plan.ExtentIno, "size", plan.Size)...)
 		metricEvent(r.Context(), "fs_read", "result", "ok")
 		errJSON(w, http.StatusUnprocessableEntity, "extent content is not served inline")
@@ -2491,7 +2491,7 @@ func (s *Server) handleStatMetadata(w http.ResponseWriter, r *http.Request, path
 		zero := int64(0)
 		logger.Info(r.Context(), "server_event", eventFields(r.Context(), "stat_metadata_ok", "path", path, "is_dir", true)...)
 		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Dat9-Mtime", "0")
+		w.Header().Set("X-Agent-Drive-Mtime", "0")
 		_ = json.NewEncoder(w).Encode(struct {
 			Size         int64             `json:"size"`
 			IsDir        bool              `json:"isdir"`
@@ -2566,7 +2566,7 @@ func (s *Server) handleStatMetadata(w http.ResponseWriter, r *http.Request, path
 
 	logger.Info(r.Context(), "server_event", eventFields(r.Context(), "stat_metadata_ok", "path", path, "is_dir", nf.Node.IsDirectory)...)
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("X-Dat9-Mtime", strconv.FormatInt(*mtime, 10))
+	w.Header().Set("X-Agent-Drive-Mtime", strconv.FormatInt(*mtime, 10))
 	_ = json.NewEncoder(w).Encode(struct {
 		Size         int64             `json:"size"`
 		IsDir        bool              `json:"isdir"`
@@ -2611,9 +2611,9 @@ func (s *Server) handleWrite(w http.ResponseWriter, r *http.Request, path string
 		errJSON(w, http.StatusUnauthorized, "missing tenant scope")
 		return
 	}
-	expectedRevision, err := parseExpectedRevisionHeader(r.Header.Get("X-Dat9-Expected-Revision"))
+	expectedRevision, err := parseExpectedRevisionHeader(r.Header.Get("X-Agent-Drive-Expected-Revision"))
 	if err != nil {
-		errJSON(w, http.StatusBadRequest, "invalid X-Dat9-Expected-Revision header")
+		errJSON(w, http.StatusBadRequest, "invalid X-Agent-Drive-Expected-Revision header")
 		return
 	}
 	writeTags, err := parseWriteTagsHeader(r.Header)
@@ -2625,18 +2625,18 @@ func (s *Server) handleWrite(w http.ResponseWriter, r *http.Request, path string
 	}
 	actualCL := r.ContentLength
 	cl := actualCL
-	if h := r.Header.Get("X-Dat9-Content-Length"); h != "" {
+	if h := r.Header.Get("X-Agent-Drive-Content-Length"); h != "" {
 		parsed, err := strconv.ParseInt(h, 10, 64)
 		if err != nil || parsed < 0 {
 			logger.Warn(r.Context(), "server_event", eventFields(r.Context(), "write_invalid_declared_length", "path", path, "header", h)...)
 			metricEvent(r.Context(), "fs_write", "result", "error")
-			errJSON(w, http.StatusBadRequest, "invalid X-Dat9-Content-Length")
+			errJSON(w, http.StatusBadRequest, "invalid X-Agent-Drive-Content-Length")
 			return
 		}
 		if actualCL > 0 && parsed > 0 && actualCL != parsed {
 			logger.Warn(r.Context(), "server_event", eventFields(r.Context(), "write_length_mismatch", "path", path, "content_length", actualCL, "declared_length", parsed)...)
 			metricEvent(r.Context(), "fs_write", "result", "error")
-			errJSON(w, http.StatusBadRequest, "Content-Length and X-Dat9-Content-Length mismatch")
+			errJSON(w, http.StatusBadRequest, "Content-Length and X-Agent-Drive-Content-Length mismatch")
 			return
 		}
 		cl = parsed
@@ -2651,10 +2651,10 @@ func (s *Server) handleWrite(w http.ResponseWriter, r *http.Request, path string
 		if len(writeTags) > 0 {
 			logger.Warn(r.Context(), "server_event", eventFields(r.Context(), "write_large_put_tag_unsupported", "path", path)...)
 			metricEvent(r.Context(), "fs_write", "result", "error")
-			errJSON(w, http.StatusBadRequest, "X-Dat9-Tag is not supported on large-file PUT initiate; send tags in upload complete request")
+			errJSON(w, http.StatusBadRequest, "X-Agent-Drive-Tag is not supported on large-file PUT initiate; send tags in upload complete request")
 			return
 		}
-		partChecksums, err := parsePartChecksumsHeader(r.Header.Get("X-Dat9-Part-Checksums"))
+		partChecksums, err := parsePartChecksumsHeader(r.Header.Get("X-Agent-Drive-Part-Checksums"))
 		if err != nil {
 			logger.Warn(r.Context(), "server_event", eventFields(r.Context(), "write_bad_checksums_header", "path", path, "error", err)...)
 			metricEvent(r.Context(), "fs_write", "result", "error")
@@ -2664,10 +2664,10 @@ func (s *Server) handleWrite(w http.ResponseWriter, r *http.Request, path string
 		if len(partChecksums) == 0 {
 			logger.Warn(r.Context(), "server_event", eventFields(r.Context(), "write_missing_checksums_header", "path", path)...)
 			metricEvent(r.Context(), "fs_write", "result", "error")
-			errJSON(w, http.StatusBadRequest, "missing X-Dat9-Part-Checksums header")
+			errJSON(w, http.StatusBadRequest, "missing X-Agent-Drive-Part-Checksums header")
 			return
 		}
-		description := r.Header.Get("X-Dat9-Description")
+		description := r.Header.Get("X-Agent-Drive-Description")
 		if utf8.RuneCountInString(description) > backend.MaxDescriptionLen {
 			errJSON(w, http.StatusBadRequest, fmt.Sprintf("description exceeds %d characters", backend.MaxDescriptionLen))
 			return
@@ -2743,7 +2743,7 @@ func (s *Server) handleWrite(w http.ResponseWriter, r *http.Request, path string
 		errJSON(w, http.StatusBadRequest, "read body: "+err.Error())
 		return
 	}
-	description := r.Header.Get("X-Dat9-Description")
+	description := r.Header.Get("X-Agent-Drive-Description")
 	if utf8.RuneCountInString(description) > backend.MaxDescriptionLen {
 		if timingEnabled {
 			logServerWriteTiming(r.Context(), path, len(data), expectedRevision, 0, "validation_error", bodyReadDuration, backendWriteDuration, responseDuration, time.Since(timingStart), nil)
@@ -3234,7 +3234,7 @@ func (s *Server) handleBatchReadSmall(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(batchReadSmallResponse{Results: results})
 }
 
-func (s *Server) batchReadSmallOne(ctx context.Context, b *backend.Dat9Backend, rawPath string, maxBytes int64) batchReadSmallResult {
+func (s *Server) batchReadSmallOne(ctx context.Context, b *backend.AgentDriveBackend, rawPath string, maxBytes int64) batchReadSmallResult {
 	result := batchReadSmallResult{Path: rawPath}
 	if err := validateBatchStatPath(rawPath); err != nil {
 		result.Status = http.StatusBadRequest
@@ -3439,7 +3439,7 @@ func isBatchWriteQuotaError(err error) bool {
 	return isBackendQuotaExceeded(err) || errors.Is(err, backend.ErrMediaLLMQuotaExceeded)
 }
 
-func (s *Server) batchStatOne(ctx context.Context, b *backend.Dat9Backend, rawPath string) batchStatResult {
+func (s *Server) batchStatOne(ctx context.Context, b *backend.AgentDriveBackend, rawPath string) batchStatResult {
 	result := batchStatResult{Path: rawPath}
 	path := rawPath
 	if path == "" {
@@ -3530,7 +3530,7 @@ func nodeResourceID(nf *datastore.NodeWithFile) string {
 	return nf.Node.NodeID
 }
 
-func nodeLinkCount(ctx context.Context, b *backend.Dat9Backend, nf *datastore.NodeWithFile) (uint32, error) {
+func nodeLinkCount(ctx context.Context, b *backend.AgentDriveBackend, nf *datastore.NodeWithFile) (uint32, error) {
 	if nf == nil {
 		return 0, nil
 	}
@@ -3574,9 +3574,9 @@ func (s *Server) handleStat(w http.ResponseWriter, r *http.Request, path string)
 	// can stat the root like any other directory.
 	if path == "/" {
 		w.Header().Set("Content-Length", "0")
-		w.Header().Set("X-Dat9-IsDir", "true")
-		w.Header().Set("X-Dat9-Mtime", "0")
-		w.Header().Set("X-Dat9-Nlink", "2")
+		w.Header().Set("X-Agent-Drive-IsDir", "true")
+		w.Header().Set("X-Agent-Drive-Mtime", "0")
+		w.Header().Set("X-Agent-Drive-Nlink", "2")
 		logger.Info(r.Context(), "server_event", eventFields(r.Context(), "stat_ok", "path", path, "is_dir", true)...)
 		w.WriteHeader(http.StatusOK)
 		return
@@ -3620,40 +3620,40 @@ func (s *Server) handleStat(w http.ResponseWriter, r *http.Request, path string)
 			zap.Float64("total_ms", float64(time.Since(start).Microseconds())/1000.0))
 	}()
 	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
-	w.Header().Set("X-Dat9-IsDir", fmt.Sprintf("%v", nf.Node.IsDirectory))
+	w.Header().Set("X-Agent-Drive-IsDir", fmt.Sprintf("%v", nf.Node.IsDirectory))
 	if resourceID := nodeResourceID(nf); resourceID != "" {
-		w.Header().Set("X-Dat9-Resource-ID", resourceID)
+		w.Header().Set("X-Agent-Drive-Resource-ID", resourceID)
 	}
 	if nlink > 0 {
-		w.Header().Set("X-Dat9-Nlink", strconv.FormatUint(uint64(nlink), 10))
+		w.Header().Set("X-Agent-Drive-Nlink", strconv.FormatUint(uint64(nlink), 10))
 	}
 	// The layout rides along on the stat row itself (file_nodes.content_layout
 	// + extent_ino are selected by the stat query), so a normal mount pays no
 	// extra query to learn that an ordinary file is not an extent file.
 	if nf.ContentLayout != "" {
-		w.Header().Set("X-Dat9-Content-Layout", string(nf.ContentLayout))
+		w.Header().Set("X-Agent-Drive-Content-Layout", string(nf.ContentLayout))
 		if nf.ExtentIno != 0 {
-			w.Header().Set("X-Dat9-Extent-Ino", strconv.FormatUint(nf.ExtentIno, 10))
+			w.Header().Set("X-Agent-Drive-Extent-Ino", strconv.FormatUint(nf.ExtentIno, 10))
 		}
 	}
 	if nf.File != nil {
-		w.Header().Set("X-Dat9-Revision", strconv.FormatInt(nf.File.Revision, 10))
+		w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(nf.File.Revision, 10))
 		// Advertise the authoritative storage class so clients (notably FUSE
 		// write-sync) can route PATCH vs full-upload on fact instead of a
 		// size-based heuristic. Older clients simply ignore the header.
 		if nf.File.StorageType != "" {
-			w.Header().Set("X-Dat9-Storage-Type", string(nf.File.StorageType))
+			w.Header().Set("X-Agent-Drive-Storage-Type", string(nf.File.StorageType))
 		}
 		if nf.File.ConfirmedAt != nil {
-			w.Header().Set("X-Dat9-Mtime", strconv.FormatInt(nf.File.ConfirmedAt.Unix(), 10))
+			w.Header().Set("X-Agent-Drive-Mtime", strconv.FormatInt(nf.File.ConfirmedAt.Unix(), 10))
 		} else {
-			w.Header().Set("X-Dat9-Mtime", strconv.FormatInt(nf.File.CreatedAt.Unix(), 10))
+			w.Header().Set("X-Agent-Drive-Mtime", strconv.FormatInt(nf.File.CreatedAt.Unix(), 10))
 		}
 	} else {
-		w.Header().Set("X-Dat9-Mtime", strconv.FormatInt(nf.Node.CreatedAt.Unix(), 10))
+		w.Header().Set("X-Agent-Drive-Mtime", strconv.FormatInt(nf.Node.CreatedAt.Unix(), 10))
 	}
 	if nf.HasMode {
-		w.Header().Set("X-Dat9-Mode", strconv.FormatUint(uint64(nf.Mode), 10))
+		w.Header().Set("X-Agent-Drive-Mode", strconv.FormatUint(uint64(nf.Mode), 10))
 	}
 	logger.Info(r.Context(), "server_event", eventFields(r.Context(), "stat_ok", "path", path, "is_dir", nf.Node.IsDirectory)...)
 	w.WriteHeader(http.StatusOK)
@@ -3714,11 +3714,11 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request, path strin
 
 func sourcePathFromHeader(r *http.Request, header string) (string, error) {
 	raw := r.Header.Get(header)
-	if r.Header.Get("X-Dat9-Path-Encoding") == "" {
+	if r.Header.Get("X-Agent-Drive-Path-Encoding") == "" {
 		return raw, nil
 	}
-	if r.Header.Get("X-Dat9-Path-Encoding") != "base64url" {
-		return "", fmt.Errorf("unsupported X-Dat9-Path-Encoding")
+	if r.Header.Get("X-Agent-Drive-Path-Encoding") != "base64url" {
+		return "", fmt.Errorf("unsupported X-Agent-Drive-Path-Encoding")
 	}
 	decoded, err := base64.RawURLEncoding.DecodeString(raw)
 	if err != nil {
@@ -3729,19 +3729,19 @@ func sourcePathFromHeader(r *http.Request, header string) (string, error) {
 
 func (s *Server) handleCopy(w http.ResponseWriter, r *http.Request, dstPath string) {
 	// Copy semantics: src needs read, dst needs write. The source path is
-	// in the X-Dat9-Copy-Source HEADER (not the URL) — banked invariant
+	// in the X-Agent-Drive-Copy-Source HEADER (not the URL) — banked invariant
 	// from the cp -r work (PR #434): missing this means the dispatcher
 	// could authorize ONLY the dst from the URL and let a scoped token
 	// exfiltrate from any zone it doesn't have read on, as long as its dst
 	// zone is writable. Both ends MUST authorize.
-	srcPath, decodeErr := sourcePathFromHeader(r, "X-Dat9-Copy-Source")
+	srcPath, decodeErr := sourcePathFromHeader(r, "X-Agent-Drive-Copy-Source")
 	if decodeErr != nil {
 		errJSON(w, http.StatusBadRequest, decodeErr.Error())
 		return
 	}
 	if srcPath == "" {
 		logger.Warn(r.Context(), "server_event", eventFields(r.Context(), "copy_missing_source_header", "dst_path", dstPath)...)
-		errJSON(w, http.StatusBadRequest, "missing X-Dat9-Copy-Source header")
+		errJSON(w, http.StatusBadRequest, "missing X-Agent-Drive-Copy-Source header")
 		return
 	}
 	if !authorizeFSPair(w, r, FSOpRead, srcPath, FSOpWrite, dstPath) {
@@ -3775,14 +3775,14 @@ func (s *Server) handleCopy(w http.ResponseWriter, r *http.Request, dstPath stri
 }
 
 func (s *Server) handleHardlink(w http.ResponseWriter, r *http.Request, dstPath string) {
-	srcPath, decodeErr := sourcePathFromHeader(r, "X-Dat9-Hardlink-Source")
+	srcPath, decodeErr := sourcePathFromHeader(r, "X-Agent-Drive-Hardlink-Source")
 	if decodeErr != nil {
 		errJSON(w, http.StatusBadRequest, decodeErr.Error())
 		return
 	}
 	if srcPath == "" {
 		logger.Warn(r.Context(), "server_event", eventFields(r.Context(), "hardlink_missing_source_header", "dst_path", dstPath)...)
-		errJSON(w, http.StatusBadRequest, "missing X-Dat9-Hardlink-Source header")
+		errJSON(w, http.StatusBadRequest, "missing X-Agent-Drive-Hardlink-Source header")
 		return
 	}
 	if !authorizeFSPair(w, r, FSOpRead, srcPath, FSOpWrite, dstPath) {
@@ -3831,14 +3831,14 @@ func (s *Server) handleRename(w http.ResponseWriter, r *http.Request, newPath st
 	// (= write). Subtle but important — a scoped token with read+write on
 	// the source zone but no delete CAN read & copy the file but must NOT
 	// rename it away. See banked invariant.
-	oldPath, decodeErr := sourcePathFromHeader(r, "X-Dat9-Rename-Source")
+	oldPath, decodeErr := sourcePathFromHeader(r, "X-Agent-Drive-Rename-Source")
 	if decodeErr != nil {
 		errJSON(w, http.StatusBadRequest, decodeErr.Error())
 		return
 	}
 	if oldPath == "" {
 		logger.Warn(r.Context(), "server_event", eventFields(r.Context(), "rename_missing_source_header", "new_path", newPath)...)
-		errJSON(w, http.StatusBadRequest, "missing X-Dat9-Rename-Source header")
+		errJSON(w, http.StatusBadRequest, "missing X-Agent-Drive-Rename-Source header")
 		return
 	}
 	if !authorizeFSPair(w, r, FSOpDelete, oldPath, FSOpWrite, newPath) {
@@ -4111,7 +4111,7 @@ func (s *Server) handleUploads(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"uploads": out})
 }
 
-func (s *Server) handleUploadInitiate(w http.ResponseWriter, r *http.Request, b *backend.Dat9Backend) {
+func (s *Server) handleUploadInitiate(w http.ResponseWriter, r *http.Request, b *backend.AgentDriveBackend) {
 	var req struct {
 		Path             string   `json:"path"`
 		TotalSize        int64    `json:"total_size"`
@@ -4430,7 +4430,7 @@ func (s *Server) parseResumePartChecksums(w http.ResponseWriter, r *http.Request
 		return partChecksums, nil
 	}
 
-	partChecksums, err := parsePartChecksumsHeader(r.Header.Get("X-Dat9-Part-Checksums"))
+	partChecksums, err := parsePartChecksumsHeader(r.Header.Get("X-Agent-Drive-Part-Checksums"))
 	if err != nil {
 		logger.Warn(r.Context(), "server_event", eventFields(r.Context(), "upload_resume_bad_checksums", "upload_id", uploadID, "error", err)...)
 		metricEvent(r.Context(), "upload_resume", "result", "error")
@@ -4440,8 +4440,8 @@ func (s *Server) parseResumePartChecksums(w http.ResponseWriter, r *http.Request
 	if len(partChecksums) == 0 {
 		logger.Warn(r.Context(), "server_event", eventFields(r.Context(), "upload_resume_missing_checksums", "upload_id", uploadID)...)
 		metricEvent(r.Context(), "upload_resume", "result", "error")
-		errJSON(w, http.StatusBadRequest, "missing X-Dat9-Part-Checksums header")
-		return nil, errors.New("missing x-dat9-part-checksums header")
+		errJSON(w, http.StatusBadRequest, "missing X-Agent-Drive-Part-Checksums header")
+		return nil, errors.New("missing x-agent-drive-part-checksums header")
 	}
 	return partChecksums, nil
 }
@@ -4470,7 +4470,7 @@ func parseUploadCompleteTags(w http.ResponseWriter, r *http.Request) (map[string
 }
 
 func parseWriteTagsHeader(header http.Header) (map[string]string, error) {
-	raw := header.Values("X-Dat9-Tag")
+	raw := header.Values("X-Agent-Drive-Tag")
 	if len(raw) == 0 {
 		return nil, nil
 	}
@@ -4478,16 +4478,16 @@ func parseWriteTagsHeader(header http.Header) (map[string]string, error) {
 	for _, entry := range raw {
 		key, value, ok := strings.Cut(entry, "=")
 		if !ok {
-			return nil, fmt.Errorf("invalid X-Dat9-Tag %q (expected key=value)", entry)
+			return nil, fmt.Errorf("invalid X-Agent-Drive-Tag %q (expected key=value)", entry)
 		}
 		if key == "" {
-			return nil, fmt.Errorf("invalid X-Dat9-Tag %q (empty key)", entry)
+			return nil, fmt.Errorf("invalid X-Agent-Drive-Tag %q (empty key)", entry)
 		}
 		if err := tagutil.ValidateEntry(key, value); err != nil {
 			return nil, err
 		}
 		if _, dup := tags[key]; dup {
-			return nil, fmt.Errorf("duplicate X-Dat9-Tag key %q", key)
+			return nil, fmt.Errorf("duplicate X-Agent-Drive-Tag key %q", key)
 		}
 		tags[key] = value
 	}
@@ -5040,7 +5040,7 @@ func (s *Server) handleProvision(w http.ResponseWriter, r *http.Request) {
 		// provider=local is the loopback-only development provider and is the one
 		// provider that stays anonymous — but only for callers on the loopback
 		// interface. Every other provider requires the explicit
-		// DRIVE9_ALLOW_ANONYMOUS_PROVISION opt-in, and a non-loopback deployment
+		// AGENT_DRIVE_ALLOW_ANONYMOUS_PROVISION opt-in, and a non-loopback deployment
 		// must not create tenants unauthenticated just because the local provider
 		// is selected (the startup guard only refuses that bind while generated
 		// development keys are in use).
@@ -6038,7 +6038,7 @@ func (s *Server) cleanupProvisionedClusterAfterProvisionFailure(ctx context.Cont
 // dbTLSForProvisionedTenant records whether a provisioned tenant's connection
 // has its certificate verified. The DBTLS flag only distinguishes "verified
 // TLS" from "TLS without certificate verification", which is the explicit
-// DRIVE9_DB_TLS_SKIP_VERIFY opt-out; it never means "no TLS" for a non-local
+// AGENT_DRIVE_DB_TLS_SKIP_VERIFY opt-out; it never means "no TLS" for a non-local
 // provider (MySQLTLSParam enforces TLS for every non-loopback host). The
 // opt-out is recorded only for the provider whose endpoint it can apply to;
 // other providers keep DBTLS=true, and the DSN still uses skip-verify for a
@@ -6542,7 +6542,7 @@ func (s *Server) handleFind(w http.ResponseWriter, r *http.Request, path string)
 	_ = json.NewEncoder(w).Encode(results)
 }
 
-func (s *Server) overlayFSLayerGrep(ctx context.Context, b *backend.Dat9Backend, scope *TenantScope, layerRef, query, pathPrefix string, limit int, base []datastore.SearchResult) ([]datastore.SearchResult, error) {
+func (s *Server) overlayFSLayerGrep(ctx context.Context, b *backend.AgentDriveBackend, scope *TenantScope, layerRef, query, pathPrefix string, limit int, base []datastore.SearchResult) ([]datastore.SearchResult, error) {
 	layer, entries, err := resolveSearchLayerEntries(ctx, b, layerRef)
 	if err != nil {
 		return nil, err
@@ -6603,7 +6603,7 @@ func (s *Server) overlayFSLayerGrep(ctx context.Context, b *backend.Dat9Backend,
 	return out, nil
 }
 
-func fsLayerEntryContains(ctx context.Context, b *backend.Dat9Backend, entry *datastore.FSLayerEntry, queryFold string) (bool, error) {
+func fsLayerEntryContains(ctx context.Context, b *backend.AgentDriveBackend, entry *datastore.FSLayerEntry, queryFold string) (bool, error) {
 	if queryFold == "" {
 		return true, nil
 	}
@@ -6644,7 +6644,7 @@ func fsLayerEntryContains(ctx context.Context, b *backend.Dat9Backend, entry *da
 	}
 }
 
-func overlayFSLayerFind(ctx context.Context, b *backend.Dat9Backend, layerRef string, filter *datastore.FindFilter, base []datastore.SearchResult) ([]datastore.SearchResult, error) {
+func overlayFSLayerFind(ctx context.Context, b *backend.AgentDriveBackend, layerRef string, filter *datastore.FindFilter, base []datastore.SearchResult) ([]datastore.SearchResult, error) {
 	layer, entries, err := resolveSearchLayerEntries(ctx, b, layerRef)
 	if err != nil {
 		return nil, err
@@ -6685,7 +6685,7 @@ func overlayFSLayerFind(ctx context.Context, b *backend.Dat9Backend, layerRef st
 	return out, nil
 }
 
-func resolveSearchLayerEntries(ctx context.Context, b *backend.Dat9Backend, layerRef string) (*datastore.FSLayer, []datastore.FSLayerEntry, error) {
+func resolveSearchLayerEntries(ctx context.Context, b *backend.AgentDriveBackend, layerRef string) (*datastore.FSLayer, []datastore.FSLayerEntry, error) {
 	if b == nil || b.Store() == nil {
 		return nil, nil, fmt.Errorf("missing backend store")
 	}

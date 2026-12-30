@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	imageExtractTagPrefix        = "drive9.image."
+	imageExtractTagPrefix        = "agent-drive.image."
 	imageExtractStructuredSchema = "structured_v1"
 	imageExtractSource           = "image_extract"
 

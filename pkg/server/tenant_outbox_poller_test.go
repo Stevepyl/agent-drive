@@ -52,11 +52,11 @@ func TestTenantOutboxPollerPassesOrgToWorker(t *testing.T) {
 	}
 	recorder := httptest.NewRecorder()
 	metrics.WritePrometheus(recorder)
-	want := `drive9_service_operations_total{component="user_db_access",operation="outbox_dispatch_kick",result="ok"}`
+	want := `agent_drive_service_operations_total{component="user_db_access",operation="outbox_dispatch_kick",result="ok"}`
 	if !strings.Contains(recorder.Body.String(), want) {
 		t.Fatalf("missing aggregate outbox dispatch metric %q", want)
 	}
-	if strings.Contains(recorder.Body.String(), `drive9_service_operations_total{component="user_db_access",operation="outbox_dispatch_kick",result="ok",tenant_id=`) {
+	if strings.Contains(recorder.Body.String(), `agent_drive_service_operations_total{component="user_db_access",operation="outbox_dispatch_kick",result="ok",tenant_id=`) {
 		t.Fatalf("successful outbox dispatch metric unexpectedly carries tenant labels: %s", recorder.Body.String())
 	}
 }

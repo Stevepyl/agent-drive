@@ -1,4 +1,4 @@
-// Package buildinfo provides shared build metadata for drive9 binaries.
+// Package buildinfo provides shared build metadata for agent-drive binaries.
 package buildinfo
 
 import (

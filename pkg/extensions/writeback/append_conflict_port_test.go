@@ -98,7 +98,7 @@ func TestPortConflictPendingNewPreservesCreateOnly(t *testing.T) {
 				case r.URL.Path == "/v1/fs/create-only" && r.Method == http.MethodHead && absent:
 					http.Error(w, "missing", http.StatusNotFound)
 				case r.URL.Path == "/v1/fs/create-only" && (r.Method == http.MethodPut || r.Method == http.MethodPost):
-					expected := r.Header.Get("X-Dat9-Expected-Revision")
+					expected := r.Header.Get("X-Agent-Drive-Expected-Revision")
 					data, _ := io.ReadAll(r.Body)
 					if expected != fmt.Sprintf("%d", rev) {
 						http.Error(w, `{"error":"revision conflict"}`, http.StatusConflict)
@@ -111,8 +111,8 @@ func TestPortConflictPendingNewPreservesCreateOnly(t *testing.T) {
 				case r.URL.Path == "/v1/fs/create-only" && r.Method == http.MethodHead:
 					b := body.Load().([]byte)
 					w.Header().Set("Content-Length", fmt.Sprintf("%d", len(b)))
-					w.Header().Set("X-Dat9-IsDir", "false")
-					w.Header().Set("X-Dat9-Revision", fmt.Sprintf("%d", rev))
+					w.Header().Set("X-Agent-Drive-IsDir", "false")
+					w.Header().Set("X-Agent-Drive-Revision", fmt.Sprintf("%d", rev))
 					w.WriteHeader(http.StatusOK)
 				default:
 					http.NotFound(w, r)

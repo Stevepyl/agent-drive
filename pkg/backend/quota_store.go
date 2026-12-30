@@ -16,7 +16,7 @@ import (
 const defaultTenantMetricTiDBCloudOrgID = "guest"
 
 // MetaQuotaStore defines the interface for central quota operations on the
-// drive9 server DB. Implemented by *meta.Store; injected via Pool to avoid
+// agent-drive server DB. Implemented by *meta.Store; injected via Pool to avoid
 // a circular dependency between backend and meta packages.
 type MetaQuotaStore interface {
 	// Config
@@ -170,7 +170,7 @@ type MutationBacklogView struct {
 
 // SetMetaQuotaStore sets the central quota store on the backend.
 // Called by tenant.Pool after backend creation.
-func (b *Dat9Backend) SetMetaQuotaStore(ctx context.Context, tenantID string, mqs MetaQuotaStore) {
+func (b *AgentDriveBackend) SetMetaQuotaStore(ctx context.Context, tenantID string, mqs MetaQuotaStore) {
 	b.SetTenantMetricScope(tenantID, b.tidbCloudOrgID)
 	b.metaStore = mqs
 	if mqs != nil {
@@ -191,7 +191,7 @@ func (b *Dat9Backend) SetMetaQuotaStore(ctx context.Context, tenantID string, mq
 // SetTenantMetricScope sets the tenant dimensions used by backend-owned
 // metrics. It does not perform tenant lookup; callers must pass the resolved
 // TiDB Cloud org explicitly.
-func (b *Dat9Backend) SetTenantMetricScope(tenantID, tidbCloudOrgID string) {
+func (b *AgentDriveBackend) SetTenantMetricScope(tenantID, tidbCloudOrgID string) {
 	if strings.TrimSpace(tenantID) != "" {
 		b.tenantID = tenantID
 	}
@@ -199,12 +199,12 @@ func (b *Dat9Backend) SetTenantMetricScope(tenantID, tidbCloudOrgID string) {
 }
 
 // TenantID returns the tenant identifier for this backend instance.
-func (b *Dat9Backend) TenantID() string {
+func (b *AgentDriveBackend) TenantID() string {
 	return b.tenantID
 }
 
 // TiDBCloudOrgID returns the TiDB Cloud org label value for tenant metrics.
-func (b *Dat9Backend) TiDBCloudOrgID() string {
+func (b *AgentDriveBackend) TiDBCloudOrgID() string {
 	return normalizeTenantMetricTiDBCloudOrgID(b.tidbCloudOrgID)
 }
 
@@ -216,6 +216,6 @@ func normalizeTenantMetricTiDBCloudOrgID(orgID string) string {
 	return orgID
 }
 
-func (b *Dat9Backend) recordTenantOperation(component, operation, result string, d time.Duration) {
+func (b *AgentDriveBackend) recordTenantOperation(component, operation, result string, d time.Duration) {
 	metrics.RecordTenantOperationWithOrg(b.tenantID, b.tidbCloudOrgID, component, operation, result, d)
 }

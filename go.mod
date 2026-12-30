@@ -429,7 +429,7 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 )
 
-// Dat9FS and object mounts share this go-fuse fork (feat/enable-writeback,
+// AgentDriveFS and object mounts share this go-fuse fork (feat/enable-writeback,
 // CAP_WRITEBACK_CACHE). Pin the GitHub commit; do not drop it for upstream
 // go-fuse or replace with a local path.
 replace github.com/hanwen/go-fuse/v2 => github.com/mornyx/go-fuse/v2 v2.9.1-0.20260908115844-7ed5121d2bb7
@@ -450,9 +450,9 @@ replace github.com/vmware/go-nfs-client v0.0.0-20190605212624-d43b92724c1b => gi
 
 replace github.com/minio/minio v0.0.0-20210206053228-97fe57bba92c => github.com/juicedata/minio v0.0.0-20260515071949-69a6cfc9da65
 
-// JuiceFS fork with the drive9 HTTP meta engine (extend-v1.4 from v1.4.1).
+// JuiceFS fork with the agent-drive HTTP meta engine (extend-v1.4 from v1.4.1).
 // Pin the GitHub commit; do not replace with a local path.
-replace github.com/juicedata/juicefs => github.com/mornyx/juicefs v1.4.2-0.20260914103651-ec5ea9b23d11
+replace github.com/juicedata/juicefs => github.com/Stevepyl/juicefs v0.0.0-20261230133426-8e03f8fe9c98
 
 // Upstream juicefs replaces hashicorp/golang-lru with the juicedata fork that
 // adds LRU.AddIf; a dependency replace is ignored, so consumers must carry it.
@@ -460,7 +460,7 @@ replace github.com/juicedata/juicefs => github.com/mornyx/juicefs v1.4.2-0.20260
 // failpoint test build) fail with "AddIf undefined".
 replace github.com/hashicorp/golang-lru/v2 => github.com/juicedata/golang-lru/v2 v2.0.8-0.20251126062551-1b321869f904
 
-// JuiceFS compress/utils pull CGO libraries; keep drive9 CGO_ENABLED=0.
+// JuiceFS compress/utils pull CGO libraries; keep agent-drive CGO_ENABLED=0.
 replace github.com/DataDog/zstd => ./internal/jfsstub/zstd
 
 replace github.com/hungys/go-lz4 => ./internal/jfsstub/lz4

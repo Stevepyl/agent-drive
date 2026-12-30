@@ -111,7 +111,7 @@ func TestJournalShutdownTreatsCompactionAsMaintenance(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(j.path+".compact", "block"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	// v1 delivered this through Dat9FS.flushAll; the ledger's own Close is
+	// v1 delivered this through AgentDriveFS.flushAll; the ledger's own Close is
 	// the shutdown boundary now: the journal must close cleanly despite the
 	// blocked compaction (maintenance), and stay closed.
 	ledger := &Staging{Shadow: shadows, Pending: idx, Journal: j}

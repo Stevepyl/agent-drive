@@ -106,7 +106,7 @@ func newPatchCopyE2EServer(
 ) (*Server, *s3client.LocalS3Client, *patchCopyE2ES3) {
 	t.Helper()
 
-	s3Dir, err := os.MkdirTemp("", "dat9-patch-copy-e2e-*")
+	s3Dir, err := os.MkdirTemp("", "agent-drive-patch-copy-e2e-*")
 	if err != nil {
 		t.Fatal(err)
 	}

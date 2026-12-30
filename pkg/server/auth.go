@@ -39,7 +39,7 @@ type TenantScope struct {
 	TokenVersion       int
 	Provider           string
 	TiDBCloudOrgID     string
-	Backend            *backend.Dat9Backend
+	Backend            *backend.AgentDriveBackend
 	JournalPermissions map[string]bool
 	ScopeKind          meta.APIKeyScopeKind
 	IsScoped           bool

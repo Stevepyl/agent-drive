@@ -83,7 +83,7 @@ func (c *Client) GetQuota(ctx context.Context, query QuotaRequest) (*QuotaRespon
 }
 
 // SetQuota updates quota through the deprecated compatibility /v1/quota
-// endpoint. Drive9 tenant API keys cannot authorize quota updates for their
+// endpoint. Agent Drive tenant API keys cannot authorize quota updates for their
 // own tenant.
 //
 // Deprecated: use AdminSetTenantQuota.

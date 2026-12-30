@@ -43,7 +43,7 @@ const (
 	defaultMaxMonthlyLLMCostMillicents = int64(1_000_000) // $10.00
 )
 
-// Options configures Dat9Backend behavior.
+// Options configures AgentDriveBackend behavior.
 type Options struct {
 	AsyncImageExtract AsyncImageExtractOptions
 	// AsyncAudioExtract configures durable audio transcript extraction for the
@@ -63,7 +63,7 @@ type Options struct {
 	// AppSemanticTasksEnabled controls whether the app-managed embed worker
 	// path may enqueue semantic_tasks for text and description embedding.
 	// When false, shouldEnqueueEmbedForRevision short-circuits to false,
-	// preventing orphaned task rows when no DRIVE9_EMBED_* worker is
+	// preventing orphaned task rows when no AGENT_DRIVE_EMBED_* worker is
 	// configured. This does not affect the DatabaseAutoEmbedding (TiDB
 	// auto) path or image/audio extract tasks.
 	AppSemanticTasksEnabled bool
@@ -140,7 +140,7 @@ type AsyncImageExtractOptions struct {
 }
 
 // AsyncImageExtractWillWireRuntime reports whether async image extraction will be
-// wired on a Dat9Backend built from opts. When Enabled is true, configureOptions
+// wired on a AgentDriveBackend built from opts. When Enabled is true, configureOptions
 // always assigns a concrete ImageTextExtractor (NewBasicImageTextExtractor when nil),
 // so this matches effective SupportsAsyncImageExtract after backend construction.
 func AsyncImageExtractWillWireRuntime(opts AsyncImageExtractOptions) bool {
@@ -229,7 +229,7 @@ type QueryEmbeddingOptions struct {
 	Client embedding.Client
 }
 
-func (b *Dat9Backend) configureOptions(opts Options) {
+func (b *AgentDriveBackend) configureOptions(opts Options) {
 	if opts.TenantID != "" {
 		b.tenantID = opts.TenantID
 	}
@@ -380,7 +380,7 @@ func (b *Dat9Backend) configureOptions(opts Options) {
 // Close stops background workers owned by this backend instance. FileGC and
 // quota outbox processing are now kick-driven through the unified tenant
 // worker, so there are no per-backend goroutines to stop for them.
-func (b *Dat9Backend) Close() {
+func (b *AgentDriveBackend) Close() {
 	if b.imageExtractEnabled {
 		globalBackendRuntimeMetrics.deactivateImage(b.runtimeMetricsID)
 		b.imageExtractEnabled = false

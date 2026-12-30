@@ -1,4 +1,4 @@
-// Package s3client defines the S3-compatible object store interface for dat9.
+// Package s3client defines the S3-compatible object store interface for agent-drive.
 // Plan 9 philosophy: S3 is just another file server behind an interface.
 // P0 implementation uses local filesystem; production uses AWS SDK.
 package s3client

@@ -15,12 +15,12 @@ import (
 )
 
 const (
-	envBenchTimingLogEnabled    = "DRIVE9_BENCH_TIMING_LOG_ENABLED"
-	envDBTraceLogEnabled        = "DRIVE9_DB_TRACE_LOG_ENABLED"
-	envDBSlowTraceMS            = "DRIVE9_DB_SLOW_TRACE_MS"
-	envOpenPoolTimingLogEnabled = "DRIVE9_OPEN_POOL_TIMING_LOG_ENABLED"
-	envOpenPoolTimingSlowMS     = "DRIVE9_OPEN_POOL_TIMING_SLOW_MS"
-	envLogLevel                 = "DRIVE9_LOG_LEVEL"
+	envBenchTimingLogEnabled    = "AGENT_DRIVE_BENCH_TIMING_LOG_ENABLED"
+	envDBTraceLogEnabled        = "AGENT_DRIVE_DB_TRACE_LOG_ENABLED"
+	envDBSlowTraceMS            = "AGENT_DRIVE_DB_SLOW_TRACE_MS"
+	envOpenPoolTimingLogEnabled = "AGENT_DRIVE_OPEN_POOL_TIMING_LOG_ENABLED"
+	envOpenPoolTimingSlowMS     = "AGENT_DRIVE_OPEN_POOL_TIMING_SLOW_MS"
+	envLogLevel                 = "AGENT_DRIVE_LOG_LEVEL"
 )
 
 const defaultDBSlowTraceThreshold = 300 * time.Millisecond
@@ -138,7 +138,7 @@ func OpenPoolTimingSlowThreshold() time.Duration {
 }
 
 func CLIEnabled() bool {
-	return envBool("DRIVE9_CLI_LOG_ENABLED", false)
+	return envBool("AGENT_DRIVE_CLI_LOG_ENABLED", false)
 }
 
 func CLILogDir() (string, error) {
@@ -146,7 +146,7 @@ func CLILogDir() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve home: %w", err)
 	}
-	return filepath.Join(home, ".drive9", "cli"), nil
+	return filepath.Join(home, ".agent-drive", "cli"), nil
 }
 
 func CLILogPath() (string, error) {
@@ -154,7 +154,7 @@ func CLILogPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(logDir, "drive9-cli.log"), nil
+	return filepath.Join(logDir, "agent-drive-cli.log"), nil
 }
 
 func NewCLILogger() (*zap.Logger, error) {
@@ -177,9 +177,9 @@ func NewCLILogger() (*zap.Logger, error) {
 
 	rotate := &lumberjack.Logger{
 		Filename:   logPath,
-		MaxSize:    envInt("DRIVE9_CLI_LOG_MAX_SIZE_MB", 10),
-		MaxBackups: envInt("DRIVE9_CLI_LOG_MAX_BACKUPS", 5),
-		MaxAge:     envInt("DRIVE9_CLI_LOG_MAX_AGE_DAYS", 14),
+		MaxSize:    envInt("AGENT_DRIVE_CLI_LOG_MAX_SIZE_MB", 10),
+		MaxBackups: envInt("AGENT_DRIVE_CLI_LOG_MAX_BACKUPS", 5),
+		MaxAge:     envInt("AGENT_DRIVE_CLI_LOG_MAX_AGE_DAYS", 14),
 		Compress:   true,
 	}
 
@@ -250,35 +250,35 @@ func resetOpenPoolTimingSlowThresholdForTest() {
 
 // ResetBenchTimingLogEnabledForTest clears the cached benchmark timing flag.
 // It is intended for tests in packages outside logger that need to toggle
-// DRIVE9_BENCH_TIMING_LOG_ENABLED deterministically.
+// AGENT_DRIVE_BENCH_TIMING_LOG_ENABLED deterministically.
 func ResetBenchTimingLogEnabledForTest() {
 	resetBenchTimingLogEnabledForTest()
 }
 
 // ResetDBTraceLogEnabledForTest clears the cached DB trace flag.
 // It is intended for tests in packages outside logger that need to toggle
-// DRIVE9_DB_TRACE_LOG_ENABLED deterministically.
+// AGENT_DRIVE_DB_TRACE_LOG_ENABLED deterministically.
 func ResetDBTraceLogEnabledForTest() {
 	resetDBTraceLogEnabledForTest()
 }
 
 // ResetDBSlowTraceThresholdForTest clears the cached DB slow trace threshold.
 // It is intended for tests in packages outside logger that need to toggle
-// DRIVE9_DB_SLOW_TRACE_MS deterministically.
+// AGENT_DRIVE_DB_SLOW_TRACE_MS deterministically.
 func ResetDBSlowTraceThresholdForTest() {
 	resetDBSlowTraceThresholdForTest()
 }
 
 // ResetOpenPoolTimingLogEnabledForTest clears the cached open-pool timing flag.
 // It is intended for tests in packages outside logger that need to toggle
-// DRIVE9_OPEN_POOL_TIMING_LOG_ENABLED deterministically.
+// AGENT_DRIVE_OPEN_POOL_TIMING_LOG_ENABLED deterministically.
 func ResetOpenPoolTimingLogEnabledForTest() {
 	resetOpenPoolTimingLogEnabledForTest()
 }
 
 // ResetOpenPoolTimingSlowThresholdForTest clears the cached open-pool timing
 // slow threshold. It is intended for tests in packages outside logger that need
-// to toggle DRIVE9_OPEN_POOL_TIMING_SLOW_MS deterministically.
+// to toggle AGENT_DRIVE_OPEN_POOL_TIMING_SLOW_MS deterministically.
 func ResetOpenPoolTimingSlowThresholdForTest() {
 	resetOpenPoolTimingSlowThresholdForTest()
 }

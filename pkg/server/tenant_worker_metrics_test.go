@@ -23,10 +23,10 @@ func TestRecordSemanticWorkerObservationExportsOnlyAbnormalState(t *testing.T) {
 	rec := httptest.NewRecorder()
 	metrics.WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_service_gauge{component="semantic_worker",name="dead_lettered",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"} 2`) {
+	if !strings.Contains(text, `agent_drive_service_gauge{component="semantic_worker",name="dead_lettered",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"} 2`) {
 		t.Fatalf("dead-letter gauge missing in abnormal state:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_service_gauge{component="semantic_worker",name="queue_lag_seconds",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"} 600`) {
+	if !strings.Contains(text, `agent_drive_service_gauge{component="semantic_worker",name="queue_lag_seconds",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"} 600`) {
 		t.Fatalf("queue-lag gauge missing in abnormal state:\n%s", text)
 	}
 
@@ -35,7 +35,7 @@ func TestRecordSemanticWorkerObservationExportsOnlyAbnormalState(t *testing.T) {
 	metrics.WritePrometheus(rec)
 	text = rec.Body.String()
 	for _, name := range []string{"dead_lettered", "queue_lag_seconds"} {
-		if strings.Contains(text, `drive9_service_gauge{component="semantic_worker",name="`+name+`",tenant_id="`+tenantID+`"`) {
+		if strings.Contains(text, `agent_drive_service_gauge{component="semantic_worker",name="`+name+`",tenant_id="`+tenantID+`"`) {
 			t.Fatalf("healthy semantic gauge %s remains exported:\n%s", name, text)
 		}
 	}
@@ -84,7 +84,7 @@ func TestTenantWorkerStartDoesNotExportUnmaintainedGlobalQueueGauges(t *testing.
 	metrics.WritePrometheus(rec)
 	text := rec.Body.String()
 	for _, name := range []string{"queued", "processing", "dead_lettered", "queue_lag_seconds"} {
-		if strings.Contains(text, `drive9_service_gauge{component="semantic_worker",name="`+name+`",tenant_id=""`) {
+		if strings.Contains(text, `agent_drive_service_gauge{component="semantic_worker",name="`+name+`",tenant_id=""`) {
 			t.Fatalf("unmaintained global semantic gauge %s was exported:\n%s", name, text)
 		}
 	}

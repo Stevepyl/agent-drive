@@ -112,7 +112,7 @@ func isQuotaMediaContentType(contentType string) bool {
 // mutation. The current write paths still call this after the tenant DB commit,
 // so a process crash between tenant commit and this insert remains a known
 // reconciliation window.
-func (b *Dat9Backend) logQuotaMutation(ctx context.Context, mutationType string, payload any) (int64, error) {
+func (b *AgentDriveBackend) logQuotaMutation(ctx context.Context, mutationType string, payload any) (int64, error) {
 	if b.metaStore == nil || b.tenantID == "" {
 		return 0, nil
 	}
@@ -147,7 +147,7 @@ func (b *Dat9Backend) logQuotaMutation(ctx context.Context, mutationType string,
 // executing them inline; they are flushed in one statement right before the
 // mark ("hot row last"), keeping the semantics identical from the caller's
 // perspective while shrinking the hot-row lock window to just before commit.
-func (b *Dat9Backend) applyQuotaMutation(ctx context.Context, mutationType string, logID int64, pending quotaPendingDeltas, apply func(context.Context, *sql.Tx) (quotaCounterDeltas, error)) {
+func (b *AgentDriveBackend) applyQuotaMutation(ctx context.Context, mutationType string, logID int64, pending quotaPendingDeltas, apply func(context.Context, *sql.Tx) (quotaCounterDeltas, error)) {
 	if err := b.metaStore.InTx(ctx, func(tx *sql.Tx) error {
 		deltas, err := apply(ctx, tx)
 		if err != nil {
@@ -189,7 +189,7 @@ func (b *Dat9Backend) applyQuotaMutation(ctx context.Context, mutationType strin
 // pending (unapplied) entries in (tenant_id, id) order, which handles
 // crash recovery. Cross-pod last-writer divergence on file_meta requires
 // operational reconciliation from tenant file metadata.
-func (b *Dat9Backend) logAndEnqueueMutation(ctx context.Context, mutationType string, payload any, pending quotaPendingDeltas, apply func(context.Context, *sql.Tx) (quotaCounterDeltas, error)) error {
+func (b *AgentDriveBackend) logAndEnqueueMutation(ctx context.Context, mutationType string, payload any, pending quotaPendingDeltas, apply func(context.Context, *sql.Tx) (quotaCounterDeltas, error)) error {
 	if b.metaStore == nil || b.tenantID == "" {
 		return nil
 	}
@@ -299,7 +299,7 @@ type extentUsageMutationData struct {
 // ExtentUsageReported reads the central extent watermark for this tenant:
 // the extent byte total already inside tenant_quota_usage.storage_bytes, and
 // the FromTotal the next report must carry.
-func (b *Dat9Backend) ExtentUsageReported(ctx context.Context) (int64, error) {
+func (b *AgentDriveBackend) ExtentUsageReported(ctx context.Context) (int64, error) {
 	if b == nil || b.metaStore == nil || b.tenantID == "" {
 		return 0, nil
 	}
@@ -310,7 +310,7 @@ func (b *Dat9Backend) ExtentUsageReported(ctx context.Context) (int64, error) {
 // to toTotal through the same durable mutation log the classic write path
 // uses, so a crash before the apply is replayed instead of lost — and, unlike
 // a relative delta, replayed without double-counting.
-func (b *Dat9Backend) ReportExtentUsageRange(ctx context.Context, fromTotal, toTotal int64) error {
+func (b *AgentDriveBackend) ReportExtentUsageRange(ctx context.Context, fromTotal, toTotal int64) error {
 	if b == nil || b.metaStore == nil || b.tenantID == "" || fromTotal == toTotal {
 		return nil
 	}
@@ -351,7 +351,7 @@ func applyCentralExtentUsageTx(ctx context.Context, store MetaQuotaStore, tx *sq
 	return quotaCounterDeltas{storageBytes: data.ToTotal - data.FromTotal}, nil
 }
 
-func (b *Dat9Backend) recordCentralFileCreateMutation(ctx context.Context, fileID string, sizeBytes int64, contentType string) error {
+func (b *AgentDriveBackend) recordCentralFileCreateMutation(ctx context.Context, fileID string, sizeBytes int64, contentType string) error {
 	isMedia := isQuotaMediaContentType(contentType)
 	data := fileCreateMutationData{
 		FileID:    fileID,
@@ -371,7 +371,7 @@ func (b *Dat9Backend) recordCentralFileCreateMutation(ctx context.Context, fileI
 	})
 }
 
-func (b *Dat9Backend) recordCentralFileOverwriteMutation(ctx context.Context, fileID string, oldSize int64, oldContentType string, newSize int64, newContentType string) error {
+func (b *AgentDriveBackend) recordCentralFileOverwriteMutation(ctx context.Context, fileID string, oldSize int64, oldContentType string, newSize int64, newContentType string) error {
 	oldIsMedia := isQuotaMediaContentType(oldContentType)
 	newIsMedia := isQuotaMediaContentType(newContentType)
 	data := fileOverwriteMutationData{
@@ -389,7 +389,7 @@ func (b *Dat9Backend) recordCentralFileOverwriteMutation(ctx context.Context, fi
 	})
 }
 
-func (b *Dat9Backend) syncCentralLLMCostRecord(ctx context.Context, taskType, taskID string, costMillicents, rawUnits int64, rawUnitType string) error {
+func (b *AgentDriveBackend) syncCentralLLMCostRecord(ctx context.Context, taskType, taskID string, costMillicents, rawUnits int64, rawUnitType string) error {
 	return b.logAndEnqueueMutation(ctx, "llm_cost_record", llmCostMutationData{
 		TaskType:       taskType,
 		TaskID:         taskID,

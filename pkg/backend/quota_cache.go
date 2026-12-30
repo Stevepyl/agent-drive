@@ -14,7 +14,7 @@ import (
 
 const (
 	// defaultQuotaConfigCacheRefreshInterval is the default TTL for lazily
-	// loaded tenant quota config. Override with DRIVE9_QUOTA_CACHE_REFRESH_SECONDS.
+	// loaded tenant quota config. Override with AGENT_DRIVE_QUOTA_CACHE_REFRESH_SECONDS.
 	defaultQuotaConfigCacheRefreshInterval = 30 * time.Second
 	// quotaConfigCacheLoadTimeout bounds a coalesced refresh independently of
 	// the request that happened to claim load ownership.

@@ -141,7 +141,7 @@ func TestOpenStorageDerivesEndpointFromRegion(t *testing.T) {
 	}
 	st, err := OpenStorage(&Credential{
 		Scheme:          SchemeS3,
-		Bucket:          "drive9-local",
+		Bucket:          "agent-drive-local",
 		Prefix:          "t/abc/",
 		AccessKeyID:     "AK",
 		SecretAccessKey: "SK",

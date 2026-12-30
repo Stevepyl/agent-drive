@@ -1,4 +1,4 @@
-// Package journal defines the shared Drive9 journal envelope, canonicalization,
+// Package journal defines the shared Agent Drive journal envelope, canonicalization,
 // and hash helpers used by the server, client, and datastore layers.
 package journal
 

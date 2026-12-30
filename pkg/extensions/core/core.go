@@ -1,4 +1,4 @@
-// Package core implements the drive9 remote terminal as a plain fs.Handler
+// Package core implements the agent-drive remote terminal as a plain fs.Handler
 // tail: there is no privileged core in the framework, this is simply the
 // last handler of the chain — Do never calls next. Every operation is
 // issued synchronously through pkg/client, so a successful Write has
@@ -393,7 +393,7 @@ func (c *Core) Do(ctx context.Context, op *fs.Op, next fs.Next) (fs.Result, erro
 		}
 		return fs.Result{Attr: attrOf(st)}, nil
 	case fs.OpReadlink:
-		// drive9 stores a symlink's target as the link's file content.
+		// agent-drive stores a symlink's target as the link's file content.
 		data, err := c.fetchRemote(ctx, c.remotePath(op.Path), 0, 0)
 		if err != nil {
 			return fs.Result{}, c.mapErr(err)
@@ -559,7 +559,7 @@ func (s *anonSnapshot) WriteAt(off int64, p []byte) error {
 	if s.file == nil && end > maxAnonSnapshotBytes {
 		// A sparse/large write must not grow the heap without bound: move
 		// the captured bytes to a temp file and continue there.
-		tmp, err := os.CreateTemp("", "drive9-anon-*")
+		tmp, err := os.CreateTemp("", "agent-drive-anon-*")
 		if err != nil {
 			return err
 		}
@@ -807,7 +807,7 @@ func (c *Core) captureAnonSnapshot(ctx context.Context, path string, size int64)
 		}
 		return &anonSnapshot{data: data[:size], size: size}, nil
 	}
-	tmp, err := os.CreateTemp("", "drive9-anon-*")
+	tmp, err := os.CreateTemp("", "agent-drive-anon-*")
 	if err != nil {
 		return nil, err
 	}
@@ -1462,7 +1462,7 @@ func (c *Core) setAttrOp(ctx context.Context, op *fs.Op) (fs.Result, error) {
 		// v1 write-sync: commits go through the streaming upload path,
 		// which routes payloads over the server's inline threshold through
 		// the multipart protocol with part checksums — a direct conditional
-		// PUT is rejected there with "missing X-Dat9-Part-Checksums".
+		// PUT is rejected there with "missing X-Agent-Drive-Part-Checksums".
 		// The truncate CASes on the probed revision; a just-landed async
 		// create can leave the probe's replica view stale (409 → EIO,
 		// truncate/05). Re-stat and re-CAS like the commit paths (v1).

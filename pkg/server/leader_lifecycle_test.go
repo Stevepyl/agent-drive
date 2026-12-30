@@ -223,7 +223,7 @@ func TestLeaderGatedWorkersCloseRacesOnLead(t *testing.T) {
 		entered := make(chan struct{})
 		var started bool
 		srv.leader = leader.NewManager(srv.meta.DB(),
-			leader.WithLockName("drive9:test:lifecycle:"+token.NewID()),
+			leader.WithLockName("agent-drive:test:lifecycle:"+token.NewID()),
 			leader.WithCallbacks(func() {
 				close(entered)
 				// Close cancels forkWorkerCtx before waiting for the heartbeat.

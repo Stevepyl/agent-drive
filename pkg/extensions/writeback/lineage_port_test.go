@@ -1486,7 +1486,7 @@ func TestCommitQueueSpillConflictReadsHonorCancellation(t *testing.T) {
 				}
 				if r.Method == http.MethodHead {
 					w.Header().Set("Content-Length", strconv.Itoa(parentSize))
-					w.Header().Set("X-Dat9-Revision", "1")
+					w.Header().Set("X-Agent-Drive-Revision", "1")
 					w.WriteHeader(http.StatusOK)
 					return
 				}

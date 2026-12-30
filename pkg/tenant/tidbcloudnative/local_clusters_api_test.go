@@ -40,7 +40,7 @@ func TestParseLocalCreateBodyRequiresPassword(t *testing.T) {
 	req, err := parseLocalCreateBody([]byte(`{
 		"displayName":"x",
 		"rootPassword":"secret",
-		"labels":{"drive9.ai/managed":"true"},
+		"labels":{"agent-drive/managed":"true"},
 		"spendingLimit":{"monthly":1000}
 	}`))
 	if err != nil {
@@ -99,7 +99,7 @@ func TestLocalClustersAPIPatchAndListInMemory(t *testing.T) {
 	api.clusters["c1"] = &localCluster{info: clusterInfo{
 		ClusterID:  "c1",
 		State:      stateActive,
-		Labels:     map[string]string{Drive9ManagedLabel: "true"},
+		Labels:     map[string]string{AgentDriveManagedLabel: "true"},
 		UserPrefix: localUserPrefix,
 	}}
 	api.clusters["c1"].info.Endpoints.Public.Host = "127.0.0.1"

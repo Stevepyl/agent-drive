@@ -66,8 +66,8 @@ func NewOpenAIClient(cfg OpenAIClientConfig) (*OpenAIClient, error) {
 	}, nil
 }
 
-// EmbedText implements Client. It records drive9_service_operations_total and
-// drive9_service_operation_duration_seconds under component="embedding" so the
+// EmbedText implements Client. It records agent_drive_service_operations_total and
+// agent_drive_service_operation_duration_seconds under component="embedding" so the
 // outbound LLM embedding provider's latency and error rate are observable (these
 // calls were previously silent — failures only surfaced indirectly as semantic
 // task retries / extract errors).

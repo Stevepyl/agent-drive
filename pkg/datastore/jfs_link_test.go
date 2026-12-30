@@ -241,7 +241,7 @@ func TestLinkFileNodeCopiesExtentProjection(t *testing.T) {
 	}
 }
 
-// Deleting an extent file has to mark the drive9 inode deleted. jfsTruncateTx
+// Deleting an extent file has to mark the agent-drive inode deleted. jfsTruncateTx
 // keeps inodes.size_bytes exact for extent files, and ConfirmedStorageBytesTx
 // (SUM over CONFIRMED inodes) is the number both quota planes read, so leaving
 // the row CONFIRMED means truncate-then-delete cycles never release usage and
@@ -520,7 +520,7 @@ func TestConcurrentUnlinksOfSameDentryKeepAliasIntact(t *testing.T) {
 	_ = d1Ino
 }
 
-// Unlinking an extent file while a handle is open must still release the drive9
+// Unlinking an extent file while a handle is open must still release the agent-drive
 // entity. Only the bytes may wait for the last close (jfs_sustained), but
 // jfsTruncateTx keeps inodes.size_bytes exact for extent files and
 // ConfirmedStorageBytesTx sums it, so an entity left CONFIRMED holds quota for
@@ -563,7 +563,7 @@ func TestOpenUnlinkStillReleasesConfirmedBytes(t *testing.T) {
 	} else if got != 0 {
 		t.Fatalf("confirmed bytes right after the open unlink = %d, want 0", got)
 	}
-	// The last close reclaims the jfs side; drive9 must stay released.
+	// The last close reclaims the jfs side; agent-drive must stay released.
 	closeSustained, _ := json.Marshal(map[string]any{"sid": 7, "inode": 2})
 	if _, errno, err := s.RunExtentMetaOp(ctx, "delete_sustained", closeSustained, nil); err != nil || errno != 0 {
 		t.Fatalf("delete_sustained errno=%d err=%v", errno, err)
@@ -605,7 +605,7 @@ func TestOrphanCleanupReleasesInodeAfterConcurrentSiblingDelete(t *testing.T) {
 	if _, errno, err := s.RunExtentMetaOp(ctx, "truncate", truncate, nil); err != nil || errno != 0 {
 		t.Fatalf("truncate errno=%d err=%v", errno, err)
 	}
-	// The drive9 entity behind both dentries, captured here because the cleanup
+	// The agent-drive entity behind both dentries, captured here because the cleanup
 	// deletes the last projection row: looking it up through a path afterwards
 	// would answer ErrNoRows for the wrong reason (the missing dentry), not
 	// because the release happened.

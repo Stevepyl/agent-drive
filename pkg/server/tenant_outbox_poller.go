@@ -186,7 +186,7 @@ func (p *tenantOutboxPoller) pollOnce(ctx context.Context) {
 			// Record as a user_db_access path-level signal (the poller itself
 			// only reads the meta DB, but a list failure delays all downstream
 			// tenant-DB work). Avoids the previous abuse of putting the pod
-			// name in the tenant_id label of drive9_event_bus_poll_failures_total.
+			// name in the tenant_id label of agent_drive_event_bus_poll_failures_total.
 			metrics.RecordOperation("user_db_access", "outbox_poll_list", "error", 0)
 			return
 		}

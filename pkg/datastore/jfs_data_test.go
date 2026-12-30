@@ -70,7 +70,7 @@ func TestUncommittedSequentialWritesDoNotMetaHTTP(t *testing.T) {
 	// "directory not empty" on a loaded host.
 	t.Cleanup(func() { _ = extent.CloseRuntime(rt) })
 	ctx := jfsmeta.NewContext(1, 0, []uint32{0})
-	ctx = ctx.WithValue(jfsmeta.Drive9PathKey, "/walspill.db")
+	ctx = ctx.WithValue(jfsmeta.AgentDrivePathKey, "/walspill.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "walspill.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -120,7 +120,7 @@ func TestExtentDataWriterReaderDelayedMeta(t *testing.T) {
 func runExtentIOHarness(t *testing.T, s *Store, rt *extent.Runtime) {
 	t.Helper()
 	ctx := jfsmeta.NewContext(1, 0, []uint32{0})
-	ctx = ctx.WithValue(jfsmeta.Drive9PathKey, "/harness.db")
+	ctx = ctx.WithValue(jfsmeta.AgentDrivePathKey, "/harness.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "harness.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -231,7 +231,7 @@ func TestJfsUnlinkDoesNotWalkChunkRefs(t *testing.T) {
 	s := newTestStore(t)
 	rt := newExtentRuntime(t, s, 0)
 	ctx := jfsmeta.NewContext(1, 0, []uint32{0})
-	ctx = ctx.WithValue(jfsmeta.Drive9PathKey, "/journal.db-journal")
+	ctx = ctx.WithValue(jfsmeta.AgentDrivePathKey, "/journal.db-journal")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "journal.db-journal", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -258,7 +258,7 @@ func TestJfsUnlinkDoesNotWalkChunkRefs(t *testing.T) {
 	if st := rt.Meta.Close(ctx, ino); st != 0 {
 		t.Fatalf("close: %v", st)
 	}
-	unlinkCtx := ctx.WithValue(jfsmeta.Drive9OpenedKey, false)
+	unlinkCtx := ctx.WithValue(jfsmeta.AgentDriveOpenedKey, false)
 	if st := rt.Meta.Unlink(unlinkCtx, jfsmeta.RootInode, "journal.db-journal"); st != 0 {
 		t.Fatalf("unlink: %v", st)
 	}
@@ -293,7 +293,7 @@ func TestJfsWritePartsBatchesChunkRefs(t *testing.T) {
 	s := newTestStore(t)
 	rt := newExtentRuntime(t, s, 0)
 	ctx := jfsmeta.NewContext(1, 0, []uint32{0})
-	ctx = ctx.WithValue(jfsmeta.Drive9PathKey, "/parts.db")
+	ctx = ctx.WithValue(jfsmeta.AgentDrivePathKey, "/parts.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "parts.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -332,7 +332,7 @@ func TestStatOverlaysJfsNodeLength(t *testing.T) {
 	s := newTestStore(t)
 	rt := newExtentRuntime(t, s, 0)
 	ctx := jfsmeta.NewContext(1, 0, []uint32{0})
-	ctx = ctx.WithValue(jfsmeta.Drive9PathKey, "/statsize.db")
+	ctx = ctx.WithValue(jfsmeta.AgentDrivePathKey, "/statsize.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "statsize.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -389,7 +389,7 @@ func TestExtentFileSizeInSearchFollowsJfsNode(t *testing.T) {
 	s := newTestStore(t)
 	rt := newExtentRuntime(t, s, 0)
 	ctx := jfsmeta.NewContext(1, 0, []uint32{0})
-	ctx = ctx.WithValue(jfsmeta.Drive9PathKey, "/sizesearch.db")
+	ctx = ctx.WithValue(jfsmeta.AgentDrivePathKey, "/sizesearch.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "sizesearch.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -454,7 +454,7 @@ func TestJfsWriteEnqueuesCompactWhenFat(t *testing.T) {
 	t.Cleanup(restore)
 	rt := newExtentRuntime(t, s, 0)
 	ctx := jfsmeta.NewContext(1, 0, []uint32{0})
-	ctx = ctx.WithValue(jfsmeta.Drive9PathKey, "/compact.db")
+	ctx = ctx.WithValue(jfsmeta.AgentDrivePathKey, "/compact.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "compact.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -794,7 +794,7 @@ func TestJfsWritePartsReportsSliceCount(t *testing.T) {
 	s := newTestStore(t)
 	rt := newExtentRuntime(t, s, 0)
 	ctx := jfsmeta.NewContext(1, 0, []uint32{0})
-	ctx = ctx.WithValue(jfsmeta.Drive9PathKey, "/nslices.db")
+	ctx = ctx.WithValue(jfsmeta.AgentDrivePathKey, "/nslices.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "nslices.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -839,7 +839,7 @@ func TestExtentCompactClaimCAS(t *testing.T) {
 	t.Cleanup(restore)
 	rt := newExtentRuntime(t, s, 0)
 	ctx := jfsmeta.NewContext(1, 0, []uint32{0})
-	ctx = ctx.WithValue(jfsmeta.Drive9PathKey, "/compact.db")
+	ctx = ctx.WithValue(jfsmeta.AgentDrivePathKey, "/compact.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "compact.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -971,7 +971,7 @@ func TestJfsCompactCASTxnDoesNotEnqueueGC(t *testing.T) {
 	t.Cleanup(restore)
 	rt := newExtentRuntime(t, s, 0)
 	ctx := jfsmeta.NewContext(1, 0, []uint32{0})
-	ctx = ctx.WithValue(jfsmeta.Drive9PathKey, "/cas-gc.db")
+	ctx = ctx.WithValue(jfsmeta.AgentDrivePathKey, "/cas-gc.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "cas-gc.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -1055,7 +1055,7 @@ func TestJfsWriteOpPartsOneTxn(t *testing.T) {
 	s := newTestStore(t)
 	rt := newExtentRuntime(t, s, 0)
 	ctx := jfsmeta.NewContext(1, 0, []uint32{0})
-	ctx = ctx.WithValue(jfsmeta.Drive9PathKey, "/parts.db")
+	ctx = ctx.WithValue(jfsmeta.AgentDrivePathKey, "/parts.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "parts.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -1647,7 +1647,7 @@ func TestExtentUsageReportLeaseSerializesReporters(t *testing.T) {
 func TestExtentLocksAreAuthoritativeAcrossRuntimes(t *testing.T) {
 	s := newTestStore(t)
 	ctx := jfsmeta.NewContext(1, 0, []uint32{0})
-	ctx = ctx.WithValue(jfsmeta.Drive9PathKey, "/locked.db")
+	ctx = ctx.WithValue(jfsmeta.AgentDrivePathKey, "/locked.db")
 
 	a := newExtentRuntime(t, s, 0)
 	b := newExtentRuntime(t, s, 0)
@@ -1805,7 +1805,7 @@ func TestExtentCompactCASLostIsSuccess(t *testing.T) {
 	t.Cleanup(restore)
 	rt := newExtentRuntime(t, s, 0)
 	ctx := jfsmeta.NewContext(1, 0, []uint32{0})
-	ctx = ctx.WithValue(jfsmeta.Drive9PathKey, "/caslost.db")
+	ctx = ctx.WithValue(jfsmeta.AgentDrivePathKey, "/caslost.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "caslost.db", 0644, 0, 0, &ino, &attr); st != 0 {

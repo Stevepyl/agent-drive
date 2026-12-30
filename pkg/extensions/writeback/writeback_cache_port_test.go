@@ -396,8 +396,8 @@ func TestOpenWritable_PreloadsFromWriteBackCache(t *testing.T) {
 		switch r.Method {
 		case http.MethodHead:
 			w.Header().Set("Content-Length", "5")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "1")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "1")
 			w.WriteHeader(http.StatusOK)
 		case http.MethodGet:
 			getCalls.Add(1)
@@ -633,8 +633,8 @@ func TestRename_PendingOverwrite_UsesSlowPath(t *testing.T) {
 		switch r.Method {
 		case http.MethodHead:
 			w.Header().Set("Content-Length", "10")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "1")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "1")
 			w.WriteHeader(http.StatusOK)
 		case http.MethodGet:
 			if r.URL.RawQuery == "list=1" {
@@ -647,7 +647,7 @@ func TestRename_PendingOverwrite_UsesSlowPath(t *testing.T) {
 			record("PUT:" + r.URL.Path)
 			w.WriteHeader(http.StatusOK)
 		case http.MethodPost:
-			if r.URL.RawQuery == "rename" && r.Header.Get("X-Dat9-Rename-Source") == "/existing.txt" {
+			if r.URL.RawQuery == "rename" && r.Header.Get("X-Agent-Drive-Rename-Source") == "/existing.txt" {
 				record("RENAME")
 			}
 			w.WriteHeader(http.StatusOK)

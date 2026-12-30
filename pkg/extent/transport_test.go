@@ -49,7 +49,7 @@ func TestTransportCallInjectsBlockFlag(t *testing.T) {
 	var resp struct {
 		Errno int `json:"errno"`
 	}
-	if st := tr.Call(ctx, jfsmeta.Drive9OpSetlk, map[string]any{"inode": 1, "owner": 2}, &resp); st != 0 {
+	if st := tr.Call(ctx, jfsmeta.AgentDriveOpSetlk, map[string]any{"inode": 1, "owner": 2}, &resp); st != 0 {
 		t.Fatalf("Call status=%v", st)
 	}
 	var obj map[string]any
@@ -108,11 +108,11 @@ func TestTransportCallPassesOpToEnter(t *testing.T) {
 	var resp struct {
 		Errno int `json:"errno"`
 	}
-	if st := tr.Call(jfsmeta.Background(), jfsmeta.Drive9OpCleanStaleSession, map[string]any{}, &resp); st != 0 {
+	if st := tr.Call(jfsmeta.Background(), jfsmeta.AgentDriveOpCleanStaleSession, map[string]any{}, &resp); st != 0 {
 		t.Fatalf("Call status=%v", st)
 	}
-	if got != jfsmeta.Drive9OpCleanStaleSession {
-		t.Fatalf("Enter op = %q, want %q", got, jfsmeta.Drive9OpCleanStaleSession)
+	if got != jfsmeta.AgentDriveOpCleanStaleSession {
+		t.Fatalf("Enter op = %q, want %q", got, jfsmeta.AgentDriveOpCleanStaleSession)
 	}
 }
 

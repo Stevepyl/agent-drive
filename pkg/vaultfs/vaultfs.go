@@ -30,7 +30,7 @@ import (
 // Layout decisions (V2e sealed contract rows A–I):
 //   - Row C — read-only: every mutating op (Mkdir, Unlink, Create, Write,
 //     Setattr, Rename, Rmdir, …) returns EROFS via the embedded default
-//     RawFileSystem. We do NOT inherit the writable Dat9FS path.
+//     RawFileSystem. We do NOT inherit the writable AgentDriveFS path.
 //   - Row D — scope visibility: root readdir is the result of
 //     ListReadableVaultSecrets(); the server enforces per-token scope
 //     (Invariant #7), and we do not augment or filter client-side.
@@ -111,7 +111,7 @@ func NewVaultFSWithOptions(c *client.Client, dirTTL time.Duration, shared bool) 
 }
 
 // Init records the server pointer (currently unused; kept for symmetry with
-// Dat9FS so future inode-notify wiring is a one-liner).
+// AgentDriveFS so future inode-notify wiring is a one-liner).
 func (fs *VaultFS) Init(server *gofuse.Server) {
 	_ = server
 }

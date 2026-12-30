@@ -147,8 +147,8 @@ func TestPortAppendLogTailCommitSendsBaselineHeaders(t *testing.T) {
 			body := drainBody(r)
 			mu.Lock()
 			posts = append(posts, struct{ rev, size, body string }{
-				r.Header.Get("X-Dat9-Expected-Revision"),
-				r.Header.Get("X-Dat9-Expected-Size"),
+				r.Header.Get("X-Agent-Drive-Expected-Revision"),
+				r.Header.Get("X-Agent-Drive-Expected-Size"),
 				string(body),
 			})
 			mu.Unlock()
@@ -208,8 +208,8 @@ func TestPortAppendLogNewRandomAssemblyCreatesCompleteImage(t *testing.T) {
 			body := drainBody(r)
 			mu.Lock()
 			posts = append(posts, struct{ rev, size string }{
-				r.Header.Get("X-Dat9-Expected-Revision"),
-				r.Header.Get("X-Dat9-Expected-Size"),
+				r.Header.Get("X-Agent-Drive-Expected-Revision"),
+				r.Header.Get("X-Agent-Drive-Expected-Size"),
 			})
 			createBody = body
 			mu.Unlock()
@@ -367,7 +367,7 @@ func TestPortAppendLogRebasedUnsupportedFallsBackWithRebasedRevision(t *testing.
 		case r.Method == http.MethodPut && r.URL.Path == "/v1/fs/db-wal":
 			mu.Lock()
 			puts++
-			putRevs = append(putRevs, r.Header.Get("X-Dat9-Expected-Revision"))
+			putRevs = append(putRevs, r.Header.Get("X-Agent-Drive-Expected-Revision"))
 			mu.Unlock()
 		}
 		return false

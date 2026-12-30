@@ -479,7 +479,7 @@ func (m *tenantWorkerManager) processEmbedTask(ctx context.Context, store *datas
 	return semanticTaskOutcome{action: semanticTaskActionAck, result: "ok", message: "written"}
 }
 
-func (m *tenantWorkerManager) processImgExtractTask(ctx context.Context, b *backend.Dat9Backend, task *semantic.Task) semanticTaskOutcome {
+func (m *tenantWorkerManager) processImgExtractTask(ctx context.Context, b *backend.AgentDriveBackend, task *semantic.Task) semanticTaskOutcome {
 	result, err := b.ProcessImageExtractTask(ctx, imageExtractTaskSpecFromSemanticTask(task))
 	if err != nil {
 		return semanticTaskOutcome{action: semanticTaskActionRetry, result: string(result), message: err.Error()}
@@ -490,7 +490,7 @@ func (m *tenantWorkerManager) processImgExtractTask(ctx context.Context, b *back
 	return semanticTaskOutcome{action: semanticTaskActionAck, result: string(result), message: string(result)}
 }
 
-func (m *tenantWorkerManager) processAudioExtractTask(ctx context.Context, b *backend.Dat9Backend, task *semantic.Task) semanticTaskOutcome {
+func (m *tenantWorkerManager) processAudioExtractTask(ctx context.Context, b *backend.AgentDriveBackend, task *semantic.Task) semanticTaskOutcome {
 	result, err := b.ProcessAudioExtractTask(ctx, audioExtractTaskSpecFromSemanticTask(task))
 	if err != nil {
 		if backend.IsNonRetryableAudioExtractError(err) {
@@ -504,7 +504,7 @@ func (m *tenantWorkerManager) processAudioExtractTask(ctx context.Context, b *ba
 	return semanticTaskOutcome{action: semanticTaskActionAck, result: string(result), message: string(result)}
 }
 
-func (m *tenantWorkerManager) processVideoExtractTask(ctx context.Context, b *backend.Dat9Backend, task *semantic.Task) semanticTaskOutcome {
+func (m *tenantWorkerManager) processVideoExtractTask(ctx context.Context, b *backend.AgentDriveBackend, task *semantic.Task) semanticTaskOutcome {
 	result, err := b.ProcessVideoExtractTask(ctx, videoExtractTaskSpecFromSemanticTask(task))
 	if err != nil {
 		return semanticTaskOutcome{action: semanticTaskActionRetry, result: string(result), message: err.Error()}

@@ -7,25 +7,25 @@ import (
 
 var batchSizeBounds = []float64{1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1000}
 
-var mutationDispatcherQueueDepth = serviceMeter.Float64Gauge("drive9_mutation_dispatcher_queue_depth", "Queued central quota mutations by dispatcher shard")
-var mutationDispatcherQueueCapacity = serviceMeter.Float64Gauge("drive9_mutation_dispatcher_queue_capacity", "Central quota mutation queue capacity by dispatcher shard")
-var mutationDispatcherEnqueueBlocked = serviceMeter.Float64Histogram("drive9_mutation_dispatcher_enqueue_blocked_seconds", "Time spent waiting to enqueue a central quota mutation by dispatcher shard", operationDurationBounds)
-var mutationDispatcherBatchSize = serviceMeter.Float64Histogram("drive9_mutation_dispatcher_batch_size", "Central quota mutations collected per dispatcher batch", batchSizeBounds)
-var mutationDispatcherBatchFallbackTotal = serviceMeter.Int64Counter("drive9_mutation_dispatcher_batch_fallback_total", "Central quota dispatcher batches that fell back to per-item transactions")
+var mutationDispatcherQueueDepth = serviceMeter.Float64Gauge("agent_drive_mutation_dispatcher_queue_depth", "Queued central quota mutations by dispatcher shard")
+var mutationDispatcherQueueCapacity = serviceMeter.Float64Gauge("agent_drive_mutation_dispatcher_queue_capacity", "Central quota mutation queue capacity by dispatcher shard")
+var mutationDispatcherEnqueueBlocked = serviceMeter.Float64Histogram("agent_drive_mutation_dispatcher_enqueue_blocked_seconds", "Time spent waiting to enqueue a central quota mutation by dispatcher shard", operationDurationBounds)
+var mutationDispatcherBatchSize = serviceMeter.Float64Histogram("agent_drive_mutation_dispatcher_batch_size", "Central quota mutations collected per dispatcher batch", batchSizeBounds)
+var mutationDispatcherBatchFallbackTotal = serviceMeter.Int64Counter("agent_drive_mutation_dispatcher_batch_fallback_total", "Central quota dispatcher batches that fell back to per-item transactions")
 
-var apiKeyResolveCacheRequestsTotal = serviceMeter.Int64Counter("drive9_api_key_resolve_cache_requests_total", "API key resolve cache requests by result")
-var apiKeyResolveCacheEntries = serviceMeter.Float64Gauge("drive9_api_key_resolve_cache_entries", "Current API key resolve cache entries")
+var apiKeyResolveCacheRequestsTotal = serviceMeter.Int64Counter("agent_drive_api_key_resolve_cache_requests_total", "API key resolve cache requests by result")
+var apiKeyResolveCacheEntries = serviceMeter.Float64Gauge("agent_drive_api_key_resolve_cache_entries", "Current API key resolve cache entries")
 
-var notifyCoalescerFlushTotal = serviceMeter.Int64Counter("drive9_notify_coalescer_flush_total", "Tenant notify coalescer flushes by final result")
-var notifyCoalescerPerRowFallbackTotal = serviceMeter.Int64Counter("drive9_notify_coalescer_per_row_fallback_total", "Tenant notify coalescer per-row fallback inserts by result")
-var notifyCoalescerPending = serviceMeter.Float64Gauge("drive9_notify_coalescer_pending", "Tenant notify coalescer tenants pending or awaiting durable flush")
-var notifyCoalescerBatchSize = serviceMeter.Float64Histogram("drive9_notify_coalescer_batch_size", "Tenants in a notify coalescer flush batch", batchSizeBounds)
+var notifyCoalescerFlushTotal = serviceMeter.Int64Counter("agent_drive_notify_coalescer_flush_total", "Tenant notify coalescer flushes by final result")
+var notifyCoalescerPerRowFallbackTotal = serviceMeter.Int64Counter("agent_drive_notify_coalescer_per_row_fallback_total", "Tenant notify coalescer per-row fallback inserts by result")
+var notifyCoalescerPending = serviceMeter.Float64Gauge("agent_drive_notify_coalescer_pending", "Tenant notify coalescer tenants pending or awaiting durable flush")
+var notifyCoalescerBatchSize = serviceMeter.Float64Histogram("agent_drive_notify_coalescer_batch_size", "Tenants in a notify coalescer flush batch", batchSizeBounds)
 
-var tenantOutboxPollDuration = serviceMeter.Float64Histogram("drive9_tenant_outbox_poll_duration_seconds", "Tenant outbox poll cycle duration by result", operationDurationBounds)
-var tenantOutboxBatchSize = serviceMeter.Float64Histogram("drive9_tenant_outbox_batch_size", "Rows returned by a tenant outbox poll query", batchSizeBounds)
-var tenantOutboxBacklogOldestAge = serviceMeter.Float64Gauge("drive9_tenant_outbox_backlog_oldest_age_seconds", "Age of the oldest tenant outbox row while a backlog remains")
-var tenantOutboxFullBatchesTotal = serviceMeter.Int64Counter("drive9_tenant_outbox_full_batches_total", "Full tenant outbox batches requiring immediate drain")
-var tenantOutboxCursorFlushTotal = serviceMeter.Int64Counter("drive9_tenant_outbox_cursor_flush_total", "Tenant outbox cursor flushes by result")
+var tenantOutboxPollDuration = serviceMeter.Float64Histogram("agent_drive_tenant_outbox_poll_duration_seconds", "Tenant outbox poll cycle duration by result", operationDurationBounds)
+var tenantOutboxBatchSize = serviceMeter.Float64Histogram("agent_drive_tenant_outbox_batch_size", "Rows returned by a tenant outbox poll query", batchSizeBounds)
+var tenantOutboxBacklogOldestAge = serviceMeter.Float64Gauge("agent_drive_tenant_outbox_backlog_oldest_age_seconds", "Age of the oldest tenant outbox row while a backlog remains")
+var tenantOutboxFullBatchesTotal = serviceMeter.Int64Counter("agent_drive_tenant_outbox_full_batches_total", "Full tenant outbox batches requiring immediate drain")
+var tenantOutboxCursorFlushTotal = serviceMeter.Int64Counter("agent_drive_tenant_outbox_cursor_flush_total", "Tenant outbox cursor flushes by result")
 
 func RecordMutationDispatcherQueue(shard, depth, capacity int) {
 	RegisterModule("mutation_dispatcher")

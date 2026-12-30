@@ -48,16 +48,16 @@ func TestRuntimeHeartbeatRejectsUnsafeIntervalsAndReleasesStorage(t *testing.T) 
 func TestRuntimeHeartbeatSetsRegisteredSessionExpiry(t *testing.T) {
 	for _, heartbeat := range []time.Duration{0, time.Second, 2 * time.Second} {
 		t.Run(heartbeat.String(), func(t *testing.T) {
-			format, _ := json.Marshal(&jfsmeta.Format{Name: "drive9", UUID: "drive9-extent", Storage: "file", BlockSize: 4 << 20})
+			format, _ := json.Marshal(&jfsmeta.Format{Name: "agent-drive", UUID: "agent-drive-extent", Storage: "file", BlockSize: 4 << 20})
 			loadBody, _ := json.Marshal(map[string][]byte{"format": format})
 			var expiry int64
 			tr := NewTransport(func(ctx context.Context, op string, raw json.RawMessage) (json.RawMessage, int, error) {
 				switch op {
-				case jfsmeta.Drive9OpLoad:
+				case jfsmeta.AgentDriveOpLoad:
 					return loadBody, 0, nil
-				case jfsmeta.Drive9OpIncrCounter:
+				case jfsmeta.AgentDriveOpIncrCounter:
 					return []byte(`{"value":1}`), 0, nil
-				case jfsmeta.Drive9OpNewSession:
+				case jfsmeta.AgentDriveOpNewSession:
 					var input struct {
 						Expire int64 `json:"expire"`
 					}
@@ -139,12 +139,12 @@ func TestApplyChunkCacheDirEmptyIsNoop(t *testing.T) {
 	}
 }
 
-func TestExtentCacheRootDefaultsUnderDrive9UserCache(t *testing.T) {
+func TestExtentCacheRootDefaultsUnderAgentDriveUserCache(t *testing.T) {
 	base, err := os.UserCacheDir()
 	if err != nil {
 		t.Skipf("no user cache dir: %v", err)
 	}
-	if got, want := extentCacheRoot(""), filepath.Join(base, "drive9"); got != want {
+	if got, want := extentCacheRoot(""), filepath.Join(base, "agent-drive"); got != want {
 		t.Fatalf("extentCacheRoot(\"\")=%q, want %q", got, want)
 	}
 	if got := extentCacheRoot("/mnt/mount-hash"); got != "/mnt/mount-hash" {
@@ -201,7 +201,7 @@ func TestApplyChunkCacheDirKeepsDiskCacheWithoutStaging(t *testing.T) {
 		Writeback: false,
 	}
 	applyChunkCacheDir(&conf, t.TempDir())
-	conf.SelfCheck("drive9-extent")
+	conf.SelfCheck("agent-drive-extent")
 	if conf.Writeback {
 		t.Fatal("SelfCheck turned chunk-store staging back on")
 	}
@@ -272,8 +272,8 @@ func TestNewRuntimeReleasesStorageOnError(t *testing.T) {
 // issuing RPCs — and can os.Exit on a format change — for the process's life.
 func TestNewRuntimeClosesSessionOnNewSessionFailure(t *testing.T) {
 	formatJSON, err := json.Marshal(&jfsmeta.Format{
-		Name:      "drive9",
-		UUID:      "drive9-extent",
+		Name:      "agent-drive",
+		UUID:      "agent-drive-extent",
 		Storage:   "file",
 		BlockSize: 4 << 20,
 		TrashDays: 0,
@@ -291,11 +291,11 @@ func TestNewRuntimeClosesSessionOnNewSessionFailure(t *testing.T) {
 		ops = append(ops, op)
 		mu.Unlock()
 		switch op {
-		case jfsmeta.Drive9OpLoad:
+		case jfsmeta.AgentDriveOpLoad:
 			return loadBody, 0, nil
-		case jfsmeta.Drive9OpIncrCounter:
+		case jfsmeta.AgentDriveOpIncrCounter:
 			return []byte("{\"value\":1}"), 0, nil
-		case jfsmeta.Drive9OpNewSession:
+		case jfsmeta.AgentDriveOpNewSession:
 			return nil, 0, errors.New("new_session boom")
 		default:
 			return []byte("{}"), 0, nil
@@ -315,7 +315,7 @@ func TestNewRuntimeClosesSessionOnNewSessionFailure(t *testing.T) {
 	defer mu.Unlock()
 	found := false
 	for _, op := range ops {
-		if op == jfsmeta.Drive9OpCleanStaleSession {
+		if op == jfsmeta.AgentDriveOpCleanStaleSession {
 			found = true
 		}
 	}

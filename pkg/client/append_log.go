@@ -49,8 +49,8 @@ func (c *Client) AppendLog(ctx context.Context, path string, tail io.Reader, tai
 	}
 	req.ContentLength = tailSize
 	req.Header.Set("Content-Type", "application/octet-stream")
-	req.Header.Set("X-Dat9-Expected-Revision", strconv.FormatInt(expectedRevision, 10))
-	req.Header.Set("X-Dat9-Expected-Size", strconv.FormatInt(expectedSize, 10))
+	req.Header.Set("X-Agent-Drive-Expected-Revision", strconv.FormatInt(expectedRevision, 10))
+	req.Header.Set("X-Agent-Drive-Expected-Size", strconv.FormatInt(expectedSize, 10))
 
 	resp, err := c.do(req)
 	if err != nil {
@@ -83,7 +83,7 @@ func (c *Client) AppendLog(ctx context.Context, path string, tail io.Reader, tai
 }
 
 // WriteServerStreamConditional sends one ordinary conditional PUT to the
-// Drive9 server. It intentionally does not select any multipart upload plan.
+// Agent Drive server. It intentionally does not select any multipart upload plan.
 func (c *Client) WriteServerStreamConditional(ctx context.Context, path string, body io.Reader, size, expectedRevision int64) (int64, error) {
 	if size < 0 || expectedRevision < 0 {
 		return 0, fmt.Errorf("server stream size and expected revision must be non-negative")
@@ -103,7 +103,7 @@ func (c *Client) WriteServerStreamConditional(ctx context.Context, path string, 
 	}
 	req.ContentLength = size
 	req.Header.Set("Content-Type", "application/octet-stream")
-	req.Header.Set("X-Dat9-Expected-Revision", strconv.FormatInt(expectedRevision, 10))
+	req.Header.Set("X-Agent-Drive-Expected-Revision", strconv.FormatInt(expectedRevision, 10))
 
 	resp, err := c.do(req)
 	if err != nil {

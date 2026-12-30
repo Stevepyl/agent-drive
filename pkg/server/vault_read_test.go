@@ -349,19 +349,19 @@ func TestVaultMetricsExposed(t *testing.T) {
 	}
 
 	metricsText := readServerMetrics(t, rt.server)
-	if !strings.Contains(metricsText, "drive9_module_up{module=\"vault\"} 1") {
+	if !strings.Contains(metricsText, "agent_drive_module_up{module=\"vault\"} 1") {
 		t.Fatalf("metrics missing vault module availability: %s", metricsText)
 	}
-	if !strings.Contains(metricsText, "drive9_service_operations_total{component=\"vault\",operation=\"read_secret\",result=\"ok\"}") {
+	if !strings.Contains(metricsText, "agent_drive_service_operations_total{component=\"vault\",operation=\"read_secret\",result=\"ok\"}") {
 		t.Errorf("metrics missing vault service operation counter: %s", metricsText)
 	}
-	if strings.Contains(metricsText, "drive9_service_operations_total{component=\"vault\",operation=\"read_secret\",result=\"ok\",tenant_id=\"") {
+	if strings.Contains(metricsText, "agent_drive_service_operations_total{component=\"vault\",operation=\"read_secret\",result=\"ok\",tenant_id=\"") {
 		t.Errorf("successful vault service operation counter should not carry tenant_id: %s", metricsText)
 	}
-	if !strings.Contains(metricsText, "drive9_service_operation_duration_seconds_count{component=\"vault\",operation=\"read_secret\",result=\"ok\"}") {
+	if !strings.Contains(metricsText, "agent_drive_service_operation_duration_seconds_count{component=\"vault\",operation=\"read_secret\",result=\"ok\"}") {
 		t.Errorf("metrics missing vault service duration histogram: %s", metricsText)
 	}
-	if strings.Contains(metricsText, "drive9_service_operation_duration_seconds_count{component=\"vault\",operation=\"read_secret\",result=\"ok\",tenant_id=\"") {
+	if strings.Contains(metricsText, "agent_drive_service_operation_duration_seconds_count{component=\"vault\",operation=\"read_secret\",result=\"ok\",tenant_id=\"") {
 		t.Errorf("vault service duration histogram should not carry tenant_id: %s", metricsText)
 	}
 }

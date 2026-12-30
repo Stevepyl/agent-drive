@@ -26,7 +26,7 @@ type TargetScan struct {
 	Entries  map[string]TargetEntry
 }
 
-// TargetScanner inventories exactly one bounded Drive9 Prefix.
+// TargetScanner inventories exactly one bounded AgentDrive Prefix.
 type TargetScanner struct {
 	api    *client.Client
 	prefix string

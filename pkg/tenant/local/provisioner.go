@@ -1,6 +1,6 @@
-// Package local is the test-only tenant.Provisioner for DRIVE9_TENANT_PROVIDER=local.
+// Package local is the test-only tenant.Provisioner for AGENT_DRIVE_TENANT_PROVIDER=local.
 //
-// It replaces drive9-server-local: each POST /v1/provision creates a database
+// It replaces agent-drive-server-local: each POST /v1/provision creates a database
 // on an existing TiDB instance, inits the tenant schema, and returns
 // coordinates for the production pool.Acquire path.
 package local
@@ -10,6 +10,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/base32"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -33,18 +34,18 @@ var (
 
 const (
 	// EnvAdminDSN is the privileged DSN used to CREATE/DROP tenant databases.
-	EnvAdminDSN = "DRIVE9_LOCAL_MYSQL_DSN"
-	// EnvLegacyDSN is accepted as a fallback admin DSN (former drive9-server-local).
-	EnvLegacyDSN     = "DRIVE9_LOCAL_DSN"
-	EnvEmbeddingMode = "DRIVE9_LOCAL_EMBEDDING_MODE"
+	EnvAdminDSN = "AGENT_DRIVE_LOCAL_MYSQL_DSN"
+	// EnvLegacyDSN is accepted as a fallback admin DSN (former agent-drive-server-local).
+	EnvLegacyDSN     = "AGENT_DRIVE_LOCAL_DSN"
+	EnvEmbeddingMode = "AGENT_DRIVE_LOCAL_EMBEDDING_MODE"
 	// EnvTenantPasswordSecret seeds the per-tenant database passwords. It falls back
-	// to DRIVE9_MASTER_KEY, which the local provider always sets, so the default
+	// to AGENT_DRIVE_MASTER_KEY, which the local provider always sets, so the default
 	// local DSN's missing password never becomes the derivation key.
-	EnvTenantPasswordSecret = "DRIVE9_LOCAL_TENANT_SECRET"
+	EnvTenantPasswordSecret = "AGENT_DRIVE_LOCAL_TENANT_SECRET"
 
 	DefaultOrganizationID = "local-org"
 
-	dbNamePrefix = "drive9_"
+	dbNamePrefix = "agent_drive_"
 	maxDBNameLen = 64
 	embeddingApp = "app"
 )
@@ -67,10 +68,10 @@ func NewProvisionerFromEnv() (*Provisioner, error) {
 	dsn := firstNonEmpty(
 		strings.TrimSpace(os.Getenv(EnvAdminDSN)),
 		strings.TrimSpace(os.Getenv(EnvLegacyDSN)),
-		strings.TrimSpace(os.Getenv("DRIVE9_META_DSN")),
+		strings.TrimSpace(os.Getenv("AGENT_DRIVE_META_DSN")),
 	)
 	if dsn == "" {
-		return nil, fmt.Errorf("%s, %s, or DRIVE9_META_DSN is required for provider %s", EnvAdminDSN, EnvLegacyDSN, tenant.ProviderLocal)
+		return nil, fmt.Errorf("%s, %s, or AGENT_DRIVE_META_DSN is required for provider %s", EnvAdminDSN, EnvLegacyDSN, tenant.ProviderLocal)
 	}
 	cfg, err := mysql.ParseDSN(dsn)
 	if err != nil {
@@ -86,10 +87,10 @@ func NewProvisionerFromEnv() (*Provisioner, error) {
 	// holding one tenant's derived password could use it to guess the rest.
 	secret := firstNonEmpty(
 		strings.TrimSpace(os.Getenv(EnvTenantPasswordSecret)),
-		strings.TrimSpace(os.Getenv("DRIVE9_MASTER_KEY")),
+		strings.TrimSpace(os.Getenv("AGENT_DRIVE_MASTER_KEY")),
 	)
 	if secret == "" {
-		return nil, fmt.Errorf("%s (or DRIVE9_MASTER_KEY) is required to derive local tenant database passwords", EnvTenantPasswordSecret)
+		return nil, fmt.Errorf("%s (or AGENT_DRIVE_MASTER_KEY) is required to derive local tenant database passwords", EnvTenantPasswordSecret)
 	}
 	return &Provisioner{
 		admin:        cfg,
@@ -251,10 +252,8 @@ func localTenantUserName(tenantID string) string {
 	if tenantID == "" {
 		return ""
 	}
-	// 32 characters is the MySQL account-name limit: a 10-character prefix leaves
-	// room for 22 hex characters (11 bytes of digest).
-	sum := sha256.Sum256([]byte("drive9:local_tenant:" + tenantID))
-	return "drive9_t_" + hex.EncodeToString(sum[:11])
+	sum := sha256.Sum256([]byte("agent-drive:local_tenant:" + tenantID))
+	return "agent_drive_t_" + base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(sum[:11])
 }
 
 // deriveLocalTenantPassword renders one tenant's password from the deployment
@@ -269,14 +268,14 @@ func deriveLocalTenantPassword(tenantSecret, tenantID string) string {
 		return ""
 	}
 	mac := hmac.New(sha256.New, []byte(tenantSecret))
-	_, _ = mac.Write([]byte("drive9:local_tenant_pw:" + tenantID))
+	_, _ = mac.Write([]byte("agent-drive:local_tenant_pw:" + tenantID))
 	return hex.EncodeToString(mac.Sum(nil))[:32]
 }
 
 // localTenantGrantScope renders the database scope of a grant.
 //
 // MySQL and TiDB treat `_` and `%` in a database-level GRANT scope as wildcards
-// even inside backticks, so `drive9_abc_def` would also grant `drive9_abcXdef`.
+// even inside backticks, so `agent_drive_abc_def` would also grant `agent_drive_abcXdef`.
 // They are escaped to literals here.
 func localTenantGrantScope(dbName string) string {
 	escaped := strings.NewReplacer(

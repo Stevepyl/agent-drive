@@ -30,7 +30,7 @@ func TestIssueScopedTokenSendsRequest(t *testing.T) {
 		gotScopes, _ = body["scopes"].([]any)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write([]byte(`{"token":"dat9_scoped","token_id":"key_123","subject":"vm0","scope_kind":"fs_scoped","expires_at":"2026-05-21T00:00:00Z","scopes":[{"prefix":"/","ops":["pseudoroot"]},{"prefix":"/scratch","ops":["read","write"]}]}`))
+		_, _ = w.Write([]byte(`{"token":"agent_drive_scoped","token_id":"key_123","subject":"vm0","scope_kind":"fs_scoped","expires_at":"2026-05-21T00:00:00Z","scopes":[{"prefix":"/","ops":["pseudoroot"]},{"prefix":"/scratch","ops":["read","write"]}]}`))
 	}))
 	defer ts.Close()
 
@@ -51,7 +51,7 @@ func TestIssueScopedTokenSendsRequest(t *testing.T) {
 	if gotSubject != nil || gotTTL != 3600 || len(gotScopes) != 2 {
 		t.Fatalf("request body subject=%q ttl=%v scopes=%v", gotSubject, gotTTL, gotScopes)
 	}
-	if resp.Token != "dat9_scoped" || resp.TokenID != "key_123" || resp.ScopeKind != "fs_scoped" {
+	if resp.Token != "agent_drive_scoped" || resp.TokenID != "key_123" || resp.ScopeKind != "fs_scoped" {
 		t.Fatalf("response = %+v", resp)
 	}
 	if resp.ExpiresAt == nil {
@@ -76,7 +76,7 @@ func TestRevokeScopedTokenByAPIKeyUsesPOSTBody(t *testing.T) {
 	defer ts.Close()
 
 	c := New(ts.URL, "owner-key")
-	if err := c.RevokeScopedTokenByAPIKey(context.Background(), "dat9_scoped"); err != nil {
+	if err := c.RevokeScopedTokenByAPIKey(context.Background(), "agent_drive_scoped"); err != nil {
 		t.Fatal(err)
 	}
 	if gotMethod != http.MethodPost {
@@ -85,7 +85,7 @@ func TestRevokeScopedTokenByAPIKeyUsesPOSTBody(t *testing.T) {
 	if gotPath != "/v1/tokens/revoke" {
 		t.Fatalf("path = %q, want /v1/tokens/revoke", gotPath)
 	}
-	if gotBody["api_key"] != "dat9_scoped" {
+	if gotBody["api_key"] != "agent_drive_scoped" {
 		t.Fatalf("body = %#v", gotBody)
 	}
 }

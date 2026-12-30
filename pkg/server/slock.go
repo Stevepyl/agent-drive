@@ -35,11 +35,11 @@ const slockProvider = "slock"
 // support, and a challenge the provider ignores would be security theatre. The
 // state binding below is what keeps the callback in the browser that started it.
 const (
-	slockOAuthStateCookie  = "drive9_slock_oauth_state"
+	slockOAuthStateCookie  = "agent_drive_slock_oauth_state"
 	slockOAuthStateParam   = "state"
 	slockOAuthStateTTL     = 10 * time.Minute
 	slockOAuthStatePath    = "/v1/auth/slock"
-	slockOAuthStateSigSeed = "drive9-slock-oauth-state:"
+	slockOAuthStateSigSeed = "agent-drive-slock-oauth-state:"
 )
 
 const (
@@ -52,8 +52,7 @@ var slockHTMLTemplate = template.Must(template.New("slock").Parse(`<!doctype htm
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/svg+xml" href="https://drive9.ai/favicon.svg">
-<title>drive9 — Login</title>
+<title>agent-drive — Login</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -303,7 +302,7 @@ body {
 <div class="page">
   <div class="card">
     <div class="header">
-      <div class="badge"><span class="badge-dot"></span> drive9</div>
+      <div class="badge"><span class="badge-dot"></span> agent-drive</div>
       <h1>Login Successful</h1>
       <p>Your tenant is ready. Copy the credentials below to configure your CLI.</p>
     </div>
@@ -347,19 +346,19 @@ body {
     <div class="section">
       <div class="section-title">Getting Started</div>
       <div class="doc-box">
-        Read <a href="https://drive9.ai/skill.md" target="_blank" rel="noopener noreferrer">https://drive9.ai/skill.md</a> and follow the instructions to install and configure drive9.
+        Read <a href="https://github.com/Stevepyl/agent-drive/blob/HEAD/docs/skills/agent-drive.md" target="_blank" rel="noopener noreferrer">https://github.com/Stevepyl/agent-drive/blob/HEAD/docs/skills/agent-drive.md</a> and follow the instructions to install and configure agent-drive.
       </div>
     </div>
 
     <div class="section">
       <div class="section-title">Quick Start</div>
-      <div class="cli-box" data-copy-text="drive9 ctx add --api-key {{.APIKey}} --server {{.ServerURL}}">
-        <code><span class="cmd">drive9</span> <span class="arg">ctx</span> <span class="arg">add</span> <span class="arg">--api-key</span> "{{.APIKey}}" <span class="arg">--server</span> {{.ServerURL}}</code>
+      <div class="cli-box" data-copy-text="agent-drive ctx add --api-key {{.APIKey}} --server {{.ServerURL}}">
+        <code><span class="cmd">agent-drive</span> <span class="arg">ctx</span> <span class="arg">add</span> <span class="arg">--api-key</span> "{{.APIKey}}" <span class="arg">--server</span> {{.ServerURL}}</code>
       </div>
     </div>
 
     <div class="footer">
-      <a href="https://drive9.ai">drive9.ai</a> — persistent filesystem for AI agents
+      <a href="https://github.com/Stevepyl/agent-drive">Agent Drive</a> — persistent filesystem for AI agents
     </div>
   </div>
 </div>
@@ -534,9 +533,9 @@ func (s *Server) handleSlockCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	resp.ServerURL = s.publicURL
 	resp.Message = fmt.Sprintf(
-		"Drive9 login successful. "+
-			"Documentation: https://drive9.ai/ | Skill setup: https://drive9.ai/skill.md\n"+
-			"Configure CLI: drive9 ctx add --api-key <API_KEY> --server %s",
+		"Agent Drive login successful. "+
+			"Documentation: https://github.com/Stevepyl/agent-drive/ | Skill setup: https://github.com/Stevepyl/agent-drive/blob/HEAD/docs/skills/agent-drive.md\n"+
+			"Configure CLI: agent-drive ctx add --api-key <API_KEY> --server %s",
 		s.publicURL,
 	)
 	if wantsJSON(r) {

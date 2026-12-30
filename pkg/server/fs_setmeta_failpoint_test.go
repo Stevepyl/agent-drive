@@ -26,7 +26,7 @@ import (
 // metadata transaction yields HTTP 409 (not 500), and the replacement inode
 // keeps its own metadata.
 func TestSetMetaDeleteRecreateRaceReturnsConflict(t *testing.T) {
-	s3Dir, err := os.MkdirTemp("", "dat9-srv-s3-*")
+	s3Dir, err := os.MkdirTemp("", "agent-drive-srv-s3-*")
 	if err != nil {
 		t.Fatal(err)
 	}

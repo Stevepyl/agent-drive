@@ -1,4 +1,4 @@
-// v1 dat9fs sticky-rename variants: the caller owns neither the sticky
+// v1 agentdrivefs sticky-rename variants: the caller owns neither the sticky
 // parent nor the file (EPERM), owns the file (allowed), and the
 // non-owner directory rename across writable parents (allowed). These
 // complement renameguard_test.go's sticky row with the ownership matrix.

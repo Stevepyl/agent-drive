@@ -147,10 +147,10 @@ func TestS3LogValueHelpers(t *testing.T) {
 
 func TestMintStaticPrefix(t *testing.T) {
 	c := &AWSS3Client{
-		staticAccessKeyID:     "drive9minio",
-		staticSecretAccessKey: "drive9minio",
+		staticAccessKeyID:     "agent-drive-minio",
+		staticSecretAccessKey: "agent-drive-minio",
 		endpoint:              "http://127.0.0.1:19000",
-		bucket:                "drive9-local",
+		bucket:                "agent-drive-local",
 		region:                "us-east-1",
 		forcePathStyle:        true,
 		prefix:                "tenants/",
@@ -165,7 +165,7 @@ func TestMintStaticPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.AccessKeyID != "drive9minio" || out.SecretAccessKey != "drive9minio" {
+	if out.AccessKeyID != "agent-drive-minio" || out.SecretAccessKey != "agent-drive-minio" {
 		t.Fatalf("keys=%q/%q", out.AccessKeyID, out.SecretAccessKey)
 	}
 	if !out.Expiration.IsZero() {
@@ -174,7 +174,7 @@ func TestMintStaticPrefix(t *testing.T) {
 	if out.Prefix != "tenants/t/tenant-a/" {
 		t.Fatalf("prefix=%s", out.Prefix)
 	}
-	if out.Endpoint != "http://127.0.0.1:19000" || out.Bucket != "drive9-local" || !out.ForcePathStyle {
+	if out.Endpoint != "http://127.0.0.1:19000" || out.Bucket != "agent-drive-local" || !out.ForcePathStyle {
 		t.Fatalf("endpoint/bucket/path-style = %s %s %v", out.Endpoint, out.Bucket, out.ForcePathStyle)
 	}
 }
@@ -472,7 +472,7 @@ func parseSessionPolicy(t *testing.T, policy string) sessionPolicyDoc {
 
 func TestTenantPrefixSessionPolicyScopesToTenantPrefix(t *testing.T) {
 	const (
-		bucket = "drive9-bucket"
+		bucket = "agent-drive-bucket"
 		prefix = "tenants/t/tenant-a/"
 	)
 	raw := tenantPrefixSessionPolicy(bucket, prefix)

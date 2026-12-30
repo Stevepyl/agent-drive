@@ -343,5 +343,5 @@ func TestShadowRuntimeQuotaRestartStartsEmpty(t *testing.T) {
 }
 
 // v1's TestFUSEWriteQuotaRejectionPreservesDirtyAndShadow exercised the
-// quota rejection through a full Dat9FS FUSE Write; that path now lives in
+// quota rejection through a full AgentDriveFS FUSE Write; that path now lives in
 // the writeback extension (pkg/extensions/writeback) and is ported there.

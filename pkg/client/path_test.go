@@ -54,8 +54,8 @@ func TestValidateFSPath(t *testing.T) {
 				t.Errorf("validateFSPath(%q) = nil, want error containing %q", tc.path, tc.wantSub)
 				return
 			}
-			if !strings.Contains(err.Error(), "invalid drive9 path") {
-				t.Errorf("error = %v, want invalid drive9 path prefix", err)
+			if !strings.Contains(err.Error(), "invalid agent-drive path") {
+				t.Errorf("error = %v, want invalid agent-drive path prefix", err)
 			}
 			if !strings.Contains(err.Error(), tc.wantSub) {
 				t.Errorf("error = %v, want containing %q", err, tc.wantSub)
@@ -77,7 +77,7 @@ func TestFSMethodsRejectWindowsPathBeforeRequest(t *testing.T) {
 
 	ctx := context.Background()
 	// Shape observed in production: a Windows local absolute path joined
-	// onto a drive9 directory as a path segment.
+	// onto an agent-drive directory as a path segment.
 	bad := `/个股回测工具/C:\股票工具`
 	sw := c.NewStreamWriter(ctx, bad, 1024)
 	checks := map[string]func() error{
@@ -140,8 +140,8 @@ func TestFSMethodsRejectWindowsPathBeforeRequest(t *testing.T) {
 			t.Errorf("%s: error = nil, want invalid path error", name)
 			continue
 		}
-		if !strings.Contains(err.Error(), "invalid drive9 path") {
-			t.Errorf("%s: error = %v, want invalid drive9 path", name, err)
+		if !strings.Contains(err.Error(), "invalid agent-drive path") {
+			t.Errorf("%s: error = %v, want invalid agent-drive path", name, err)
 		}
 		if !strings.Contains(err.Error(), "Windows local path") {
 			t.Errorf("%s: error = %v, want Windows hint", name, err)

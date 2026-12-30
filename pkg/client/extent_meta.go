@@ -29,7 +29,7 @@ func (c *Client) ExtentMeta(ctx context.Context, op string, req any) ([]byte, er
 		return nil, err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("X-Drive9-Extent-Op", op)
+	httpReq.Header.Set("X-Agent-Drive-Extent-Op", op)
 	resp, err := c.do(httpReq)
 	if err != nil {
 		return nil, err

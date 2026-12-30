@@ -29,8 +29,8 @@ func TestUploadSyncSerializesCachedGeneration(t *testing.T) {
 			unblock := func() { releaseOnce.Do(func() { close(release) }) }
 			var calls atomic.Int32
 			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != http.MethodPut || r.Header.Get("X-Dat9-Expected-Revision") != "1" {
-					t.Errorf("unexpected upload: %s expected revision %q", r.Method, r.Header.Get("X-Dat9-Expected-Revision"))
+				if r.Method != http.MethodPut || r.Header.Get("X-Agent-Drive-Expected-Revision") != "1" {
+					t.Errorf("unexpected upload: %s expected revision %q", r.Method, r.Header.Get("X-Agent-Drive-Expected-Revision"))
 				}
 				if calls.Add(1) != 1 {
 					duplicate <- struct{}{}

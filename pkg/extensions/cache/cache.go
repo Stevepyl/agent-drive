@@ -187,7 +187,7 @@ func New(opts Options) (*Cache, error) {
 		if err != nil {
 			// v1: a failed disk-cache init warns and continues without the
 			// tier — the mount itself must not fail on it.
-			fmt.Fprintf(os.Stderr, "drive9: disk read cache init failed: %v (continuing without)\n", err)
+			fmt.Fprintf(os.Stderr, "agent-drive: disk read cache init failed: %v (continuing without)\n", err)
 		} else {
 			c.dsk = d
 		}

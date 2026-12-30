@@ -33,7 +33,7 @@ func TestCrossRuntimeUnlinkKeepsOpenHandleAlive(t *testing.T) {
 	t.Cleanup(func() { _ = extent.CloseRuntime(rtA) })
 	t.Cleanup(func() { _ = extent.CloseRuntime(rtB) })
 
-	ctx := jfsmeta.NewContext(1, 0, []uint32{0}).WithValue(jfsmeta.Drive9PathKey, "/cross.db")
+	ctx := jfsmeta.NewContext(1, 0, []uint32{0}).WithValue(jfsmeta.AgentDrivePathKey, "/cross.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rtA.Meta.Create(ctx, jfsmeta.RootInode, "cross.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -64,7 +64,7 @@ func TestCrossRuntimeUnlinkKeepsOpenHandleAlive(t *testing.T) {
 	// Runtime B — a different session, its own handle table empty — unlinks.
 	// A local-handle answer to "is it open" would be no; the metadata answer
 	// must be yes.
-	bctx := jfsmeta.NewContext(2, 0, []uint32{0}).WithValue(jfsmeta.Drive9PathKey, "/cross.db")
+	bctx := jfsmeta.NewContext(2, 0, []uint32{0}).WithValue(jfsmeta.AgentDrivePathKey, "/cross.db")
 	if st := rtB.Meta.Unlink(bctx, jfsmeta.RootInode, "cross.db"); st != 0 {
 		t.Fatalf("cross-runtime unlink: %v", st)
 	}
@@ -129,8 +129,8 @@ func TestCrossRuntimeLastCloseWinsAcrossSessions(t *testing.T) {
 	t.Cleanup(func() { _ = extent.CloseRuntime(rtA) })
 	t.Cleanup(func() { _ = extent.CloseRuntime(rtB) })
 
-	actx := jfsmeta.NewContext(1, 0, []uint32{0}).WithValue(jfsmeta.Drive9PathKey, "/two.db")
-	bctx := jfsmeta.NewContext(2, 0, []uint32{0}).WithValue(jfsmeta.Drive9PathKey, "/two.db")
+	actx := jfsmeta.NewContext(1, 0, []uint32{0}).WithValue(jfsmeta.AgentDrivePathKey, "/two.db")
+	bctx := jfsmeta.NewContext(2, 0, []uint32{0}).WithValue(jfsmeta.AgentDrivePathKey, "/two.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rtA.Meta.Create(actx, jfsmeta.RootInode, "two.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -183,7 +183,7 @@ func TestUnlinkWithoutHoldersStillReclaimsImmediately(t *testing.T) {
 	rt := newExtentRuntime(t, s, 0)
 	t.Cleanup(func() { _ = extent.CloseRuntime(rt) })
 
-	ctx := jfsmeta.NewContext(1, 0, []uint32{0}).WithValue(jfsmeta.Drive9PathKey, "/cold.db")
+	ctx := jfsmeta.NewContext(1, 0, []uint32{0}).WithValue(jfsmeta.AgentDrivePathKey, "/cold.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "cold.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -448,7 +448,7 @@ func TestReleaseUncertaintyKeepsHolderValidOnReopen(t *testing.T) {
 			t.Cleanup(func() { _ = extent.CloseRuntime(rtA) })
 			t.Cleanup(func() { _ = extent.CloseRuntime(rtB) })
 
-			ctx := jfsmeta.NewContext(1, 0, []uint32{0}).WithValue(jfsmeta.Drive9PathKey, "/uncertain.db")
+			ctx := jfsmeta.NewContext(1, 0, []uint32{0}).WithValue(jfsmeta.AgentDrivePathKey, "/uncertain.db")
 			var ino jfsmeta.Ino
 			var attr jfsmeta.Attr
 			if st := rtA.Meta.Create(ctx, jfsmeta.RootInode, "uncertain.db", 0644, 0, 0, &ino, &attr); st != 0 {
@@ -476,7 +476,7 @@ func TestReleaseUncertaintyKeepsHolderValidOnReopen(t *testing.T) {
 
 			// And the holder must actually protect: a foreign unlink defers,
 			// the open fd keeps committing, the last close reclaims.
-			bctx := jfsmeta.NewContext(2, 0, []uint32{0}).WithValue(jfsmeta.Drive9PathKey, "/uncertain.db")
+			bctx := jfsmeta.NewContext(2, 0, []uint32{0}).WithValue(jfsmeta.AgentDrivePathKey, "/uncertain.db")
 			if st := rtB.Meta.Unlink(bctx, jfsmeta.RootInode, "uncertain.db"); st != 0 {
 				t.Fatalf("foreign unlink: %v", st)
 			}
@@ -516,7 +516,7 @@ func TestConcurrentCloseOpenWithReleaseFaults(t *testing.T) {
 	rt := newFaultExtentRuntime(t, s, fault)
 	t.Cleanup(func() { _ = extent.CloseRuntime(rt) })
 
-	ctx := jfsmeta.NewContext(1, 0, []uint32{0}).WithValue(jfsmeta.Drive9PathKey, "/churn.db")
+	ctx := jfsmeta.NewContext(1, 0, []uint32{0}).WithValue(jfsmeta.AgentDrivePathKey, "/churn.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "churn.db", 0644, 0, 0, &ino, &attr); st != 0 {

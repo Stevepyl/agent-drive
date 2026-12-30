@@ -280,7 +280,7 @@ func (s *Server) tenantEventBus(r *http.Request) *EventBus {
 }
 
 func (s *Server) publishEvent(r *http.Request, path, op string) {
-	actor := r.Header.Get("X-Dat9-Actor")
+	actor := r.Header.Get("X-Agent-Drive-Actor")
 	bus := s.tenantEventBus(r)
 	ctx := r.Context()
 	// Step 1: Insert the durable event row into the per-tenant fs_events table.

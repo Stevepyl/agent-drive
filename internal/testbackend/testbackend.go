@@ -1,4 +1,4 @@
-// Package testbackend provides a shared in-memory fake drive9 backend
+// Package testbackend provides a shared in-memory fake agent-drive backend
 // speaking the fs HTTP wire-contract subset used by client-side tests:
 // HEAD stat headers, ?list=1, Range GETs, conditional PUTs, multipart
 // sessions, namespace-mutation POSTs, DELETE, plus git-workspace,
@@ -49,7 +49,7 @@ type LayerEntry struct {
 	Seq         int64
 }
 
-// Backend implements http.Handler with the drive9 fs wire contract subset:
+// Backend implements http.Handler with the agent-drive fs wire contract subset:
 // HEAD stat headers, ?list=1, Range GETs, conditional PUTs, create/mkdir/
 // rename/symlink/hardlink/chmod POSTs, DELETE, and a forced-conflict knob
 // for compare-and-set retry paths.
@@ -1080,24 +1080,24 @@ func (b *Backend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			b.writeErr(w, http.StatusNotFound, "not found")
 			return
 		}
-		w.Header().Set("X-Dat9-IsDir", strconv.FormatBool(isDir))
+		w.Header().Set("X-Agent-Drive-IsDir", strconv.FormatBool(isDir))
 		w.Header().Set("Content-Length", strconv.Itoa(dataLen))
-		w.Header().Set("X-Dat9-Revision", strconv.FormatInt(rev, 10))
-		w.Header().Set("X-Dat9-Mode", strconv.FormatUint(uint64(mode), 10))
-		w.Header().Set("X-Dat9-Mtime", strconv.FormatInt(mtime, 10))
+		w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(rev, 10))
+		w.Header().Set("X-Agent-Drive-Mode", strconv.FormatUint(uint64(mode), 10))
+		w.Header().Set("X-Agent-Drive-Mtime", strconv.FormatInt(mtime, 10))
 		// Mirror the real server's placement decision: objects at or
 		// above the advertised inline threshold live in object storage.
 		storageType := "db9"
 		if int64(dataLen) >= 1<<20 {
 			storageType = "s3"
 		}
-		w.Header().Set("X-Dat9-Storage-Type", storageType)
+		w.Header().Set("X-Agent-Drive-Storage-Type", storageType)
 		if contentLayout != "" {
-			w.Header().Set("X-Dat9-Content-Layout", contentLayout)
+			w.Header().Set("X-Agent-Drive-Content-Layout", contentLayout)
 		}
 		if extentIno != 0 {
-			w.Header().Set("X-Dat9-Content-Layout", "extent")
-			w.Header().Set("X-Dat9-Extent-Ino", strconv.FormatUint(extentIno, 10))
+			w.Header().Set("X-Agent-Drive-Content-Layout", "extent")
+			w.Header().Set("X-Agent-Drive-Extent-Ino", strconv.FormatUint(extentIno, 10))
 		}
 		w.WriteHeader(http.StatusOK)
 
@@ -1190,7 +1190,7 @@ func (b *Backend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		expected := r.Header.Get("X-Dat9-Expected-Revision")
+		expected := r.Header.Get("X-Agent-Drive-Expected-Revision")
 		b.mu.Lock()
 		n := b.files[p]
 		if expected == "0" && n != nil {
@@ -1249,8 +1249,8 @@ func (b *Backend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		expRev, _ := strconv.ParseInt(r.Header.Get("X-Dat9-Expected-Revision"), 10, 64)
-		expSize, _ := strconv.ParseInt(r.Header.Get("X-Dat9-Expected-Size"), 10, 64)
+		expRev, _ := strconv.ParseInt(r.Header.Get("X-Agent-Drive-Expected-Revision"), 10, 64)
+		expSize, _ := strconv.ParseInt(r.Header.Get("X-Agent-Drive-Expected-Size"), 10, 64)
 		b.mu.Lock()
 		n := b.files[p]
 		if n == nil && expRev == 0 && expSize == 0 {
@@ -1324,7 +1324,7 @@ func (b *Backend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 
 	case q.Has("rename"):
-		src := r.Header.Get("X-Dat9-Rename-Source")
+		src := r.Header.Get("X-Agent-Drive-Rename-Source")
 		b.mu.Lock()
 		n := b.files[src]
 		if n != nil {
@@ -1366,7 +1366,7 @@ func (b *Backend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 
 	case q.Has("hardlink"):
-		src := r.Header.Get("X-Dat9-Hardlink-Source")
+		src := r.Header.Get("X-Agent-Drive-Hardlink-Source")
 		b.mu.Lock()
 		n := b.files[src]
 		if n != nil {

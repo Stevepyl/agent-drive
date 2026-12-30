@@ -55,7 +55,7 @@ func (c *Client) CreateVaultSecret(ctx context.Context, name string, fields map[
 	body, err := json.Marshal(map[string]any{
 		"name":       name,
 		"fields":     fields,
-		"created_by": "drive9-cli",
+		"created_by": "agent-drive-cli",
 	})
 	if err != nil {
 		return nil, fmt.Errorf("marshal secret create request: %w", err)
@@ -84,7 +84,7 @@ func (c *Client) CreateVaultSecret(ctx context.Context, name string, fields map[
 func (c *Client) UpdateVaultSecret(ctx context.Context, name string, fields map[string]string) (*VaultSecret, error) {
 	body, err := json.Marshal(map[string]any{
 		"fields":     fields,
-		"updated_by": "drive9-cli",
+		"updated_by": "agent-drive-cli",
 	})
 	if err != nil {
 		return nil, fmt.Errorf("marshal secret update request: %w", err)

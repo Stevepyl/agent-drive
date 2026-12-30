@@ -47,10 +47,10 @@ func newModeAwareServer(t *testing.T, path string, revision int64, body []byte, 
 			rev, size, mode, hasMode := s.revision, len(s.body), s.mode, s.hasMode
 			s.mu.Unlock()
 			w.Header().Set("Content-Length", fmt.Sprintf("%d", size))
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", fmt.Sprintf("%d", rev))
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", fmt.Sprintf("%d", rev))
 			if hasMode {
-				w.Header().Set("X-Dat9-Mode", fmt.Sprintf("%d", mode))
+				w.Header().Set("X-Agent-Drive-Mode", fmt.Sprintf("%d", mode))
 			}
 			w.WriteHeader(http.StatusOK)
 		case http.MethodGet:

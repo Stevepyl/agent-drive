@@ -25,13 +25,13 @@ func TestMountLeaseClientLifecycle(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"tenant_id":"t1","mount_id":"m1","mount_point":"/mnt/drive9","mode":"read_write","expires_at":"2026-11-09T12:00:00Z","heartbeat_interval_seconds":20}`))
+		_, _ = w.Write([]byte(`{"tenant_id":"t1","mount_id":"m1","mount_point":"/mnt/agent-drive","mode":"read_write","expires_at":"2026-11-09T12:00:00Z","heartbeat_interval_seconds":20}`))
 	}))
 	defer ts.Close()
 
 	c := New(ts.URL, "tenant-key")
 	lease, err := c.RegisterMountLease(context.Background(), MountLeaseRequest{
-		MountID: "m1", MountPoint: "/mnt/drive9", Host: "host", PID: 42, Mode: "read_write", TTLSeconds: 60,
+		MountID: "m1", MountPoint: "/mnt/agent-drive", Host: "host", PID: 42, Mode: "read_write", TTLSeconds: 60,
 	})
 	if err != nil {
 		t.Fatalf("register: %v", err)

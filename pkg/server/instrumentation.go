@@ -99,7 +99,7 @@ type requestMetricState struct {
 	// /v1/events establishment latency is measured on the same footing as
 	// bounded HTTP requests, without the select-loop hold-open time polluting
 	// the histogram. The full connection lifetime goes into the dedicated
-	// drive9_sse_connection_duration_seconds metric recorded by handleEvents.
+	// agent_drive_sse_connection_duration_seconds metric recorded by handleEvents.
 	sseEstablishedAt time.Time
 }
 
@@ -158,7 +158,7 @@ func recordTenantHTTPRequestAtCompletion(ctx context.Context) {
 // (request → 200 headers + flush) — a bounded, meaningful latency that
 // belongs in the HTTP duration histogram — rather than the full connection
 // lifetime (select-loop hold-open), which is recorded into the dedicated
-// drive9_sse_connection_duration_seconds metric. Safe to call from the SSE
+// agent_drive_sse_connection_duration_seconds metric. Safe to call from the SSE
 // handler after WriteHeader(200).
 func markSSEStreamEstablished(ctx context.Context) {
 	if st := requestMetricStateFromContext(ctx); st != nil {
@@ -811,7 +811,7 @@ func (s *Server) observe(next http.Handler, w http.ResponseWriter, r *http.Reque
 	// latency) into the HTTP/tenant duration histograms so /v1/events is
 	// monitored on the same footing as bounded HTTP requests. The full
 	// connection lifetime goes into the dedicated
-	// drive9_sse_connection_duration_seconds metric recorded by handleEvents.
+	// agent_drive_sse_connection_duration_seconds metric recorded by handleEvents.
 	// Bounded error responses on the same route (bad auth, invalid since,
 	// non-GET, backend setup failures) return before markSSEStreamEstablished
 	// and fall through to the normal HTTP duration path below.

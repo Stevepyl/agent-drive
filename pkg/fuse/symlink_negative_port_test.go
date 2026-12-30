@@ -1,4 +1,4 @@
-// v1 dat9fs rows: the symlink-over-cached-negative conflict row (EEXIST
+// v1 agentdrivefs rows: the symlink-over-cached-negative conflict row (EEXIST
 // surfaced, exactly one POST, no compensating DELETE) and the
 // negative-storm escalation rows — retargeted to the facade + core
 // terminal (the escalation now rides RecordRemoteNotFound, wired in

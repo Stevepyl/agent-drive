@@ -193,7 +193,7 @@ func TestPortAppendLogGenerationResetSeqMismatchPublishesNewerGeneration(t *test
 	t.Cleanup(rel.release)
 	ch := newWrappedStack(t, wrapBackend(b, func(w http.ResponseWriter, r *http.Request) bool {
 		if r.Method != http.MethodPut || r.URL.Path != "/v1/fs/wal.db" ||
-			r.Header.Get("X-Dat9-Expected-Revision") != "1" { // only the reset PUT
+			r.Header.Get("X-Agent-Drive-Expected-Revision") != "1" { // only the reset PUT
 			return rec.intercept(w, r)
 		}
 		// Record the body, then withhold the response after the backend has

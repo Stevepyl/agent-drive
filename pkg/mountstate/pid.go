@@ -66,7 +66,7 @@ func PIDFilePath(mountPoint string) string {
 }
 
 func pidFilePathForCanonical(canonical string) string {
-	return filepath.Join(os.TempDir(), "drive9-mount-"+hash8(canonical)+".pid")
+	return filepath.Join(os.TempDir(), "agent-drive-mount-"+hash8(canonical)+".pid")
 }
 
 func ControlSocketPath(mountPoint string) string {
@@ -76,7 +76,7 @@ func ControlSocketPath(mountPoint string) string {
 func controlSocketPathForCanonical(canonical string) string {
 	uid := currentUID()
 	sum := sha256.Sum256([]byte(uid + "\x00" + canonical))
-	return filepath.Join(controlSocketDir(uid), "drive9-mount-"+hex.EncodeToString(sum[:8])+".sock")
+	return filepath.Join(controlSocketDir(uid), "agent-drive-mount-"+hex.EncodeToString(sum[:8])+".sock")
 }
 
 // ControlSocketPathCandidates is the write path plus, only if that socket is
@@ -108,7 +108,7 @@ func controlSocketDir(uid string) string {
 	if runtimeDir := strings.TrimSpace(os.Getenv("XDG_RUNTIME_DIR")); runtimeDir != "" && filepath.IsAbs(runtimeDir) {
 		return runtimeDir
 	}
-	return filepath.Join(os.TempDir(), "drive9-"+uid)
+	return filepath.Join(os.TempDir(), "agent-drive-"+uid)
 }
 
 // stateDir is a UID-scoped 0700 directory for supervisor state/lock/stop/exit

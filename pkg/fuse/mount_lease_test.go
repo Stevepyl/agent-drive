@@ -24,7 +24,7 @@ func TestMountLeaseReporterRegistersHeartbeatsAndDeletes(t *testing.T) {
 			}
 			registered <- req
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"tenant_id":"t1","mount_id":"m1","mount_point":"/mnt/drive9","mode":"read_write","heartbeat_interval_seconds":1}`))
+			_, _ = w.Write([]byte(`{"tenant_id":"t1","mount_id":"m1","mount_point":"/mnt/agent-drive","mode":"read_write","heartbeat_interval_seconds":1}`))
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/mounts/m1/heartbeat":
 			heartbeat <- r.URL.Path
 			w.Header().Set("Content-Type", "application/json")
@@ -38,13 +38,13 @@ func TestMountLeaseReporterRegistersHeartbeatsAndDeletes(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	reporter := startMountLease(context.Background(), client.New(ts.URL, "key"), "m1", "/mnt/drive9", false)
+	reporter := startMountLease(context.Background(), client.New(ts.URL, "key"), "m1", "/mnt/agent-drive", false)
 	if reporter == nil {
 		t.Fatal("reporter is nil")
 	}
 	select {
 	case req := <-registered:
-		if req.MountID != "m1" || req.MountPoint != "/mnt/drive9" || req.Mode != "read_write" || req.PID <= 0 {
+		if req.MountID != "m1" || req.MountPoint != "/mnt/agent-drive" || req.Mode != "read_write" || req.PID <= 0 {
 			t.Fatalf("register request = %+v", req)
 		}
 	case <-time.After(3 * time.Second):
@@ -76,7 +76,7 @@ func TestMountLeaseReporterIgnoresUnsupportedEndpoint(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	reporter := startMountLease(context.Background(), client.New(ts.URL, "key"), "m1", "/mnt/drive9", true)
+	reporter := startMountLease(context.Background(), client.New(ts.URL, "key"), "m1", "/mnt/agent-drive", true)
 	if reporter == nil {
 		t.Fatal("reporter is nil")
 	}

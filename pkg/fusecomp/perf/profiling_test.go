@@ -179,7 +179,7 @@ func TestPprofMuxControlsCPUProfile(t *testing.T) {
 	defer ts.Close()
 	t.Cleanup(profiler.Stop)
 
-	resp, err := http.Get(ts.URL + "/debug/drive9/profile/cpu/start")
+	resp, err := http.Get(ts.URL + "/debug/agent-drive/profile/cpu/start")
 	if err != nil {
 		t.Fatalf("start cpu profile: %v", err)
 	}
@@ -188,7 +188,7 @@ func TestPprofMuxControlsCPUProfile(t *testing.T) {
 		t.Fatalf("start cpu profile status = %d, want 200", resp.StatusCode)
 	}
 
-	resp, err = http.Get(ts.URL + "/debug/drive9/profile/cpu/stop")
+	resp, err = http.Get(ts.URL + "/debug/agent-drive/profile/cpu/stop")
 	if err != nil {
 		t.Fatalf("stop cpu profile: %v", err)
 	}

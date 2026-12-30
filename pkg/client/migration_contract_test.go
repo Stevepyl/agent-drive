@@ -35,9 +35,9 @@ func TestMigrationStatChecksumCompatibility(t *testing.T) {
 					http.NotFound(w, r)
 					return
 				}
-				w.Header().Set("X-Dat9-IsDir", "false")
+				w.Header().Set("X-Agent-Drive-IsDir", "false")
 				if tc.header != "" {
-					w.Header().Set("X-Dat9-Checksum-SHA256", tc.header)
+					w.Header().Set("X-Agent-Drive-Checksum-SHA256", tc.header)
 				}
 				w.WriteHeader(http.StatusOK)
 			}))
@@ -134,15 +134,15 @@ func TestMigrationCapabilityPreflightWarmsTransferLimits(t *testing.T) {
 	mux.HandleFunc("/v1/fs/small.bin", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodPut:
-			if got := r.Header.Get("X-Dat9-Expected-Revision"); got != "0" {
+			if got := r.Header.Get("X-Agent-Drive-Expected-Revision"); got != "0" {
 				t.Errorf("expected revision header = %q, want 0", got)
 			}
 			putBody, _ = io.ReadAll(r.Body)
 			w.WriteHeader(http.StatusOK)
 		case http.MethodHead:
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "1")
-			w.Header().Set("X-Dat9-Checksum-SHA256", checksum)
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "1")
+			w.Header().Set("X-Agent-Drive-Checksum-SHA256", checksum)
 			w.WriteHeader(http.StatusOK)
 		default:
 			w.WriteHeader(http.StatusMethodNotAllowed)
@@ -477,9 +477,9 @@ func TestMigrationChecksumUploadPrefersV2AndReturnsCommittedStat(t *testing.T) {
 					w.WriteHeader(http.StatusOK)
 				case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/file":
 					headHits.Add(1)
-					w.Header().Set("X-Dat9-IsDir", "false")
-					w.Header().Set("X-Dat9-Revision", "10")
-					w.Header().Set("X-Dat9-Checksum-SHA256", checksum)
+					w.Header().Set("X-Agent-Drive-IsDir", "false")
+					w.Header().Set("X-Agent-Drive-Revision", "10")
+					w.Header().Set("X-Agent-Drive-Checksum-SHA256", checksum)
 					w.WriteHeader(http.StatusOK)
 				case r.URL.Path == "/v1/uploads/initiate":
 					sawV1.Store(true)
@@ -592,9 +592,9 @@ func TestMigrationChecksumUploadFallsBackOnlyWhenV2IsUnavailable(t *testing.T) {
 			v1Checksum = req.Checksum
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/file":
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "2")
-			w.Header().Set("X-Dat9-Checksum-SHA256", checksum)
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "2")
+			w.Header().Set("X-Agent-Drive-Checksum-SHA256", checksum)
 			w.WriteHeader(http.StatusOK)
 		default:
 			http.NotFound(w, r)
@@ -691,9 +691,9 @@ func TestMigrationChecksumUploadRetryStartsFreshAtPartOne(t *testing.T) {
 		case r.Method == http.MethodPost && r.URL.Path == "/v2/uploads/upload-2/complete":
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/file":
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "1")
-			w.Header().Set("X-Dat9-Checksum-SHA256", checksum)
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "1")
+			w.Header().Set("X-Agent-Drive-Checksum-SHA256", checksum)
 			w.WriteHeader(http.StatusOK)
 		case strings.HasPrefix(r.URL.Path, "/v1/uploads"):
 			t.Errorf("Migration attempted V1 query/resume path %s", r.URL.Path)
@@ -933,9 +933,9 @@ func TestMigrationChecksumUploadV1RetryStartsFreshAtPartOne(t *testing.T) {
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/uploads/legacy-2/complete":
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/file":
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "1")
-			w.Header().Set("X-Dat9-Checksum-SHA256", checksum)
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "1")
+			w.Header().Set("X-Agent-Drive-Checksum-SHA256", checksum)
 			w.WriteHeader(http.StatusOK)
 		case strings.Contains(r.URL.Path, "resume"):
 			t.Errorf("Migration attempted Resume path %s", r.URL.Path)
@@ -971,9 +971,9 @@ func TestMigrationEventUsesClosedSourceVersionTokenDTO(t *testing.T) {
 	event := MigrationEvent{
 		EventID: "evt-1", EmittedAt: "2026-08-04T12:00:00Z", Phase: "DUAL_WRITE_REPAIRING", RoundID: "round-1", CASAttempt: 1,
 		FirstSeenAt: "2026-08-04T11:59:00Z", GraceSeconds: 60, JobID: "job-1", VolumeID: "vol-1", NodeName: "node-1", PodName: "pod-1",
-		SpaceID: "space-1", SourcePath: "/ebs/file", TargetPath: "/drive9/file", SourceVersionToken: "inode:1:2",
+		SpaceID: "space-1", SourcePath: "/ebs/file", TargetPath: "/agent-drive/file", SourceVersionToken: "inode:1:2",
 		Size: 7, Mtime: 123, SourceChecksumSHA256: strings.Repeat("a", 64), ResourceID: "resource-1", Revision: 2,
-		Drive9ChecksumSHA256: strings.Repeat("b", 64), ExpectedRevision: 1, Operation: "update", Result: "success", ErrorClass: "none", LatencyMS: 12,
+		AgentDriveChecksumSHA256: strings.Repeat("b", 64), ExpectedRevision: 1, Operation: "update", Result: "success", ErrorClass: "none", LatencyMS: 12,
 	}
 	var got map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -497,7 +497,7 @@ func tiDBCloudRBACRoleRequestsForPath(t *testing.T, path string) int64 {
 	metrics.WritePrometheus(recorder)
 	var total int64
 	for _, line := range strings.Split(recorder.Body.String(), "\n") {
-		if !strings.HasPrefix(line, "drive9_tidbcloud_rbac_cache_requests_total{") ||
+		if !strings.HasPrefix(line, "agent_drive_tidbcloud_rbac_cache_requests_total{") ||
 			!strings.Contains(line, `path="`+path+`"`) ||
 			!strings.Contains(line, `scope="role"`) {
 			continue
@@ -587,7 +587,7 @@ func TestApplyQuotaSetDoesNotRecordHandlerLevelTiDBCloudOpenAPIMetrics(t *testin
 	}
 }
 
-func TestQuotaGetRejectsDrive9Key(t *testing.T) {
+func TestQuotaGetRejectsAgentDriveKey(t *testing.T) {
 	rt := newQuotaRuntime(t, tenant.ProviderTiDBCloudNative)
 	ts := httptest.NewServer(rt.server)
 	defer ts.Close()
@@ -732,7 +732,7 @@ func TestQuotaGetReturnsConfigStorageUsageAndSpendingLimit(t *testing.T) {
 	}
 }
 
-func TestQuotaGetUsesDrive9APIKeyWhenLocalSpendingLimitExists(t *testing.T) {
+func TestQuotaGetUsesAgentDriveAPIKeyWhenLocalSpendingLimitExists(t *testing.T) {
 	rt := newQuotaRuntime(t, tenant.ProviderTiDBCloudNative)
 	spendingLimit := int64(10000)
 	ctx := context.Background()
@@ -748,7 +748,7 @@ func TestQuotaGetUsesDrive9APIKeyWhenLocalSpendingLimitExists(t *testing.T) {
 	if err := rt.meta.IncrReservedBytes(ctx, rt.tenantID, 7); err != nil {
 		t.Fatal(err)
 	}
-	rt.prov.getErr = errors.New("should not call TiDB Cloud when Drive9 API key and local spending limit are present")
+	rt.prov.getErr = errors.New("should not call TiDB Cloud when Agent Drive API key and local spending limit are present")
 	ts := httptest.NewServer(rt.server)
 	defer ts.Close()
 
@@ -1145,7 +1145,7 @@ func TestQuotaSetSpendingLimitOnlyPersistsSpendingLimitConfig(t *testing.T) {
 	}
 }
 
-func TestQuotaSetRejectsDrive9KeyWithoutTiDBCloudCredentials(t *testing.T) {
+func TestQuotaSetRejectsAgentDriveKeyWithoutTiDBCloudCredentials(t *testing.T) {
 	rt := newQuotaRuntime(t, tenant.ProviderTiDBCloudNative)
 	ts := httptest.NewServer(rt.server)
 	defer ts.Close()
@@ -2931,7 +2931,7 @@ func TestAdminTenantPoolUpdateShrinkPartialFailureReconcilesSize(t *testing.T) {
 		t.Fatalf("failed tenant status = %s, want %s", reverted.Status, meta.TenantActive)
 	}
 	metricsText := readServerMetrics(t, rt.server)
-	if !strings.Contains(metricsText, `drive9_service_operations_total{component="admin_tenant_pool",operation="update",result="cluster_error"}`) {
+	if !strings.Contains(metricsText, `agent_drive_service_operations_total{component="admin_tenant_pool",operation="update",result="cluster_error"}`) {
 		t.Fatalf("metrics missing admin tenant pool update cluster_error: %s", metricsText)
 	}
 }

@@ -1,4 +1,4 @@
-// Package feishu sends drive9 e2e notification cards to Feishu/Lark. It supports
+// Package feishu sends agent-drive e2e notification cards to Feishu/Lark. It supports
 // two transports, auto-detected from the environment, so the deployment can use
 // whichever the team has set up:
 //

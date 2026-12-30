@@ -1,4 +1,4 @@
-// Package mountsupervisor provides in-binary supervision for drive9 FUSE mounts.
+// Package mountsupervisor provides in-binary supervision for agent-drive FUSE mounts.
 package mountsupervisor
 
 import (
@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	drive9fuse "github.com/Stevepyl/agent-drive/pkg/fuse"
+	agentdrivefuse "github.com/Stevepyl/agent-drive/pkg/fuse"
 	"github.com/Stevepyl/agent-drive/pkg/mountstate"
 )
 
@@ -258,7 +258,7 @@ func (s *supervisor) loop() error {
 	}
 
 	// Best-effort clean before first spawn (not when adopting a live worker).
-	if _, err := drive9fuse.EnsureCleanMountpoint(s.cfg.MountPoint); err != nil {
+	if _, err := agentdrivefuse.EnsureCleanMountpoint(s.cfg.MountPoint); err != nil {
 		s.logf("pre-start clean: %v", err)
 	}
 
@@ -278,7 +278,7 @@ func (s *supervisor) loop() error {
 			s.mu.Unlock()
 			if !alreadyOpen {
 				s.setState(mountstate.SupervisorStateCircuitOpen)
-				_, _ = drive9fuse.EnsureCleanMountpoint(s.cfg.MountPoint)
+				_, _ = agentdrivefuse.EnsureCleanMountpoint(s.cfg.MountPoint)
 				s.alert("mount_circuit_open", "restart budget exhausted")
 			}
 			// Wait for stop signal or stop token (no per-tick webhook/probe spam).
@@ -301,7 +301,7 @@ func (s *supervisor) loop() error {
 			if s.permanentFails >= 3 {
 				s.setState(mountstate.SupervisorStateFailed)
 				s.alert("mount_gave_up", err.Error())
-				_, _ = drive9fuse.EnsureCleanMountpoint(s.cfg.MountPoint)
+				_, _ = agentdrivefuse.EnsureCleanMountpoint(s.cfg.MountPoint)
 				return giveUpError(fmt.Sprintf("spawn failed permanently: %v", err))
 			}
 			s.cfg.Sleep(s.nextBackoff())
@@ -318,20 +318,20 @@ func (s *supervisor) loop() error {
 			if s.isStopRequested() || mountstate.StopTokenPresent(s.cfg.MountPoint) {
 				return s.shutdownClean()
 			}
-			if code == drive9fuse.ExitOK {
+			if code == agentdrivefuse.ExitOK {
 				return s.shutdownClean()
 			}
-			if code == drive9fuse.ExitStartupPermanent || code == drive9fuse.ExitUsage {
+			if code == agentdrivefuse.ExitStartupPermanent || code == agentdrivefuse.ExitUsage {
 				s.permanentFails++
 				if s.permanentFails >= 3 {
 					s.setState(mountstate.SupervisorStateFailed)
 					s.alert("mount_gave_up", reason)
-					_, _ = drive9fuse.EnsureCleanMountpoint(s.cfg.MountPoint)
+					_, _ = agentdrivefuse.EnsureCleanMountpoint(s.cfg.MountPoint)
 					return giveUpError(reason)
 				}
 				s.noteRestart(reason)
 				s.alert("mount_restart", reason)
-				_, _ = drive9fuse.EnsureCleanMountpoint(s.cfg.MountPoint)
+				_, _ = agentdrivefuse.EnsureCleanMountpoint(s.cfg.MountPoint)
 				s.cfg.Sleep(s.nextBackoff())
 				continue
 			}
@@ -367,17 +367,17 @@ func (s *supervisor) loop() error {
 		// Exit 0 while still RUNNING: verify mount inactive; if still active
 		// or transport-broken (ENOTCONN), treat as abnormal so we restart/clean.
 		if code == 0 {
-			active, activeErr := drive9fuse.ActiveMountPointBounded(s.cfg.MountPoint)
-			if active || drive9fuse.IsTransportBroken(activeErr) {
-				if probeErr := drive9fuse.ProbeMountPointReady(s.cfg.MountPoint); probeErr != nil {
-					code = drive9fuse.ExitServeAbnormal
+			active, activeErr := agentdrivefuse.ActiveMountPointBounded(s.cfg.MountPoint)
+			if active || agentdrivefuse.IsTransportBroken(activeErr) {
+				if probeErr := agentdrivefuse.ProbeMountPointReady(s.cfg.MountPoint); probeErr != nil {
+					code = agentdrivefuse.ExitServeAbnormal
 					reason = "worker exit 0 but mount broken: " + probeErr.Error()
-				} else if drive9fuse.IsTransportBroken(activeErr) {
-					code = drive9fuse.ExitServeAbnormal
+				} else if agentdrivefuse.IsTransportBroken(activeErr) {
+					code = agentdrivefuse.ExitServeAbnormal
 					reason = "worker exit 0 but mount transport broken: " + activeErr.Error()
 				} else {
 					// Live healthy mount with dead worker is unexpected — restart.
-					code = drive9fuse.ExitServeAbnormal
+					code = agentdrivefuse.ExitServeAbnormal
 					reason = "worker exit 0 but mount still active"
 				}
 			} else if !s.shouldRestart(code) {
@@ -385,15 +385,15 @@ func (s *supervisor) loop() error {
 			}
 		}
 
-		if code == drive9fuse.ExitOK && !s.shouldRestart(code) {
+		if code == agentdrivefuse.ExitOK && !s.shouldRestart(code) {
 			return s.shutdownClean()
 		}
-		if code == drive9fuse.ExitStartupPermanent || code == drive9fuse.ExitUsage {
+		if code == agentdrivefuse.ExitStartupPermanent || code == agentdrivefuse.ExitUsage {
 			s.permanentFails++
 			if s.permanentFails >= 3 {
 				s.setState(mountstate.SupervisorStateFailed)
 				s.alert("mount_gave_up", reason)
-				_, _ = drive9fuse.EnsureCleanMountpoint(s.cfg.MountPoint)
+				_, _ = agentdrivefuse.EnsureCleanMountpoint(s.cfg.MountPoint)
 				return giveUpError(reason)
 			}
 		} else if !s.shouldRestart(code) {
@@ -427,11 +427,11 @@ func (s *supervisor) cleanMountBeforeRestart(reason string) {
 		base.WorkerPID = 0
 		_, _ = mountstate.WriteProcessState(s.cfg.MountPoint, base)
 	}
-	drive9fuse.ForceUnmountLazy(s.cfg.MountPoint)
-	if cleaned, err := drive9fuse.EnsureCleanMountpoint(s.cfg.MountPoint); err != nil {
+	agentdrivefuse.ForceUnmountLazy(s.cfg.MountPoint)
+	if cleaned, err := agentdrivefuse.EnsureCleanMountpoint(s.cfg.MountPoint); err != nil {
 		s.logf("restart clean after %s: %v", reason, err)
 		// Second pass — some kernels need two lazy detaches for ENOTCONN/EACCES.
-		drive9fuse.ForceUnmountLazy(s.cfg.MountPoint)
+		agentdrivefuse.ForceUnmountLazy(s.cfg.MountPoint)
 	} else if cleaned {
 		s.logf("restart clean after %s: force-unmounted stale mount", reason)
 	}
@@ -488,12 +488,12 @@ func (s *supervisor) superviseRunning(sigCh <-chan os.Signal) (error, bool) {
 					case res := <-s.workerWait:
 						s.clearWorker()
 						if res.err == nil {
-							res.err = drive9fuse.ExitUnhealthyErr(s.lastHealthErr)
+							res.err = agentdrivefuse.ExitUnhealthyErr(s.lastHealthErr)
 						}
 						return res.err, false
 					case <-time.After(s.cfg.StopTimeout + 5*time.Second):
 						s.clearWorker()
-						return drive9fuse.ExitUnhealthyErr("health kill timeout"), false
+						return agentdrivefuse.ExitUnhealthyErr("health kill timeout"), false
 					}
 				}
 			} else {
@@ -528,7 +528,7 @@ func (s *supervisor) superviseAdopted(sigCh <-chan os.Signal) (exitResult, bool)
 			s.mu.Unlock()
 			if !processAlive(pid, creation) {
 				s.logf("adopt: worker pid %d died", pid)
-				return exitResult{err: drive9fuse.ExitUnhealthyErr("adopted worker died")}, false
+				return exitResult{err: agentdrivefuse.ExitUnhealthyErr("adopted worker died")}, false
 			}
 		case <-healthTicker.C:
 			if s.isStopRequested() || mountstate.StopTokenPresent(s.cfg.MountPoint) {
@@ -543,7 +543,7 @@ func (s *supervisor) superviseAdopted(sigCh <-chan os.Signal) (exitResult, bool)
 					s.logf("adopt: health failed %d times; stopping worker: %s", s.healthFails, s.lastHealthErr)
 					s.alert("mount_unhealthy", s.lastHealthErr)
 					s.stopAdoptedWorker()
-					return exitResult{err: drive9fuse.ExitUnhealthyErr(s.lastHealthErr)}, false
+					return exitResult{err: agentdrivefuse.ExitUnhealthyErr(s.lastHealthErr)}, false
 				}
 			} else {
 				s.healthFails = 0
@@ -572,7 +572,7 @@ func (s *supervisor) stopAdoptedWorker() {
 		}
 		s.cfg.Sleep(100 * time.Millisecond)
 	}
-	s.recordStopFailure(pid, creation, exitResult{code: drive9fuse.ExitForceQuit, err: fmt.Errorf("adopted worker shutdown exceeded %s; forced termination", s.cfg.StopTimeout)})
+	s.recordStopFailure(pid, creation, exitResult{code: agentdrivefuse.ExitForceQuit, err: fmt.Errorf("adopted worker shutdown exceeded %s; forced termination", s.cfg.StopTimeout)})
 	_ = proc.Kill()
 }
 
@@ -589,7 +589,7 @@ func (s *supervisor) healthOK() bool {
 	// Backend outage while mounted is degraded status, not FUSE death.
 	done := make(chan error, 1)
 	go func() {
-		done <- drive9fuse.ProbeMountLocalHealth(s.cfg.MountPoint)
+		done <- agentdrivefuse.ProbeMountLocalHealth(s.cfg.MountPoint)
 	}()
 	select {
 	case err := <-done:
@@ -612,7 +612,7 @@ func (s *supervisor) spawnWorker() error {
 		cmd.Env = os.Environ()
 	}
 	// Tag supervisor pid for worker / umount.
-	cmd.Env = append(cmd.Env, fmt.Sprintf("DRIVE9_MOUNT_SUPERVISOR_PID=%d", os.Getpid()))
+	cmd.Env = append(cmd.Env, fmt.Sprintf("AGENT_DRIVE_MOUNT_SUPERVISOR_PID=%d", os.Getpid()))
 	cmd.Stdout = s.cfg.Stdout
 	cmd.Stderr = s.cfg.Stderr
 	cmd.Stdin = nil
@@ -667,7 +667,7 @@ func (s *supervisor) waitWorkerReady(sigCh <-chan os.Signal) error {
 			s.stopWorker()
 			return errors.New("stop during ready")
 		}
-		if err := drive9fuse.ProbeMountPointReady(s.cfg.MountPoint); err == nil {
+		if err := agentdrivefuse.ProbeMountPointReady(s.cfg.MountPoint); err == nil {
 			// Probe passed: publish supervisor-owned process state and treat as ready.
 			_ = s.writeAuthoritativeProcessState()
 			return nil
@@ -726,13 +726,13 @@ func (s *supervisor) writeAuthoritativeProcessState() error {
 	// stale secrets from a previous mount's pidfile.
 	envAPIKey, envToken := "", ""
 	for _, kv := range s.cfg.Env {
-		if after, ok := strings.CutPrefix(kv, "DRIVE9_API_KEY="); ok && after != "" {
+		if after, ok := strings.CutPrefix(kv, "AGENT_DRIVE_API_KEY="); ok && after != "" {
 			envAPIKey = after
 		}
-		if after, ok := strings.CutPrefix(kv, "DRIVE9_VAULT_TOKEN="); ok && after != "" {
+		if after, ok := strings.CutPrefix(kv, "AGENT_DRIVE_VAULT_TOKEN="); ok && after != "" {
 			envToken = after
 		}
-		if after, ok := strings.CutPrefix(kv, "DRIVE9_TOKEN="); ok && after != "" && envToken == "" {
+		if after, ok := strings.CutPrefix(kv, "AGENT_DRIVE_TOKEN="); ok && after != "" && envToken == "" {
 			envToken = after
 		}
 	}
@@ -747,7 +747,7 @@ func (s *supervisor) writeAuthoritativeProcessState() error {
 		base.CredentialKind = mountstate.CredentialKindAPIKey
 	}
 	// Component / kind always reflect this supervisor (never keep stale vault/webdav).
-	base.Component = "drive9-fuse-supervisor"
+	base.Component = "agent-drive-fuse-supervisor"
 	if s.cfg.MountKind != "" {
 		base.MountKind = s.cfg.MountKind
 	} else {
@@ -777,7 +777,7 @@ func (s *supervisor) recordStopFailure(pid int, creation uint64, res exitResult)
 	}
 	code := res.code
 	if code <= 0 {
-		code = drive9fuse.ExitForceQuit
+		code = agentdrivefuse.ExitForceQuit
 	}
 	err := fmt.Errorf("mount worker pid %d failed during shutdown (exit %d): %w", pid, code, res.err)
 	s.mu.Lock()
@@ -827,7 +827,7 @@ func (s *supervisor) stopWorker() {
 		s.recordStopFailure(pid, creation, res)
 		return
 	case <-time.After(s.cfg.StopTimeout):
-		s.recordStopFailure(pid, creation, exitResult{code: drive9fuse.ExitForceQuit, err: fmt.Errorf("worker shutdown exceeded %s; forced termination", s.cfg.StopTimeout)})
+		s.recordStopFailure(pid, creation, exitResult{code: agentdrivefuse.ExitForceQuit, err: fmt.Errorf("worker shutdown exceeded %s; forced termination", s.cfg.StopTimeout)})
 		_ = cmd.Process.Kill()
 		select {
 		case <-waitCh:
@@ -876,14 +876,14 @@ func (s *supervisor) shutdownClean() error {
 	s.stopWorker()
 	// Force clean mount on stop, including transport-broken (ENOTCONN) endpoints
 	// that ActiveMountPoint reports as (false, err).
-	if _, err := drive9fuse.EnsureCleanMountpoint(s.cfg.MountPoint); err != nil {
+	if _, err := agentdrivefuse.EnsureCleanMountpoint(s.cfg.MountPoint); err != nil {
 		// Best-effort fallback if ensure-clean itself fails. Use bounded probe
 		// so shutdown cannot hang on a wedged endpoint.
-		if active, aerr := drive9fuse.ActiveMountPointBounded(s.cfg.MountPoint); aerr == nil && active {
-			drive9fuse.ForceUnmountLazy(s.cfg.MountPoint)
+		if active, aerr := agentdrivefuse.ActiveMountPointBounded(s.cfg.MountPoint); aerr == nil && active {
+			agentdrivefuse.ForceUnmountLazy(s.cfg.MountPoint)
 		} else if aerr != nil {
 			// Timeout / transport-broken / other: always try lazy detach.
-			drive9fuse.ForceUnmountLazy(s.cfg.MountPoint)
+			agentdrivefuse.ForceUnmountLazy(s.cfg.MountPoint)
 		}
 	}
 	_ = mountstate.ClearStopToken(s.cfg.MountPoint)
@@ -922,9 +922,9 @@ func (s *supervisor) shouldRestart(code int) bool {
 	// is restartable when no stop token is present so transient startup
 	// failures cannot silently kill supervision.
 	switch code {
-	case drive9fuse.ExitOK, drive9fuse.ExitStartupPermanent:
+	case agentdrivefuse.ExitOK, agentdrivefuse.ExitStartupPermanent:
 		return false
-	case drive9fuse.ExitUsage:
+	case agentdrivefuse.ExitUsage:
 		// Exit 2 is usage only during startup. After ready it is Go's panic
 		// runtime exit (recover only covers the Mount() goroutine).
 		return s.workerReady
@@ -937,7 +937,7 @@ func (s *supervisor) classifyExit(err error) (int, string) {
 	if err == nil {
 		return 0, "clean exit"
 	}
-	var me *drive9fuse.MountExitError
+	var me *agentdrivefuse.MountExitError
 	if errors.As(err, &me) {
 		return me.ExitCode(), me.Error()
 	}
@@ -1050,7 +1050,7 @@ func (s *supervisor) persist() error {
 
 func (s *supervisor) logf(format string, args ...any) {
 	msg := fmt.Sprintf(format, args...)
-	_, _ = fmt.Fprintf(s.cfg.Stderr, "drive9: supervisor: %s\n", msg)
+	_, _ = fmt.Fprintf(s.cfg.Stderr, "agent-drive: supervisor: %s\n", msg)
 }
 
 func (s *supervisor) alert(event, detail string) {
@@ -1191,7 +1191,7 @@ func WorkerIdentityAlive(snap StatusSnapshot) bool {
 	return processIdentityAlive(snap.WorkerPID, snap.WorkerCreation, true)
 }
 
-// EnsureAction is the pure decision for `drive9 mount ensure` (testable).
+// EnsureAction is the pure decision for `agent-drive mount ensure` (testable).
 type EnsureAction string
 
 const (
@@ -1276,10 +1276,10 @@ func CollectStatus(mountPoint string) StatusSnapshot {
 		}
 	}
 	// Local health only — never readdir/List here. A full IO probe can block
-	// for seconds on a slow backend and made `drive9 mount health` exceed the
+	// for seconds on a slow backend and made `agent-drive mount health` exceed the
 	// e2e with_timeout budget even when the mount was fine (last_fail=mount_health
 	// while status.healthy was true under a longer wait).
-	localErr := drive9fuse.ProbeMountLocalHealth(mountPoint)
+	localErr := agentdrivefuse.ProbeMountLocalHealth(mountPoint)
 	if localErr != nil {
 		snap.Healthy = false
 		snap.ProbeError = localErr.Error()
@@ -1304,7 +1304,7 @@ func CollectStatus(mountPoint string) StatusSnapshot {
 
 // EnsureClean is a thin wrapper for CLI.
 func EnsureClean(mountPoint string) (bool, error) {
-	return drive9fuse.EnsureCleanMountpoint(mountPoint)
+	return agentdrivefuse.EnsureCleanMountpoint(mountPoint)
 }
 
 // WorkerArgsFromSanitized rebuilds worker argv for ensure when supervisor is dead.

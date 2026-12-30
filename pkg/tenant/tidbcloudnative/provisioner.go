@@ -35,26 +35,26 @@ import (
 )
 
 const (
-	EnvTiDBCloudNativeAPIURL                  = "DRIVE9_TIDBCLOUD_NATIVE_API_URL"
-	EnvTiDBCloudIAMAPIURL                     = "DRIVE9_TIDBCLOUD_IAM_API_URL"
-	EnvTiDBCloudBillingAPIURL                 = "DRIVE9_TIDBCLOUD_BILLING_API_URL"
-	EnvTiDBCloudNativeCloudProvider           = "DRIVE9_TIDBCLOUD_NATIVE_CLOUD_PROVIDER"
-	EnvTiDBCloudNativeRegion                  = "DRIVE9_TIDBCLOUD_NATIVE_REGION"
-	EnvTiDBCloudNativeDefaultDatabaseName     = "DRIVE9_TIDBCLOUD_NATIVE_DEFAULT_DATABASE_NAME"
-	EnvTiDBCloudDefaultSpendingLimit          = "DRIVE9_TIDBCLOUD_DEFAULT_SPENDING_LIMIT"
-	EnvTiDBCloudNativePublicKey               = "DRIVE9_TIDBCLOUD_NATIVE_PUBLIC_KEY"
-	EnvTiDBCloudNativePrivateKey              = "DRIVE9_TIDBCLOUD_NATIVE_PRIVATE_KEY"
-	EnvTiDBCloudNativeUsePrivateEndpoint      = "DRIVE9_TIDBCLOUD_NATIVE_USE_PRIVATE_ENDPOINT"
-	EnvTiDBCloudPrivateEndpointHostMap        = "DRIVE9_TIDBCLOUD_PRIVATE_ENDPOINT_HOST_MAP"
-	EnvTiDBCloudTencentPrivateEndpointHost    = "DRIVE9_TIDBCLOUD_TENCENT_PRIVATE_ENDPOINT_HOST"
-	EnvTiDBCloudAlicloudPrivateEndpointDomain = "DRIVE9_TIDBCLOUD_ALICLOUD_PRIVATE_ENDPOINT_DOMAIN"
+	EnvTiDBCloudNativeAPIURL                  = "AGENT_DRIVE_TIDBCLOUD_NATIVE_API_URL"
+	EnvTiDBCloudIAMAPIURL                     = "AGENT_DRIVE_TIDBCLOUD_IAM_API_URL"
+	EnvTiDBCloudBillingAPIURL                 = "AGENT_DRIVE_TIDBCLOUD_BILLING_API_URL"
+	EnvTiDBCloudNativeCloudProvider           = "AGENT_DRIVE_TIDBCLOUD_NATIVE_CLOUD_PROVIDER"
+	EnvTiDBCloudNativeRegion                  = "AGENT_DRIVE_TIDBCLOUD_NATIVE_REGION"
+	EnvTiDBCloudNativeDefaultDatabaseName     = "AGENT_DRIVE_TIDBCLOUD_NATIVE_DEFAULT_DATABASE_NAME"
+	EnvTiDBCloudDefaultSpendingLimit          = "AGENT_DRIVE_TIDBCLOUD_DEFAULT_SPENDING_LIMIT"
+	EnvTiDBCloudNativePublicKey               = "AGENT_DRIVE_TIDBCLOUD_NATIVE_PUBLIC_KEY"
+	EnvTiDBCloudNativePrivateKey              = "AGENT_DRIVE_TIDBCLOUD_NATIVE_PRIVATE_KEY"
+	EnvTiDBCloudNativeUsePrivateEndpoint      = "AGENT_DRIVE_TIDBCLOUD_NATIVE_USE_PRIVATE_ENDPOINT"
+	EnvTiDBCloudPrivateEndpointHostMap        = "AGENT_DRIVE_TIDBCLOUD_PRIVATE_ENDPOINT_HOST_MAP"
+	EnvTiDBCloudTencentPrivateEndpointHost    = "AGENT_DRIVE_TIDBCLOUD_TENCENT_PRIVATE_ENDPOINT_HOST"
+	EnvTiDBCloudAlicloudPrivateEndpointDomain = "AGENT_DRIVE_TIDBCLOUD_ALICLOUD_PRIVATE_ENDPOINT_DOMAIN"
 
 	DefaultDatabaseName = "tidbcloud_fs"
 	DefaultSpendLimit   = int32(1000)
 	stateActive         = "ACTIVE"
 
 	// The local backend's control-plane credential is owned by LocalClustersAPI
-	// (pinned by DRIVE9_TIDBCLOUD_LOCAL_*_KEY or generated per process); no
+	// (pinned by AGENT_DRIVE_TIDBCLOUD_LOCAL_*_KEY or generated per process); no
 	// credential is compiled into the source tree.
 	localOrgID = "local-org"
 
@@ -62,14 +62,14 @@ const (
 	cloudProviderAliCloud     = "alicloud"
 	cloudProviderAWS          = "aws"
 
-	Drive9ManagedLabel         = "drive9.ai/managed"
-	Drive9TenantIDLabel        = "drive9.ai/tenant_id"
-	Drive9PoolStatusLabel      = "drive9.ai/status"
-	Drive9PoolIDLabel          = "drive9.ai/pool_id"
-	Drive9PoolUsedAtLabel      = "drive9.ai/used_at"
-	Drive9ProviderLabel        = "drive9.ai/provider"
-	Drive9QuotaUpdateAtLabel   = "drive9.ai/update_quota_at"
-	TiDBCloudOrganizationLabel = "tidb.cloud/organization"
+	AgentDriveManagedLabel       = "agent-drive/managed"
+	AgentDriveTenantIDLabel      = "agent-drive/tenant_id"
+	AgentDrivePoolStatusLabel    = "agent-drive/status"
+	AgentDrivePoolIDLabel        = "agent-drive/pool_id"
+	AgentDrivePoolUsedAtLabel    = "agent-drive/used_at"
+	AgentDriveProviderLabel      = "agent-drive/provider"
+	AgentDriveQuotaUpdateAtLabel = "agent-drive/update_quota_at"
+	TiDBCloudOrganizationLabel   = "tidb.cloud/organization"
 
 	upstreamErrorBodyLimit   = 2048
 	upstreamClusterBodyLimit = 1 << 20
@@ -181,7 +181,7 @@ func NewProvisionerFromEnv(providerType string) (*Provisioner, error) {
 		p.clusters = localAPI
 		// The local control plane authenticates exactly one pair, so in-process
 		// cluster operations must spend that pair even when
-		// DRIVE9_TIDBCLOUD_NATIVE_*_KEY is set: a different env pair would pass
+		// AGENT_DRIVE_TIDBCLOUD_NATIVE_*_KEY is set: a different env pair would pass
 		// the generic credential plumbing and then be rejected by the local API
 		// with 401. The pair is generated per process when the deployment does
 		// not pin one.
@@ -189,7 +189,7 @@ func NewProvisionerFromEnv(providerType string) (*Provisioner, error) {
 		if p.defaultPublicKey != "" && p.defaultPublicKey != localPublic ||
 			p.defaultPrivateKey != "" && p.defaultPrivateKey != localPrivate {
 			logger.Warn(context.Background(), "tidbcloud_local_backend_credentials_overridden",
-				zap.String("hint", "DRIVE9_TIDBCLOUD_NATIVE_PUBLIC_KEY/_PRIVATE_KEY are ignored for the local clusters backend; it authenticates only its own pair"))
+				zap.String("hint", "AGENT_DRIVE_TIDBCLOUD_NATIVE_PUBLIC_KEY/_PRIVATE_KEY are ignored for the local clusters backend; it authenticates only its own pair"))
 		}
 		p.defaultPublicKey = localPublic
 		p.defaultPrivateKey = localPrivate
@@ -512,8 +512,8 @@ func (p *Provisioner) CreateClusterWithCredentialsAndQuota(ctx context.Context, 
 			"name": p.regionName(),
 		},
 		"labels": map[string]string{
-			Drive9ManagedLabel:  "true",
-			Drive9TenantIDLabel: tenantID,
+			AgentDriveManagedLabel:  "true",
+			AgentDriveTenantIDLabel: tenantID,
 		},
 	}
 	var spendingLimit *int64
@@ -553,8 +553,8 @@ func (p *Provisioner) CreateClusterWithCredentialsAndQuota(ctx context.Context, 
 	}
 	cloudCfg := &tenant.QuotaCloudConfig{
 		Labels: map[string]string{
-			Drive9ManagedLabel:  "true",
-			Drive9TenantIDLabel: tenantID,
+			AgentDriveManagedLabel:  "true",
+			AgentDriveTenantIDLabel: tenantID,
 		},
 	}
 	if spendingLimit != nil {
@@ -619,12 +619,12 @@ func (p *Provisioner) BatchProvisionFreeClustersWithCredentialsAndQuota(ctx cont
 		}
 		passwords[tenantID] = password
 		labels := map[string]string{
-			Drive9ManagedLabel:    "true",
-			Drive9TenantIDLabel:   tenantID,
-			Drive9PoolStatusLabel: "free",
+			AgentDriveManagedLabel:    "true",
+			AgentDriveTenantIDLabel:   tenantID,
+			AgentDrivePoolStatusLabel: "free",
 		}
 		if poolID := strings.TrimSpace(opts.TenantPoolID); poolID != "" {
-			labels[Drive9PoolIDLabel] = poolID
+			labels[AgentDrivePoolIDLabel] = poolID
 		}
 		cluster := map[string]any{
 			"displayName":  clusterDisplayName(tenantID),
@@ -660,9 +660,9 @@ func (p *Provisioner) BatchProvisionFreeClustersWithCredentialsAndQuota(ctx cont
 	for i := range createdClusters {
 		i := i
 		info := createdClusters[i]
-		tenantID := strings.TrimSpace(info.Labels[Drive9TenantIDLabel])
+		tenantID := strings.TrimSpace(info.Labels[AgentDriveTenantIDLabel])
 		if tenantID == "" {
-			errs[i] = fmt.Errorf("tidbcloud native batch response missing %s label for cluster %q", Drive9TenantIDLabel, info.ClusterID)
+			errs[i] = fmt.Errorf("tidbcloud native batch response missing %s label for cluster %q", AgentDriveTenantIDLabel, info.ClusterID)
 			continue
 		}
 		password, ok := passwords[tenantID]
@@ -684,11 +684,11 @@ func (p *Provisioner) BatchProvisionFreeClustersWithCredentialsAndQuota(ctx cont
 		if err != nil {
 			cfgs := fallbackBatchClusterInfos(createdClusters, dbName, passwords)
 			cloudCfg := &tenant.QuotaCloudConfig{Labels: map[string]string{
-				Drive9ManagedLabel:    "true",
-				Drive9PoolStatusLabel: "free",
+				AgentDriveManagedLabel:    "true",
+				AgentDrivePoolStatusLabel: "free",
 			}}
 			if poolID := strings.TrimSpace(opts.TenantPoolID); poolID != "" {
-				cloudCfg.Labels[Drive9PoolIDLabel] = poolID
+				cloudCfg.Labels[AgentDrivePoolIDLabel] = poolID
 			}
 			if spendingLimit != nil {
 				cloudCfg.TiDBCloudSpendingLimitMonthly = ptrInt64(*spendingLimit)
@@ -697,11 +697,11 @@ func (p *Provisioner) BatchProvisionFreeClustersWithCredentialsAndQuota(ctx cont
 		}
 	}
 	cloudCfg := &tenant.QuotaCloudConfig{Labels: map[string]string{
-		Drive9ManagedLabel:    "true",
-		Drive9PoolStatusLabel: "free",
+		AgentDriveManagedLabel:    "true",
+		AgentDrivePoolStatusLabel: "free",
 	}}
 	if poolID := strings.TrimSpace(opts.TenantPoolID); poolID != "" {
-		cloudCfg.Labels[Drive9PoolIDLabel] = poolID
+		cloudCfg.Labels[AgentDrivePoolIDLabel] = poolID
 	}
 	if spendingLimit != nil {
 		cloudCfg.TiDBCloudSpendingLimitMonthly = ptrInt64(*spendingLimit)
@@ -791,12 +791,12 @@ func (p *Provisioner) waitForBatchClusterProvisionMetadataGroup(ctx context.Cont
 					continue
 				}
 				seenCount++
-				if tenantID := strings.TrimSpace(info.Labels[Drive9TenantIDLabel]); tenantID != target.tenantID {
+				if tenantID := strings.TrimSpace(info.Labels[AgentDriveTenantIDLabel]); tenantID != target.tenantID {
 					errs[target.index] = fmt.Errorf("tidbcloud native batch metadata tenant label mismatch for cluster %q: got %q, want %q", clusterID, tenantID, target.tenantID)
 					delete(pending, clusterID)
 					continue
 				}
-				if poolID != "" && strings.TrimSpace(info.Labels[Drive9PoolIDLabel]) != poolID {
+				if poolID != "" && strings.TrimSpace(info.Labels[AgentDrivePoolIDLabel]) != poolID {
 					errs[target.index] = fmt.Errorf("tidbcloud native batch metadata pool label mismatch for cluster %q", clusterID)
 					delete(pending, clusterID)
 					continue
@@ -903,7 +903,7 @@ func fallbackBatchClusterInfos(clusters []clusterInfo, dbName string, passwords 
 }
 
 func fallbackBatchClusterInfo(info clusterInfo, dbName string, passwords map[string]string) *tenant.ClusterInfo {
-	tenantID := strings.TrimSpace(info.Labels[Drive9TenantIDLabel])
+	tenantID := strings.TrimSpace(info.Labels[AgentDriveTenantIDLabel])
 	return &tenant.ClusterInfo{
 		TenantID:       tenantID,
 		ClusterID:      strings.TrimSpace(info.ClusterID),
@@ -981,7 +981,7 @@ func (p *Provisioner) WaitForPoolClustersMetadata(ctx context.Context, clusters 
 			initial: clusterInfo{
 				ClusterID: strings.TrimSpace(cluster.ClusterID),
 				Labels: map[string]string{
-					Drive9TenantIDLabel: tenantID,
+					AgentDriveTenantIDLabel: tenantID,
 				},
 			},
 		})
@@ -1012,12 +1012,12 @@ func (p *Provisioner) MarkClusterPoolUsed(ctx context.Context, cluster *tenant.C
 		return nil, fmt.Errorf("load cluster basic info: %w", err)
 	}
 	labels := info.Labels
-	labels[Drive9ManagedLabel] = "true"
+	labels[AgentDriveManagedLabel] = "true"
 	if tenantID := strings.TrimSpace(cluster.TenantID); tenantID != "" {
-		labels[Drive9TenantIDLabel] = tenantID
+		labels[AgentDriveTenantIDLabel] = tenantID
 	}
-	labels[Drive9PoolStatusLabel] = "used"
-	labels[Drive9PoolUsedAtLabel] = usedAt.UTC().Format(time.RFC3339)
+	labels[AgentDrivePoolStatusLabel] = "used"
+	labels[AgentDrivePoolUsedAtLabel] = usedAt.UTC().Format(time.RFC3339)
 	for _, k := range immutableLabelKeys {
 		delete(labels, k)
 	}
@@ -1050,12 +1050,12 @@ func (p *Provisioner) MarkClusterPoolFree(ctx context.Context, cluster *tenant.C
 		return fmt.Errorf("load cluster basic info: %w", err)
 	}
 	labels := info.Labels
-	labels[Drive9ManagedLabel] = "true"
+	labels[AgentDriveManagedLabel] = "true"
 	if tenantID := strings.TrimSpace(cluster.TenantID); tenantID != "" {
-		labels[Drive9TenantIDLabel] = tenantID
+		labels[AgentDriveTenantIDLabel] = tenantID
 	}
-	labels[Drive9PoolStatusLabel] = "free"
-	delete(labels, Drive9PoolUsedAtLabel)
+	labels[AgentDrivePoolStatusLabel] = "free"
+	delete(labels, AgentDrivePoolUsedAtLabel)
 	for _, k := range immutableLabelKeys {
 		delete(labels, k)
 	}
@@ -1257,11 +1257,11 @@ func (p *Provisioner) MarkQuotaUpdateStarted(ctx context.Context, cluster *tenan
 		return nil, fmt.Errorf("load cluster basic info: %w", err)
 	}
 	labels := info.Labels
-	labels[Drive9ManagedLabel] = "true"
+	labels[AgentDriveManagedLabel] = "true"
 	if tenantID := strings.TrimSpace(cluster.TenantID); tenantID != "" {
-		labels[Drive9TenantIDLabel] = tenantID
+		labels[AgentDriveTenantIDLabel] = tenantID
 	}
-	labels[Drive9QuotaUpdateAtLabel] = strconv.FormatInt(time.Now().UTC().Unix(), 10)
+	labels[AgentDriveQuotaUpdateAtLabel] = strconv.FormatInt(time.Now().UTC().Unix(), 10)
 	for _, k := range immutableLabelKeys {
 		delete(labels, k)
 	}
@@ -1357,7 +1357,7 @@ func (p *Provisioner) listClusterInfosPageWithCredentials(ctx context.Context, p
 	if token := strings.TrimSpace(pageToken); token != "" {
 		values.Set("pageToken", token)
 	}
-	filter := fmt.Sprintf(`labels.%q = "true"`, Drive9ManagedLabel)
+	filter := fmt.Sprintf(`labels.%q = "true"`, AgentDriveManagedLabel)
 	clusterIDFilter := compactNonEmptyStrings(clusterIDs)
 	if len(clusterIDFilter) > 0 {
 		// TiDB Cloud serverless cvtGlobalFilter splits comma-separated clusterId values server-side.

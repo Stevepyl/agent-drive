@@ -10,7 +10,7 @@ import (
 // writeRuntimeMetrics exports Go runtime saturation/health signals using the
 // conventional go_* metric names, so the standard Go runtime dashboards
 // (Grafana 6671 / 10826) and the goroutine-leak / GC-pressure alerts work out of
-// the box. The custom drive9 registry does not pull in client_golang's default
+// the box. The custom agent-drive registry does not pull in client_golang's default
 // collectors, so without this the process exports no go_goroutines, heap, thread,
 // or GC metrics at all — the "Saturation" golden signal had no runtime coverage.
 //

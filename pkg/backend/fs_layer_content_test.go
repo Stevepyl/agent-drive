@@ -12,7 +12,7 @@ import (
 
 // setQuotaForTest pins the tenant's file-count allowance at the given row count so the
 // creation-only admission is exercised deterministically.
-func setQuotaForTest(t *testing.T, b *Dat9Backend, fake *fakeMetaQuotaStore, tenantID string, used, max int64) {
+func setQuotaForTest(t *testing.T, b *AgentDriveBackend, fake *fakeMetaQuotaStore, tenantID string, used, max int64) {
 	t.Helper()
 	fake.mu.Lock()
 	fake.ensureUsageLocked(tenantID).FileCount = used

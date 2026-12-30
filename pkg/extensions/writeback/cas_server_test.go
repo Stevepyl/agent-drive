@@ -54,7 +54,7 @@ func (s *casFileServer) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodPut:
-		expected := r.Header.Get("X-Dat9-Expected-Revision")
+		expected := r.Header.Get("X-Agent-Drive-Expected-Revision")
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -89,8 +89,8 @@ func (s *casFileServer) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		size := len(s.body)
 		s.mu.Unlock()
 		w.Header().Set("Content-Length", fmt.Sprintf("%d", size))
-		w.Header().Set("X-Dat9-IsDir", "false")
-		w.Header().Set("X-Dat9-Revision", fmt.Sprintf("%d", revision))
+		w.Header().Set("X-Agent-Drive-IsDir", "false")
+		w.Header().Set("X-Agent-Drive-Revision", fmt.Sprintf("%d", revision))
 		w.WriteHeader(http.StatusOK)
 	case http.MethodGet:
 		s.mu.Lock()

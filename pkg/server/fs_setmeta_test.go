@@ -60,8 +60,8 @@ func TestSetMetaUpdateTagsAndDescription(t *testing.T) {
 	defer ts.Close()
 
 	writeReq, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/meta.txt", strings.NewReader("hello metadata"))
-	writeReq.Header.Add("X-Dat9-Tag", "owner=alice")
-	writeReq.Header.Add("X-Dat9-Description", "initial description")
+	writeReq.Header.Add("X-Agent-Drive-Tag", "owner=alice")
+	writeReq.Header.Add("X-Agent-Drive-Description", "initial description")
 	writeResp, err := http.DefaultClient.Do(writeReq)
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestSetMetaErrors(t *testing.T) {
 
 // Scoped tokens may setmeta only within their write-scoped zones.
 func TestSetMetaScopedTokenZones(t *testing.T) {
-	s3Dir, err := os.MkdirTemp("", "dat9-srv-s3-*")
+	s3Dir, err := os.MkdirTemp("", "agent-drive-srv-s3-*")
 	if err != nil {
 		t.Fatal(err)
 	}

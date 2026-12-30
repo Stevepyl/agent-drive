@@ -51,23 +51,23 @@ func TestPatchFileSendsExplicitPartSize(t *testing.T) {
 					URL:    fmt.Sprintf("http://%s/upload/2", r.Host),
 					Size:   6,
 					Headers: map[string]string{
-						"X-Upload-Token": "upload-token",
-						"authorization":  "Bearer leaked",
-						"x-dAt9-aCtOr":   "actor-leaked",
+						"X-Upload-Token":      "upload-token",
+						"authorization":       "Bearer leaked",
+						"x-aGeNt-dRiVe-aCtOr": "actor-leaked",
 					},
 					ReadURL: fmt.Sprintf("http://%s/read/2", r.Host),
 					ReadHeaders: map[string]string{
-						"Range":         "bytes=6-11",
-						"Authorization": "Bearer leaked",
-						"X-Dat9-Actor":  "actor-leaked",
+						"Range":               "bytes=6-11",
+						"Authorization":       "Bearer leaked",
+						"X-Agent-Drive-Actor": "actor-leaked",
 					},
 				}},
 				CopiedParts: []int{1},
 			})
 
 		case r.Method == http.MethodGet && r.URL.Path == "/read/2":
-			if r.Header.Get("Authorization") != "" || r.Header.Get("X-Dat9-Actor") != "" {
-				http.Error(w, "read target received Drive9 credentials", http.StatusBadRequest)
+			if r.Header.Get("Authorization") != "" || r.Header.Get("X-Agent-Drive-Actor") != "" {
+				http.Error(w, "read target received Agent Drive credentials", http.StatusBadRequest)
 				return
 			}
 			if got := r.Header.Get("Range"); got != "bytes=6-11" {
@@ -77,8 +77,8 @@ func TestPatchFileSendsExplicitPartSize(t *testing.T) {
 			_, _ = w.Write([]byte("orig!!"))
 
 		case r.Method == http.MethodPut && r.URL.Path == "/upload/2":
-			if r.Header.Get("Authorization") != "" || r.Header.Get("X-Dat9-Actor") != "" {
-				http.Error(w, "upload target received Drive9 credentials", http.StatusBadRequest)
+			if r.Header.Get("Authorization") != "" || r.Header.Get("X-Agent-Drive-Actor") != "" {
+				http.Error(w, "upload target received Agent Drive credentials", http.StatusBadRequest)
 				return
 			}
 			if got := r.Header.Get("X-Upload-Token"); got != "upload-token" {
@@ -413,7 +413,7 @@ func TestPatchUploadPartLimitsErrorBody(t *testing.T) {
 	}))
 	defer s3.Close()
 
-	c := New("http://drive9.test", "")
+	c := New("http://agent-drive.test", "")
 	err := c.uploadPatchPart(context.Background(), &PatchPartURL{Number: 1, URL: s3.URL, Size: 7}, func(int, int64, []byte) ([]byte, error) {
 		return []byte("payload"), nil
 	})

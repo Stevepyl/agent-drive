@@ -65,7 +65,7 @@ type CommitEntry struct {
 	ShadowGen       uint64
 	PendingIndexGen uint64
 	WriteBackGen    uint64
-	// DurableWatermarkRev is the newest revision that Dat9FS knows was already
+	// DurableWatermarkRev is the newest revision that AgentDriveFS knows was already
 	// made durable (for example by a strict fsync). Entries whose payload was
 	// based on an older revision are stale and must fail instead of overwriting
 	// that watermark through Release/CommitQueue.
@@ -175,7 +175,7 @@ type CommitQueue struct {
 	abandoned bool
 
 	// OnSuccess is called after successful upload with the committed
-	// revision. Used by dat9fs to seed readCache and update inode revision.
+	// revision. Used by agentdrivefs to seed readCache and update inode revision.
 	OnSuccess CommitSuccessFunc
 
 	// OnUploaded is called at the data-commit boundary before fallible mode,
@@ -190,17 +190,17 @@ type CommitQueue struct {
 	OnDiscard CommitCleanupFunc
 
 	// IsSuperseded is an optional upload-boundary guard. Sequence-zero path and
-	// recovery entries remain unfiltered by the Dat9FS implementation.
+	// recovery entries remain unfiltered by the AgentDriveFS implementation.
 	IsSuperseded CommitSupersededFunc
 
 	// serializeMutationInodes enables gVisor's newer-mutation supersession.
 	// Live content commits always order by inode, including hardlink aliases.
 	serializeMutationInodes bool
 
-	// PathLock serializes upload and cleanup against Dat9FS same-path shadow
+	// PathLock serializes upload and cleanup against AgentDriveFS same-path shadow
 	// mutations. When unset, the queue still serializes same-path entries.
 	PathLock func(path string) func()
-	// DurableWatermark returns the latest path revision that Dat9FS has
+	// DurableWatermark returns the latest path revision that AgentDriveFS has
 	// observed as committed/durable. It is consulted while the path lock is
 	// held so an entry that was fresh at enqueue time cannot LWW-rebase stale
 	// payload bytes after a sibling strict fsync advances the same path.
@@ -2606,7 +2606,7 @@ func (cq *CommitQueue) onCommitSuccessWithOptions(entry *CommitEntry, expectedRe
 		}
 	}
 
-	// Notify dat9fs to seed readCache + update inode revision before
+	// Notify agentdrivefs to seed readCache + update inode revision before
 	// cleaning up shadow (which is the data source for the cache seed).
 	if cq.OnSuccess != nil {
 		cq.OnSuccess(entry, committedRev)
@@ -3120,12 +3120,12 @@ func (cq *CommitQueue) recordCommitTerminalFailure(entry *CommitEntry, lastErr e
 	cq.pruneTerminalFailuresLocked()
 	cq.mu.Unlock()
 	// Alertable FUSE-local error. Collectors should match
-	// "drive9: error event=commit_terminal_failure" on stderr / mount-log
-	// files (typically ~/.cache/drive9/mount-logs/). The drive9 server never
+	// "agent-drive: error event=commit_terminal_failure" on stderr / mount-log
+	// files (typically ~/.cache/agent-drive/mount-logs/). The agent-drive server never
 	// sees this line; collect it outside the sandbox. lastErr may be nil.
 	// reason= distinguishes retryable upload loss from concurrency conflict
 	// and layer-abandonment so alert severity can differ.
-	safeLogPrintf("drive9: error event=commit_terminal_failure path=%s reason=%s err=%v detail=local_data_preserved", entry.Path, classifyCommitTerminalReason(lastErr), lastErr)
+	safeLogPrintf("agent-drive: error event=commit_terminal_failure path=%s reason=%s err=%v detail=local_data_preserved", entry.Path, classifyCommitTerminalReason(lastErr), lastErr)
 }
 
 // RecordTerminalFailureForPath records an in-memory terminal failure for path
@@ -3718,7 +3718,7 @@ func (cq *CommitQueue) PathTerminalFailure(path string) error {
 // use direct PUT (WriteCtxConditionalWithRevision) instead of multipart
 // upload. Must match the server's inline_threshold — the server rejects
 // simple PUTs for files at or above the threshold on S3-configured backends
-// by requiring X-Dat9-Part-Checksums (multipart protocol). Read from the
+// by requiring X-Agent-Drive-Part-Checksums (multipart protocol). Read from the
 // client's cached value to avoid surprise GET //status calls in the hot
 // commit path; the FS layer is expected to have warmed the cache via the
 // startup inlineThreshold call.

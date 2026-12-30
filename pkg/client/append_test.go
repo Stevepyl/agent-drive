@@ -23,7 +23,7 @@ func TestAppendStreamCreatesMissingFile(t *testing.T) {
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/new.txt":
 			w.WriteHeader(http.StatusNotFound)
 		case r.Method == http.MethodPut && r.URL.Path == "/v1/fs/new.txt":
-			gotExpectedRevision = r.Header.Get("X-Dat9-Expected-Revision")
+			gotExpectedRevision = r.Header.Get("X-Agent-Drive-Expected-Revision")
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -61,7 +61,7 @@ func TestAppendStreamZeroSizeCreatesMissingFile(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 		case r.Method == http.MethodPut && r.URL.Path == "/v1/fs/empty.txt":
 			putCalls++
-			gotExpectedRevision = r.Header.Get("X-Dat9-Expected-Revision")
+			gotExpectedRevision = r.Header.Get("X-Agent-Drive-Expected-Revision")
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -99,8 +99,8 @@ func TestAppendStreamFallsBackToRewriteForSmallExistingFile(t *testing.T) {
 		switch {
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/small.txt":
 			w.Header().Set("Content-Length", "5")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "7")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "7")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/fs/small.txt" && r.URL.Query().Has("append"):
 			appendInitiateCalled = true
@@ -109,7 +109,7 @@ func TestAppendStreamFallsBackToRewriteForSmallExistingFile(t *testing.T) {
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/fs/small.txt":
 			_, _ = io.WriteString(w, "hello")
 		case r.Method == http.MethodPut && r.URL.Path == "/v1/fs/small.txt":
-			gotExpectedRevision = r.Header.Get("X-Dat9-Expected-Revision")
+			gotExpectedRevision = r.Header.Get("X-Agent-Drive-Expected-Revision")
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -150,8 +150,8 @@ func TestAppendStreamRewriteUsesStreamingUploadWhenFinalFileIsLarge(t *testing.T
 		switch {
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/small.txt":
 			w.Header().Set("Content-Length", "5")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "7")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "7")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/fs/small.txt" && r.URL.Query().Has("append"):
 			w.WriteHeader(http.StatusBadRequest)
@@ -255,8 +255,8 @@ func TestAppendStreamFallsBackToRewriteWhenAppendActionUnsupported(t *testing.T)
 		switch {
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/legacy.txt":
 			w.Header().Set("Content-Length", "5")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "7")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "7")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/fs/legacy.txt" && r.URL.Query().Has("append"):
 			appendInitiateCalled = true
@@ -265,7 +265,7 @@ func TestAppendStreamFallsBackToRewriteWhenAppendActionUnsupported(t *testing.T)
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/fs/legacy.txt":
 			_, _ = io.WriteString(w, "hello")
 		case r.Method == http.MethodPut && r.URL.Path == "/v1/fs/legacy.txt":
-			gotExpectedRevision = r.Header.Get("X-Dat9-Expected-Revision")
+			gotExpectedRevision = r.Header.Get("X-Agent-Drive-Expected-Revision")
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -304,8 +304,8 @@ func TestAppendStreamFallsBackToRewriteWhenS3NotConfigured(t *testing.T) {
 		switch {
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/db-only.txt":
 			w.Header().Set("Content-Length", "5")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "11")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "11")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/fs/db-only.txt" && r.URL.Query().Has("append"):
 			appendInitiateCalled = true
@@ -314,7 +314,7 @@ func TestAppendStreamFallsBackToRewriteWhenS3NotConfigured(t *testing.T) {
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/fs/db-only.txt":
 			_, _ = io.WriteString(w, "hello")
 		case r.Method == http.MethodPut && r.URL.Path == "/v1/fs/db-only.txt":
-			gotExpectedRevision = r.Header.Get("X-Dat9-Expected-Revision")
+			gotExpectedRevision = r.Header.Get("X-Agent-Drive-Expected-Revision")
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -355,8 +355,8 @@ func TestAppendStreamUsesFinalSizeForAdaptivePartSize(t *testing.T) {
 		switch {
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/huge.bin":
 			w.Header().Set("Content-Length", "83886080000")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "12")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "12")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/fs/huge.bin" && r.URL.Query().Has("append"):
 			var req struct {
@@ -405,8 +405,8 @@ func TestAppendStreamUsesAppendPlanForLargeFile(t *testing.T) {
 		switch {
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/large.bin":
 			w.Header().Set("Content-Length", "10")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "9")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "9")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/fs/large.bin" && r.URL.Query().Has("append"):
 			w.WriteHeader(http.StatusAccepted)
@@ -475,8 +475,8 @@ func TestAppendStreamRejectsOverlappingAppendPartWithoutReadURL(t *testing.T) {
 		switch {
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/large.bin":
 			w.Header().Set("Content-Length", "10")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "9")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "9")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/fs/large.bin" && r.URL.Query().Has("append"):
 			w.WriteHeader(http.StatusAccepted)
@@ -547,15 +547,15 @@ func TestStatParsesStorageType(t *testing.T) {
 		switch r.URL.Path {
 		case "/v1/fs/s3.bin":
 			w.Header().Set("Content-Length", "200")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "7")
-			w.Header().Set("X-Dat9-Storage-Type", "s3")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "7")
+			w.Header().Set("X-Agent-Drive-Storage-Type", "s3")
 			w.WriteHeader(http.StatusOK)
 		case "/v1/fs/legacy.txt":
 			// Older server: no storage-type header.
 			w.Header().Set("Content-Length", "5")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "3")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "3")
 			w.WriteHeader(http.StatusOK)
 		default:
 			http.NotFound(w, r)

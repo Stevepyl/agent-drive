@@ -73,7 +73,7 @@ func (l *mountLeaseReporter) run(ctx context.Context) {
 					return
 				}
 				if !reportedFailure {
-					fmt.Fprintf(os.Stderr, "drive9: mount lease registration unavailable: %v\n", err)
+					fmt.Fprintf(os.Stderr, "agent-drive: mount lease registration unavailable: %v\n", err)
 					reportedFailure = true
 				}
 				if !sleepContext(ctx, mountLeaseRetry) {
@@ -110,7 +110,7 @@ func (l *mountLeaseReporter) run(ctx context.Context) {
 			return
 		}
 		if !reportedFailure {
-			fmt.Fprintf(os.Stderr, "drive9: mount lease heartbeat failed: %v\n", err)
+			fmt.Fprintf(os.Stderr, "agent-drive: mount lease heartbeat failed: %v\n", err)
 			reportedFailure = true
 		}
 	}

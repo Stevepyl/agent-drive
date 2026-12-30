@@ -31,7 +31,7 @@ func (s *Server) handleExtentMeta(w http.ResponseWriter, r *http.Request) {
 		errJSON(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	op := strings.TrimSpace(r.Header.Get("X-Drive9-Extent-Op"))
+	op := strings.TrimSpace(r.Header.Get("X-Agent-Drive-Extent-Op"))
 	if op == "" {
 		op = strings.TrimSpace(r.URL.Query().Get("op"))
 	}
@@ -121,13 +121,13 @@ func (s *Server) handleDataCredential(w http.ResponseWriter, r *http.Request) {
 //   - static MinIO (CanMintStatic): the server's own static keys. The prefix is
 //     a client-side convention only — IAM does not enforce it, so any tenant
 //     can reach every other tenant's prefix. Refused unless the operator sets
-//     DRIVE9_EXTENT_ALLOW_STATIC_CREDENTIALS=1 to declare that acceptable
+//     AGENT_DRIVE_EXTENT_ALLOW_STATIC_CREDENTIALS=1 to declare that acceptable
 //     (local/dev MinIO); a tenant-facing production deployment must use STS.
 //   - file mock (LocalS3Client): a local directory; there is no isolation at
 //     all beyond the path convention. Test-only.
 //
 // Do not add tenant-facing features that assume isolation on the last two
-// branches; require DRIVE9_S3_ROLE_ARN if that is ever needed.
+// branches; require AGENT_DRIVE_S3_ROLE_ARN if that is ever needed.
 func mintDataCredential(s3 s3client.S3Client, tenantID string) (*dataCredentialResponse, error) {
 	prefix := "t/" + tenantID + "/"
 	if local, ok := s3.(*s3client.LocalS3Client); ok && local != nil {
@@ -152,7 +152,7 @@ func mintDataCredential(s3 s3client.S3Client, tenantID string) (*dataCredentialR
 	}
 	if aws.CanMintStatic() {
 		if !staticDataCredentialsAllowed() {
-			return nil, fmt.Errorf("%w: static S3 keys are the server's own credentials and the tenant prefix is a client-side convention only, so they are handed out only when DRIVE9_EXTENT_ALLOW_STATIC_CREDENTIALS=1 declares every tenant of this deployment trusted (local/dev MinIO)", errNoExtentCredentials)
+			return nil, fmt.Errorf("%w: static S3 keys are the server's own credentials and the tenant prefix is a client-side convention only, so they are handed out only when AGENT_DRIVE_EXTENT_ALLOW_STATIC_CREDENTIALS=1 declares every tenant of this deployment trusted (local/dev MinIO)", errNoExtentCredentials)
 		}
 		out, err := aws.MintStaticPrefix(tenantID)
 		if err != nil {
@@ -168,14 +168,14 @@ func mintDataCredential(s3 s3client.S3Client, tenantID string) (*dataCredentialR
 // has no STS; the prefix it returns is not enforced by IAM, so a deployment has
 // to opt in instead of getting it by configuring a static-key endpoint.
 //
-// The opt-in is the environment variable alone. DRIVE9_TENANT_PROVIDER=local
+// The opt-in is the environment variable alone. AGENT_DRIVE_TENANT_PROVIDER=local
 // selects a provisioning mode, not a trust boundary: a deployment can serve
 // several tenants through it, and a static key is unscoped, so it is not
 // treated as consent to hand one tenant the server's credentials. Local
 // tooling (`make run-server-local`, scripts/e2e-local.sh) sets the variable
 // explicitly instead.
 func staticDataCredentialsAllowed() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("DRIVE9_EXTENT_ALLOW_STATIC_CREDENTIALS"))) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("AGENT_DRIVE_EXTENT_ALLOW_STATIC_CREDENTIALS"))) {
 	case "1", "true", "yes", "on":
 		return true
 	}
@@ -217,7 +217,7 @@ func dataCredentialFromS3(out *s3client.TenantPrefixCreds, tenantID string) *dat
 // its check entirely: the limit is still enforced against the pending deltas and
 // the unreported extent bytes alone, which can only refuse a tenant that is
 // already close to its limit.
-func extentQuotaLimit(ctx context.Context, b *backend.Dat9Backend) *datastore.ExtentQuotaLimit {
+func extentQuotaLimit(ctx context.Context, b *backend.AgentDriveBackend) *datastore.ExtentQuotaLimit {
 	if b == nil {
 		return nil
 	}
@@ -261,7 +261,7 @@ func requiresObjectSSE(mode s3client.EncryptionMode) bool {
 	}
 }
 
-var errNoExtentCredentials = fmt.Errorf("extent credentials unavailable: configure STS AssumeRole (DRIVE9_S3_ROLE_ARN) or static keys on an S3-compatible endpoint")
+var errNoExtentCredentials = fmt.Errorf("extent credentials unavailable: configure STS AssumeRole (AGENT_DRIVE_S3_ROLE_ARN) or static keys on an S3-compatible endpoint")
 
 type dataCredentialResponse struct {
 	Scheme   string `json:"scheme"`

@@ -106,16 +106,16 @@ func TestRecordTenantOperationCountDoesNotRecordDuration(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_service_operations_total{component="`+component+`",operation="`+operation+`",result="ok"} 1`) {
+	if !strings.Contains(text, `agent_drive_service_operations_total{component="`+component+`",operation="`+operation+`",result="ok"} 1`) {
 		t.Fatalf("missing aggregate counter-only operation total:\n%s", text)
 	}
-	if hasMetricLineWith(text, "drive9_service_operations_total", `tenant_id="tenant-a"`) {
+	if hasMetricLineWith(text, "agent_drive_service_operations_total", `tenant_id="tenant-a"`) {
 		t.Fatalf("aggregate operation total unexpectedly carried tenant labels:\n%s", text)
 	}
-	if hasMetricLineWith(text, "drive9_tenant_operation_failures_total", `tenant_id="tenant-a"`) {
+	if hasMetricLineWith(text, "agent_drive_tenant_operation_failures_total", `tenant_id="tenant-a"`) {
 		t.Fatalf("successful operation unexpectedly created a tenant failure series:\n%s", text)
 	}
-	if strings.Contains(text, `drive9_service_operation_duration_seconds_count{component="`+component+`",operation="`+operation+`",result="ok",tenant_id="tenant-a"}`) {
+	if strings.Contains(text, `agent_drive_service_operation_duration_seconds_count{component="`+component+`",operation="`+operation+`",result="ok",tenant_id="tenant-a"}`) {
 		t.Fatalf("counter-only operation unexpectedly recorded a duration:\n%s", text)
 	}
 }
@@ -129,10 +129,10 @@ func TestRecordTenantOperationZeroDurationDoesNotRecordDuration(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_service_operations_total{component="`+component+`",operation="`+operation+`",result="ok"} 1`) {
+	if !strings.Contains(text, `agent_drive_service_operations_total{component="`+component+`",operation="`+operation+`",result="ok"} 1`) {
 		t.Fatalf("missing zero-duration operation total:\n%s", text)
 	}
-	if strings.Contains(text, `drive9_service_operation_duration_seconds_count{component="`+component+`",operation="`+operation+`",result="ok",tenant_id="tenant-zero"}`) {
+	if strings.Contains(text, `agent_drive_service_operation_duration_seconds_count{component="`+component+`",operation="`+operation+`",result="ok",tenant_id="tenant-zero"}`) {
 		t.Fatalf("zero-duration operation unexpectedly recorded a duration:\n%s", text)
 	}
 }
@@ -148,16 +148,16 @@ func TestRecordTenantOperationOmitsTenantFromDurationHistograms(t *testing.T) {
 			rec := httptest.NewRecorder()
 			WritePrometheus(rec)
 			text := rec.Body.String()
-			if !strings.Contains(text, `drive9_service_operations_total{component="`+component+`",operation="`+operation+`",result="ok"} 1`) {
+			if !strings.Contains(text, `agent_drive_service_operations_total{component="`+component+`",operation="`+operation+`",result="ok"} 1`) {
 				t.Fatalf("missing aggregate operation total:\n%s", text)
 			}
-			if hasMetricLineWith(text, "drive9_service_operations_total", `tenant_id="`+tenantID+`"`) {
+			if hasMetricLineWith(text, "agent_drive_service_operations_total", `tenant_id="`+tenantID+`"`) {
 				t.Fatalf("aggregate operation total unexpectedly carried tenant labels:\n%s", text)
 			}
-			if !strings.Contains(text, `drive9_service_operation_duration_seconds_count{component="`+component+`",operation="`+operation+`",result="ok"} 1`) {
+			if !strings.Contains(text, `agent_drive_service_operation_duration_seconds_count{component="`+component+`",operation="`+operation+`",result="ok"} 1`) {
 				t.Fatalf("missing tenant-omitted duration histogram:\n%s", text)
 			}
-			if strings.Contains(text, `drive9_service_operation_duration_seconds_count{component="`+component+`",operation="`+operation+`",result="ok",tenant_id="`+tenantID+`"}`) {
+			if strings.Contains(text, `agent_drive_service_operation_duration_seconds_count{component="`+component+`",operation="`+operation+`",result="ok",tenant_id="`+tenantID+`"}`) {
 				t.Fatalf("duration histogram unexpectedly carried tenant_id:\n%s", text)
 			}
 		})
@@ -176,16 +176,16 @@ func TestRecordTenantRequestOmitsHighCardinalityLabels(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_tenant_requests_total{action="`+action+`",status_class="2xx",surface="`+surface+`",tenant_id="`+tenantID+`",tidbcloud_org_id="org-request-duration"} 1`) {
+	if !strings.Contains(text, `agent_drive_tenant_requests_total{action="`+action+`",status_class="2xx",surface="`+surface+`",tenant_id="`+tenantID+`",tidbcloud_org_id="org-request-duration"} 1`) {
 		t.Errorf("missing tenant-scoped request total:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_request_duration_seconds_count{status_class="2xx",surface="`+surface+`"} 1`) {
+	if !strings.Contains(text, `agent_drive_tenant_request_duration_seconds_count{status_class="2xx",surface="`+surface+`"} 1`) {
 		t.Errorf("missing reduced request duration histogram:\n%s", text)
 	}
-	if hasMetricLineWith(text, "drive9_tenant_requests_total", `status="201"`) {
+	if hasMetricLineWith(text, "agent_drive_tenant_requests_total", `status="201"`) {
 		t.Errorf("tenant request total unexpectedly carried raw status label:\n%s", text)
 	}
-	if hasMetricLineWith(text, "drive9_tenant_requests_total", `result=`) {
+	if hasMetricLineWith(text, "agent_drive_tenant_requests_total", `result=`) {
 		t.Errorf("tenant request total unexpectedly carried derived result label:\n%s", text)
 	}
 	for _, unexpected := range []string{
@@ -194,7 +194,7 @@ func TestRecordTenantRequestOmitsHighCardinalityLabels(t *testing.T) {
 		`tenant_id="` + tenantID + `"`,
 		`tidbcloud_org_id="org-request-duration"`,
 	} {
-		if hasMetricLineWith(text, "drive9_tenant_request_duration_seconds_count", unexpected) {
+		if hasMetricLineWith(text, "agent_drive_tenant_request_duration_seconds_count", unexpected) {
 			t.Errorf("tenant request duration unexpectedly carried label %q:\n%s", unexpected, text)
 		}
 	}
@@ -208,10 +208,10 @@ func TestRecordTenantRequestZeroDurationDoesNotRecordDuration(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_tenant_requests_total{action="zero_action",status_class="2xx",surface="object_store",tenant_id="`+tenantID+`",tidbcloud_org_id="guest"} 1`) {
+	if !strings.Contains(text, `agent_drive_tenant_requests_total{action="zero_action",status_class="2xx",surface="object_store",tenant_id="`+tenantID+`",tidbcloud_org_id="guest"} 1`) {
 		t.Errorf("missing zero-duration tenant request total:\n%s", text)
 	}
-	if hasMetricLineWith(text, "drive9_tenant_request_duration_seconds_count", `surface="object_store"`, `status_class="2xx"`) {
+	if hasMetricLineWith(text, "agent_drive_tenant_request_duration_seconds_count", `surface="object_store"`, `status_class="2xx"`) {
 		t.Errorf("zero-duration tenant request unexpectedly recorded a duration:\n%s", text)
 	}
 }
@@ -224,10 +224,10 @@ func TestRecordSSEConnectionZeroDurationDoesNotRecordDuration(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_sse_connections_total{reason="closed",tenant_id="`+tenantID+`",tidbcloud_org_id="org-sse-zero"} 1`) {
+	if !strings.Contains(text, `agent_drive_sse_connections_total{reason="closed",tenant_id="`+tenantID+`",tidbcloud_org_id="org-sse-zero"} 1`) {
 		t.Fatalf("missing zero-duration SSE connection total:\n%s", text)
 	}
-	if hasMetricLineWith(text, "drive9_sse_connection_duration_seconds_count", `tenant_id="`+tenantID+`"`) {
+	if hasMetricLineWith(text, "agent_drive_sse_connection_duration_seconds_count", `tenant_id="`+tenantID+`"`) {
 		t.Fatalf("zero-duration SSE connection unexpectedly recorded a duration:\n%s", text)
 	}
 }
@@ -244,10 +244,10 @@ func TestRecordTenantDurationMetricsSkipZeroDuration(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if hasMetricLineWith(text, "drive9_sse_phase1_duration_seconds_count", `tenant_id="`+phaseTenant+`"`) {
+	if hasMetricLineWith(text, "agent_drive_sse_phase1_duration_seconds_count", `tenant_id="`+phaseTenant+`"`) {
 		t.Fatalf("zero-duration SSE phase1 unexpectedly recorded a duration:\n%s", text)
 	}
-	if hasMetricLineWith(text, "drive9_event_bus_query_duration_seconds_count", `operation="events_since"`, `result="ok"`) {
+	if hasMetricLineWith(text, "agent_drive_event_bus_query_duration_seconds_count", `operation="events_since"`, `result="ok"`) {
 		t.Fatalf("zero-duration event bus query unexpectedly recorded a duration:\n%s", text)
 	}
 }
@@ -260,10 +260,10 @@ func TestRecordEventBusQueryDurationOmitsTenant(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_event_bus_query_duration_seconds_count{operation="event_bus_duration_omit",result="ok"} 1`) {
+	if !strings.Contains(text, `agent_drive_event_bus_query_duration_seconds_count{operation="event_bus_duration_omit",result="ok"} 1`) {
 		t.Errorf("missing tenant-omitted event bus duration:\n%s", text)
 	}
-	if strings.Contains(text, `drive9_event_bus_query_duration_seconds_count{operation="event_bus_duration_omit",result="ok",tenant_id="`+tenantID+`"}`) {
+	if strings.Contains(text, `agent_drive_event_bus_query_duration_seconds_count{operation="event_bus_duration_omit",result="ok",tenant_id="`+tenantID+`"}`) {
 		t.Errorf("event bus duration unexpectedly carried tenant_id:\n%s", text)
 	}
 }
@@ -279,7 +279,7 @@ func TestRecordTenantInFlightDeletesZeroValue(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_tenant_inflight_requests{surface="`+surface+`",tenant_id="`+tenantID+`",tidbcloud_org_id="org-inflight-delete"} 1.000000`) {
+	if !strings.Contains(text, `agent_drive_tenant_inflight_requests{surface="`+surface+`",tenant_id="`+tenantID+`",tidbcloud_org_id="org-inflight-delete"} 1.000000`) {
 		t.Errorf("missing tenant in-flight gauge:\n%s", text)
 	}
 
@@ -287,7 +287,7 @@ func TestRecordTenantInFlightDeletesZeroValue(t *testing.T) {
 	rec = httptest.NewRecorder()
 	WritePrometheus(rec)
 	text = rec.Body.String()
-	if strings.Contains(text, `drive9_tenant_inflight_requests{surface="`+surface+`",tenant_id="`+tenantID+`",tidbcloud_org_id="org-inflight-delete"}`) {
+	if strings.Contains(text, `agent_drive_tenant_inflight_requests{surface="`+surface+`",tenant_id="`+tenantID+`",tidbcloud_org_id="org-inflight-delete"}`) {
 		t.Errorf("tenant in-flight gauge should be deleted at zero:\n%s", text)
 	}
 }
@@ -304,10 +304,10 @@ func TestDeleteTenantGaugeAndSSEInFlightRemoveSeries(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if hasMetricLineWith(text, "drive9_service_gauge", `tenant_id="`+tenantID+`"`, `name="queue_lag_seconds"`) {
+	if hasMetricLineWith(text, "agent_drive_service_gauge", `tenant_id="`+tenantID+`"`, `name="queue_lag_seconds"`) {
 		t.Fatalf("deleted tenant gauge remains exported:\n%s", text)
 	}
-	if hasMetricLineWith(text, "drive9_sse_inflight_connections", `tenant_id="`+tenantID+`"`) {
+	if hasMetricLineWith(text, "agent_drive_sse_inflight_connections", `tenant_id="`+tenantID+`"`) {
 		t.Fatalf("zero SSE in-flight series remains exported:\n%s", text)
 	}
 }
@@ -322,10 +322,10 @@ func TestReplaceTenantQuotaSnapshotRemovesOnlyAbsentLimitSeries(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !hasMetricLineWith(text, "drive9_tenant_storage_bytes", `tenant_id="`+tenantID+`"`, `state="confirmed"`) {
+	if !hasMetricLineWith(text, "agent_drive_tenant_storage_bytes", `tenant_id="`+tenantID+`"`, `state="confirmed"`) {
 		t.Fatalf("confirmed usage was deleted while limits were replaced:\n%s", text)
 	}
-	for _, metric := range []string{"drive9_tenant_storage_bytes", "drive9_tenant_media_files", "drive9_tenant_video_files"} {
+	for _, metric := range []string{"agent_drive_tenant_storage_bytes", "agent_drive_tenant_media_files", "agent_drive_tenant_video_files"} {
 		if hasMetricLineWith(text, metric, `tenant_id="`+tenantID+`"`, `state="limit"`) {
 			t.Fatalf("stale limit remains for %s:\n%s", metric, text)
 		}
@@ -357,20 +357,20 @@ func TestTenantIDMetricsIncludeTiDBCloudOrgID(t *testing.T) {
 	WritePrometheus(rec)
 	text := rec.Body.String()
 	for _, want := range []string{
-		`drive9_service_gauge{component="component_org_label_test",name="gauge",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1.000000`,
-		`drive9_business_events_total{event="event_org_label_test",result="ok"} 1`,
-		`drive9_tenant_requests_total{action="action",status_class="2xx",surface="fs",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
-		`drive9_tenant_file_bytes_total{direction="out",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 20`,
-		`drive9_tenant_storage_bytes{state="confirmed",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 30.000000`,
-		`drive9_tenant_media_files{state="confirmed",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 40.000000`,
-		`drive9_tenant_video_files{state="limit",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 50.000000`,
-		`drive9_sse_inflight_connections{tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1.000000`,
-		`drive9_sse_phase1_duration_seconds_count{tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
-		`drive9_sse_events_sent_total{op="write",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
-		`drive9_sse_resets_sent_total{reason="seq_too_old",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
-		`drive9_sse_heartbeats_sent_total{tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
-		`drive9_fs_events_rows{tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 50.000000`,
-		`drive9_fs_events_pruned_total 60`,
+		`agent_drive_service_gauge{component="component_org_label_test",name="gauge",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1.000000`,
+		`agent_drive_business_events_total{event="event_org_label_test",result="ok"} 1`,
+		`agent_drive_tenant_requests_total{action="action",status_class="2xx",surface="fs",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
+		`agent_drive_tenant_file_bytes_total{direction="out",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 20`,
+		`agent_drive_tenant_storage_bytes{state="confirmed",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 30.000000`,
+		`agent_drive_tenant_media_files{state="confirmed",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 40.000000`,
+		`agent_drive_tenant_video_files{state="limit",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 50.000000`,
+		`agent_drive_sse_inflight_connections{tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1.000000`,
+		`agent_drive_sse_phase1_duration_seconds_count{tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
+		`agent_drive_sse_events_sent_total{op="write",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
+		`agent_drive_sse_resets_sent_total{reason="seq_too_old",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
+		`agent_drive_sse_heartbeats_sent_total{tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
+		`agent_drive_fs_events_rows{tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 50.000000`,
+		`agent_drive_fs_events_pruned_total 60`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing org-scoped tenant metric %q:\n%s", want, text)
@@ -386,7 +386,7 @@ func TestDeleteFSEventsRowsRemovesHealthySeries(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
-	if hasMetricLineWith(rec.Body.String(), "drive9_fs_events_rows", `tenant_id="`+tenantID+`"`) {
+	if hasMetricLineWith(rec.Body.String(), "agent_drive_fs_events_rows", `tenant_id="`+tenantID+`"`) {
 		t.Fatalf("deleted fs_events row gauge remains exported:\n%s", rec.Body.String())
 	}
 }
@@ -403,25 +403,25 @@ func TestTenantOperationFailuresUseSeparateFailureOnlyMetric(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_service_operations_total{component="contract",operation="work",result="queued"} 1`) ||
-		!strings.Contains(text, `drive9_service_operations_total{component="contract",operation="work",result="write_error"} 1`) {
+	if !strings.Contains(text, `agent_drive_service_operations_total{component="contract",operation="work",result="queued"} 1`) ||
+		!strings.Contains(text, `agent_drive_service_operations_total{component="contract",operation="work",result="write_error"} 1`) {
 		t.Fatalf("missing aggregate operation totals:\n%s", text)
 	}
-	if hasMetricLineWith(text, "drive9_service_operations_total", `tenant_id="`+tenantID+`"`) {
+	if hasMetricLineWith(text, "agent_drive_service_operations_total", `tenant_id="`+tenantID+`"`) {
 		t.Fatalf("aggregate operation total carried tenant labels:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_operation_failures_total{component="contract",operation="work",result="write_error",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"} 1`) {
+	if !strings.Contains(text, `agent_drive_tenant_operation_failures_total{component="contract",operation="work",result="write_error",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"} 1`) {
 		t.Fatalf("missing tenant failure attribution metric:\n%s", text)
 	}
 	for _, want := range []string{
-		`drive9_tenant_operation_failures_total{component="contract",operation="quota",result="fail_open",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
-		`drive9_tenant_operation_failures_total{component="contract",operation="extract",result="runtime_not_configured",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
+		`agent_drive_tenant_operation_failures_total{component="contract",operation="quota",result="fail_open",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
+		`agent_drive_tenant_operation_failures_total{component="contract",operation="extract",result="runtime_not_configured",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 1`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing explicit tenant failure attribution %q:\n%s", want, text)
 		}
 	}
-	if hasMetricLineWith(text, "drive9_tenant_operation_failures_total", `result="queued"`) {
+	if hasMetricLineWith(text, "agent_drive_tenant_operation_failures_total", `result="queued"`) {
 		t.Fatalf("non-failure result created tenant failure series:\n%s", text)
 	}
 }
@@ -435,22 +435,22 @@ func TestBusinessEventTenantLabelsAreLimitedToFailures(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_business_events_total{event="fs_write",result="ok"} 1`) {
+	if !strings.Contains(text, `agent_drive_business_events_total{event="fs_write",result="ok"} 1`) {
 		t.Fatalf("hot-path event was not aggregated:\n%s", text)
 	}
-	if hasMetricLineWith(text, "drive9_business_events_total", `event="fs_write"`, `tenant_id=`) {
+	if hasMetricLineWith(text, "agent_drive_business_events_total", `event="fs_write"`, `tenant_id=`) {
 		t.Fatalf("hot-path event carried tenant labels:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_business_events_total{event="tenant_provision",provider="local",result="accepted"} 1`) {
+	if !strings.Contains(text, `agent_drive_business_events_total{event="tenant_provision",provider="local",result="accepted"} 1`) {
 		t.Fatalf("successful provisioning event was not aggregated:\n%s", text)
 	}
-	if hasMetricLineWith(text, "drive9_business_events_total", `event="tenant_provision"`, `result="accepted"`, `tenant_id=`) {
+	if hasMetricLineWith(text, "agent_drive_business_events_total", `event="tenant_provision"`, `result="accepted"`, `tenant_id=`) {
 		t.Fatalf("successful provisioning event carried tenant labels:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_business_events_total{event="tenant_provision",provider="local",result="cluster_error",tenant_id="tenant-event-contract",tidbcloud_org_id="org-event-contract"} 1`) {
+	if !strings.Contains(text, `agent_drive_business_events_total{event="tenant_provision",provider="local",result="cluster_error",tenant_id="tenant-event-contract",tidbcloud_org_id="org-event-contract"} 1`) {
 		t.Fatalf("failed provisioning event lost tenant attribution:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_business_events_total{event="tenant_schema_init",provider="local",result="error",tenant_id="tenant-event-contract",tidbcloud_org_id="org-event-contract"} 1`) {
+	if !strings.Contains(text, `agent_drive_business_events_total{event="tenant_schema_init",provider="local",result="error",tenant_id="tenant-event-contract",tidbcloud_org_id="org-event-contract"} 1`) {
 		t.Fatalf("schema-init event lost tenant attribution:\n%s", text)
 	}
 }
@@ -464,18 +464,18 @@ func TestTenantRequestAlwaysIncludesOrgAndLimitsTenantLabel(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_tenant_requests_total{action="post",status_class="2xx",surface="provision",tidbcloud_org_id="org-request-contract"} 1`) {
+	if !strings.Contains(text, `agent_drive_tenant_requests_total{action="post",status_class="2xx",surface="provision",tidbcloud_org_id="org-request-contract"} 1`) {
 		t.Errorf("successful control-plane request did not retain organization label:\n%s", text)
 	}
-	if hasMetricLineWith(text, "drive9_tenant_requests_total", `surface="provision"`, `status_class="2xx"`, `tenant_id=`) {
+	if hasMetricLineWith(text, "agent_drive_tenant_requests_total", `surface="provision"`, `status_class="2xx"`, `tenant_id=`) {
 		t.Errorf("successful control-plane request carried tenant labels:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_requests_total{action="get",status_class="2xx",surface="status",tidbcloud_org_id="org-request-contract"} 1`) {
+	if !strings.Contains(text, `agent_drive_tenant_requests_total{action="get",status_class="2xx",surface="status",tidbcloud_org_id="org-request-contract"} 1`) {
 		t.Errorf("counter-only control-plane request did not retain organization label:\n%s", text)
 	}
 	for _, want := range []string{
-		`drive9_tenant_requests_total{action="post",status_class="4xx",surface="provision",tenant_id="tenant-request-contract",tidbcloud_org_id="org-request-contract"} 1`,
-		`drive9_tenant_requests_total{action="write",status_class="2xx",surface="fs",tenant_id="tenant-request-contract",tidbcloud_org_id="org-request-contract"} 1`,
+		`agent_drive_tenant_requests_total{action="post",status_class="4xx",surface="provision",tenant_id="tenant-request-contract",tidbcloud_org_id="org-request-contract"} 1`,
+		`agent_drive_tenant_requests_total{action="write",status_class="2xx",surface="fs",tenant_id="tenant-request-contract",tidbcloud_org_id="org-request-contract"} 1`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing tenant-scoped request metric %q:\n%s", want, text)
@@ -496,19 +496,19 @@ func TestRecordTenantCountUsesStatus(t *testing.T) {
 	WritePrometheus(rec)
 	text := rec.Body.String()
 	for _, want := range []string{
-		`drive9_tenant_count{status="pending_test"} 1.000000`,
-		`drive9_tenant_count{status="provisioning_test"} 2.000000`,
-		`drive9_tenant_count{status="active_test"} 3.000000`,
-		`drive9_tenant_count{status="failed_test"} 4.000000`,
-		`drive9_tenant_count{status="suspended_test"} 5.000000`,
-		`drive9_tenant_count{status="deleting_test"} 6.000000`,
-		`drive9_tenant_count{status="deleted_test"} 7.000000`,
+		`agent_drive_tenant_count{status="pending_test"} 1.000000`,
+		`agent_drive_tenant_count{status="provisioning_test"} 2.000000`,
+		`agent_drive_tenant_count{status="active_test"} 3.000000`,
+		`agent_drive_tenant_count{status="failed_test"} 4.000000`,
+		`agent_drive_tenant_count{status="suspended_test"} 5.000000`,
+		`agent_drive_tenant_count{status="deleting_test"} 6.000000`,
+		`agent_drive_tenant_count{status="deleted_test"} 7.000000`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing tenant count metric %q:\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, `drive9_tenant_non_deleted_count`) || strings.Contains(text, `total_non_deleted`) {
+	if strings.Contains(text, `agent_drive_tenant_non_deleted_count`) || strings.Contains(text, `total_non_deleted`) {
 		t.Fatalf("tenant count metrics must only use real status values:\n%s", text)
 	}
 }
@@ -522,16 +522,16 @@ func TestRecordTenantPoolMetadataResumeWaitIncludesPoolAndOrganizationID(t *test
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_tenant_pool_metadata_resume_wait_total{organization_id="`+organizationID+`",pool_id="`+poolID+`",result="ok",scope="group"} 1`) {
+	if !strings.Contains(text, `agent_drive_tenant_pool_metadata_resume_wait_total{organization_id="`+organizationID+`",pool_id="`+poolID+`",result="ok",scope="group"} 1`) {
 		t.Fatalf("missing tenant pool metadata resume wait total with pool_id and organization_id:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_pool_metadata_resume_wait_duration_seconds_count{organization_id="`+organizationID+`",pool_id="`+poolID+`",result="ok",scope="group"} 1`) {
+	if !strings.Contains(text, `agent_drive_tenant_pool_metadata_resume_wait_duration_seconds_count{organization_id="`+organizationID+`",pool_id="`+poolID+`",result="ok",scope="group"} 1`) {
 		t.Fatalf("missing tenant pool metadata resume wait duration with pool_id and organization_id:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_pool_metadata_resume_wait_duration_seconds_bucket{organization_id="`+organizationID+`",pool_id="`+poolID+`",result="ok",scope="group",le="480"} 0`) {
+	if !strings.Contains(text, `agent_drive_tenant_pool_metadata_resume_wait_duration_seconds_bucket{organization_id="`+organizationID+`",pool_id="`+poolID+`",result="ok",scope="group",le="480"} 0`) {
 		t.Fatalf("missing 480s tenant pool metadata resume wait duration bucket:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_pool_metadata_resume_wait_duration_seconds_bucket{organization_id="`+organizationID+`",pool_id="`+poolID+`",result="ok",scope="group",le="600"} 1`) {
+	if !strings.Contains(text, `agent_drive_tenant_pool_metadata_resume_wait_duration_seconds_bucket{organization_id="`+organizationID+`",pool_id="`+poolID+`",result="ok",scope="group",le="600"} 1`) {
 		t.Fatalf("missing 600s tenant pool metadata resume wait duration bucket:\n%s", text)
 	}
 }
@@ -544,10 +544,10 @@ func TestRecordHTTPRequestIncludesLongWriteLatencyBuckets(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_http_request_duration_seconds_bucket{method="POST",route="`+route+`",le="20"} 0`) {
+	if !strings.Contains(text, `agent_drive_http_request_duration_seconds_bucket{method="POST",route="`+route+`",le="20"} 0`) {
 		t.Fatalf("missing 20s HTTP duration bucket:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_http_request_duration_seconds_bucket{method="POST",route="`+route+`",le="30"} 1`) {
+	if !strings.Contains(text, `agent_drive_http_request_duration_seconds_bucket{method="POST",route="`+route+`",le="30"} 1`) {
 		t.Fatalf("missing 30s HTTP duration bucket:\n%s", text)
 	}
 }
@@ -558,10 +558,10 @@ func TestRecordOperationIncludesLongAdminTenantPoolUpdateBuckets(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_service_operation_duration_seconds_bucket{component="admin_tenant_pool",operation="update",result="ok",le="300"} 1`) {
+	if !strings.Contains(text, `agent_drive_service_operation_duration_seconds_bucket{component="admin_tenant_pool",operation="update",result="ok",le="300"} 1`) {
 		t.Fatalf("missing 300s service operation duration bucket:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_service_operation_duration_seconds_bucket{component="admin_tenant_pool",operation="update",result="ok",le="600"} 1`) {
+	if !strings.Contains(text, `agent_drive_service_operation_duration_seconds_bucket{component="admin_tenant_pool",operation="update",result="ok",le="600"} 1`) {
 		t.Fatalf("missing 600s service operation duration bucket:\n%s", text)
 	}
 }
@@ -576,10 +576,10 @@ func TestRecordTenantPoolCapacityIncludesPoolOrganizationAndState(t *testing.T) 
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_tenant_pool_capacity{organization_id="`+organizationID+`",pool_id="`+poolID+`",state="size"} 10`) {
+	if !strings.Contains(text, `agent_drive_tenant_pool_capacity{organization_id="`+organizationID+`",pool_id="`+poolID+`",state="size"} 10`) {
 		t.Fatalf("missing tenant pool size capacity gauge:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_pool_capacity{organization_id="`+organizationID+`",pool_id="`+poolID+`",state="free"} 1`) {
+	if !strings.Contains(text, `agent_drive_tenant_pool_capacity{organization_id="`+organizationID+`",pool_id="`+poolID+`",state="free"} 1`) {
 		t.Fatalf("missing tenant pool free capacity gauge:\n%s", text)
 	}
 }
@@ -595,13 +595,13 @@ func TestRecordTenantPoolBindingsIncludesPoolTiDBCloudOrgAndStatus(t *testing.T)
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_tenant_pool_bindings{pool_id="`+poolID+`",status="free",tidbcloud_org_id="`+orgID+`"} 3`) {
+	if !strings.Contains(text, `agent_drive_tenant_pool_bindings{pool_id="`+poolID+`",status="free",tidbcloud_org_id="`+orgID+`"} 3`) {
 		t.Fatalf("missing tenant pool free binding gauge:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_pool_bindings{pool_id="`+poolID+`",status="used",tidbcloud_org_id="`+orgID+`"} 2`) {
+	if !strings.Contains(text, `agent_drive_tenant_pool_bindings{pool_id="`+poolID+`",status="used",tidbcloud_org_id="`+orgID+`"} 2`) {
 		t.Fatalf("missing tenant pool used binding gauge:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_pool_bindings{pool_id="`+poolID+`-guest",status="free",tidbcloud_org_id="guest"} 1`) {
+	if !strings.Contains(text, `agent_drive_tenant_pool_bindings{pool_id="`+poolID+`-guest",status="free",tidbcloud_org_id="guest"} 1`) {
 		t.Fatalf("missing tenant pool guest org binding gauge:\n%s", text)
 	}
 	if strings.Contains(text, `pool_status=`) {
@@ -613,10 +613,10 @@ func TestRecordTenantPoolBindingsIncludesPoolTiDBCloudOrgAndStatus(t *testing.T)
 	rec = httptest.NewRecorder()
 	WritePrometheus(rec)
 	text = rec.Body.String()
-	if strings.Contains(text, `drive9_tenant_pool_bindings{pool_id="`+poolID+`",status="free",tidbcloud_org_id="`+orgID+`"}`) {
+	if strings.Contains(text, `agent_drive_tenant_pool_bindings{pool_id="`+poolID+`",status="free",tidbcloud_org_id="`+orgID+`"}`) {
 		t.Fatalf("tenant pool free binding gauge was not deleted:\n%s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_pool_bindings{pool_id="`+poolID+`",status="used",tidbcloud_org_id="`+orgID+`"} 2`) {
+	if !strings.Contains(text, `agent_drive_tenant_pool_bindings{pool_id="`+poolID+`",status="used",tidbcloud_org_id="`+orgID+`"} 2`) {
 		t.Fatalf("tenant pool used binding gauge should remain after deleting free gauge:\n%s", text)
 	}
 }
@@ -632,21 +632,21 @@ func TestTiDBCloudQuotaMetricsOmitTenantID(t *testing.T) {
 	WritePrometheus(rec)
 	text := rec.Body.String()
 	for _, want := range []string{
-		`drive9_tidbcloud_rbac_cache_requests_total{path="quota_get",result="hit",scope="cluster"} 1`,
-		`drive9_tidbcloud_billing_cache_requests_total{path="provision_cache_test",result="miss"} 1`,
-		`drive9_tidbcloud_openapi_requests_total{api="cluster",operation="list_clusters",result="ok"} 1`,
-		`drive9_tidbcloud_spending_limit_sync_total{result="updated",source="quota_get"} 1`,
-		`drive9_tidbcloud_spending_limit_missing_total{path="admin_tenant_list"} 1`,
+		`agent_drive_tidbcloud_rbac_cache_requests_total{path="quota_get",result="hit",scope="cluster"} 1`,
+		`agent_drive_tidbcloud_billing_cache_requests_total{path="provision_cache_test",result="miss"} 1`,
+		`agent_drive_tidbcloud_openapi_requests_total{api="cluster",operation="list_clusters",result="ok"} 1`,
+		`agent_drive_tidbcloud_spending_limit_sync_total{result="updated",source="quota_get"} 1`,
+		`agent_drive_tidbcloud_spending_limit_missing_total{path="admin_tenant_list"} 1`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing TiDB Cloud quota metric %q:\n%s", want, text)
 		}
 	}
 	for _, line := range strings.Split(text, "\n") {
-		if strings.HasPrefix(line, "drive9_tidbcloud_") && strings.Contains(line, `tenant_id=`) {
+		if strings.HasPrefix(line, "agent_drive_tidbcloud_") && strings.Contains(line, `tenant_id=`) {
 			t.Fatalf("TiDB Cloud quota metrics must not carry tenant_id:\n%s", text)
 		}
-		if strings.HasPrefix(line, "drive9_tidbcloud_openapi_requests_total") && strings.Contains(line, `path=`) {
+		if strings.HasPrefix(line, "agent_drive_tidbcloud_openapi_requests_total") && strings.Contains(line, `path=`) {
 			t.Fatalf("TiDB Cloud OpenAPI metrics must use api, not path:\n%s", text)
 		}
 	}
@@ -660,7 +660,7 @@ func TestRecordDBOperationOmitsTenantID(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_db_operations_total{operation="query",result="ok",role="user"} 1`) {
+	if !strings.Contains(text, `agent_drive_db_operations_total{operation="query",result="ok",role="user"} 1`) {
 		t.Fatalf("missing db operation total:\n%s", text)
 	}
 	if strings.Contains(text, `tenant_id="`+tenantID+`"`) {
@@ -692,18 +692,18 @@ func TestDeleteTenantCounters(t *testing.T) {
 	text2 := rec2.Body.String()
 
 	counterNames := []string{
-		"drive9_service_operations_total",
-		"drive9_tenant_requests_total",
-		"drive9_sse_connections_total",
-		"drive9_sse_events_sent_total",
+		"agent_drive_service_operations_total",
+		"agent_drive_tenant_requests_total",
+		"agent_drive_sse_connections_total",
+		"agent_drive_sse_events_sent_total",
 	}
 	histogramNames := []string{
-		"drive9_sse_connection_duration_seconds_bucket",
-		"drive9_sse_connection_duration_seconds_count",
-		"drive9_sse_connection_duration_seconds_sum",
+		"agent_drive_sse_connection_duration_seconds_bucket",
+		"agent_drive_sse_connection_duration_seconds_count",
+		"agent_drive_sse_connection_duration_seconds_sum",
 	}
 	gaugeNames := []string{
-		"drive9_tenant_inflight_requests",
+		"agent_drive_tenant_inflight_requests",
 	}
 	var failures int
 	for _, line := range strings.Split(text2, "\n") {

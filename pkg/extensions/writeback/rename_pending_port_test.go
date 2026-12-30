@@ -1,4 +1,4 @@
-// v1 rename-pending-new rows (dat9fs_test.go's vim-:w family), retargeted
+// v1 rename-pending-new rows (agentdrivefs_test.go's vim-:w family), retargeted
 // to the writeback extension's OpRename: a never-landed lazy create moves
 // locally (no remote round trip, the buffer follows the new name and
 // lands there), a landed writer flushes-then-renames (no resurrection of

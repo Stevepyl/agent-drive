@@ -14,7 +14,7 @@ import (
 	"github.com/Stevepyl/agent-drive/pkg/s3client"
 )
 
-// WrapS3 exposes a tenant-prefixed JuiceFS ObjectStorage over drive9's S3 client.
+// WrapS3 exposes a tenant-prefixed JuiceFS ObjectStorage over agent-drive's S3 client.
 func WrapS3(s3 s3client.S3Client, prefix string) (object.ObjectStorage, error) {
 	if s3 == nil {
 		return nil, fmt.Errorf("nil s3 client")
@@ -32,7 +32,7 @@ type s3Wrap struct {
 	prefix string
 }
 
-func (s *s3Wrap) String() string { return "drive9-s3-wrap" }
+func (s *s3Wrap) String() string { return "agent-drive-s3-wrap" }
 
 func (s *s3Wrap) key(key string) string {
 	if s.prefix == "" || strings.HasPrefix(key, s.prefix) {
@@ -103,7 +103,7 @@ func sizedBody(in io.Reader) (io.Reader, int64, func(), error) {
 		}
 		return in, end - cur, func() {}, nil
 	}
-	f, err := os.CreateTemp("", "drive9-extent-put-*")
+	f, err := os.CreateTemp("", "agent-drive-extent-put-*")
 	if err != nil {
 		return nil, 0, func() {}, fmt.Errorf("extent s3 put: temp file: %w", err)
 	}

@@ -21,10 +21,10 @@ func TestMutationReplayWorkerRecordsPendingBacklogGauges(t *testing.T) {
 	w.recordPendingBacklog(context.Background())
 
 	metricsText := readBackendMetrics()
-	if !strings.Contains(metricsText, `drive9_service_gauge{component="mutation_replay",name="pending_mutations",tenant_id="tenant-backlog",tidbcloud_org_id="org-backlog"} 2`) {
+	if !strings.Contains(metricsText, `agent_drive_service_gauge{component="mutation_replay",name="pending_mutations",tenant_id="tenant-backlog",tidbcloud_org_id="org-backlog"} 2`) {
 		t.Errorf("metrics missing pending mutation backlog gauge: %s", metricsText)
 	}
-	if !strings.Contains(metricsText, `drive9_service_gauge{component="mutation_replay",name="oldest_pending_age_seconds",tenant_id="tenant-backlog",tidbcloud_org_id="org-backlog"}`) {
+	if !strings.Contains(metricsText, `agent_drive_service_gauge{component="mutation_replay",name="oldest_pending_age_seconds",tenant_id="tenant-backlog",tidbcloud_org_id="org-backlog"}`) {
 		t.Errorf("metrics missing oldest pending age gauge: %s", metricsText)
 	}
 
@@ -35,10 +35,10 @@ func TestMutationReplayWorkerRecordsPendingBacklogGauges(t *testing.T) {
 	w.recordPendingBacklog(context.Background())
 
 	metricsText = readBackendMetrics()
-	if strings.Contains(metricsText, `drive9_service_gauge{component="mutation_replay",name="pending_mutations",tenant_id="tenant-backlog",tidbcloud_org_id="org-backlog"}`) {
+	if strings.Contains(metricsText, `agent_drive_service_gauge{component="mutation_replay",name="pending_mutations",tenant_id="tenant-backlog",tidbcloud_org_id="org-backlog"}`) {
 		t.Errorf("healthy pending mutation backlog gauge was not deleted: %s", metricsText)
 	}
-	if strings.Contains(metricsText, `drive9_service_gauge{component="mutation_replay",name="oldest_pending_age_seconds",tenant_id="tenant-backlog",tidbcloud_org_id="org-backlog"}`) {
+	if strings.Contains(metricsText, `agent_drive_service_gauge{component="mutation_replay",name="oldest_pending_age_seconds",tenant_id="tenant-backlog",tidbcloud_org_id="org-backlog"}`) {
 		t.Errorf("healthy oldest pending age gauge was not deleted: %s", metricsText)
 	}
 }
@@ -55,10 +55,10 @@ func TestMutationReplayWorkerClearsPreviousOrganizationGauge(t *testing.T) {
 	w.recordPendingBacklog(context.Background())
 
 	metricsText := readBackendMetrics()
-	if strings.Contains(metricsText, `drive9_service_gauge{component="mutation_replay",name="pending_mutations",tenant_id="tenant-org-change",tidbcloud_org_id="guest"}`) {
+	if strings.Contains(metricsText, `agent_drive_service_gauge{component="mutation_replay",name="pending_mutations",tenant_id="tenant-org-change",tidbcloud_org_id="guest"}`) {
 		t.Fatalf("previous guest backlog gauge was not deleted: %s", metricsText)
 	}
-	if !strings.Contains(metricsText, `drive9_service_gauge{component="mutation_replay",name="pending_mutations",tenant_id="tenant-org-change",tidbcloud_org_id="org-current"} 1`) {
+	if !strings.Contains(metricsText, `agent_drive_service_gauge{component="mutation_replay",name="pending_mutations",tenant_id="tenant-org-change",tidbcloud_org_id="org-current"} 1`) {
 		t.Fatalf("current org backlog gauge was not recorded: %s", metricsText)
 	}
 }
@@ -75,10 +75,10 @@ func TestMutationReplayWorkerClearsPendingBacklogGaugesOnStop(t *testing.T) {
 	w.clearPendingBacklogGauges()
 
 	metricsText := readBackendMetrics()
-	if strings.Contains(metricsText, `drive9_service_gauge{component="mutation_replay",name="pending_mutations",tenant_id="tenant-stop",tidbcloud_org_id="guest"}`) {
+	if strings.Contains(metricsText, `agent_drive_service_gauge{component="mutation_replay",name="pending_mutations",tenant_id="tenant-stop",tidbcloud_org_id="guest"}`) {
 		t.Errorf("metrics did not delete pending mutation backlog gauge on stop: %s", metricsText)
 	}
-	if strings.Contains(metricsText, `drive9_service_gauge{component="mutation_replay",name="oldest_pending_age_seconds",tenant_id="tenant-stop",tidbcloud_org_id="guest"}`) {
+	if strings.Contains(metricsText, `agent_drive_service_gauge{component="mutation_replay",name="oldest_pending_age_seconds",tenant_id="tenant-stop",tidbcloud_org_id="guest"}`) {
 		t.Errorf("metrics did not delete oldest pending age gauge on stop: %s", metricsText)
 	}
 	if len(w.observedBacklogTenants) != 0 {
@@ -87,7 +87,7 @@ func TestMutationReplayWorkerClearsPendingBacklogGaugesOnStop(t *testing.T) {
 }
 
 func TestMutationReplayWorkerRecordsPendingBacklogIfDueThrottle(t *testing.T) {
-	t.Setenv("DRIVE9_QUOTA_REPLAY_OBSERVE_MS", "10000")
+	t.Setenv("AGENT_DRIVE_QUOTA_REPLAY_OBSERVE_MS", "10000")
 	fake := newFakeMetaQuotaStore()
 	fake.mutations = []fakeMutationRecord{
 		{tenantID: "tenant-throttle", id: 1, typ: "file_create", status: "pending", data: []byte(`{}`), createdAt: time.Now().Add(-time.Second)},
@@ -114,7 +114,7 @@ func TestMutationReplayWorkerRecordsPendingBacklogIfDueThrottle(t *testing.T) {
 }
 
 func TestMutationReplayWorkerRunDoesNotClearPendingBacklogGaugesOnFatalExit(t *testing.T) {
-	t.Setenv("DRIVE9_QUOTA_REPLAY_POLL_MS", "1")
+	t.Setenv("AGENT_DRIVE_QUOTA_REPLAY_POLL_MS", "1")
 	store := &fatalListMetaQuotaStore{fakeMetaQuotaStore: newFakeMetaQuotaStore()}
 	w := &MutationReplayWorker{
 		store: store,
@@ -129,10 +129,10 @@ func TestMutationReplayWorkerRunDoesNotClearPendingBacklogGaugesOnFatalExit(t *t
 	w.run(context.Background())
 
 	metricsText := readBackendMetrics()
-	if !strings.Contains(metricsText, `drive9_service_gauge{component="mutation_replay",name="pending_mutations",tenant_id="tenant-fatal-run",tidbcloud_org_id="guest"} 5`) {
+	if !strings.Contains(metricsText, `agent_drive_service_gauge{component="mutation_replay",name="pending_mutations",tenant_id="tenant-fatal-run",tidbcloud_org_id="guest"} 5`) {
 		t.Errorf("fatal run should keep pending mutation backlog gauge: %s", metricsText)
 	}
-	if !strings.Contains(metricsText, `drive9_service_gauge{component="mutation_replay",name="oldest_pending_age_seconds",tenant_id="tenant-fatal-run",tidbcloud_org_id="guest"} 13`) {
+	if !strings.Contains(metricsText, `agent_drive_service_gauge{component="mutation_replay",name="oldest_pending_age_seconds",tenant_id="tenant-fatal-run",tidbcloud_org_id="guest"} 13`) {
 		t.Errorf("fatal run should keep oldest pending age gauge: %s", metricsText)
 	}
 }

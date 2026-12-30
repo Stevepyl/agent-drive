@@ -38,9 +38,9 @@ func (s *extentShutdownRecorder) Shutdown() { s.shutdowns.Add(1) }
 // metadata RPCs, refuses a late handler RPC, but admits the teardown-owned
 // RPCs CloseRuntime flushes itself (session cleanup and dead-slice drain).
 func TestPortExtentMetaHoldDrains(t *testing.T) {
-	teardownOps := []string{jfsmeta.Drive9OpCleanStaleSession, jfsmeta.Drive9OpDeleteSlice}
+	teardownOps := []string{jfsmeta.AgentDriveOpCleanStaleSession, jfsmeta.AgentDriveOpDeleteSlice}
 	h := newExtentMetaHold()
-	if !h.enter(jfsmeta.Drive9OpLookup) {
+	if !h.enter(jfsmeta.AgentDriveOpLookup) {
 		t.Fatal("first enter must be admitted")
 	}
 	// A zero-timeout close closes the gate synchronously but must report
@@ -48,7 +48,7 @@ func TestPortExtentMetaHoldDrains(t *testing.T) {
 	if h.closeAndWait(0) {
 		t.Fatal("closeAndWait(0) must report a timeout while an RPC is in flight")
 	}
-	if h.enter(jfsmeta.Drive9OpLookup) {
+	if h.enter(jfsmeta.AgentDriveOpLookup) {
 		t.Fatal("a late non-cleanup RPC must be refused once the gate is closed")
 	}
 	for _, op := range teardownOps {
@@ -71,7 +71,7 @@ func TestPortExtentMetaHoldDrains(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("closeAndWait did not return after the RPC finished")
 	}
-	if h.enter(jfsmeta.Drive9OpLookup) {
+	if h.enter(jfsmeta.AgentDriveOpLookup) {
 		t.Fatal("a non-cleanup RPC must stay refused")
 	}
 	for _, op := range teardownOps {

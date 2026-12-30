@@ -26,8 +26,8 @@ func TestUploadFSLayerFileDirectMultipart(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		if r.Header.Get("Authorization") != "" || r.Header.Get("X-Dat9-Actor") != "" {
-			t.Errorf("S3 received Drive9 credentials: Authorization=%q Actor=%q", r.Header.Get("Authorization"), r.Header.Get("X-Dat9-Actor"))
+		if r.Header.Get("Authorization") != "" || r.Header.Get("X-Agent-Drive-Actor") != "" {
+			t.Errorf("S3 received Agent Drive credentials: Authorization=%q Actor=%q", r.Header.Get("Authorization"), r.Header.Get("X-Agent-Drive-Actor"))
 		}
 		if r.Header.Get("X-Amz-Meta-Test") != "allowed" {
 			t.Errorf("S3 allowed presigned header = %q, want allowed", r.Header.Get("X-Amz-Meta-Test"))
@@ -46,8 +46,8 @@ func TestUploadFSLayerFileDirectMultipart(t *testing.T) {
 
 	var presigned, completed bool
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer secret" || r.Header.Get("X-Dat9-Actor") != "actor-1" {
-			t.Errorf("Drive9 credentials: Authorization=%q Actor=%q", r.Header.Get("Authorization"), r.Header.Get("X-Dat9-Actor"))
+		if r.Header.Get("Authorization") != "Bearer secret" || r.Header.Get("X-Agent-Drive-Actor") != "actor-1" {
+			t.Errorf("Agent Drive credentials: Authorization=%q Actor=%q", r.Header.Get("Authorization"), r.Header.Get("X-Agent-Drive-Actor"))
 		}
 		switch r.Method + " " + r.URL.Path {
 		case "POST /v1/layers/layer-1/uploads/initiate":
@@ -94,9 +94,9 @@ func TestUploadFSLayerFileDirectMultipart(t *testing.T) {
 					URL:    s3.URL + "/part/" + string(rune('0'+requestedPart.PartNumber)),
 					Size:   partSize,
 					Headers: map[string]string{
-						"authorization":   "Bearer leaked",
-						"x-dAt9-aCtOr":    "actor-leaked",
-						"X-Amz-Meta-Test": "allowed",
+						"authorization":       "Bearer leaked",
+						"x-aGeNt-dRiVe-aCtOr": "actor-leaked",
+						"X-Amz-Meta-Test":     "allowed",
 					},
 				})
 			}
@@ -173,7 +173,7 @@ func TestUploadFSLayerPartLimitsErrorBody(t *testing.T) {
 	}))
 	defer s3.Close()
 
-	c := New("http://drive9.test", "")
+	c := New("http://agent-drive.test", "")
 	_, err := c.uploadFSLayerPart(context.Background(), presignedPart{URL: s3.URL}, strings.NewReader("payload"), 7)
 	if err == nil {
 		t.Fatal("uploadFSLayerPart error = nil, want S3 error")
@@ -400,7 +400,7 @@ func TestReadFSLayerFileRedirectStripsCredentialsAcrossHosts(t *testing.T) {
 	var destinationAuthorization, destinationActor string
 	destination := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		destinationAuthorization = r.Header.Get("Authorization")
-		destinationActor = r.Header.Get("X-Dat9-Actor")
+		destinationActor = r.Header.Get("X-Agent-Drive-Actor")
 		_, _ = io.WriteString(w, "payload")
 	}))
 	defer destination.Close()
@@ -410,8 +410,8 @@ func TestReadFSLayerFileRedirectStripsCredentialsAcrossHosts(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		if r.Header.Get("Authorization") != "Bearer secret" || r.Header.Get("X-Dat9-Actor") != "actor-1" {
-			t.Errorf("source credentials: Authorization=%q Actor=%q", r.Header.Get("Authorization"), r.Header.Get("X-Dat9-Actor"))
+		if r.Header.Get("Authorization") != "Bearer secret" || r.Header.Get("X-Agent-Drive-Actor") != "actor-1" {
+			t.Errorf("source credentials: Authorization=%q Actor=%q", r.Header.Get("Authorization"), r.Header.Get("X-Agent-Drive-Actor"))
 		}
 		http.Redirect(w, r, destination.URL+"/object", http.StatusTemporaryRedirect)
 	}))
@@ -515,7 +515,7 @@ func TestFSLayerFileOperationsPreserveSpaceOnlyPath(t *testing.T) {
 }
 
 func TestCommitFSLayerConflictBodyReadError(t *testing.T) {
-	c := New("http://drive9.test", "")
+	c := New("http://agent-drive.test", "")
 	c.httpClient = &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		if req.Method != http.MethodPost || req.URL.Path != "/v1/layers/layer-1/commit" {
 			t.Fatalf("unexpected request: %s %s", req.Method, req.URL.String())

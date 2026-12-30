@@ -66,7 +66,7 @@ func TestStatCtxParsesContentLayout(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Length", "7")
 				if tc.header != "" {
-					w.Header().Set("X-Dat9-Content-Layout", tc.header)
+					w.Header().Set("X-Agent-Drive-Content-Layout", tc.header)
 				}
 				w.WriteHeader(http.StatusOK)
 			}))
@@ -115,10 +115,10 @@ func TestAppendLogRequestAndSuccess(t *testing.T) {
 		if r.ContentLength != 4 {
 			t.Fatalf("content length = %d, want 4", r.ContentLength)
 		}
-		if got := r.Header.Get("X-Dat9-Expected-Revision"); got != "7" {
+		if got := r.Header.Get("X-Agent-Drive-Expected-Revision"); got != "7" {
 			t.Fatalf("expected revision = %q", got)
 		}
-		if got := r.Header.Get("X-Dat9-Expected-Size"); got != "10" {
+		if got := r.Header.Get("X-Agent-Drive-Expected-Size"); got != "10" {
 			t.Fatalf("expected size = %q", got)
 		}
 		gotBody, _ = io.ReadAll(r.Body)
@@ -187,7 +187,7 @@ func TestWriteServerStreamConditionalUsesOnePUT(t *testing.T) {
 		if r.ContentLength != 5 {
 			t.Fatalf("content length = %d, want 5", r.ContentLength)
 		}
-		if got := r.Header.Get("X-Dat9-Expected-Revision"); got != "9" {
+		if got := r.Header.Get("X-Agent-Drive-Expected-Revision"); got != "9" {
 			t.Fatalf("expected revision = %q", got)
 		}
 		body, err := io.ReadAll(r.Body)

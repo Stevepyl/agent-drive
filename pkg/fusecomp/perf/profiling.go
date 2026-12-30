@@ -107,10 +107,10 @@ func StartProfiler(opts ProfilingOptions) (*Profiler, error) {
 			defer p.wg.Done()
 			err := p.server.Serve(ln)
 			if err != nil && err != http.ErrServerClosed {
-				fmt.Fprintf(os.Stderr, "drive9: pprof server failed: %v\n", err)
+				fmt.Fprintf(os.Stderr, "agent-drive: pprof server failed: %v\n", err)
 			}
 		}()
-		fmt.Fprintf(os.Stderr, "drive9: pprof listening on %s\n", ln.Addr().String())
+		fmt.Fprintf(os.Stderr, "agent-drive: pprof listening on %s\n", ln.Addr().String())
 	}
 	return p, nil
 }
@@ -145,7 +145,7 @@ func (p *Profiler) Stop() {
 		p.stopCPUProfile()
 		if p.opts.HeapProfilePath != "" {
 			if err := writeHeapProfile(p.opts.HeapProfilePath); err != nil {
-				fmt.Fprintf(os.Stderr, "drive9: write heap profile %s: %v\n", p.opts.HeapProfilePath, err)
+				fmt.Fprintf(os.Stderr, "agent-drive: write heap profile %s: %v\n", p.opts.HeapProfilePath, err)
 			}
 		}
 	})
@@ -299,7 +299,7 @@ func (p *Profiler) captureCPUProfile(path string, duration time.Duration) {
 	default:
 	}
 	if err := p.startCPUProfile(path); err != nil {
-		fmt.Fprintf(os.Stderr, "drive9: start cpu profile %s: %v\n", path, err)
+		fmt.Fprintf(os.Stderr, "agent-drive: start cpu profile %s: %v\n", path, err)
 		return
 	}
 	timer := time.NewTimer(duration)
@@ -324,7 +324,7 @@ func (p *Profiler) heapLoop() {
 			name := fmt.Sprintf("heap-%s.pprof", t.UTC().Format("20060102-150405"))
 			path := filepath.Join(p.opts.ProfileDir, name)
 			if err := writeHeapProfile(path); err != nil {
-				fmt.Fprintf(os.Stderr, "drive9: write heap profile %s: %v\n", path, err)
+				fmt.Fprintf(os.Stderr, "agent-drive: write heap profile %s: %v\n", path, err)
 			} else {
 				p.pruneProfileFiles("heap-[0-9]*.pprof")
 			}
@@ -334,7 +334,7 @@ func (p *Profiler) heapLoop() {
 
 func (p *Profiler) pruneProfileFiles(pattern string) {
 	if err := pruneProfileFiles(p.opts.ProfileDir, pattern, p.opts.PerfMaxProfileFiles); err != nil {
-		fmt.Fprintf(os.Stderr, "drive9: prune profile files %s: %v\n", pattern, err)
+		fmt.Fprintf(os.Stderr, "agent-drive: prune profile files %s: %v\n", pattern, err)
 	}
 }
 
@@ -345,8 +345,8 @@ func (p *Profiler) newPprofMux() *http.ServeMux {
 	mux.HandleFunc("/debug/pprof/profile", httppprof.Profile)
 	mux.HandleFunc("/debug/pprof/symbol", httppprof.Symbol)
 	mux.HandleFunc("/debug/pprof/trace", httppprof.Trace)
-	mux.HandleFunc("/debug/drive9/profile/cpu/start", p.handleStartCPUProfile)
-	mux.HandleFunc("/debug/drive9/profile/cpu/stop", p.handleStopCPUProfile)
+	mux.HandleFunc("/debug/agent-drive/profile/cpu/start", p.handleStartCPUProfile)
+	mux.HandleFunc("/debug/agent-drive/profile/cpu/stop", p.handleStopCPUProfile)
 	return mux
 }
 

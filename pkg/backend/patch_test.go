@@ -80,7 +80,7 @@ func (c *patchCopyRecordingS3Client) AbortMultipartUpload(ctx context.Context, k
 	return c.S3Client.AbortMultipartUpload(ctx, key, uploadID)
 }
 
-func uploadPatchTestFile(t *testing.T, b *Dat9Backend, localS3 *s3client.LocalS3Client, path string, partCount int) {
+func uploadPatchTestFile(t *testing.T, b *AgentDriveBackend, localS3 *s3client.LocalS3Client, path string, partCount int) {
 	t.Helper()
 	ctx := context.Background()
 	totalSize := int64(partCount) * s3client.PartSize
@@ -302,7 +302,7 @@ func (c *patchChecksumRecordingS3Client) PresignUploadPart(ctx context.Context, 
 // cannot be included in the signature — causing S3 403 or 400.
 func TestPatchUploadUsesChecksumAlgoNone(t *testing.T) {
 	// Set up backend with recording S3 client.
-	s3Dir, err := os.MkdirTemp("", "dat9-s3-patch-checksum-*")
+	s3Dir, err := os.MkdirTemp("", "agent-drive-s3-patch-checksum-*")
 	if err != nil {
 		t.Fatalf("MkdirTemp: %v", err)
 	}

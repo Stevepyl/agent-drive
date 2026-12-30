@@ -10,7 +10,7 @@ import (
 
 // provisionRequiresAuthentication reports whether POST /v1/provision must carry a
 // caller credential. Anonymous provisioning is the explicit
-// DRIVE9_ALLOW_ANONYMOUS_PROVISION opt-in; the local development provider is the
+// AGENT_DRIVE_ALLOW_ANONYMOUS_PROVISION opt-in; the local development provider is the
 // only implicit exception, and it is limited to requests received over the loopback
 // interface so a server bound to a network address cannot be provisioned by an
 // unauthenticated remote caller.
@@ -33,7 +33,7 @@ func (s *Server) provisionRequiresAuthentication(r *http.Request, provider strin
 // opposite reason as well — the caller controls them — so their presence is treated as
 // "not a direct loopback request" and the anonymous local exception is refused. An
 // operator who really wants anonymous provisioning through a proxy sets
-// DRIVE9_ALLOW_ANONYMOUS_PROVISION, which bypasses this check deliberately.
+// AGENT_DRIVE_ALLOW_ANONYMOUS_PROVISION, which bypasses this check deliberately.
 func requestIsLoopback(r *http.Request) bool {
 	if r == nil {
 		return false

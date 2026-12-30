@@ -82,7 +82,7 @@ func TestMemoryTargetPausedPutAllowsConcurrentHead(t *testing.T) {
 	go func() {
 		request, err := http.NewRequest(http.MethodPut, server.URL+"/v1/fs/data/file", strings.NewReader("new"))
 		if err == nil {
-			request.Header.Set("X-Dat9-Expected-Revision", "1")
+			request.Header.Set("X-Agent-Drive-Expected-Revision", "1")
 			response, doErr := http.DefaultClient.Do(request)
 			if doErr != nil {
 				err = doErr
@@ -167,7 +167,7 @@ func (s *workerServer) handler(w http.ResponseWriter, r *http.Request) {
 			"max_upload_bytes": 1 << 20, "inline_threshold": 1 << 10,
 			"migration_capabilities": s.caps,
 		})
-	case strings.HasPrefix(r.URL.Path, "/v1/fs/.drive9-migration"):
+	case strings.HasPrefix(r.URL.Path, "/v1/fs/.agent-drive-migration"):
 		if checkpoint == nil {
 			http.NotFound(w, r)
 			return
@@ -268,12 +268,12 @@ func (m *memoryTarget) handler(w http.ResponseWriter, r *http.Request) {
 		}
 		sum := sha256.Sum256(node.data)
 		w.Header().Set("Content-Length", strconv.Itoa(len(node.data)))
-		w.Header().Set("X-Dat9-IsDir", "false")
-		w.Header().Set("X-Dat9-Revision", strconv.FormatInt(node.revision, 10))
-		w.Header().Set("X-Dat9-Mode", strconv.FormatUint(uint64(node.mode), 10))
-		w.Header().Set("X-Dat9-Resource-ID", node.resourceID)
-		w.Header().Set("X-Dat9-Nlink", strconv.FormatUint(uint64(m.resourceNlink(node.resourceID)), 10))
-		w.Header().Set("X-Dat9-Checksum-SHA256", hex.EncodeToString(sum[:]))
+		w.Header().Set("X-Agent-Drive-IsDir", "false")
+		w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(node.revision, 10))
+		w.Header().Set("X-Agent-Drive-Mode", strconv.FormatUint(uint64(node.mode), 10))
+		w.Header().Set("X-Agent-Drive-Resource-ID", node.resourceID)
+		w.Header().Set("X-Agent-Drive-Nlink", strconv.FormatUint(uint64(m.resourceNlink(node.resourceID)), 10))
+		w.Header().Set("X-Agent-Drive-Checksum-SHA256", hex.EncodeToString(sum[:]))
 		w.WriteHeader(http.StatusOK)
 		if m.afterHead != nil {
 			afterHead := m.afterHead
@@ -307,7 +307,7 @@ func (m *memoryTarget) handler(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "injected revision conflict", http.StatusConflict)
 			return
 		}
-		expected, _ := strconv.ParseInt(r.Header.Get("X-Dat9-Expected-Revision"), 10, 64)
+		expected, _ := strconv.ParseInt(r.Header.Get("X-Agent-Drive-Expected-Revision"), 10, 64)
 		if (!exists && expected != 0) || (exists && expected != node.revision) {
 			http.Error(w, "revision conflict", http.StatusConflict)
 			return
@@ -322,7 +322,7 @@ func (m *memoryTarget) handler(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]int64{"revision": node.revision})
 	case http.MethodPost:
 		if r.URL.Query().Has("hardlink") {
-			sourceName := strings.TrimPrefix(r.Header.Get("X-Dat9-Hardlink-Source"), "/data/")
+			sourceName := strings.TrimPrefix(r.Header.Get("X-Agent-Drive-Hardlink-Source"), "/data/")
 			source, sourceExists := m.nodes[sourceName]
 			if exists || !sourceExists {
 				http.Error(w, "hardlink conflict", http.StatusConflict)
@@ -493,7 +493,7 @@ func newWorkerStartup(t *testing.T, root string, server *httptest.Server) *Start
 		t.Fatal(err)
 	}
 	config := &Config{
-		Version: ConfigVersion, Drive9: Drive9Config{Endpoint: server.URL},
+		Version: ConfigVersion, AgentDrive: AgentDriveConfig{Endpoint: server.URL},
 		JobDefaults: JobDefaults{
 			Sync:        SyncDefaults{GracePeriod: Duration(time.Minute)},
 			Performance: PerformanceDefaults{MaxBytesPerSecond: 1 << 20, SmallFileWorkers: 1, LargeFileWorkers: 1},
@@ -814,7 +814,7 @@ func TestSourceRootReplacementFailsClosedInEveryWritableMode(t *testing.T) {
 			_, retained := target.nodes["file"]
 			target.mu.Unlock()
 			if !retained {
-				t.Fatal("source replacement deleted the Drive9 copy")
+				t.Fatal("source replacement deleted the AgentDrive copy")
 			}
 			if !worker.State().Conditions.Attention {
 				t.Fatal("source identity failure did not raise Attention")

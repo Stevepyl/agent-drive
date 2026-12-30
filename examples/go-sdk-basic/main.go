@@ -1,4 +1,4 @@
-// Package main is a minimal drive9 Go SDK integration smoke test.
+// Package main is a minimal agent-drive Go SDK integration smoke test.
 package main
 
 import (
@@ -25,7 +25,7 @@ func main() {
 		os.Exit(2)
 	}
 
-	root, err := normalizeRoot(os.Getenv("DRIVE9_SDK_ROOT"))
+	root, err := normalizeRoot(os.Getenv("AGENT_DRIVE_SDK_ROOT"))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
@@ -53,7 +53,7 @@ func run(ctx context.Context, c *client.Client, root string, out io.Writer) erro
 		_ = c.RemoveAllCtx(cleanupCtx, root)
 	}()
 
-	body := []byte("drive9 Go SDK smoke payload\n")
+	body := []byte("agent-drive Go SDK smoke payload\n")
 	remoteFile := root + "hello.txt"
 	summary, err := c.WriteStreamWithSummary(
 		ctx,
@@ -62,7 +62,7 @@ func run(ctx context.Context, c *client.Client, root string, out io.Writer) erro
 		int64(len(body)),
 		nil,
 		client.WithTags(map[string]string{"example": "go-sdk", "kind": "smoke"}),
-		client.WithDescription("drive9 Go SDK basic integration smoke test"),
+		client.WithDescription("agent-drive Go SDK basic integration smoke test"),
 	)
 	if err != nil {
 		return fmt.Errorf("upload %s: %w", remoteFile, err)
@@ -91,7 +91,7 @@ func run(ctx context.Context, c *client.Client, root string, out io.Writer) erro
 	if len(batch) != 1 {
 		return fmt.Errorf("batch stat %s: got %d results, want 1", remoteFile, len(batch))
 	}
-	results, err := c.Grep("drive9 sdk", root, 10)
+	results, err := c.Grep("agent-drive sdk", root, 10)
 	if err != nil {
 		return fmt.Errorf("grep %s: %w", root, err)
 	}
@@ -131,21 +131,21 @@ type exampleCredentials struct {
 	apiKey string
 }
 
-type drive9Config struct {
-	Server         string                   `json:"server"`
-	CurrentContext string                   `json:"current_context"`
-	Contexts       map[string]drive9Context `json:"contexts"`
+type agentDriveConfig struct {
+	Server         string                       `json:"server"`
+	CurrentContext string                       `json:"current_context"`
+	Contexts       map[string]agentDriveContext `json:"contexts"`
 }
 
-type drive9Context struct {
+type agentDriveContext struct {
 	Type   string `json:"type"`
 	Server string `json:"server"`
 	APIKey string `json:"api_key"`
 }
 
 func resolveCredentials() (exampleCredentials, error) {
-	server := firstNonEmpty(os.Getenv("DRIVE9_SERVER"), os.Getenv("DRIVE9_BASE"))
-	apiKey := os.Getenv("DRIVE9_API_KEY")
+	server := firstNonEmpty(os.Getenv("AGENT_DRIVE_SERVER"), os.Getenv("AGENT_DRIVE_BASE"))
+	apiKey := os.Getenv("AGENT_DRIVE_API_KEY")
 	if server != "" && apiKey != "" {
 		return exampleCredentials{server: server, apiKey: apiKey}, nil
 	}
@@ -156,7 +156,7 @@ func resolveCredentials() (exampleCredentials, error) {
 	}
 	cfgCreds, err := loadCredentialsFromConfig(configPath)
 	if err != nil {
-		return exampleCredentials{}, fmt.Errorf("set DRIVE9_SERVER/DRIVE9_BASE and DRIVE9_API_KEY, or configure %s: %w", configPath, err)
+		return exampleCredentials{}, fmt.Errorf("set AGENT_DRIVE_SERVER/AGENT_DRIVE_BASE and AGENT_DRIVE_API_KEY, or configure %s: %w", configPath, err)
 	}
 	if server != "" {
 		cfgCreds.server = server
@@ -165,20 +165,20 @@ func resolveCredentials() (exampleCredentials, error) {
 		cfgCreds.apiKey = apiKey
 	}
 	if cfgCreds.server == "" || cfgCreds.apiKey == "" {
-		return exampleCredentials{}, fmt.Errorf("set DRIVE9_SERVER/DRIVE9_BASE and DRIVE9_API_KEY, or use an owner/fs_scoped context in %s", configPath)
+		return exampleCredentials{}, fmt.Errorf("set AGENT_DRIVE_SERVER/AGENT_DRIVE_BASE and AGENT_DRIVE_API_KEY, or use an owner/fs_scoped context in %s", configPath)
 	}
 	return cfgCreds, nil
 }
 
 func defaultConfigPath() (string, error) {
-	if override := strings.TrimSpace(os.Getenv("DRIVE9_CONFIG")); override != "" {
+	if override := strings.TrimSpace(os.Getenv("AGENT_DRIVE_CONFIG")); override != "" {
 		return override, nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("resolve home directory: %w", err)
 	}
-	return filepath.Join(home, ".drive9", "config"), nil
+	return filepath.Join(home, ".agent-drive", "config"), nil
 }
 
 func loadCredentialsFromConfig(path string) (exampleCredentials, error) {
@@ -186,7 +186,7 @@ func loadCredentialsFromConfig(path string) (exampleCredentials, error) {
 	if err != nil {
 		return exampleCredentials{}, err
 	}
-	var cfg drive9Config
+	var cfg agentDriveConfig
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return exampleCredentials{}, fmt.Errorf("decode config: %w", err)
 	}
@@ -211,7 +211,7 @@ func loadCredentialsFromConfig(path string) (exampleCredentials, error) {
 	return exampleCredentials{}, fmt.Errorf("no owner/fs_scoped context with an API key")
 }
 
-func credentialsFromContext(cfg drive9Config, name string) (exampleCredentials, bool) {
+func credentialsFromContext(cfg agentDriveConfig, name string) (exampleCredentials, bool) {
 	entry, ok := cfg.Contexts[name]
 	if !ok {
 		return exampleCredentials{}, false
@@ -242,7 +242,7 @@ func normalizeRoot(root string) (string, error) {
 	}
 	root = strings.TrimRight(root, "/")
 	if root == "" {
-		return "", fmt.Errorf("DRIVE9_SDK_ROOT must not be /")
+		return "", fmt.Errorf("AGENT_DRIVE_SDK_ROOT must not be /")
 	}
 	return root + "/", nil
 }

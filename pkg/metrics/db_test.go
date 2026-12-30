@@ -89,8 +89,8 @@ func TestDBHealthProbeFlipsDriveDBUp(t *testing.T) {
 
 	// 1) First probe while healthy: up=1, no transition logged.
 	globalDB.probeOnce(context.Background(), time.Second, onChange)
-	if out := renderDB(t); !strings.Contains(out, `drive9_db_up{role="`+role+`"} 1`) {
-		t.Fatalf("expected drive9_db_up=1 after healthy probe, got:\n%s", out)
+	if out := renderDB(t); !strings.Contains(out, `agent_drive_db_up{role="`+role+`"} 1`) {
+		t.Fatalf("expected agent_drive_db_up=1 after healthy probe, got:\n%s", out)
 	}
 	mu.Lock()
 	if len(changes) != 0 {
@@ -103,18 +103,18 @@ func TestDBHealthProbeFlipsDriveDBUp(t *testing.T) {
 	healthy.Store(false)
 	globalDB.probeOnce(context.Background(), time.Second, onChange)
 	out := renderDB(t)
-	if !strings.Contains(out, `drive9_db_up{role="`+role+`"} 0`) {
-		t.Fatalf("expected drive9_db_up=0 after failed probe, got:\n%s", out)
+	if !strings.Contains(out, `agent_drive_db_up{role="`+role+`"} 0`) {
+		t.Fatalf("expected agent_drive_db_up=0 after failed probe, got:\n%s", out)
 	}
-	if !strings.Contains(out, `drive9_db_unreachable_pools{role="`+role+`"} 1`) {
-		t.Fatalf("expected drive9_db_unreachable_pools=1, got:\n%s", out)
+	if !strings.Contains(out, `agent_drive_db_unreachable_pools{role="`+role+`"} 1`) {
+		t.Fatalf("expected agent_drive_db_unreachable_pools=1, got:\n%s", out)
 	}
 
 	// 3) Database recovers: up=1, one up transition.
 	healthy.Store(true)
 	globalDB.probeOnce(context.Background(), time.Second, onChange)
-	if out := renderDB(t); !strings.Contains(out, `drive9_db_up{role="`+role+`"} 1`) {
-		t.Fatalf("expected drive9_db_up=1 after recovery, got:\n%s", out)
+	if out := renderDB(t); !strings.Contains(out, `agent_drive_db_up{role="`+role+`"} 1`) {
+		t.Fatalf("expected agent_drive_db_up=1 after recovery, got:\n%s", out)
 	}
 
 	mu.Lock()
@@ -151,31 +151,31 @@ func TestDBHealthProbeSkipsTenantPools(t *testing.T) {
 	globalDB.probeOnce(context.Background(), time.Second, nil)
 	out := renderDB(t)
 
-	if strings.Contains(out, `drive9_db_up{role="user"`) {
+	if strings.Contains(out, `agent_drive_db_up{role="user"`) {
 		t.Fatalf("expected user pool to have no db_up series, got:\n%s", out)
 	}
-	if strings.Contains(out, `drive9_db_unreachable_pools{role="user"`) {
+	if strings.Contains(out, `agent_drive_db_unreachable_pools{role="user"`) {
 		t.Fatalf("expected user pool to have no unreachable probe series, got:\n%s", out)
 	}
-	if !strings.Contains(out, `drive9_db_pool_registered{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"} 1`) {
+	if !strings.Contains(out, `agent_drive_db_pool_registered{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"} 1`) {
 		t.Fatalf("expected tenant pool_registered series, got:\n%s", out)
 	}
-	if strings.Contains(out, `drive9_db_pool_wait_count_total{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"`) {
+	if strings.Contains(out, `agent_drive_db_pool_wait_count_total{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"`) {
 		t.Fatalf("expected tenant pool with zero wait count to omit wait count series, got:\n%s", out)
 	}
-	if strings.Contains(out, `drive9_db_pool_wait_duration_seconds_total{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"`) {
+	if strings.Contains(out, `agent_drive_db_pool_wait_duration_seconds_total{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"`) {
 		t.Fatalf("expected tenant pool with zero wait duration to omit wait duration series, got:\n%s", out)
 	}
-	if strings.Contains(out, `drive9_db_pool_closes_total{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"`) {
+	if strings.Contains(out, `agent_drive_db_pool_closes_total{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"`) {
 		t.Fatalf("expected tenant pool with zero closes to omit close series, got:\n%s", out)
 	}
-	if strings.Contains(out, `drive9_db_pool_connections{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"`) {
+	if strings.Contains(out, `agent_drive_db_pool_connections{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="`+orgID+`"`) {
 		t.Fatalf("expected tenant pool with no open connections to omit pool connection series, got:\n%s", out)
 	}
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	fullText := rec.Body.String()
-	if strings.Contains(fullText, `drive9_db_probe_duration_seconds_bucket{result="ok",role="user"`) {
+	if strings.Contains(fullText, `agent_drive_db_probe_duration_seconds_bucket{result="ok",role="user"`) {
 		t.Fatalf("expected user pool to have no probe duration series, got:\n%s", fullText)
 	}
 }
@@ -195,20 +195,20 @@ func TestDBHealthProbeSkipsUserSchemaPools(t *testing.T) {
 	globalDB.probeOnce(context.Background(), time.Second, nil)
 
 	out := renderDB(t)
-	if strings.Contains(out, `drive9_db_up{role="user_schema"`) {
+	if strings.Contains(out, `agent_drive_db_up{role="user_schema"`) {
 		t.Fatalf("expected user_schema to have no db_up series, got:\n%s", out)
 	}
-	if !strings.Contains(out, `drive9_db_pool_registered{role="user_schema"} 1`) {
+	if !strings.Contains(out, `agent_drive_db_pool_registered{role="user_schema"} 1`) {
 		t.Fatalf("expected role-only user_schema pool stats to remain visible, got:\n%s", out)
 	}
-	if !strings.Contains(out, `drive9_db_pool_connections{role="user_schema",state="open"} 0`) {
+	if !strings.Contains(out, `agent_drive_db_pool_connections{role="user_schema",state="open"} 0`) {
 		t.Fatalf("expected role-only user_schema pool connections to remain visible, got:\n%s", out)
 	}
-	if !strings.Contains(out, `drive9_db_pool_wait_count_total{role="user_schema"} 0`) {
+	if !strings.Contains(out, `agent_drive_db_pool_wait_count_total{role="user_schema"} 0`) {
 		t.Fatalf("expected role-only user_schema wait count to remain visible, got:\n%s", out)
 	}
-	if !strings.Contains(out, `drive9_db_pool_closes_total{reason="max_idle",role="user_schema"} 0`) &&
-		!strings.Contains(out, `drive9_db_pool_closes_total{role="user_schema",reason="max_idle"} 0`) {
+	if !strings.Contains(out, `agent_drive_db_pool_closes_total{reason="max_idle",role="user_schema"} 0`) &&
+		!strings.Contains(out, `agent_drive_db_pool_closes_total{role="user_schema",reason="max_idle"} 0`) {
 		t.Fatalf("expected role-only user_schema close count to remain visible, got:\n%s", out)
 	}
 }
@@ -235,18 +235,18 @@ func TestDBPoolConnectionsIncludesTenantPoolsWithOpenConnections(t *testing.T) {
 	}
 
 	out := renderDB(t)
-	if !strings.Contains(out, `drive9_db_pool_connections{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="guest",state="open"} 1`) {
+	if !strings.Contains(out, `agent_drive_db_pool_connections{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="guest",state="open"} 1`) {
 		t.Fatalf("expected tenant pool with open connections to emit pool connection series, got:\n%s", out)
 	}
-	if !strings.Contains(out, `drive9_db_pool_connections{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="guest",state="in_use"} 0`) {
+	if !strings.Contains(out, `agent_drive_db_pool_connections{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="guest",state="in_use"} 0`) {
 		t.Fatalf("expected tenant pool to retain in-use connection visibility, got:\n%s", out)
 	}
 	for _, state := range []string{"idle", "max_open"} {
-		if strings.Contains(out, `drive9_db_pool_connections{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="guest",state="`+state+`"}`) {
+		if strings.Contains(out, `agent_drive_db_pool_connections{role="user",tenant_id="`+tenantID+`",tidbcloud_org_id="guest",state="`+state+`"}`) {
 			t.Fatalf("tenant pool unexpectedly exported per-tenant %s configuration series:\n%s", state, out)
 		}
 	}
-	if !strings.Contains(out, `drive9_db_pool_connections{role="user",state="max_open"} 1`) {
+	if !strings.Contains(out, `agent_drive_db_pool_connections{role="user",state="max_open"} 1`) {
 		t.Fatalf("expected one role-level max_open series, got:\n%s", out)
 	}
 }
@@ -276,7 +276,7 @@ func TestDBPoolConnectionsDoesNotDuplicateRoleAggregateForMixedPools(t *testing.
 		{state: "in_use", value: 0},
 		{state: "max_open", value: 5},
 	} {
-		line := fmt.Sprintf(`drive9_db_pool_connections{role="%s",state="%s"} %d`, role, tc.state, tc.value)
+		line := fmt.Sprintf(`agent_drive_db_pool_connections{role="%s",state="%s"} %d`, role, tc.state, tc.value)
 		if got := strings.Count(out, line); got != 1 {
 			t.Fatalf("role aggregate %s = %d occurrences, want one value %d:\n%s", tc.state, got, tc.value, out)
 		}
@@ -357,7 +357,7 @@ func TestDBHealthProbeKeepsPreviousUpStateWhenMetaPoolSaturated(t *testing.T) {
 
 	RegisterDB("meta", db)
 	globalDB.probeOnce(context.Background(), time.Second, nil)
-	if out := renderDB(t); !strings.Contains(out, `drive9_db_up{role="meta"} 1`) {
+	if out := renderDB(t); !strings.Contains(out, `agent_drive_db_up{role="meta"} 1`) {
 		t.Fatalf("expected initial healthy meta probe, got:\n%s", out)
 	}
 
@@ -374,17 +374,17 @@ func TestDBHealthProbeKeepsPreviousUpStateWhenMetaPoolSaturated(t *testing.T) {
 	})
 
 	out := renderDB(t)
-	if !strings.Contains(out, `drive9_db_up{role="meta"} 1`) {
+	if !strings.Contains(out, `agent_drive_db_up{role="meta"} 1`) {
 		t.Fatalf("expected saturated meta pool to remain up, got:\n%s", out)
 	}
-	if !strings.Contains(out, `drive9_db_unreachable_pools{role="meta"} 0`) {
+	if !strings.Contains(out, `agent_drive_db_unreachable_pools{role="meta"} 0`) {
 		t.Fatalf("expected saturated meta pool not to count as unreachable, got:\n%s", out)
 	}
 
 	rec := httptest.NewRecorder()
 	WritePrometheus(rec)
 	fullText := rec.Body.String()
-	if !strings.Contains(fullText, `drive9_db_probe_duration_seconds_bucket{result="pool_saturated",role="meta"`) {
+	if !strings.Contains(fullText, `agent_drive_db_probe_duration_seconds_bucket{result="pool_saturated",role="meta"`) {
 		t.Fatalf("expected saturated meta probe duration series, got:\n%s", fullText)
 	}
 }
@@ -422,10 +422,10 @@ func TestDBHealthProbeMarksFirstSaturatedMetaPoolDown(t *testing.T) {
 	})
 
 	out := renderDB(t)
-	if !strings.Contains(out, `drive9_db_up{role="meta"} 0`) {
+	if !strings.Contains(out, `agent_drive_db_up{role="meta"} 0`) {
 		t.Fatalf("expected first saturated meta probe to mark role down, got:\n%s", out)
 	}
-	if !strings.Contains(out, `drive9_db_unreachable_pools{role="meta"} 1`) {
+	if !strings.Contains(out, `agent_drive_db_unreachable_pools{role="meta"} 1`) {
 		t.Fatalf("expected first saturated meta probe to count the unverified pool, got:\n%s", out)
 	}
 	if len(changes) != 1 || changes[0].up || changes[0].err == nil {
@@ -447,7 +447,7 @@ func TestDBHealthProbeKeepsPreviousDownStateWhenMetaPoolSaturated(t *testing.T) 
 
 	RegisterDB("meta", db)
 	globalDB.probeOnce(context.Background(), time.Second, nil)
-	if out := renderDB(t); !strings.Contains(out, `drive9_db_up{role="meta"} 0`) {
+	if out := renderDB(t); !strings.Contains(out, `agent_drive_db_up{role="meta"} 0`) {
 		t.Fatalf("expected failed probe to mark meta down, got:\n%s", out)
 	}
 
@@ -460,10 +460,10 @@ func TestDBHealthProbeKeepsPreviousDownStateWhenMetaPoolSaturated(t *testing.T) 
 
 	globalDB.probeOnce(context.Background(), 10*time.Millisecond, nil)
 	out := renderDB(t)
-	if !strings.Contains(out, `drive9_db_up{role="meta"} 0`) {
+	if !strings.Contains(out, `agent_drive_db_up{role="meta"} 0`) {
 		t.Fatalf("expected saturated meta pool to preserve previous down state, got:\n%s", out)
 	}
-	if !strings.Contains(out, `drive9_db_unreachable_pools{role="meta"} 1`) {
+	if !strings.Contains(out, `agent_drive_db_unreachable_pools{role="meta"} 1`) {
 		t.Fatalf("expected saturated meta pool to preserve previous unreachable count, got:\n%s", out)
 	}
 }
@@ -499,10 +499,10 @@ func TestDBHealthProbeMarksRoleDownWhenOneMetaPoolSaturatedAndAnotherUnreachable
 	globalDB.probeOnce(context.Background(), 10*time.Millisecond, nil)
 
 	out := renderDB(t)
-	if !strings.Contains(out, `drive9_db_up{role="meta"} 0`) {
+	if !strings.Contains(out, `agent_drive_db_up{role="meta"} 0`) {
 		t.Fatalf("expected mixed saturated/unreachable meta pools to mark role down, got:\n%s", out)
 	}
-	if !strings.Contains(out, `drive9_db_unreachable_pools{role="meta"} 1`) {
+	if !strings.Contains(out, `agent_drive_db_unreachable_pools{role="meta"} 1`) {
 		t.Fatalf("expected only the unreachable meta pool to count as unreachable, got:\n%s", out)
 	}
 }

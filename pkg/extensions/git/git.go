@@ -406,7 +406,7 @@ func (g *Git) ReexecRefusal() (string, int) { return "git_workspace", 1 }
 // gitDirShouldBeLocalOverlay): a discovered workspace's .git directory
 // routes to the local overlay, so the restored .git state backs git's own
 // file traffic instead of the remote. A pending marker widens the claim to
-// a workspace still being created — `drive9 git clone --fast` writes the
+// a workspace still being created — `agent-drive git clone --fast` writes the
 // marker before git runs and only registers the workspace row after the
 // clone; without the marker a live mount classifies .git as remote during
 // the clone (uploading the object database) and flips to an EMPTY overlay
@@ -517,7 +517,7 @@ func (g *Git) ensureWorkspaceState(ctx context.Context, w *workspace) error {
 		// at the next entry point. A not-yet-uploaded checkpoint is
 		// quiet; real failures surface for diagnosis.
 		if !errors.Is(err, errGitStateNotReady) {
-			fmt.Fprintf(os.Stderr, "drive9: git state restore failed for workspace %s: %v\n", w.id, err)
+			fmt.Fprintf(os.Stderr, "agent-drive: git state restore failed for workspace %s: %v\n", w.id, err)
 		}
 		return nil
 	}
@@ -525,7 +525,7 @@ func (g *Git) ensureWorkspaceState(ctx context.Context, w *workspace) error {
 		// A blobless restore prefetches the HEAD tree's blobs
 		// before serving.
 		if err := g.MaterializeHeadTree(rctx, g.gitDirFor(w.rootPath())); err != nil {
-			fmt.Fprintf(os.Stderr, "drive9: git head tree materialize failed for workspace %s: %v\n", w.id, err)
+			fmt.Fprintf(os.Stderr, "agent-drive: git head tree materialize failed for workspace %s: %v\n", w.id, err)
 		}
 	}
 	w.restoreLatched = true

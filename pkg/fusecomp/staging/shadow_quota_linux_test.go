@@ -17,7 +17,7 @@ import (
 // the limit and signal disposition in a subprocess rather than changing the
 // environment of other tests or adding a production-only I/O injection hook.
 func TestShadowRuntimeQuotaPartialWriteAccounting(t *testing.T) {
-	const childEnv = "DRIVE9_TEST_SHADOW_PARTIAL_WRITE"
+	const childEnv = "AGENT_DRIVE_TEST_SHADOW_PARTIAL_WRITE"
 	if os.Getenv(childEnv) != "1" {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestShadowRuntimeQuotaPartialWriteAccounting$")
 		cmd.Env = append(os.Environ(), childEnv+"=1")
@@ -43,7 +43,7 @@ func TestShadowRuntimeQuotaPartialWriteAccounting(t *testing.T) {
 	})
 	for _, method := range []string{"at", "full", "extents"} {
 		t.Run(method, func(t *testing.T) {
-			// v1 drove this through a Dat9FS FUSE Write; the partial pwrite and
+			// v1 drove this through a AgentDriveFS FUSE Write; the partial pwrite and
 			// its accounting live in the store's WriteExtents, exercised here
 			// directly (FUSE-level coverage is ported to pkg/extensions/writeback).
 			s := newRuntimeQuotaStore(t, 100)

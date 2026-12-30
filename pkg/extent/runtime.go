@@ -19,12 +19,12 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
-// Runtime is the JuiceFS data plane used by Dat9FS and the compact executor.
+// Runtime is the JuiceFS data plane used by AgentDriveFS and the compact executor.
 // FUSE Open/SetAttr/Write/Read/Flush/Release go through VFS. Reader/Writer
 // remain for the CLI sequential reader and the Phase 0 IO harness.
 type Runtime struct {
 	Meta      jfsmeta.Meta
-	Transport jfsmeta.Drive9Transport
+	Transport jfsmeta.AgentDriveTransport
 	VFS       *vfs.VFS
 	Reader    vfs.DataReader
 	Writer    vfs.DataWriter
@@ -32,7 +32,7 @@ type Runtime struct {
 	ChunkConf chunk.Config
 	Storage   object.ObjectStorage
 	// SessionID is the JuiceFS session this runtime created (the meta client
-	// writes it back into the config drive9 owns). Unlink and rename report it as
+	// writes it back into the config agent-drive owns). Unlink and rename report it as
 	// the owner of a sustained inode, so a file that is removed or replaced while
 	// a handle is still open is NOT reclaimed at mutation time: the node and its
 	// blocks stay until the session that held it ends. See jfsUnlinkTx's opened
@@ -41,8 +41,8 @@ type Runtime struct {
 }
 
 type RuntimeConfig struct {
-	// CacheDir is the drive9-side cache root for this runtime; JuiceFS keeps
-	// its chunk cache in the jfs/ subdirectory. It defaults under the drive9
+	// CacheDir is the agent-drive-side cache root for this runtime; JuiceFS keeps
+	// its chunk cache in the jfs/ subdirectory. It defaults under the agent-drive
 	// user cache dir. Empty means an in-memory cache, whose size CacheBytes
 	// controls.
 	CacheDir string
@@ -56,7 +56,7 @@ type RuntimeConfig struct {
 	// identity, so two tenants sharing CacheDir would otherwise overwrite and
 	// serve each other's blocks. Use CacheKeyForPrefix.
 	CacheKey  string
-	Transport jfsmeta.Drive9Transport
+	Transport jfsmeta.AgentDriveTransport
 	Storage   object.ObjectStorage
 	// Heartbeat controls session renewal. Zero preserves the 12-second default.
 	// JuiceFS derives session expiry as five heartbeat intervals. Shorter
@@ -75,7 +75,7 @@ const extentChunkCacheBytes = 1 << 30
 const juiceChunkBufferSize = 300 << 20
 
 // juiceMetaConf is JuiceFS meta.Config for an HTTP engine. Locks go to the
-// authoritative metadata service (the drive9 engine's setlk/getlk/flock ops,
+// authoritative metadata service (the agent-drive engine's setlk/getlk/flock ops,
 // which run in one TiDB transaction against jfs_plock/jfs_flock), so two mounts
 // of the same filesystem really do exclude each other. --open-cache is 0s in
 // JuiceFS because SQL/Redis GetAttr is local; JuiceFS documents enabling it
@@ -87,7 +87,7 @@ func juiceMetaConf() *jfsmeta.Config {
 	// hands a dead slice to the server's delete_slice op (block GC). With 0,
 	// the CAS loser of a compaction leaks the blob it uploaded, and slice GC
 	// from truncate/overwrite leaks too. NoBGJob still keeps cleanupDeleted-
-	// Files/Slices/Trash off (drive9 drains those server-side).
+	// Files/Slices/Trash off (agent-drive drains those server-side).
 	conf.MaxDeletes = 10
 	conf.Heartbeat = 12 * time.Second
 	conf.OpenCache = time.Second
@@ -159,9 +159,9 @@ func quietJuiceFSLogs() {
 	utils.SetLogLevel(logrus.ErrorLevel)
 }
 
-// extentCacheRoot resolves the drive9-side cache root for the extent data
-// plane: the caller's mount-scoped directory, else drive9's user cache dir
-// (the same default the other drive9 caches use).
+// extentCacheRoot resolves the agent-drive-side cache root for the extent data
+// plane: the caller's mount-scoped directory, else agent-drive's user cache dir
+// (the same default the other agent-drive caches use).
 func extentCacheRoot(configured string) string {
 	if configured != "" {
 		return configured
@@ -170,7 +170,7 @@ func extentCacheRoot(configured string) string {
 	if err != nil || base == "" {
 		base = os.TempDir()
 	}
-	return filepath.Join(base, "drive9")
+	return filepath.Join(base, "agent-drive")
 }
 
 // extentChunkCacheRoot is the JuiceFS cache root for one filesystem: the
@@ -223,10 +223,10 @@ func NewRuntime(cfg RuntimeConfig) (rt *Runtime, err error) {
 		}
 		conf.Heartbeat = cfg.Heartbeat
 	}
-	m := jfsmeta.NewDrive9Meta(conf, cfg.Transport)
+	m := jfsmeta.NewAgentDriveMeta(conf, cfg.Transport)
 	format := &jfsmeta.Format{
-		Name:      "drive9",
-		UUID:      "drive9-extent",
+		Name:      "agent-drive",
+		UUID:      "agent-drive-extent",
 		Storage:   "file",
 		BlockSize: 4 << 20,
 		TrashDays: 0,
@@ -265,7 +265,7 @@ func NewRuntime(cfg RuntimeConfig) (rt *Runtime, err error) {
 		AutoCreate:     true,
 		CacheFullBlock: true,
 		// Chunk-store staging stays off (upstream default): staging would let
-		// Finish return before the object PUT, and drive9's fsync/close-sync/
+		// Finish return before the object PUT, and agent-drive's fsync/close-sync/
 		// write-sync contracts need the block in object storage first.
 		Writeback: false,
 	}
@@ -333,7 +333,7 @@ func newIsolatedVFS(conf *vfs.Config, m jfsmeta.Meta, store chunk.ChunkStore) *v
 	vfsStateMu.Lock()
 	defer vfsStateMu.Unlock()
 	prev, had := os.LookupEnv("_FUSE_STATE_PATH")
-	p := filepath.Join(os.TempDir(), fmt.Sprintf("drive9-jfs-vfs-%d-%d.json", os.Getpid(), time.Now().UnixNano()))
+	p := filepath.Join(os.TempDir(), fmt.Sprintf("agent-drive-jfs-vfs-%d-%d.json", os.Getpid(), time.Now().UnixNano()))
 	_ = os.Setenv("_FUSE_STATE_PATH", p)
 	defer func() {
 		if had {

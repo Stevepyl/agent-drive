@@ -12,8 +12,8 @@ import (
 type LocalAESEncryptor struct {
 	gcm cipher.AEAD
 	// previous holds retired master keys. Decryption tries the primary key and
-	// then each retired key, so a rotation (new DRIVE9_MASTER_KEY plus the old
-	// key in DRIVE9_MASTER_KEY_PREVIOUS) reads existing ciphertext while every
+	// then each retired key, so a rotation (new AGENT_DRIVE_MASTER_KEY plus the old
+	// key in AGENT_DRIVE_MASTER_KEY_PREVIOUS) reads existing ciphertext while every
 	// new write uses the primary. Without this there was no way to retire a
 	// leaked master key without losing the data it protects.
 	previous []cipher.AEAD

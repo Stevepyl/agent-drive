@@ -20,7 +20,7 @@ const (
 
 // maxPathTruncateInMemoryBytes is the size threshold above which a
 // clean-path truncate streams remotely instead of building the kept
-// prefix in memory (v1 dat9fs). A var so tests can lower it.
+// prefix in memory (v1 agentdrivefs). A var so tests can lower it.
 var maxPathTruncateInMemoryBytes int64 = 64 << 20
 
 var errInvalidShadowUpload = errors.New("invalid shadow upload configuration")

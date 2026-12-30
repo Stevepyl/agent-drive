@@ -45,10 +45,10 @@ func (f *checkpointFake) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	if jobID == "" {
 		jobID = "vol-001"
 	}
-	if r.URL.Path != "/v1/fs/.drive9-migration/jobs/"+jobID+"/checkpoint.json" {
+	if r.URL.Path != "/v1/fs/.agent-drive-migration/jobs/"+jobID+"/checkpoint.json" {
 		if r.Method == http.MethodHead && f.dirConflict {
-			w.Header().Set("X-Dat9-IsDir", strconv.FormatBool(f.dirIsDir))
-			w.Header().Set("X-Dat9-Revision", "1")
+			w.Header().Set("X-Agent-Drive-IsDir", strconv.FormatBool(f.dirIsDir))
+			w.Header().Set("X-Agent-Drive-Revision", "1")
 			w.WriteHeader(http.StatusOK)
 			return
 		}
@@ -61,8 +61,8 @@ func (f *checkpointFake) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("X-Dat9-IsDir", "false")
-		w.Header().Set("X-Dat9-Revision", strconv.FormatInt(f.revision, 10))
+		w.Header().Set("X-Agent-Drive-IsDir", "false")
+		w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(f.revision, 10))
 		w.WriteHeader(http.StatusOK)
 	case http.MethodGet:
 		if f.revision == 0 {
@@ -76,7 +76,7 @@ func (f *checkpointFake) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		_, _ = w.Write(f.body)
 	case http.MethodPut:
-		expected, _ := strconv.ParseInt(r.Header.Get("X-Dat9-Expected-Revision"), 10, 64)
+		expected, _ := strconv.ParseInt(r.Header.Get("X-Agent-Drive-Expected-Revision"), 10, 64)
 		if f.failCAS || expected != f.revision {
 			http.Error(w, "checkpoint conflict", http.StatusConflict)
 			return
@@ -97,7 +97,7 @@ func newCheckpointFixture(t *testing.T) (*CheckpointStore, *checkpointFake, *Sta
 	server := httptest.NewServer(http.HandlerFunc(fake.serveHTTP))
 	t.Cleanup(server.Close)
 	startup := &Startup{
-		Config: &Config{Drive9: Drive9Config{Endpoint: server.URL}},
+		Config: &Config{AgentDrive: AgentDriveConfig{Endpoint: server.URL}},
 		Job: Job{
 			JobID: "vol-001-user-a", VolumeID: "vol-001", NodeName: "node-a",
 			EBSRoot: "/ebs/001", Subpath: "/A",
@@ -349,8 +349,8 @@ func TestCheckpointLoadRejectsUnstableAndOversizedReads(t *testing.T) {
 					if tc.unstable && heads.Add(1) > 1 {
 						revision = 2
 					}
-					w.Header().Set("X-Dat9-IsDir", "false")
-					w.Header().Set("X-Dat9-Revision", strconv.FormatInt(revision, 10))
+					w.Header().Set("X-Agent-Drive-IsDir", "false")
+					w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(revision, 10))
 					w.Header().Set("Content-Length", strconv.Itoa(len(tc.body)))
 				case http.MethodGet:
 					reads.Add(1)

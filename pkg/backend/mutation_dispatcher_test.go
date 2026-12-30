@@ -18,7 +18,7 @@ import (
 func TestMutationDispatcherAppliesAcrossTenantsPreservingOrder(t *testing.T) {
 	StartMutationDispatcher()
 	t.Cleanup(StopMutationDispatcher)
-	if metricsText := readBackendMetrics(); !strings.Contains(metricsText, `drive9_mutation_dispatcher_queue_capacity{shard="0"} 4096`) {
+	if metricsText := readBackendMetrics(); !strings.Contains(metricsText, `agent_drive_mutation_dispatcher_queue_capacity{shard="0"} 4096`) {
 		t.Fatalf("dispatcher queue capacity metric missing after start: %s", metricsText)
 	}
 
@@ -29,9 +29,9 @@ func TestMutationDispatcherAppliesAcrossTenantsPreservingOrder(t *testing.T) {
 	var orderMu sync.Mutex
 	appliedOrder := make(map[string][]int)
 
-	var backends []*Dat9Backend
+	var backends []*AgentDriveBackend
 	for i := 0; i < tenantCount; i++ {
-		b := &Dat9Backend{}
+		b := &AgentDriveBackend{}
 		b.SetMetaQuotaStore(context.Background(), fmt.Sprintf("disp-tenant-%d", i), fake)
 		backends = append(backends, b)
 	}
@@ -99,7 +99,7 @@ func TestMutationBatchSingleTxForSameStore(t *testing.T) {
 	items := make([]quotaMutationItem, 0, 3)
 	for i := 0; i < 3; i++ {
 		tenantID := fmt.Sprintf("batch-tenant-%d", i)
-		b := &Dat9Backend{}
+		b := &AgentDriveBackend{}
 		b.SetMetaQuotaStore(context.Background(), tenantID, fake)
 		items = append(items, newDispatcherTestItem(t, b, fake, func(context.Context, *sql.Tx) (quotaCounterDeltas, error) {
 			orderMu.Lock()
@@ -139,9 +139,9 @@ func TestMutationBatchGroupsByStore(t *testing.T) {
 	fakeA := newFakeMetaQuotaStore()
 	fakeB := newFakeMetaQuotaStore()
 
-	bA := &Dat9Backend{}
+	bA := &AgentDriveBackend{}
 	bA.SetMetaQuotaStore(context.Background(), "store-a-tenant", fakeA)
-	bB := &Dat9Backend{}
+	bB := &AgentDriveBackend{}
 	bB.SetMetaQuotaStore(context.Background(), "store-b-tenant", fakeB)
 
 	items := []quotaMutationItem{
@@ -187,9 +187,9 @@ func TestMutationBatchGroupsByStoreIdentity(t *testing.T) {
 	storeA := &adapterFakeStore{shared}
 	storeB := &adapterFakeStore{shared}
 
-	bA := &Dat9Backend{}
+	bA := &AgentDriveBackend{}
 	bA.SetMetaQuotaStore(context.Background(), "identity-tenant-a", storeA)
-	bB := &Dat9Backend{}
+	bB := &AgentDriveBackend{}
 	bB.SetMetaQuotaStore(context.Background(), "identity-tenant-b", storeB)
 
 	items := []quotaMutationItem{
@@ -220,9 +220,9 @@ func TestMutationBatchGroupsByStoreIdentity(t *testing.T) {
 func TestMutationBatchAlreadyAppliedMarkFallsBackToPerItem(t *testing.T) {
 	fake := newFakeMetaQuotaStore()
 
-	b1 := &Dat9Backend{}
+	b1 := &AgentDriveBackend{}
 	b1.SetMetaQuotaStore(context.Background(), "aa-tenant-1", fake)
-	b2 := &Dat9Backend{}
+	b2 := &AgentDriveBackend{}
 	b2.SetMetaQuotaStore(context.Background(), "aa-tenant-2", fake)
 
 	items := []quotaMutationItem{
@@ -262,11 +262,11 @@ func TestMutationBatchPoisonItemFallsBackToPerItem(t *testing.T) {
 	fake := newFakeMetaQuotaStore()
 	poisonErr := errors.New("poison apply")
 
-	good1 := &Dat9Backend{}
+	good1 := &AgentDriveBackend{}
 	good1.SetMetaQuotaStore(context.Background(), "good-tenant-1", fake)
-	poison := &Dat9Backend{}
+	poison := &AgentDriveBackend{}
 	poison.SetMetaQuotaStore(context.Background(), "poison-tenant", fake)
-	good2 := &Dat9Backend{}
+	good2 := &AgentDriveBackend{}
 	good2.SetMetaQuotaStore(context.Background(), "good-tenant-2", fake)
 
 	goodApply := func(context.Context, *sql.Tx) (quotaCounterDeltas, error) { return quotaCounterDeltas{}, nil }
@@ -278,7 +278,7 @@ func TestMutationBatchPoisonItemFallsBackToPerItem(t *testing.T) {
 
 	processMutationBatch(context.Background(), items)
 	metricsText := readBackendMetrics()
-	if !strings.Contains(metricsText, "drive9_mutation_dispatcher_batch_fallback_total ") {
+	if !strings.Contains(metricsText, "agent_drive_mutation_dispatcher_batch_fallback_total ") {
 		t.Fatalf("dispatcher fallback metric missing: %s", metricsText)
 	}
 
@@ -309,7 +309,7 @@ func TestEnqueueMutationItemInlineWhenDispatcherNotStarted(t *testing.T) {
 		t.Skip("mutation dispatcher is running (leaked by another test)")
 	}
 	fake := newFakeMetaQuotaStore()
-	b := &Dat9Backend{}
+	b := &AgentDriveBackend{}
 	b.SetMetaQuotaStore(context.Background(), "inline-tenant", fake)
 
 	var applied atomic.Int64
@@ -338,7 +338,7 @@ func TestEnqueueMutationItemInlineWhenDispatcherNotStarted(t *testing.T) {
 // newDispatcherTestItem durably logs a mutation through the backend and
 // builds the dispatcher item exactly the way logAndEnqueueMutation does,
 // including the mutationWG slot the worker releases after processing.
-func newDispatcherTestItem(t *testing.T, b *Dat9Backend, store MetaQuotaStore, apply func(context.Context, *sql.Tx) (quotaCounterDeltas, error)) quotaMutationItem {
+func newDispatcherTestItem(t *testing.T, b *AgentDriveBackend, store MetaQuotaStore, apply func(context.Context, *sql.Tx) (quotaCounterDeltas, error)) quotaMutationItem {
 	t.Helper()
 	logID, err := b.logQuotaMutation(context.Background(), "file_create", fileCreateMutationData{FileID: "f", SizeBytes: 1})
 	if err != nil {

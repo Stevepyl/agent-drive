@@ -11,7 +11,7 @@ import (
 	"github.com/Stevepyl/agent-drive/pkg/pathutil"
 )
 
-const ControlPrefix = "/.drive9-migration"
+const ControlPrefix = "/.agent-drive-migration"
 
 var (
 	ErrPreflight              = errors.New("migration preflight failed")
@@ -134,7 +134,7 @@ func validateAuthenticatedTargets(ctx context.Context, startup *RuntimeStartup) 
 		if err != nil {
 			return fmt.Errorf("%w: credential for Space %q: %w", ErrPreflight, spaceRef, err)
 		}
-		tenantID, err := client.New(startup.Config.Drive9.Endpoint, key).GetMigrationTenantID(ctx)
+		tenantID, err := client.New(startup.Config.AgentDrive.Endpoint, key).GetMigrationTenantID(ctx)
 		if err != nil {
 			return fmt.Errorf("%w: target identity for Space %q: %w", ErrPreflight, spaceRef, err)
 		}
@@ -148,7 +148,7 @@ func validateAuthenticatedTargets(ctx context.Context, startup *RuntimeStartup) 
 		if !exists {
 			return fmt.Errorf("%w: unresolved target identity for Space %q", ErrPreflight, job.Target.SpaceRef)
 		}
-		identity := startup.Config.Drive9.Endpoint + "\x00" + tenantID
+		identity := startup.Config.AgentDrive.Endpoint + "\x00" + tenantID
 		if _, exists := byTarget[identity]; !exists {
 			targetOrder = append(targetOrder, identity)
 		}
@@ -300,7 +300,7 @@ func preflightWithProbeValidation(ctx context.Context, startup *Startup, probe f
 	if err != nil {
 		return PreflightResult{}, fmt.Errorf("%w: credential: %w", ErrPreflight, err)
 	}
-	api := client.New(startup.Config.Drive9.Endpoint, key)
+	api := client.New(startup.Config.AgentDrive.Endpoint, key)
 	caps, err := api.GetMigrationCapabilities(ctx)
 	if err != nil {
 		return PreflightResult{}, fmt.Errorf("%w: capabilities: %w", ErrPreflight, err)

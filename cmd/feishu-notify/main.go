@@ -1,4 +1,4 @@
-// Command feishu-notify sends a drive9 e2e product-quality card to Feishu/Lark
+// Command feishu-notify sends an agent-drive e2e product-quality card to Feishu/Lark
 // for runs that warrant a push (post-merge/nightly failures and performance
 // regressions). It reads the aggregated RunReport JSON produced by e2e-aggregate.
 //

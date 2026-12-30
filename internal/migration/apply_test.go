@@ -60,15 +60,15 @@ func (r *applyRemote) handler(w http.ResponseWriter, request *http.Request) {
 		}
 		sum := sha256.Sum256(r.body)
 		w.Header().Set("Content-Length", fmt.Sprint(len(r.body)))
-		w.Header().Set("X-Dat9-IsDir", "false")
-		w.Header().Set("X-Dat9-Revision", fmt.Sprint(r.revision))
-		w.Header().Set("X-Dat9-Resource-ID", r.resourceID)
-		w.Header().Set("X-Dat9-Mode", fmt.Sprint(r.mode))
+		w.Header().Set("X-Agent-Drive-IsDir", "false")
+		w.Header().Set("X-Agent-Drive-Revision", fmt.Sprint(r.revision))
+		w.Header().Set("X-Agent-Drive-Resource-ID", r.resourceID)
+		w.Header().Set("X-Agent-Drive-Mode", fmt.Sprint(r.mode))
 		nlink := r.nlink
 		if nlink == 0 {
 			nlink = 1
 		}
-		w.Header().Set("X-Dat9-Nlink", fmt.Sprint(nlink))
+		w.Header().Set("X-Agent-Drive-Nlink", fmt.Sprint(nlink))
 		if r.nlinkAfterHead != 0 {
 			r.nlink = r.nlinkAfterHead
 			r.nlinkAfterHead = 0
@@ -77,11 +77,11 @@ func (r *applyRemote) handler(w http.ResponseWriter, request *http.Request) {
 		if checksum == "" {
 			checksum = hex.EncodeToString(sum[:])
 		}
-		w.Header().Set("X-Dat9-Checksum-SHA256", checksum)
+		w.Header().Set("X-Agent-Drive-Checksum-SHA256", checksum)
 		w.WriteHeader(http.StatusOK)
 	case request.Method == http.MethodPut:
 		r.operations = append(r.operations, "write "+remote)
-		r.expected = append(r.expected, request.Header.Get("X-Dat9-Expected-Revision"))
+		r.expected = append(r.expected, request.Header.Get("X-Agent-Drive-Expected-Revision"))
 		if r.putStatus != 0 {
 			http.Error(w, "injected write failure", r.putStatus)
 			return
@@ -480,12 +480,12 @@ func TestApplyCurrentTargetChangeMatrix(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				if tc.headers != "" {
-					w.Header().Set("X-Dat9-IsDir", "false")
-					w.Header().Set("X-Dat9-Mode", fmt.Sprint(uint32(0o100644)))
-					w.Header().Set("X-Dat9-Revision", "1")
-					w.Header().Set("X-Dat9-Resource-ID", "file")
+					w.Header().Set("X-Agent-Drive-IsDir", "false")
+					w.Header().Set("X-Agent-Drive-Mode", fmt.Sprint(uint32(0o100644)))
+					w.Header().Set("X-Agent-Drive-Revision", "1")
+					w.Header().Set("X-Agent-Drive-Resource-ID", "file")
 					if tc.headers == "revision-two" {
-						w.Header().Set("X-Dat9-Revision", "2")
+						w.Header().Set("X-Agent-Drive-Revision", "2")
 					}
 				}
 				w.WriteHeader(tc.status)
@@ -635,12 +635,12 @@ func (r *multipartApplyRemote) handler(w http.ResponseWriter, request *http.Requ
 			nlink = 1
 		}
 		w.Header().Set("Content-Length", "8")
-		w.Header().Set("X-Dat9-IsDir", "false")
-		w.Header().Set("X-Dat9-Revision", "1")
-		w.Header().Set("X-Dat9-Resource-ID", "big-file")
-		w.Header().Set("X-Dat9-Mode", fmt.Sprint(uint32(0o100644)))
-		w.Header().Set("X-Dat9-Nlink", fmt.Sprint(nlink))
-		w.Header().Set("X-Dat9-Checksum-SHA256", r.checksum)
+		w.Header().Set("X-Agent-Drive-IsDir", "false")
+		w.Header().Set("X-Agent-Drive-Revision", "1")
+		w.Header().Set("X-Agent-Drive-Resource-ID", "big-file")
+		w.Header().Set("X-Agent-Drive-Mode", fmt.Sprint(uint32(0o100644)))
+		w.Header().Set("X-Agent-Drive-Nlink", fmt.Sprint(nlink))
+		w.Header().Set("X-Agent-Drive-Checksum-SHA256", r.checksum)
 		w.WriteHeader(http.StatusOK)
 	case request.Method == http.MethodPost && request.URL.Path == "/v2/uploads/initiate":
 		var body struct {
@@ -793,11 +793,11 @@ func TestApplyMultipartSourceMutationCannotCommitOrFalseConverge(t *testing.T) {
 				return
 			}
 			w.Header().Set("Content-Length", fmt.Sprint(len(original)))
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "1")
-			w.Header().Set("X-Dat9-Resource-ID", "unstable-file")
-			w.Header().Set("X-Dat9-Mode", fmt.Sprint(uint32(0o100644)))
-			w.Header().Set("X-Dat9-Checksum-SHA256", checksum)
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "1")
+			w.Header().Set("X-Agent-Drive-Resource-ID", "unstable-file")
+			w.Header().Set("X-Agent-Drive-Mode", fmt.Sprint(uint32(0o100644)))
+			w.Header().Set("X-Agent-Drive-Checksum-SHA256", checksum)
 			w.WriteHeader(http.StatusOK)
 		case request.Method == http.MethodPost && request.URL.Path == "/v2/uploads/initiate":
 			w.WriteHeader(http.StatusAccepted)

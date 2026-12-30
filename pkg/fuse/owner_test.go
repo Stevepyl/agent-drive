@@ -48,7 +48,7 @@ func TestDefaultOwnerAppliesOnlyToFilesWithoutStoredOwner(t *testing.T) {
 func TestMountConfigCarriesOwnerAndCredentialPolicy(t *testing.T) {
 	owner := &Owner{UID: 1000, GID: 1001}
 	cfg := mountConfigFromOptions(&MountOptions{
-		Server: "https://drive9.example", DefaultOwner: owner, OmitProcessStateCredentials: true,
+		Server: "https://agent-drive.example", DefaultOwner: owner, OmitProcessStateCredentials: true,
 	})
 	if cfg.DefaultOwner == nil || cfg.DefaultOwner.UID != 1000 || cfg.DefaultOwner.GID != 1001 {
 		t.Fatalf("DefaultOwner = %+v", cfg.DefaultOwner)
@@ -57,7 +57,7 @@ func TestMountConfigCarriesOwnerAndCredentialPolicy(t *testing.T) {
 		t.Fatal("OmitProcessStateCredentials not carried into the config")
 	}
 	state := newMountProcessState(&MountOptions{
-		Server: "https://drive9.example", OmitProcessStateCredentials: true,
+		Server: "https://agent-drive.example", OmitProcessStateCredentials: true,
 	}, "/mnt", 1, "api_key", "", time.Unix(1, 0).UTC())
 	if state.Server != "" {
 		t.Fatalf("process state server = %q, want empty", state.Server)

@@ -18,7 +18,7 @@ import (
 )
 
 // metricsComponent is the metrics component name for leader election. It exposes
-// drive9_service_gauge{component="leader",name="is_leader"} (1 on the pod that
+// agent_drive_service_gauge{component="leader",name="is_leader"} (1 on the pod that
 // currently holds the lock, 0 on followers), so the fleet can be alerted when no
 // pod is leader and all leader-gated background workers have stalled.
 const metricsComponent = "leader"
@@ -33,7 +33,7 @@ func recordLeaderState(isLeader bool) {
 
 const (
 	// defaultLockName is the named lock used for leader election.
-	defaultLockName = "drive9:leader"
+	defaultLockName = "agent-drive:leader"
 	// defaultHeartbeatInterval is how often the leader verifies it still holds
 	// the lock, and how often non-leaders retry acquisition.
 	defaultHeartbeatInterval = 10 * time.Second

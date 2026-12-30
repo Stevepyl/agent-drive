@@ -60,9 +60,9 @@ var globalDB = &dbMetrics{
 }
 
 var dbMeter = globalMeterProvider.Meter("db")
-var dbOperationsTotal = dbMeter.Int64Counter("drive9_db_operations_total", "Database operations by role/operation/result")
-var dbOperationDuration = dbMeter.Float64Histogram("drive9_db_operation_duration_seconds", "Database operation duration histogram", dbOperationDurationBounds)
-var dbProbeDuration = dbMeter.Float64Histogram("drive9_db_probe_duration_seconds", "Database health probe ping duration histogram by role/result", dbProbeDurationBounds)
+var dbOperationsTotal = dbMeter.Int64Counter("agent_drive_db_operations_total", "Database operations by role/operation/result")
+var dbOperationDuration = dbMeter.Float64Histogram("agent_drive_db_operation_duration_seconds", "Database operation duration histogram", dbOperationDurationBounds)
+var dbProbeDuration = dbMeter.Float64Histogram("agent_drive_db_probe_duration_seconds", "Database health probe ping duration histogram by role/result", dbProbeDurationBounds)
 
 // DefaultDBHealthProbeInterval and DefaultDBHealthProbeTimeout are the fallbacks
 // used by StartDBHealthProbe when callers pass non-positive values.
@@ -73,7 +73,7 @@ const (
 )
 
 // DBHealthProbeOptions controls which registered DB pools are actively pinged.
-// drive9-server only probes the long-lived control-plane DB; tenant user DB
+// agent-drive-server only probes the long-lived control-plane DB; tenant user DB
 // pools are short-lived workload pools and are observed through normal traffic.
 type DBHealthProbeOptions struct {
 	ProbeMeta bool
@@ -132,7 +132,7 @@ func UnregisterDB(db *sql.DB) {
 
 // StartDBHealthProbe launches a background goroutine that periodically pings every
 // registered long-lived dependency *sql.DB and publishes availability as the
-// drive9_db_up gauge. In drive9-server this means the metadata store ("meta").
+// agent_drive_db_up gauge. In agent-drive-server this means the metadata store ("meta").
 // Tenant user/user_schema pools are short-lived workload pools, so probing them
 // would only keep connections warm and compete with business traffic.
 //
@@ -144,7 +144,7 @@ func UnregisterDB(db *sql.DB) {
 //
 // Example alert (critical — control-plane DB unreachable):
 //
-//	max(drive9_db_up{role="meta"}) == 0
+//	max(agent_drive_db_up{role="meta"}) == 0
 func StartDBHealthProbe(ctx context.Context, interval, timeout time.Duration, onChange func(role string, up bool, err error)) {
 	StartDBHealthProbeWithOptions(ctx, interval, timeout, DBHealthProbeOptions{
 		ProbeMeta: true,
@@ -249,7 +249,7 @@ func (m *dbMetrics) probeOnceWithOptions(ctx context.Context, timeout time.Durat
 			result := "ok"
 			// A saturated bounded pool cannot lend a connection to PingContext,
 			// so probing through it would report a false database outage. Keep
-			// drive9_db_up unchanged and let pool wait/saturation metrics cover
+			// agent_drive_db_up unchanged and let pool wait/saturation metrics cover
 			// this state, even if the database is also unreachable underneath.
 			if isDBPoolSaturated(db) {
 				result = "pool_saturated"
@@ -387,37 +387,37 @@ func writeDBPrometheus(w http.ResponseWriter) {
 
 	probeRoles := SortedKeys(probeByRole)
 
-	// drive9_db_up is the active availability signal: 1 when every probed pool
+	// agent_drive_db_up is the active availability signal: 1 when every probed pool
 	// for the role answered its last health ping, 0 when any pool is unreachable.
 	// Unprobed roles/pools do not emit a cold availability series.
-	_, _ = fmt.Fprintln(w, "# HELP drive9_db_up Database availability by role (1 = all probed pools reachable on last probe)")
-	_, _ = fmt.Fprintln(w, "# TYPE drive9_db_up gauge")
+	_, _ = fmt.Fprintln(w, "# HELP agent_drive_db_up Database availability by role (1 = all probed pools reachable on last probe)")
+	_, _ = fmt.Fprintln(w, "# TYPE agent_drive_db_up gauge")
 	for _, role := range probeRoles {
 		up := 1.0
 		if state, ok := probeByRole[role]; ok && state.known && !state.up {
 			up = 0.0
 		}
-		_, _ = fmt.Fprintf(w, "drive9_db_up{role=\"%s\"} %s\n", EscapePromLabel(role), formatFloat(up))
+		_, _ = fmt.Fprintf(w, "agent_drive_db_up{role=\"%s\"} %s\n", EscapePromLabel(role), formatFloat(up))
 	}
 
-	_, _ = fmt.Fprintln(w, "# HELP drive9_db_unreachable_pools Registered pools that failed their last health probe by role")
-	_, _ = fmt.Fprintln(w, "# TYPE drive9_db_unreachable_pools gauge")
+	_, _ = fmt.Fprintln(w, "# HELP agent_drive_db_unreachable_pools Registered pools that failed their last health probe by role")
+	_, _ = fmt.Fprintln(w, "# TYPE agent_drive_db_unreachable_pools gauge")
 	for _, role := range probeRoles {
 		unreachable := 0
 		if state, ok := probeByRole[role]; ok && state.known {
 			unreachable = state.unreachablePools
 		}
-		_, _ = fmt.Fprintf(w, "drive9_db_unreachable_pools{role=\"%s\"} %d\n", EscapePromLabel(role), unreachable)
+		_, _ = fmt.Fprintf(w, "agent_drive_db_unreachable_pools{role=\"%s\"} %d\n", EscapePromLabel(role), unreachable)
 	}
 
-	_, _ = fmt.Fprintln(w, "# HELP drive9_db_pool_registered Database pools currently registered for metrics by role")
-	_, _ = fmt.Fprintln(w, "# TYPE drive9_db_pool_registered gauge")
+	_, _ = fmt.Fprintln(w, "# HELP agent_drive_db_pool_registered Database pools currently registered for metrics by role")
+	_, _ = fmt.Fprintln(w, "# TYPE agent_drive_db_pool_registered gauge")
 	for _, key := range keys {
-		_, _ = fmt.Fprintf(w, "drive9_db_pool_registered{%s} %d\n", dbLabels(key), poolTotals[key].registered)
+		_, _ = fmt.Fprintf(w, "agent_drive_db_pool_registered{%s} %d\n", dbLabels(key), poolTotals[key].registered)
 	}
 
-	_, _ = fmt.Fprintln(w, "# HELP drive9_db_pool_connections Aggregated database pool connections by role/state")
-	_, _ = fmt.Fprintln(w, "# TYPE drive9_db_pool_connections gauge")
+	_, _ = fmt.Fprintln(w, "# HELP agent_drive_db_pool_connections Aggregated database pool connections by role/state")
+	_, _ = fmt.Fprintln(w, "# TYPE agent_drive_db_pool_connections gauge")
 	for _, key := range keys {
 		totals := poolTotals[key]
 		if !key.hasTenantID() {
@@ -429,41 +429,41 @@ func writeDBPrometheus(w http.ResponseWriter) {
 			continue
 		}
 		labels := dbLabels(key)
-		_, _ = fmt.Fprintf(w, "drive9_db_pool_connections{%s,state=\"open\"} %d\n", labels, totals.openConnections)
-		_, _ = fmt.Fprintf(w, "drive9_db_pool_connections{%s,state=\"in_use\"} %d\n", labels, totals.inUseConnections)
+		_, _ = fmt.Fprintf(w, "agent_drive_db_pool_connections{%s,state=\"open\"} %d\n", labels, totals.openConnections)
+		_, _ = fmt.Fprintf(w, "agent_drive_db_pool_connections{%s,state=\"in_use\"} %d\n", labels, totals.inUseConnections)
 		if key.hasTenantID() {
 			continue
 		}
-		_, _ = fmt.Fprintf(w, "drive9_db_pool_connections{%s,state=\"idle\"} %d\n", labels, totals.idleConnections)
-		_, _ = fmt.Fprintf(w, "drive9_db_pool_connections{%s,state=\"max_open\"} %d\n", labels, totals.maxOpenConnections)
+		_, _ = fmt.Fprintf(w, "agent_drive_db_pool_connections{%s,state=\"idle\"} %d\n", labels, totals.idleConnections)
+		_, _ = fmt.Fprintf(w, "agent_drive_db_pool_connections{%s,state=\"max_open\"} %d\n", labels, totals.maxOpenConnections)
 	}
 	for _, role := range tenantRoles {
 		totals := tenantRoleTotals[role]
 		labels := fmt.Sprintf("role=\"%s\"", EscapePromLabel(role))
-		_, _ = fmt.Fprintf(w, "drive9_db_pool_connections{%s,state=\"in_use\"} %d\n", labels, totals.inUseConnections)
-		_, _ = fmt.Fprintf(w, "drive9_db_pool_connections{%s,state=\"max_open\"} %d\n", labels, totals.maxOpenConnections)
+		_, _ = fmt.Fprintf(w, "agent_drive_db_pool_connections{%s,state=\"in_use\"} %d\n", labels, totals.inUseConnections)
+		_, _ = fmt.Fprintf(w, "agent_drive_db_pool_connections{%s,state=\"max_open\"} %d\n", labels, totals.maxOpenConnections)
 	}
 
-	_, _ = fmt.Fprintln(w, "# HELP drive9_db_pool_wait_count_total Aggregated database pool wait count by role")
-	_, _ = fmt.Fprintln(w, "# TYPE drive9_db_pool_wait_count_total counter")
+	_, _ = fmt.Fprintln(w, "# HELP agent_drive_db_pool_wait_count_total Aggregated database pool wait count by role")
+	_, _ = fmt.Fprintln(w, "# TYPE agent_drive_db_pool_wait_count_total counter")
 	for _, key := range keys {
 		if key.hasScopedIdentity() && poolTotals[key].waitCount == 0 {
 			continue
 		}
-		_, _ = fmt.Fprintf(w, "drive9_db_pool_wait_count_total{%s} %d\n", dbLabels(key), poolTotals[key].waitCount)
+		_, _ = fmt.Fprintf(w, "agent_drive_db_pool_wait_count_total{%s} %d\n", dbLabels(key), poolTotals[key].waitCount)
 	}
 
-	_, _ = fmt.Fprintln(w, "# HELP drive9_db_pool_wait_duration_seconds_total Aggregated database pool wait duration by role")
-	_, _ = fmt.Fprintln(w, "# TYPE drive9_db_pool_wait_duration_seconds_total counter")
+	_, _ = fmt.Fprintln(w, "# HELP agent_drive_db_pool_wait_duration_seconds_total Aggregated database pool wait duration by role")
+	_, _ = fmt.Fprintln(w, "# TYPE agent_drive_db_pool_wait_duration_seconds_total counter")
 	for _, key := range keys {
 		if key.hasScopedIdentity() && poolTotals[key].waitDuration == 0 {
 			continue
 		}
-		_, _ = fmt.Fprintf(w, "drive9_db_pool_wait_duration_seconds_total{%s} %.6f\n", dbLabels(key), poolTotals[key].waitDuration)
+		_, _ = fmt.Fprintf(w, "agent_drive_db_pool_wait_duration_seconds_total{%s} %.6f\n", dbLabels(key), poolTotals[key].waitDuration)
 	}
 
-	_, _ = fmt.Fprintln(w, "# HELP drive9_db_pool_closes_total Aggregated database pool closes by role/reason")
-	_, _ = fmt.Fprintln(w, "# TYPE drive9_db_pool_closes_total counter")
+	_, _ = fmt.Fprintln(w, "# HELP agent_drive_db_pool_closes_total Aggregated database pool closes by role/reason")
+	_, _ = fmt.Fprintln(w, "# TYPE agent_drive_db_pool_closes_total counter")
 	for _, key := range keys {
 		totals := poolTotals[key]
 		labels := dbLabels(key)
@@ -477,7 +477,7 @@ func writeDBPoolCloses(w http.ResponseWriter, key dbMetricKey, labels, reason st
 	if key.hasScopedIdentity() && value == 0 {
 		return
 	}
-	_, _ = fmt.Fprintf(w, "drive9_db_pool_closes_total{%s,reason=\"%s\"} %d\n", labels, reason, value)
+	_, _ = fmt.Fprintf(w, "agent_drive_db_pool_closes_total{%s,reason=\"%s\"} %d\n", labels, reason, value)
 }
 
 func (p registeredDB) metricKey() dbMetricKey {

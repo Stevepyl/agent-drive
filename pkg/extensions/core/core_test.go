@@ -84,11 +84,11 @@ func (b *fakeBackend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			b.writeErr(w, http.StatusNotFound, "not found")
 			return
 		}
-		w.Header().Set("X-Dat9-IsDir", strconv.FormatBool(n.isDir))
+		w.Header().Set("X-Agent-Drive-IsDir", strconv.FormatBool(n.isDir))
 		w.Header().Set("Content-Length", strconv.Itoa(len(n.data)))
-		w.Header().Set("X-Dat9-Revision", strconv.FormatInt(n.rev, 10))
-		w.Header().Set("X-Dat9-Mode", strconv.FormatUint(uint64(n.mode), 10))
-		w.Header().Set("X-Dat9-Mtime", strconv.FormatInt(n.mtime, 10))
+		w.Header().Set("X-Agent-Drive-Revision", strconv.FormatInt(n.rev, 10))
+		w.Header().Set("X-Agent-Drive-Mode", strconv.FormatUint(uint64(n.mode), 10))
+		w.Header().Set("X-Agent-Drive-Mtime", strconv.FormatInt(n.mtime, 10))
 		w.WriteHeader(http.StatusOK)
 
 	case r.Method == http.MethodGet && q.Has("list"):
@@ -159,7 +159,7 @@ func (b *fakeBackend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		expected := r.Header.Get("X-Dat9-Expected-Revision")
+		expected := r.Header.Get("X-Agent-Drive-Expected-Revision")
 		b.mu.Lock()
 		n := b.files[p]
 		if expected == "0" && n != nil {
@@ -232,7 +232,7 @@ func (b *fakeBackend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 
 	case q.Has("rename"):
-		src := r.Header.Get("X-Dat9-Rename-Source")
+		src := r.Header.Get("X-Agent-Drive-Rename-Source")
 		b.mu.Lock()
 		n := b.files[src]
 		if n != nil {
@@ -259,7 +259,7 @@ func (b *fakeBackend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 
 	case q.Has("hardlink"):
-		src := r.Header.Get("X-Dat9-Hardlink-Source")
+		src := r.Header.Get("X-Agent-Drive-Hardlink-Source")
 		b.mu.Lock()
 		n := b.files[src]
 		if n != nil {

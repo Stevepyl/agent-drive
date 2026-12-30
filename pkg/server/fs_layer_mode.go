@@ -127,7 +127,7 @@ func (st fsLayerPlanState) prune(rawPath string) {
 }
 
 // applyMove replays one rename or whiteout.
-func (st fsLayerPlanState) applyMove(ctx context.Context, b *backendpkg.Dat9Backend, move datastore.FSLayerPlanMove) error {
+func (st fsLayerPlanState) applyMove(ctx context.Context, b *backendpkg.AgentDriveBackend, move datastore.FSLayerPlanMove) error {
 	source := strings.TrimSuffix(move.Path, "/")
 	switch move.Op {
 	case datastore.FSLayerEntryOpWhiteout:
@@ -208,7 +208,7 @@ func fsLayerNodePath(nf *datastore.NodeWithFile, fallback string) string {
 
 // classify reports what path names after the moves replayed so far, falling back to live
 // main once. A path live main does not have is a creation.
-func (st fsLayerPlanState) classify(ctx context.Context, b *backendpkg.Dat9Backend, rawPath string) (fsLayerPlanNode, error) {
+func (st fsLayerPlanState) classify(ctx context.Context, b *backendpkg.AgentDriveBackend, rawPath string) (fsLayerPlanNode, error) {
 	if node, ok := st.resolve(rawPath); ok {
 		return node, nil
 	}
@@ -227,7 +227,7 @@ func (st fsLayerPlanState) classify(ctx context.Context, b *backendpkg.Dat9Backe
 // change an existing path's permission bits. The entry gate and the commit scan decide with
 // it. It is *not* the apply-time guard: that one runs in a world this commit is mutating and
 // decides from the inode ids the write itself reports.
-func (st fsLayerPlanState) entryChangesMode(ctx context.Context, b *backendpkg.Dat9Backend, entry *datastore.FSLayerEntry) (bool, error) {
+func (st fsLayerPlanState) entryChangesMode(ctx context.Context, b *backendpkg.AgentDriveBackend, entry *datastore.FSLayerEntry) (bool, error) {
 	if b == nil || !fsLayerEntryCarriesMode(entry) {
 		return false, nil
 	}
@@ -259,7 +259,7 @@ func (st fsLayerPlanState) entryChangesMode(ctx context.Context, b *backendpkg.D
 // parents. Without that record a later mode entry on a name the plan itself created reads as
 // another creation, the scan lets the plan through, and the apply step refuses it mid-commit
 // — exactly the rollback the pre-apply scan exists to prevent.
-func (st fsLayerPlanState) noteEntry(ctx context.Context, b *backendpkg.Dat9Backend, entry *datastore.FSLayerEntry) error {
+func (st fsLayerPlanState) noteEntry(ctx context.Context, b *backendpkg.AgentDriveBackend, entry *datastore.FSLayerEntry) error {
 	if b == nil || entry == nil {
 		return nil
 	}
@@ -330,7 +330,7 @@ func fsLayerEntryCreatedMode(entry *datastore.FSLayerEntry) uint32 {
 }
 
 // replayMove advances the state past one entry, for callers walking a plan.
-func (st fsLayerPlanState) replayMove(ctx context.Context, b *backendpkg.Dat9Backend, entry *datastore.FSLayerEntry) error {
+func (st fsLayerPlanState) replayMove(ctx context.Context, b *backendpkg.AgentDriveBackend, entry *datastore.FSLayerEntry) error {
 	if entry == nil {
 		return nil
 	}
@@ -339,7 +339,7 @@ func (st fsLayerPlanState) replayMove(ctx context.Context, b *backendpkg.Dat9Bac
 
 // fsLayerEntryModeChange reports whether entry, executed after moves, would change an
 // existing path's permission bits.
-func fsLayerEntryModeChange(ctx context.Context, b *backendpkg.Dat9Backend, moves []datastore.FSLayerPlanMove, entry *datastore.FSLayerEntry) (bool, error) {
+func fsLayerEntryModeChange(ctx context.Context, b *backendpkg.AgentDriveBackend, moves []datastore.FSLayerPlanMove, entry *datastore.FSLayerEntry) (bool, error) {
 	state := fsLayerPlanState{}
 	for _, move := range moves {
 		if err := state.applyMove(ctx, b, move); err != nil {
@@ -351,7 +351,7 @@ func fsLayerEntryModeChange(ctx context.Context, b *backendpkg.Dat9Backend, move
 
 // fsLayerModesDiffer reports whether the live inode at livePath has permission bits other
 // than mode. A missing path is a creation, so it does not differ.
-func fsLayerModesDiffer(ctx context.Context, b *backendpkg.Dat9Backend, livePath string, mode uint32) (bool, error) {
+func fsLayerModesDiffer(ctx context.Context, b *backendpkg.AgentDriveBackend, livePath string, mode uint32) (bool, error) {
 	nf, err := b.StatNodeCtx(ctx, livePath)
 	if errors.Is(err, datastore.ErrNotFound) {
 		return false, nil
@@ -364,7 +364,7 @@ func fsLayerModesDiffer(ctx context.Context, b *backendpkg.Dat9Backend, livePath
 
 // fsLayerPlanChangesExistingMode reports whether committing the plan would change an
 // existing path's permission bits, replaying the plan once in order.
-func fsLayerPlanChangesExistingMode(ctx context.Context, b *backendpkg.Dat9Backend, entries []datastore.FSLayerEntry) (bool, error) {
+func fsLayerPlanChangesExistingMode(ctx context.Context, b *backendpkg.AgentDriveBackend, entries []datastore.FSLayerEntry) (bool, error) {
 	state := fsLayerPlanState{}
 	for i := range entries {
 		entry := &entries[i]
@@ -429,7 +429,7 @@ func fsLayerNodeInodeID(nf *datastore.NodeWithFile) string {
 // path's permission bits unless the caller may chmod. The layer's rename/whiteout
 // entries are the plan prefix — metadata only, so this does not reload staged content —
 // and the decision is the same one commit will make.
-func (s *Server) authorizeFSLayerEntryMode(w http.ResponseWriter, r *http.Request, b *backendpkg.Dat9Backend, store *datastore.Store, layer *datastore.FSLayer, candidate *datastore.FSLayerEntry) bool {
+func (s *Server) authorizeFSLayerEntryMode(w http.ResponseWriter, r *http.Request, b *backendpkg.AgentDriveBackend, store *datastore.Store, layer *datastore.FSLayer, candidate *datastore.FSLayerEntry) bool {
 	if !fsLayerEntryCarriesMode(candidate) || ScopeFromContext(r.Context()).CanChmod() {
 		return true
 	}
@@ -454,7 +454,7 @@ func (s *Server) authorizeFSLayerEntryMode(w http.ResponseWriter, r *http.Reques
 // bits. It is the apply-time backstop: the gates normally reject such a plan, but a rename
 // descendant or a concurrent owner chmod can invalidate their decision, and a caller that
 // may not chmod must never move bits on an existing inode.
-func fsLayerRequireModeMatch(ctx context.Context, b *backendpkg.Dat9Backend, path string, mode uint32, allowMissing bool) error {
+func fsLayerRequireModeMatch(ctx context.Context, b *backendpkg.AgentDriveBackend, path string, mode uint32, allowMissing bool) error {
 	nf, err := b.StatNodeCtx(ctx, path)
 	if err != nil {
 		if allowMissing && errors.Is(err, datastore.ErrNotFound) {

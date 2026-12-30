@@ -1,4 +1,4 @@
-// v1 dat9fs_test.go bypass-arming rows (TestSyncCommitNotifyFailure/
+// v1 agentdrivefs_test.go bypass-arming rows (TestSyncCommitNotifyFailure/
 // SuccessLeavePerInodeBypass, the O_TRUNC and setattr-size arming sites):
 // the writeback extension arms the DIRECT_IO window at its commit
 // boundaries through fs.CacheBypassArmer — kernel-notify success or

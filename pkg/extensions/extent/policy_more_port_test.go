@@ -51,7 +51,7 @@ func TestPortHardlinkRevalidateCadence(t *testing.T) {
 }
 
 // v1 TestJuiceDirCreateModeUsesStickyOwner: mirrored parents inherit the
-// drive9-side dir mode (sticky bits survive; blanket 0755 does not).
+// agent-drive-side dir mode (sticky bits survive; blanket 0755 does not).
 func TestPortMirroredDirModeInheritsSticky(t *testing.T) {
 	e := newTestExtent(t)
 	got := e.mirroredDirMode("/no/server/answer") // no client wired: default

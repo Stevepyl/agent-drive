@@ -204,7 +204,7 @@ func (l *recordingFSScopeLoader) ListAPIKeyFSScopes(ctx context.Context, tenantI
 
 func mustTempDir(t *testing.T) string {
 	t.Helper()
-	d, err := os.MkdirTemp("", "dat9-auth-*")
+	d, err := os.MkdirTemp("", "agent-drive-auth-*")
 	if err != nil {
 		t.Fatal(err)
 	}

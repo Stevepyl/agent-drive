@@ -25,7 +25,7 @@ type ObjectCredentials struct {
 	Prefix          string `json:"prefix"`
 }
 
-// MintObjectCredentials asks drive9-server for STS credentials scoped to uri.
+// MintObjectCredentials asks agent-drive-server for STS credentials scoped to uri.
 func (c *Client) MintObjectCredentials(ctx context.Context, uri string, write bool) (*ObjectCredentials, error) {
 	body, err := json.Marshal(map[string]any{"uri": uri, "write": write})
 	if err != nil {

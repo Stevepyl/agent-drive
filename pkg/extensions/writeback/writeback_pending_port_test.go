@@ -82,11 +82,11 @@ func TestPortFsyncUploadsExactlyOnce(t *testing.T) {
 		case r.Method == http.MethodPut || r.Method == http.MethodPost:
 			puts.Add(1)
 			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("X-Dat9-Revision", "2")
+			w.Header().Set("X-Agent-Drive-Revision", "2")
 			_, _ = w.Write([]byte(`{"revision":2}`))
 		case r.Method == http.MethodHead:
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "1")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "1")
 			w.Header().Set("Content-Length", "0")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodGet:

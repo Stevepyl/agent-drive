@@ -15,7 +15,7 @@ import (
 	"github.com/Stevepyl/agent-drive/pkg/tenant/schema"
 )
 
-const envZeroAPIURL = "DRIVE9_ZERO_API_URL"
+const envZeroAPIURL = "AGENT_DRIVE_ZERO_API_URL"
 
 type Provisioner struct {
 	baseURL string
@@ -60,7 +60,7 @@ func (p *Provisioner) Provision(ctx context.Context, tenantID string) (*tenant.C
 		} `json:"instance"`
 	}
 
-	payload, _ := json.Marshal(reqBody{Tag: "dat9"})
+	payload, _ := json.Marshal(reqBody{Tag: "agent-drive"})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.baseURL+"/instances", bytes.NewReader(payload))
 	if err != nil {
 		return nil, err

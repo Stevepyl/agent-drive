@@ -228,7 +228,7 @@ func TestRecordTenantHTTPRequestAtCompletionDoesNotRecreateCleanedCounter(t *tes
 	recordTenantHTTPRequestAtCompletion(ctx)
 	recorder := httptest.NewRecorder()
 	metrics.WritePrometheus(recorder)
-	if strings.Contains(recorder.Body.String(), `drive9_tenant_requests_total{`) &&
+	if strings.Contains(recorder.Body.String(), `agent_drive_tenant_requests_total{`) &&
 		strings.Contains(recorder.Body.String(), `tenant_id="`+tenantID+`"`) {
 		t.Fatalf("tenant request counter recreated after cleanup:\n%s", recorder.Body.String())
 	}

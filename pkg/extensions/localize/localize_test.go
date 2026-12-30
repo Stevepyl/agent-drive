@@ -36,8 +36,8 @@ func TestReservedNamespaceNeverRoutesLocal(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range []string{
-		"/.drive9/git-workspaces/ws-1/overlay/repo/node_modules/x.js",
-		"/.drive9/layers/layer_1/tree/repo/node_modules/y.js",
+		"/.agent-drive/git-workspaces/ws-1/overlay/repo/node_modules/x.js",
+		"/.agent-drive/layers/layer_1/tree/repo/node_modules/y.js",
 	} {
 		if _, claimed, err := f.StatLocal(context.Background(), fs.NewEmptyFilesystem(), p); claimed || err != nil {
 			t.Fatalf("StatLocal(%q) = claimed=%v err=%v, want reserved namespace to stay remote", p, claimed, err)

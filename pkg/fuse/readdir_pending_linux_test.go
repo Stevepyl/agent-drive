@@ -52,7 +52,7 @@ type pendingKernelStack struct {
 
 // mountPendingKernelStack mounts the facade (writeback over core) on a
 // kernel mountpoint. It skips when Linux FUSE is unavailable unless
-// DRIVE9_REQUIRE_KERNEL_FUSE pins the run.
+// AGENT_DRIVE_REQUIRE_KERNEL_FUSE pins the run.
 func mountPendingKernelStack(t *testing.T, tsURL, syncMode string) *pendingKernelStack {
 	t.Helper()
 	cl := client.New(tsURL, "")
@@ -102,8 +102,8 @@ func mountPendingKernelStack(t *testing.T, tsURL, syncMode string) *pendingKerne
 	cf := &countingFS{FS: f}
 	mp := t.TempDir()
 	server, err := gofuse.NewServer(cf, mp, &gofuse.MountOptions{
-		FsName:             "drive9",
-		Name:               "drive9",
+		FsName:             "agent-drive",
+		Name:               "agent-drive",
 		MaxReadAhead:       8 << 20,
 		MaxWrite:           1024 * 1024,
 		MaxBackground:      32,
@@ -112,7 +112,7 @@ func mountPendingKernelStack(t *testing.T, tsURL, syncMode string) *pendingKerne
 		DirectMountStrict:  os.Geteuid() == 0,
 	})
 	if err != nil {
-		if os.Getenv("DRIVE9_REQUIRE_KERNEL_FUSE") == "1" {
+		if os.Getenv("AGENT_DRIVE_REQUIRE_KERNEL_FUSE") == "1" {
 			t.Fatal(err)
 		}
 		t.Skipf("cannot mount Linux FUSE: %v", err)
@@ -141,7 +141,7 @@ func (s *pendingKernelStack) drain(t *testing.T) {
 
 func TestReadDirPlusPendingKernel(t *testing.T) {
 	if _, err := os.Stat("/dev/fuse"); err != nil {
-		if os.Getenv("DRIVE9_REQUIRE_KERNEL_FUSE") == "1" {
+		if os.Getenv("AGENT_DRIVE_REQUIRE_KERNEL_FUSE") == "1" {
 			t.Fatal(err)
 		}
 		t.Skipf("Linux FUSE unavailable: %v", err)
@@ -214,13 +214,13 @@ func testReadDirPlusPendingKernel(t *testing.T, mode string) {
 			data, found := remote[p]
 			mu.Unlock()
 			if p == "/" {
-				w.Header().Set("X-Dat9-IsDir", "true")
+				w.Header().Set("X-Agent-Drive-IsDir", "true")
 			} else if !found {
 				w.WriteHeader(http.StatusNotFound)
 				return
 			}
 			w.Header().Set("Content-Length", strconv.Itoa(len(data)))
-			w.Header().Set("X-Dat9-Revision", "1")
+			w.Header().Set("X-Agent-Drive-Revision", "1")
 		case r.Method == http.MethodDelete:
 			mu.Lock()
 			delete(remote, p)

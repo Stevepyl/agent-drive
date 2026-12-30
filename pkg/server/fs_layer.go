@@ -227,7 +227,7 @@ func (s *Server) handleFSLayerCreate(w http.ResponseWriter, r *http.Request, sto
 	}
 	actorID := strings.TrimSpace(req.ActorID)
 	if actorID == "" {
-		actorID = strings.TrimSpace(r.Header.Get("X-Dat9-Actor"))
+		actorID = strings.TrimSpace(r.Header.Get("X-Agent-Drive-Actor"))
 	}
 	baseRoot, err := pathutil.CanonicalizeDir(req.BaseRootPath)
 	if err != nil {
@@ -316,7 +316,7 @@ func fsLayerRenameTarget(entry *datastore.FSLayerEntry) string {
 	return string(entry.ContentBlob)
 }
 
-func (s *Server) handleFSLayerObject(w http.ResponseWriter, r *http.Request, b *backendpkg.Dat9Backend, store *datastore.Store) {
+func (s *Server) handleFSLayerObject(w http.ResponseWriter, r *http.Request, b *backendpkg.AgentDriveBackend, store *datastore.Store) {
 	rest := strings.TrimPrefix(r.URL.Path, "/v1/layers/")
 	rawID, sub, hasSub := strings.Cut(rest, "/")
 	if rawID == "" {
@@ -496,7 +496,7 @@ func fsLayerPathQuery(r *http.Request) string {
 	return r.URL.Query().Get("path")
 }
 
-func (s *Server) handleFSLayerObjectRead(w http.ResponseWriter, r *http.Request, b *backendpkg.Dat9Backend, store *datastore.Store, layer *datastore.FSLayer) {
+func (s *Server) handleFSLayerObjectRead(w http.ResponseWriter, r *http.Request, b *backendpkg.AgentDriveBackend, store *datastore.Store, layer *datastore.FSLayer) {
 	rawPath := fsLayerPathQuery(r)
 	if rawPath == "" {
 		errJSON(w, http.StatusBadRequest, "path is required")
@@ -593,7 +593,7 @@ func resolveFSLayerObjectEntry(ctx context.Context, store *datastore.Store, laye
 	return entry, true, nil
 }
 
-func (s *Server) handleFSLayerObjectUpload(w http.ResponseWriter, r *http.Request, b *backendpkg.Dat9Backend, store *datastore.Store, layer *datastore.FSLayer) {
+func (s *Server) handleFSLayerObjectUpload(w http.ResponseWriter, r *http.Request, b *backendpkg.AgentDriveBackend, store *datastore.Store, layer *datastore.FSLayer) {
 	if layer.State != datastore.FSLayerStateActive {
 		errJSON(w, http.StatusConflict, "fs layer is not active")
 		return
@@ -684,7 +684,7 @@ func (s *Server) handleFSLayerEvents(w http.ResponseWriter, r *http.Request, sto
 	_ = json.NewEncoder(w).Encode(map[string]any{"events": toFSLayerEventResponses(events)})
 }
 
-func (s *Server) handleFSLayerEntryUpsert(w http.ResponseWriter, r *http.Request, b *backendpkg.Dat9Backend, store *datastore.Store, layer *datastore.FSLayer) {
+func (s *Server) handleFSLayerEntryUpsert(w http.ResponseWriter, r *http.Request, b *backendpkg.AgentDriveBackend, store *datastore.Store, layer *datastore.FSLayer) {
 	if layer.State != datastore.FSLayerStateActive {
 		errJSON(w, http.StatusConflict, "fs layer is not active")
 		return
@@ -852,7 +852,7 @@ func (s *Server) handleFSLayerFork(w http.ResponseWriter, r *http.Request, store
 	}
 	actorID := strings.TrimSpace(req.ActorID)
 	if actorID == "" {
-		actorID = strings.TrimSpace(r.Header.Get("X-Dat9-Actor"))
+		actorID = strings.TrimSpace(r.Header.Get("X-Agent-Drive-Actor"))
 	}
 	child, err := store.ForkFSLayer(r.Context(), datastore.FSLayerForkOptions{
 		ChildLayerID:  childID,
@@ -897,7 +897,7 @@ func (s *Server) handleFSLayerChain(w http.ResponseWriter, r *http.Request, stor
 	_ = json.NewEncoder(w).Encode(map[string]any{"chain": out})
 }
 
-func (s *Server) handleFSLayerCommit(w http.ResponseWriter, r *http.Request, b *backendpkg.Dat9Backend, store *datastore.Store, layer *datastore.FSLayer) {
+func (s *Server) handleFSLayerCommit(w http.ResponseWriter, r *http.Request, b *backendpkg.AgentDriveBackend, store *datastore.Store, layer *datastore.FSLayer) {
 	if layer.State == datastore.FSLayerStateCommitted {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(fsLayerCommitResponse{
@@ -1392,7 +1392,7 @@ type fsLayerBaseSnapshot struct {
 	SnapshotOK bool
 }
 
-func snapshotFSLayerCommit(ctx context.Context, b *backendpkg.Dat9Backend, entries []datastore.FSLayerEntry) ([]fsLayerBaseSnapshot, error) {
+func snapshotFSLayerCommit(ctx context.Context, b *backendpkg.AgentDriveBackend, entries []datastore.FSLayerEntry) ([]fsLayerBaseSnapshot, error) {
 	seen := make(map[string]struct{})
 	var paths []string
 	cleanupOnly := make(map[string]bool)
@@ -1557,7 +1557,7 @@ func validateFSLayerCommitSnapshots(snapshots []fsLayerBaseSnapshot) error {
 // budget; a file larger than that is reported through TooLarge without being
 // read, because the backend materializes a whole file before applying an offset
 // or length.
-func snapshotFSLayerBasePath(ctx context.Context, b *backendpkg.Dat9Backend, path string, dataBudget int64) fsLayerBaseSnapshot {
+func snapshotFSLayerBasePath(ctx context.Context, b *backendpkg.AgentDriveBackend, path string, dataBudget int64) fsLayerBaseSnapshot {
 	snap := fsLayerBaseSnapshot{Path: path, SnapshotOK: true}
 	nf, err := b.StatNodeCtx(ctx, path)
 	if errors.Is(err, datastore.ErrNotFound) {
@@ -1598,7 +1598,7 @@ func snapshotFSLayerBasePath(ctx context.Context, b *backendpkg.Dat9Backend, pat
 	return snap
 }
 
-func rollbackFSLayerCommit(ctx context.Context, b *backendpkg.Dat9Backend, snapshots []fsLayerBaseSnapshot, ownedByCommit func(string) bool) error {
+func rollbackFSLayerCommit(ctx context.Context, b *backendpkg.AgentDriveBackend, snapshots []fsLayerBaseSnapshot, ownedByCommit func(string) bool) error {
 	for i := len(snapshots) - 1; i >= 0; i-- {
 		if err := restoreFSLayerBaseSnapshot(ctx, b, &snapshots[i], ownedByCommit); err != nil {
 			return err
@@ -1607,7 +1607,7 @@ func rollbackFSLayerCommit(ctx context.Context, b *backendpkg.Dat9Backend, snaps
 	return nil
 }
 
-func restoreFSLayerBaseSnapshot(ctx context.Context, b *backendpkg.Dat9Backend, snap *fsLayerBaseSnapshot, ownedByCommit func(string) bool) error {
+func restoreFSLayerBaseSnapshot(ctx context.Context, b *backendpkg.AgentDriveBackend, snap *fsLayerBaseSnapshot, ownedByCommit func(string) bool) error {
 	if snap == nil || snap.Path == "" {
 		return nil
 	}
@@ -1665,7 +1665,7 @@ func restoreFSLayerBaseSnapshot(ctx context.Context, b *backendpkg.Dat9Backend, 
 // non-empty directory to be removed recursively, which is only correct for a name this
 // commit created: the children under it are the plan's own work. Anything else is a
 // concurrent writer's state and is left alone.
-func removeFSLayerBasePathIfExists(ctx context.Context, b *backendpkg.Dat9Backend, path string, ownedByCommit func(string) bool) error {
+func removeFSLayerBasePathIfExists(ctx context.Context, b *backendpkg.AgentDriveBackend, path string, ownedByCommit func(string) bool) error {
 	nf, err := b.StatNodeCtx(ctx, path)
 	if errors.Is(err, datastore.ErrNotFound) {
 		return nil
@@ -1695,7 +1695,7 @@ func removeFSLayerBasePathIfExists(ctx context.Context, b *backendpkg.Dat9Backen
 }
 
 // forceRemoveFSLayerDir removes a directory tree bottom-up.
-func forceRemoveFSLayerDir(ctx context.Context, b *backendpkg.Dat9Backend, path string) error {
+func forceRemoveFSLayerDir(ctx context.Context, b *backendpkg.AgentDriveBackend, path string) error {
 	children, err := b.ReadDirCtx(ctx, path)
 	if err != nil {
 		if errors.Is(err, datastore.ErrNotFound) {
@@ -1728,7 +1728,7 @@ func isFSLayerSymlinkMode(mode uint32) bool {
 }
 
 // planFSLayerCommitVsMain implements D18: apply set ≡ overlay − live main.
-func planFSLayerCommitVsMain(ctx context.Context, b *backendpkg.Dat9Backend, overlay map[string]datastore.FSLayerOverlayNode) ([]datastore.FSLayerEntry, error) {
+func planFSLayerCommitVsMain(ctx context.Context, b *backendpkg.AgentDriveBackend, overlay map[string]datastore.FSLayerOverlayNode) ([]datastore.FSLayerEntry, error) {
 	drafts := datastore.OverlayCommitDrafts(overlay)
 	out := make([]datastore.FSLayerEntry, 0, len(drafts))
 	for i := range drafts {
@@ -1917,7 +1917,7 @@ func fsLayerOverlayMatchesMain(e *datastore.FSLayerEntry, nf *datastore.NodeWith
 	return false
 }
 
-func fsLayerInlineBlobMatchesMain(ctx context.Context, b *backendpkg.Dat9Backend, e *datastore.FSLayerEntry, nf *datastore.NodeWithFile) (bool, error) {
+func fsLayerInlineBlobMatchesMain(ctx context.Context, b *backendpkg.AgentDriveBackend, e *datastore.FSLayerEntry, nf *datastore.NodeWithFile) (bool, error) {
 	if b == nil || e == nil || nf == nil || nf.File == nil || len(e.ContentBlob) == 0 {
 		return false, nil
 	}
@@ -1937,7 +1937,7 @@ func fsLayerInlineBlobMatchesMain(ctx context.Context, b *backendpkg.Dat9Backend
 	return bytes.Equal(data, e.ContentBlob), nil
 }
 
-func fsLayerSymlinkMatchesMain(ctx context.Context, b *backendpkg.Dat9Backend, e *datastore.FSLayerEntry) (bool, error) {
+func fsLayerSymlinkMatchesMain(ctx context.Context, b *backendpkg.AgentDriveBackend, e *datastore.FSLayerEntry) (bool, error) {
 	if b == nil || e == nil {
 		return false, nil
 	}
@@ -1968,7 +1968,7 @@ func fsLayerSymlinkMatchesMain(ctx context.Context, b *backendpkg.Dat9Backend, e
 	return string(data) == want, nil
 }
 
-func fillFSLayerBaseSnapshot(ctx context.Context, b *backendpkg.Dat9Backend, entry *datastore.FSLayerEntry) {
+func fillFSLayerBaseSnapshot(ctx context.Context, b *backendpkg.AgentDriveBackend, entry *datastore.FSLayerEntry) {
 	if b == nil || entry == nil || entry.BaseRevision != 0 || entry.BaseInodeID != "" {
 		return
 	}
@@ -1986,7 +1986,7 @@ func fillFSLayerBaseSnapshot(ctx context.Context, b *backendpkg.Dat9Backend, ent
 	}
 }
 
-func preflightFSLayerCommit(ctx context.Context, b *backendpkg.Dat9Backend, entries []datastore.FSLayerEntry, recoveringCommit bool) []fsLayerCommitConflict {
+func preflightFSLayerCommit(ctx context.Context, b *backendpkg.AgentDriveBackend, entries []datastore.FSLayerEntry, recoveringCommit bool) []fsLayerCommitConflict {
 	var conflicts []fsLayerCommitConflict
 	for i := range entries {
 		entry := &entries[i]
@@ -2081,7 +2081,7 @@ func preflightFSLayerCommit(ctx context.Context, b *backendpkg.Dat9Backend, entr
 	return conflicts
 }
 
-func fsLayerEntryAlreadyApplied(ctx context.Context, b *backendpkg.Dat9Backend, entry *datastore.FSLayerEntry) (bool, error) {
+func fsLayerEntryAlreadyApplied(ctx context.Context, b *backendpkg.AgentDriveBackend, entry *datastore.FSLayerEntry) (bool, error) {
 	if entry == nil {
 		return false, nil
 	}
@@ -2187,7 +2187,7 @@ func fsLayerEntryAlreadyApplied(ctx context.Context, b *backendpkg.Dat9Backend, 
 	}
 }
 
-func preflightFSLayerRename(ctx context.Context, b *backendpkg.Dat9Backend, entry *datastore.FSLayerEntry) []fsLayerCommitConflict {
+func preflightFSLayerRename(ctx context.Context, b *backendpkg.AgentDriveBackend, entry *datastore.FSLayerEntry) []fsLayerCommitConflict {
 	var conflicts []fsLayerCommitConflict
 	source, err := b.StatNodeCtx(ctx, entry.Path)
 	if errors.Is(err, datastore.ErrNotFound) {
@@ -2219,7 +2219,7 @@ func preflightFSLayerRename(ctx context.Context, b *backendpkg.Dat9Backend, entr
 	return conflicts
 }
 
-func ensureFSLayerEntryBaseStillMatches(ctx context.Context, b *backendpkg.Dat9Backend, entry *datastore.FSLayerEntry, touched map[string]struct{}) error {
+func ensureFSLayerEntryBaseStillMatches(ctx context.Context, b *backendpkg.AgentDriveBackend, entry *datastore.FSLayerEntry, touched map[string]struct{}) error {
 	if entry == nil || b == nil {
 		return nil
 	}
@@ -2325,7 +2325,7 @@ type fsLayerApplyOptions struct {
 // entry's path (parents first, then the created or moved inode; empty when the entry only
 // changed an existing path in place), so the caller can bound a rollback to this commit's own
 // work without re-reading the name.
-func applyFSLayerEntry(ctx context.Context, b *backendpkg.Dat9Backend, entry *datastore.FSLayerEntry, touched map[string]struct{}, opts fsLayerApplyOptions) (createdIDs []string, err error) {
+func applyFSLayerEntry(ctx context.Context, b *backendpkg.AgentDriveBackend, entry *datastore.FSLayerEntry, touched map[string]struct{}, opts fsLayerApplyOptions) (createdIDs []string, err error) {
 	if err := ensureFSLayerEntryBaseStillMatches(ctx, b, entry, touched); err != nil {
 		return nil, err
 	}
@@ -2466,7 +2466,7 @@ func applyFSLayerEntry(ctx context.Context, b *backendpkg.Dat9Backend, entry *da
 	}
 }
 
-func applyFSLayerEntryMode(ctx context.Context, b *backendpkg.Dat9Backend, path string, mode uint32, allowMissing bool) error {
+func applyFSLayerEntryMode(ctx context.Context, b *backendpkg.AgentDriveBackend, path string, mode uint32, allowMissing bool) error {
 	if mode == 0 {
 		return nil
 	}

@@ -21,11 +21,10 @@ import (
 )
 
 const (
-	EnvTiDBCloudNativeAPIURL    = "DRIVE9_TIDBCLOUD_NATIVE_API_URL"
-	EnvTiDBCloudLegacyAPIURL    = "DRIVE9_TIDBCLOUD_API_URL"
-	EnvTiDBCloudAPIKey          = "DRIVE9_TIDBCLOUD_API_KEY"
-	EnvTiDBCloudDAT9APISecret   = "DRIVE9_DAT9_TIDBCLOUD_API_SECRET"
-	EnvTiDBCloudLegacyAPISecret = "DRIVE9_TIDBCLOUD_API_SECRET"
+	EnvTiDBCloudNativeAPIURL = "AGENT_DRIVE_TIDBCLOUD_NATIVE_API_URL"
+	EnvTiDBCloudLegacyAPIURL = "AGENT_DRIVE_TIDBCLOUD_API_URL"
+	EnvTiDBCloudAPIKey       = "AGENT_DRIVE_TIDBCLOUD_API_KEY"
+	EnvTiDBCloudAPISecret    = "AGENT_DRIVE_TIDBCLOUD_API_SECRET"
 )
 
 // LegacyProvisioner keeps delete/fork operations available for persisted
@@ -43,13 +42,10 @@ func NewLegacyProvisionerFromEnv() (*LegacyProvisioner, error) {
 		apiURL = strings.TrimSpace(os.Getenv(EnvTiDBCloudLegacyAPIURL))
 	}
 	apiKey := strings.TrimSpace(os.Getenv(EnvTiDBCloudAPIKey))
-	apiSecret := strings.TrimSpace(os.Getenv(EnvTiDBCloudDAT9APISecret))
-	if apiSecret == "" {
-		apiSecret = strings.TrimSpace(os.Getenv(EnvTiDBCloudLegacyAPISecret))
-	}
+	apiSecret := strings.TrimSpace(os.Getenv(EnvTiDBCloudAPISecret))
 	if apiURL == "" || apiKey == "" || apiSecret == "" {
-		return nil, fmt.Errorf("%s or %s, %s, and %s or %s are required for legacy starter operations",
-			EnvTiDBCloudNativeAPIURL, EnvTiDBCloudLegacyAPIURL, EnvTiDBCloudAPIKey, EnvTiDBCloudDAT9APISecret, EnvTiDBCloudLegacyAPISecret)
+		return nil, fmt.Errorf("%s or %s, %s, and %s are required for legacy starter operations",
+			EnvTiDBCloudNativeAPIURL, EnvTiDBCloudLegacyAPIURL, EnvTiDBCloudAPIKey, EnvTiDBCloudAPISecret)
 	}
 	parsed, err := url.Parse(apiURL)
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
@@ -65,8 +61,7 @@ func NewLegacyProvisionerFromEnv() (*LegacyProvisioner, error) {
 
 func LegacyEnvPresent() bool {
 	return strings.TrimSpace(os.Getenv(EnvTiDBCloudAPIKey)) != "" ||
-		strings.TrimSpace(os.Getenv(EnvTiDBCloudDAT9APISecret)) != "" ||
-		strings.TrimSpace(os.Getenv(EnvTiDBCloudLegacyAPISecret)) != ""
+		strings.TrimSpace(os.Getenv(EnvTiDBCloudAPISecret)) != ""
 }
 
 func (p *LegacyProvisioner) ProviderType() string {

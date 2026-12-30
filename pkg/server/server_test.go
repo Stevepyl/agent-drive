@@ -41,15 +41,15 @@ func TestVaultMetricsDistinguishDisabledInvalidAndAvailable(t *testing.T) {
 	}
 
 	_ = NewWithConfig(Config{})
-	assertMetric(`drive9_feature_enabled{feature="vault"} 0.000000`)
+	assertMetric(`agent_drive_feature_enabled{feature="vault"} 0.000000`)
 
 	_ = NewWithConfig(Config{VaultMasterKey: []byte("invalid")})
-	assertMetric(`drive9_feature_enabled{feature="vault"} 1.000000`)
-	assertMetric(`drive9_module_up{module="vault"} 0.000000`)
+	assertMetric(`agent_drive_feature_enabled{feature="vault"} 1.000000`)
+	assertMetric(`agent_drive_module_up{module="vault"} 0.000000`)
 
 	_ = NewWithConfig(Config{VaultMasterKey: make([]byte, 32)})
-	assertMetric(`drive9_feature_enabled{feature="vault"} 1.000000`)
-	assertMetric(`drive9_module_up{module="vault"} 1.000000`)
+	assertMetric(`agent_drive_feature_enabled{feature="vault"} 1.000000`)
+	assertMetric(`agent_drive_module_up{module="vault"} 1.000000`)
 }
 
 func newTestServer(t *testing.T) *Server {
@@ -60,7 +60,7 @@ func newTestServer(t *testing.T) *Server {
 func newTestServerWithLogger(t *testing.T, log *zap.Logger) *Server {
 	t.Helper()
 
-	s3Dir, err := os.MkdirTemp("", "dat9-srv-s3-*")
+	s3Dir, err := os.MkdirTemp("", "agent-drive-srv-s3-*")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func insertHistoricalRootDentry(t *testing.T, s *Server, inodeID string, mode ui
 func newLocalTenantShimServer(t *testing.T, apiKey string) *Server {
 	t.Helper()
 
-	s3Dir, err := os.MkdirTemp("", "dat9-srv-s3-local-*")
+	s3Dir, err := os.MkdirTemp("", "agent-drive-srv-s3-local-*")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +251,7 @@ func TestWriteReturnsCommittedRevision(t *testing.T) {
 func TestWriteEmitsBenchPhaseTiming(t *testing.T) {
 	logger.ResetBenchTimingLogEnabledForTest()
 	t.Cleanup(logger.ResetBenchTimingLogEnabledForTest)
-	t.Setenv("DRIVE9_BENCH_TIMING_LOG_ENABLED", "true")
+	t.Setenv("AGENT_DRIVE_BENCH_TIMING_LOG_ENABLED", "true")
 
 	core, recorded := observer.New(zap.InfoLevel)
 	s := newTestServerWithLogger(t, zap.New(core))
@@ -477,11 +477,11 @@ func TestStat(t *testing.T) {
 	if resp.Header.Get("Content-Length") != "4" {
 		t.Errorf("expected Content-Length 4, got %s", resp.Header.Get("Content-Length"))
 	}
-	if resp.Header.Get("X-Dat9-IsDir") != "false" {
-		t.Errorf("expected X-Dat9-IsDir false, got %s", resp.Header.Get("X-Dat9-IsDir"))
+	if resp.Header.Get("X-Agent-Drive-IsDir") != "false" {
+		t.Errorf("expected X-Agent-Drive-IsDir false, got %s", resp.Header.Get("X-Agent-Drive-IsDir"))
 	}
-	if got := resp.Header.Get("X-Dat9-Storage-Type"); got != "db9" {
-		t.Errorf("expected X-Dat9-Storage-Type db9 for small inline file, got %q", got)
+	if got := resp.Header.Get("X-Agent-Drive-Storage-Type"); got != "db9" {
+		t.Errorf("expected X-Agent-Drive-Storage-Type db9 for small inline file, got %q", got)
 	}
 }
 
@@ -510,8 +510,8 @@ func TestStatStorageTypeHeader(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("stat dir: %d", resp.StatusCode)
 	}
-	if got := resp.Header.Get("X-Dat9-Storage-Type"); got != "" {
-		t.Errorf("expected no X-Dat9-Storage-Type for directory, got %q", got)
+	if got := resp.Header.Get("X-Agent-Drive-Storage-Type"); got != "" {
+		t.Errorf("expected no X-Agent-Drive-Storage-Type for directory, got %q", got)
 	}
 }
 
@@ -909,8 +909,8 @@ func TestStatMetadataIncludesTagsAndSemanticText(t *testing.T) {
 	defer ts.Close()
 
 	writeReq, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/meta.txt", strings.NewReader("hello metadata"))
-	writeReq.Header.Add("X-Dat9-Tag", "owner=alice")
-	writeReq.Header.Add("X-Dat9-Tag", "topic=note")
+	writeReq.Header.Add("X-Agent-Drive-Tag", "owner=alice")
+	writeReq.Header.Add("X-Agent-Drive-Tag", "topic=note")
 	writeResp, err := http.DefaultClient.Do(writeReq)
 	if err != nil {
 		t.Fatal(err)
@@ -954,8 +954,8 @@ func TestStatMetadataIncludesTagsAndSemanticText(t *testing.T) {
 	if out.Mtime == nil || *out.Mtime <= 0 {
 		t.Fatalf("expected mtime > 0, got %+v", out)
 	}
-	if got := resp.Header.Get("X-Dat9-Mtime"); got != strconv.FormatInt(*out.Mtime, 10) {
-		t.Fatalf("X-Dat9-Mtime = %q, want %d", got, *out.Mtime)
+	if got := resp.Header.Get("X-Agent-Drive-Mtime"); got != strconv.FormatInt(*out.Mtime, 10) {
+		t.Fatalf("X-Agent-Drive-Mtime = %q, want %d", got, *out.Mtime)
 	}
 	if out.Tags["owner"] != "alice" || out.Tags["topic"] != "note" || len(out.Tags) != 2 {
 		t.Fatalf("unexpected tags: %+v", out.Tags)
@@ -997,8 +997,8 @@ func TestWriteRejectsDuplicateTagHeaders(t *testing.T) {
 	defer ts.Close()
 
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/dup-tags.txt", strings.NewReader("x"))
-	req.Header.Add("X-Dat9-Tag", "owner=alice")
-	req.Header.Add("X-Dat9-Tag", "owner=bob")
+	req.Header.Add("X-Agent-Drive-Tag", "owner=alice")
+	req.Header.Add("X-Agent-Drive-Tag", "owner=bob")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -1008,7 +1008,7 @@ func TestWriteRejectsDuplicateTagHeaders(t *testing.T) {
 		t.Fatalf("status = %d, want 400", resp.StatusCode)
 	}
 	body, _ := io.ReadAll(resp.Body)
-	if !strings.Contains(string(body), "duplicate X-Dat9-Tag key") {
+	if !strings.Contains(string(body), "duplicate X-Agent-Drive-Tag key") {
 		t.Fatalf("response = %q, want duplicate tag error", body)
 	}
 }
@@ -1047,7 +1047,7 @@ func TestWriteRejectsOverlongTagHeaders(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/long-tags.txt", strings.NewReader("x"))
-			req.Header.Add("X-Dat9-Tag", tc.header)
+			req.Header.Add("X-Agent-Drive-Tag", tc.header)
 			resp, err := http.DefaultClient.Do(req)
 			if err != nil {
 				t.Fatal(err)
@@ -1070,9 +1070,9 @@ func TestWriteRejectsTagsOnLegacyLargeFileInitiate(t *testing.T) {
 	defer ts.Close()
 
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/large-tags.bin", strings.NewReader(""))
-	req.Header.Set("X-Dat9-Content-Length", "50000")
-	req.Header.Set("X-Dat9-Part-Checksums", "AAAAAA==")
-	req.Header.Add("X-Dat9-Tag", "owner=alice")
+	req.Header.Set("X-Agent-Drive-Content-Length", "50000")
+	req.Header.Set("X-Agent-Drive-Part-Checksums", "AAAAAA==")
+	req.Header.Add("X-Agent-Drive-Tag", "owner=alice")
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -1083,7 +1083,7 @@ func TestWriteRejectsTagsOnLegacyLargeFileInitiate(t *testing.T) {
 		t.Fatalf("status = %d, want 400", resp.StatusCode)
 	}
 	body, _ := io.ReadAll(resp.Body)
-	if !strings.Contains(string(body), "X-Dat9-Tag is not supported on large-file PUT initiate") {
+	if !strings.Contains(string(body), "X-Agent-Drive-Tag is not supported on large-file PUT initiate") {
 		t.Fatalf("response = %q, want unsupported large PUT tag error", body)
 	}
 }
@@ -1102,8 +1102,8 @@ func TestStatRoot(t *testing.T) {
 	if resp.StatusCode != 200 {
 		t.Fatalf("stat root: expected 200, got %d", resp.StatusCode)
 	}
-	if resp.Header.Get("X-Dat9-IsDir") != "true" {
-		t.Errorf("expected X-Dat9-IsDir true, got %s", resp.Header.Get("X-Dat9-IsDir"))
+	if resp.Header.Get("X-Agent-Drive-IsDir") != "true" {
+		t.Errorf("expected X-Agent-Drive-IsDir true, got %s", resp.Header.Get("X-Agent-Drive-IsDir"))
 	}
 	if resp.Header.Get("Content-Length") != "0" {
 		t.Errorf("expected Content-Length 0, got %s", resp.Header.Get("Content-Length"))
@@ -1164,8 +1164,8 @@ func TestStatDirectoryWithoutTrailingSlash(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("stat dir without trailing slash: %d", resp.StatusCode)
 	}
-	if resp.Header.Get("X-Dat9-IsDir") != "true" {
-		t.Errorf("expected X-Dat9-IsDir true, got %s", resp.Header.Get("X-Dat9-IsDir"))
+	if resp.Header.Get("X-Agent-Drive-IsDir") != "true" {
+		t.Errorf("expected X-Agent-Drive-IsDir true, got %s", resp.Header.Get("X-Agent-Drive-IsDir"))
 	}
 	if resp.Header.Get("Content-Length") != "0" {
 		t.Errorf("expected Content-Length 0, got %s", resp.Header.Get("Content-Length"))
@@ -1198,15 +1198,15 @@ func TestStatDirectoryReturnsMode(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("stat dir: %d", resp.StatusCode)
 	}
-	if resp.Header.Get("X-Dat9-IsDir") != "true" {
-		t.Errorf("expected X-Dat9-IsDir true, got %s", resp.Header.Get("X-Dat9-IsDir"))
+	if resp.Header.Get("X-Agent-Drive-IsDir") != "true" {
+		t.Errorf("expected X-Agent-Drive-IsDir true, got %s", resp.Header.Get("X-Agent-Drive-IsDir"))
 	}
-	modeHdr := resp.Header.Get("X-Dat9-Mode")
+	modeHdr := resp.Header.Get("X-Agent-Drive-Mode")
 	if modeHdr == "" {
-		t.Error("expected X-Dat9-Mode header for directory, got empty")
+		t.Error("expected X-Agent-Drive-Mode header for directory, got empty")
 	}
 	if modeHdr != "448" { // 0o700 = 448 decimal
-		t.Errorf("expected X-Dat9-Mode 448, got %s", modeHdr)
+		t.Errorf("expected X-Agent-Drive-Mode 448, got %s", modeHdr)
 	}
 }
 
@@ -1237,8 +1237,8 @@ func TestSymlinkRoundTrip(t *testing.T) {
 		t.Fatalf("stat link: %d", resp.StatusCode)
 	}
 	wantMode := strconv.FormatUint(uint64(uint32(syscall.S_IFLNK)|0o777), 10)
-	if got := resp.Header.Get("X-Dat9-Mode"); got != wantMode {
-		t.Fatalf("X-Dat9-Mode = %s, want %s", got, wantMode)
+	if got := resp.Header.Get("X-Agent-Drive-Mode"); got != wantMode {
+		t.Fatalf("X-Agent-Drive-Mode = %s, want %s", got, wantMode)
 	}
 	if got := resp.Header.Get("Content-Length"); got != strconv.Itoa(len("../target.txt")) {
 		t.Fatalf("Content-Length = %s, want %d", got, len("../target.txt"))
@@ -1477,14 +1477,14 @@ func TestWriteWithExpectedRevisionConflict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rev, _ := strconv.ParseInt(resp.Header.Get("X-Dat9-Revision"), 10, 64)
+	rev, _ := strconv.ParseInt(resp.Header.Get("X-Agent-Drive-Revision"), 10, 64)
 	_ = resp.Body.Close()
 	if rev != 1 {
 		t.Fatalf("initial revision = %d, want 1", rev)
 	}
 
 	req, _ = http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/cas.txt", strings.NewReader("stale"))
-	req.Header.Set("X-Dat9-Expected-Revision", "0")
+	req.Header.Set("X-Agent-Drive-Expected-Revision", "0")
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -1495,7 +1495,7 @@ func TestWriteWithExpectedRevisionConflict(t *testing.T) {
 	}
 
 	req, _ = http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/cas.txt", strings.NewReader("v2"))
-	req.Header.Set("X-Dat9-Expected-Revision", "1")
+	req.Header.Set("X-Agent-Drive-Expected-Revision", "1")
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -1506,7 +1506,7 @@ func TestWriteWithExpectedRevisionConflict(t *testing.T) {
 	}
 
 	req, _ = http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/cas.txt", strings.NewReader("late"))
-	req.Header.Set("X-Dat9-Expected-Revision", "1")
+	req.Header.Set("X-Agent-Drive-Expected-Revision", "1")
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -1530,7 +1530,7 @@ func TestWriteWithExpectedRevisionConflict(t *testing.T) {
 func TestWriteCreateIfAbsentSkipsPreStat(t *testing.T) {
 	logger.ResetBenchTimingLogEnabledForTest()
 	t.Cleanup(logger.ResetBenchTimingLogEnabledForTest)
-	t.Setenv("DRIVE9_BENCH_TIMING_LOG_ENABLED", "true")
+	t.Setenv("AGENT_DRIVE_BENCH_TIMING_LOG_ENABLED", "true")
 
 	core, recorded := observer.New(zap.InfoLevel)
 	s := newTestServerWithLogger(t, zap.New(core))
@@ -1538,7 +1538,7 @@ func TestWriteCreateIfAbsentSkipsPreStat(t *testing.T) {
 	defer ts.Close()
 
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/create-fast.txt", strings.NewReader("v1"))
-	req.Header.Set("X-Dat9-Expected-Revision", "0")
+	req.Header.Set("X-Agent-Drive-Expected-Revision", "0")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -1549,7 +1549,7 @@ func TestWriteCreateIfAbsentSkipsPreStat(t *testing.T) {
 	}
 
 	req, _ = http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/create-fast.txt", strings.NewReader("duplicate"))
-	req.Header.Set("X-Dat9-Expected-Revision", "0")
+	req.Header.Set("X-Agent-Drive-Expected-Revision", "0")
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -1751,8 +1751,8 @@ func TestCreateFileActionCreatesEmptyFileAndConflicts(t *testing.T) {
 	if resp.Header.Get("Content-Length") != "0" {
 		t.Fatalf("Content-Length = %q, want 0", resp.Header.Get("Content-Length"))
 	}
-	if resp.Header.Get("X-Dat9-Revision") != "1" {
-		t.Fatalf("X-Dat9-Revision = %q, want 1", resp.Header.Get("X-Dat9-Revision"))
+	if resp.Header.Get("X-Agent-Drive-Revision") != "1" {
+		t.Fatalf("X-Agent-Drive-Revision = %q, want 1", resp.Header.Get("X-Agent-Drive-Revision"))
 	}
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -1867,7 +1867,7 @@ func TestCopy(t *testing.T) {
 
 	// Copy (zero-copy)
 	req, _ = http.NewRequest(http.MethodPost, ts.URL+"/v1/fs/dst.txt?copy", nil)
-	req.Header.Set("X-Dat9-Copy-Source", "/src.txt")
+	req.Header.Set("X-Agent-Drive-Copy-Source", "/src.txt")
 	resp, _ = http.DefaultClient.Do(req)
 	_ = resp.Body.Close()
 	if resp.StatusCode != 200 {
@@ -1886,10 +1886,10 @@ func TestCopy(t *testing.T) {
 func TestSourcePathHeaderDecodesBase64URL(t *testing.T) {
 	const path = "/source\nname\twith\rwhitespace.txt"
 	req := httptest.NewRequest(http.MethodPost, "/v1/fs/destination?copy", nil)
-	req.Header.Set("X-Dat9-Copy-Source", base64.RawURLEncoding.EncodeToString([]byte(path)))
-	req.Header.Set("X-Dat9-Path-Encoding", "base64url")
+	req.Header.Set("X-Agent-Drive-Copy-Source", base64.RawURLEncoding.EncodeToString([]byte(path)))
+	req.Header.Set("X-Agent-Drive-Path-Encoding", "base64url")
 
-	got, err := sourcePathFromHeader(req, "X-Dat9-Copy-Source")
+	got, err := sourcePathFromHeader(req, "X-Agent-Drive-Copy-Source")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1900,10 +1900,10 @@ func TestSourcePathHeaderDecodesBase64URL(t *testing.T) {
 
 func TestSourcePathHeaderRejectsUnsupportedEncoding(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/v1/fs/destination?copy", nil)
-	req.Header.Set("X-Dat9-Copy-Source", "/source.txt")
-	req.Header.Set("X-Dat9-Path-Encoding", "hex")
+	req.Header.Set("X-Agent-Drive-Copy-Source", "/source.txt")
+	req.Header.Set("X-Agent-Drive-Path-Encoding", "hex")
 
-	if _, err := sourcePathFromHeader(req, "X-Dat9-Copy-Source"); err == nil {
+	if _, err := sourcePathFromHeader(req, "X-Agent-Drive-Copy-Source"); err == nil {
 		t.Fatal("sourcePathFromHeader error = nil, want unsupported encoding error")
 	}
 }
@@ -1924,7 +1924,7 @@ func TestHardlinkRoundTrip(t *testing.T) {
 	}
 
 	req, _ = http.NewRequest(http.MethodPost, ts.URL+"/v1/fs/dst.txt?hardlink=1", nil)
-	req.Header.Set("X-Dat9-Hardlink-Source", "/src.txt")
+	req.Header.Set("X-Agent-Drive-Hardlink-Source", "/src.txt")
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -1952,17 +1952,17 @@ func TestHardlinkRoundTrip(t *testing.T) {
 	if dstStat.StatusCode != http.StatusOK {
 		t.Fatalf("stat dst: %d", dstStat.StatusCode)
 	}
-	if srcStat.Header.Get("X-Dat9-Resource-ID") == "" {
+	if srcStat.Header.Get("X-Agent-Drive-Resource-ID") == "" {
 		t.Fatal("src resource id is empty")
 	}
-	if srcStat.Header.Get("X-Dat9-Resource-ID") != dstStat.Header.Get("X-Dat9-Resource-ID") {
+	if srcStat.Header.Get("X-Agent-Drive-Resource-ID") != dstStat.Header.Get("X-Agent-Drive-Resource-ID") {
 		t.Fatalf("resource ids differ: src=%q dst=%q",
-			srcStat.Header.Get("X-Dat9-Resource-ID"), dstStat.Header.Get("X-Dat9-Resource-ID"))
+			srcStat.Header.Get("X-Agent-Drive-Resource-ID"), dstStat.Header.Get("X-Agent-Drive-Resource-ID"))
 	}
-	if got := srcStat.Header.Get("X-Dat9-Nlink"); got != "2" {
+	if got := srcStat.Header.Get("X-Agent-Drive-Nlink"); got != "2" {
 		t.Fatalf("src nlink = %q, want 2", got)
 	}
-	if got := dstStat.Header.Get("X-Dat9-Nlink"); got != "2" {
+	if got := dstStat.Header.Get("X-Agent-Drive-Nlink"); got != "2" {
 		t.Fatalf("dst nlink = %q, want 2", got)
 	}
 
@@ -1987,14 +1987,14 @@ func TestHardlinkRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = dstStatAfter.Body.Close()
-	if srcStatAfter.Header.Get("X-Dat9-Resource-ID") != dstStatAfter.Header.Get("X-Dat9-Resource-ID") {
+	if srcStatAfter.Header.Get("X-Agent-Drive-Resource-ID") != dstStatAfter.Header.Get("X-Agent-Drive-Resource-ID") {
 		t.Fatalf("resource ids differ after overwrite: src=%q dst=%q",
-			srcStatAfter.Header.Get("X-Dat9-Resource-ID"), dstStatAfter.Header.Get("X-Dat9-Resource-ID"))
+			srcStatAfter.Header.Get("X-Agent-Drive-Resource-ID"), dstStatAfter.Header.Get("X-Agent-Drive-Resource-ID"))
 	}
-	if got := srcStatAfter.Header.Get("X-Dat9-Nlink"); got != "2" {
+	if got := srcStatAfter.Header.Get("X-Agent-Drive-Nlink"); got != "2" {
 		t.Fatalf("src nlink after overwrite = %q, want 2", got)
 	}
-	if got := dstStatAfter.Header.Get("X-Dat9-Nlink"); got != "2" {
+	if got := dstStatAfter.Header.Get("X-Agent-Drive-Nlink"); got != "2" {
 		t.Fatalf("dst nlink after overwrite = %q, want 2", got)
 	}
 	resp, err = http.Get(ts.URL + "/v1/fs/src.txt")
@@ -2020,7 +2020,7 @@ func TestRename(t *testing.T) {
 
 	// Rename
 	req, _ = http.NewRequest(http.MethodPost, ts.URL+"/v1/fs/new.txt?rename", nil)
-	req.Header.Set("X-Dat9-Rename-Source", "/old.txt")
+	req.Header.Set("X-Agent-Drive-Rename-Source", "/old.txt")
 	resp, _ = http.DefaultClient.Do(req)
 	_ = resp.Body.Close()
 	if resp.StatusCode != 200 {
@@ -2063,7 +2063,7 @@ func TestRenameReplacesExistingFile(t *testing.T) {
 	}
 
 	req, _ = http.NewRequest(http.MethodPost, ts.URL+"/v1/fs/config?rename", nil)
-	req.Header.Set("X-Dat9-Rename-Source", "/config.lock")
+	req.Header.Set("X-Agent-Drive-Rename-Source", "/config.lock")
 	resp, _ = http.DefaultClient.Do(req)
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -2331,64 +2331,64 @@ func TestMetricsEndpoint(t *testing.T) {
 	_ = findBadResp.Body.Close()
 
 	text := scrapeMetrics()
-	if !strings.Contains(text, "drive9_http_requests_total") {
+	if !strings.Contains(text, "agent_drive_http_requests_total") {
 		t.Fatalf("expected requests metric in response: %s", text)
 	}
 	if !strings.Contains(text, `route="/v1/fs/*"`) {
 		t.Fatalf("expected fs route metric label in response: %s", text)
 	}
-	if !strings.Contains(text, "drive9_http_inflight_requests") {
+	if !strings.Contains(text, "agent_drive_http_inflight_requests") {
 		t.Fatalf("expected inflight metric in response: %s", text)
 	}
-	if !strings.Contains(text, `drive9_http_inflight_requests{route="/v1/fs/*"} 0.000000`) {
+	if !strings.Contains(text, `agent_drive_http_inflight_requests{route="/v1/fs/*"} 0.000000`) {
 		t.Fatalf("expected route-scoped inflight metric in response: %s", text)
 	}
-	if !strings.Contains(text, `drive9_service_operations_total{component="backend",operation="exec_sql",result="ok"}`) {
+	if !strings.Contains(text, `agent_drive_service_operations_total{component="backend",operation="exec_sql",result="ok"}`) {
 		t.Fatalf("expected backend service metric in response: %s", text)
 	}
-	if !strings.Contains(text, `drive9_http_request_duration_seconds_bucket{method="GET",route="/v1/fs/*",le="0.1"}`) {
+	if !strings.Contains(text, `agent_drive_http_request_duration_seconds_bucket{method="GET",route="/v1/fs/*",le="0.1"}`) {
 		t.Fatalf("expected http duration histogram bucket in response: %s", text)
 	}
-	if !strings.Contains(text, `drive9_http_request_body_read_duration_seconds_bucket{body_size_bucket="le_1KiB",method="PUT",route="/v1/fs/*",status_class="2xx",le="0.1"}`) {
+	if !strings.Contains(text, `agent_drive_http_request_body_read_duration_seconds_bucket{body_size_bucket="le_1KiB",method="PUT",route="/v1/fs/*",status_class="2xx",le="0.1"}`) {
 		t.Fatalf("expected request body read duration histogram bucket in response: %s", text)
 	}
-	if !strings.Contains(text, `drive9_service_operation_duration_seconds_bucket{component="backend",operation="exec_sql",result="ok",le="0.01"}`) {
+	if !strings.Contains(text, `agent_drive_service_operation_duration_seconds_bucket{component="backend",operation="exec_sql",result="ok",le="0.01"}`) {
 		t.Fatalf("expected service operation histogram bucket in response: %s", text)
 	}
-	if !strings.Contains(text, `drive9_db_operations_total{operation="`) || !strings.Contains(text, `role="user"`) {
+	if !strings.Contains(text, `agent_drive_db_operations_total{operation="`) || !strings.Contains(text, `role="user"`) {
 		t.Fatalf("expected user db operation metric in response: %s", text)
 	}
-	if !strings.Contains(text, `drive9_db_pool_registered{role="user"`) {
+	if !strings.Contains(text, `agent_drive_db_pool_registered{role="user"`) {
 		t.Fatalf("expected user db pool metric in response: %s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_requests_total{action="write",status_class="2xx",surface="fs",tenant_id="local",tidbcloud_org_id="guest"}`) {
+	if !strings.Contains(text, `agent_drive_tenant_requests_total{action="write",status_class="2xx",surface="fs",tenant_id="local",tidbcloud_org_id="guest"}`) {
 		t.Errorf("expected tenant request usage metric in response: %s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_request_duration_seconds_bucket{status_class="2xx",surface="fs",le="0.1"}`) {
+	if !strings.Contains(text, `agent_drive_tenant_request_duration_seconds_bucket{status_class="2xx",surface="fs",le="0.1"}`) {
 		t.Errorf("expected tenant request duration usage metric in response: %s", text)
 	}
-	if strings.Contains(text, `drive9_tenant_inflight_requests{surface="fs",tenant_id="local",tidbcloud_org_id="guest"}`) {
+	if strings.Contains(text, `agent_drive_tenant_inflight_requests{surface="fs",tenant_id="local",tidbcloud_org_id="guest"}`) {
 		t.Errorf("completed tenant in-flight usage metric should be removed: %s", text)
 	}
-	if strings.Contains(text, "drive9_tenant_http_bytes_total") {
+	if strings.Contains(text, "agent_drive_tenant_http_bytes_total") {
 		t.Errorf("HTTP transport byte metric should not be exported: %s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_file_bytes_total{direction="write",tenant_id="local",tidbcloud_org_id="guest"}`) {
+	if !strings.Contains(text, `agent_drive_tenant_file_bytes_total{direction="write",tenant_id="local",tidbcloud_org_id="guest"}`) {
 		t.Fatalf("expected tenant file write byte metric in response: %s", text)
 	}
-	if !strings.Contains(text, `drive9_tenant_file_bytes_total{direction="read",tenant_id="local",tidbcloud_org_id="guest"}`) {
+	if !strings.Contains(text, `agent_drive_tenant_file_bytes_total{direction="read",tenant_id="local",tidbcloud_org_id="guest"}`) {
 		t.Fatalf("expected tenant file read byte metric in response: %s", text)
 	}
-	if !strings.Contains(text, `drive9_business_events_total{event="fs_write",result="ok"}`) {
+	if !strings.Contains(text, `agent_drive_business_events_total{event="fs_write",result="ok"}`) {
 		t.Fatalf("expected aggregate fs_write event metric in response: %s", text)
 	}
-	if !strings.Contains(text, `drive9_business_events_total{event="fs_read",result="ok"}`) {
+	if !strings.Contains(text, `agent_drive_business_events_total{event="fs_read",result="ok"}`) {
 		t.Fatalf("expected aggregate fs_read event metric in response: %s", text)
 	}
-	if strings.Contains(text, `drive9_business_events_total{event="fs_write",result="ok",tenant_id=`) {
+	if strings.Contains(text, `agent_drive_business_events_total{event="fs_write",result="ok",tenant_id=`) {
 		t.Fatalf("fs_write event metric unexpectedly carries tenant labels: %s", text)
 	}
-	if !strings.Contains(text, `drive9_business_events_total{event="tenant_provision",result="error"}`) {
+	if !strings.Contains(text, `agent_drive_business_events_total{event="tenant_provision",result="error"}`) {
 		t.Fatalf("expected tenant_provision error metric in response: %s", text)
 	}
 }
@@ -2410,7 +2410,7 @@ func TestWriteBodyReadMetricRecordsFailureStatusClass(t *testing.T) {
 	}
 
 	text := scrapeMetrics()
-	if !strings.Contains(text, `drive9_http_request_body_read_duration_seconds_bucket{body_size_bucket="le_1KiB",method="PUT",route="/v1/fs/*",status_class="4xx",le="0.1"}`) {
+	if !strings.Contains(text, `agent_drive_http_request_body_read_duration_seconds_bucket{body_size_bucket="le_1KiB",method="PUT",route="/v1/fs/*",status_class="4xx",le="0.1"}`) {
 		t.Fatalf("expected failed body read histogram with 4xx status class, got: %s", text)
 	}
 }
@@ -2472,13 +2472,13 @@ func TestUploadActionMetrics(t *testing.T) {
 
 	text := scrapeMetrics()
 
-	if !strings.Contains(text, `drive9_business_events_total{event="upload_complete",result="error"}`) {
+	if !strings.Contains(text, `agent_drive_business_events_total{event="upload_complete",result="error"}`) {
 		t.Fatalf("expected upload_complete metric, got: %s", text)
 	}
-	if !strings.Contains(text, `drive9_business_events_total{event="upload_resume",result="error"}`) {
+	if !strings.Contains(text, `agent_drive_business_events_total{event="upload_resume",result="error"}`) {
 		t.Fatalf("expected upload_resume metric, got: %s", text)
 	}
-	if !strings.Contains(text, `drive9_business_events_total{event="upload_abort",result="error"}`) {
+	if !strings.Contains(text, `agent_drive_business_events_total{event="upload_abort",result="error"}`) {
 		t.Fatalf("expected upload_abort metric, got: %s", text)
 	}
 }
@@ -2488,7 +2488,7 @@ func TestUploadActionMetrics(t *testing.T) {
 // FSEventsRetention unset, the worker inherits the server's effective
 // fs_events retention instead of falling back to the 1h default.
 func TestNewWithConfigFallsBackWorkerFSEventsRetention(t *testing.T) {
-	s3Dir, err := os.MkdirTemp("", "dat9-srv-s3-*")
+	s3Dir, err := os.MkdirTemp("", "agent-drive-srv-s3-*")
 	if err != nil {
 		t.Fatal(err)
 	}

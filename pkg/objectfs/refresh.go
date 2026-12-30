@@ -127,8 +127,8 @@ func effectiveSessionExpiry(exp, now time.Time) time.Time {
 }
 
 func sessionRefreshLeadBounds() (minLead, maxLead time.Duration) {
-	minLead = durationEnv("DRIVE9_OBJECT_SESSION_REFRESH_MIN_LEAD", sessionRefreshMinLead)
-	maxLead = durationEnv("DRIVE9_OBJECT_SESSION_REFRESH_MAX_LEAD", sessionRefreshMaxLead)
+	minLead = durationEnv("AGENT_DRIVE_OBJECT_SESSION_REFRESH_MIN_LEAD", sessionRefreshMinLead)
+	maxLead = durationEnv("AGENT_DRIVE_OBJECT_SESSION_REFRESH_MAX_LEAD", sessionRefreshMaxLead)
 	if maxLead < minLead {
 		maxLead = minLead
 	}

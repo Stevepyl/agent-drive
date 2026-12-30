@@ -214,7 +214,7 @@ func forceUnmountLazy(mountpoint string) {
 	// umount -l is the reliable last resort for orphan FUSE superblocks.
 	if _, err := exec.LookPath("umount"); err == nil {
 		if err := runUnmountCmd(5*time.Second, "umount", "-l", mountpoint); err != nil && tried {
-			fmt.Fprintf(os.Stderr, "drive9: force unmount (lazy) exhausted fusermount+umount -l: %v\n", err)
+			fmt.Fprintf(os.Stderr, "agent-drive: force unmount (lazy) exhausted fusermount+umount -l: %v\n", err)
 		}
 		return
 	}
@@ -234,7 +234,7 @@ func runUnmountCmd(timeout time.Duration, name string, args ...string) error {
 	cmd.Stderr = os.Stderr
 	err := cmd.Run()
 	if err != nil && ctx.Err() == context.DeadlineExceeded {
-		fmt.Fprintf(os.Stderr, "drive9: %s %v timed out after %s\n", name, args, timeout)
+		fmt.Fprintf(os.Stderr, "agent-drive: %s %v timed out after %s\n", name, args, timeout)
 	}
 	return err
 }

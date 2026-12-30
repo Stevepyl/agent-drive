@@ -1,5 +1,5 @@
 // Package mountpath provides path mapping between a local mount namespace
-// and a remote drive9 subtree. It is used by both FUSE and WebDAV mount
+// and a remote agent-drive subtree. It is used by both FUSE and WebDAV mount
 // backends to translate local paths to remote paths and vice versa.
 package mountpath
 
@@ -32,7 +32,7 @@ func NormalizeRoot(root string) (string, error) {
 }
 
 // ToRemote maps a local path (relative to the mount root) to a remote
-// drive9 path by joining remoteRoot and localPath. The local path is
+// agent-drive path by joining remoteRoot and localPath. The local path is
 // canonicalized first; any attempt to escape above "/" via ".." is
 // clamped to "/", which maps to remoteRoot itself.
 //
@@ -48,7 +48,7 @@ func ToRemote(remoteRoot, localPath string) string {
 	return remoteRoot + local
 }
 
-// ToLocal maps a remote drive9 path back to a local path relative to
+// ToLocal maps a remote agent-drive path back to a local path relative to
 // the mount root. It returns the local path and true if the remote path
 // is within the subtree, or ("", false) if it is outside scope.
 //

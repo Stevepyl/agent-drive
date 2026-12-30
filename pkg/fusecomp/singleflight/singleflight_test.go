@@ -303,7 +303,7 @@ func TestSingleFlightConcurrentDifferentKeysDoNotBlock(t *testing.T) {
 func TestSingleFlightSamePathDifferentRevisionNotShared(t *testing.T) {
 	// Regression: when a file's revision changes, concurrent reads for the
 	// same path but different revisions must NOT share results. The
-	// singleflight key in Dat9FS.Read includes the revision, so
+	// singleflight key in AgentDriveFS.Read includes the revision, so
 	// "file.txt@1" and "file.txt@2" are independent keys.
 	sf := New()
 

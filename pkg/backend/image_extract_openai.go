@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	defaultImageExtractPrompt = `请分析这张图片，输出用于 Drive9 文件搜索的结构化 JSON。只输出一个 JSON 对象，不要 Markdown，不要解释。字段固定为：
+	defaultImageExtractPrompt = `请分析这张图片，输出用于 Agent Drive 文件搜索的结构化 JSON。只输出一个 JSON 对象，不要 Markdown，不要解释。字段固定为：
 {
   "caption_zh": "中文一句话摘要，<=120字",
   "description_zh": "中文详细描述，覆盖主体、场景、动作、颜色、构图、风格、时间/季节/地点线索，<=1200字",
@@ -33,7 +33,7 @@ const (
 
 	// DefaultOpenAIImageExtractMaxTokens leaves enough completion budget for
 	// structured bilingual extraction while the writeback path still enforces
-	// Drive9's embedding input safety limits.
+	// Agent Drive's embedding input safety limits.
 	DefaultOpenAIImageExtractMaxTokens = 4096
 )
 

@@ -7,8 +7,8 @@ import (
 )
 
 const validV4ConfigYAML = `version: v4
-drive9:
-  endpoint: https://drive9.example.com
+agent_drive:
+  endpoint: https://agent-drive.example.com
 job_defaults:
   sync:
     grace_period: 60s

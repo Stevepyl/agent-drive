@@ -39,7 +39,7 @@ const (
 // for mutationWG accounting — the owning backend outlives its items because
 // Close waits on mutationWG.
 type quotaMutationItem struct {
-	backend        *Dat9Backend
+	backend        *AgentDriveBackend
 	store          MetaQuotaStore
 	tenantID       string
 	tidbCloudOrgID string
@@ -294,7 +294,7 @@ func processMutationStoreGroup(ctx context.Context, store MetaQuotaStore, items 
 
 // finishMutationItemOK mirrors the success tail of applyQuotaMutation after
 // the batch transaction commits, and releases the item's mutationWG slot.
-func (b *Dat9Backend) finishMutationItemOK(item *quotaMutationItem) {
+func (b *AgentDriveBackend) finishMutationItemOK(item *quotaMutationItem) {
 	defer b.mutationWG.Done()
 	if b.quotaUsageCache != nil {
 		b.quotaUsageCache.invalidate()

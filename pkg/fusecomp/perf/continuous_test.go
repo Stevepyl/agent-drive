@@ -41,7 +41,7 @@ func TestContinuousPerfRecorderWritesJSONLSamples(t *testing.T) {
 		t.Fatalf("StartContinuousPerf: %v", err)
 	}
 	recorder.SetEnv(&ContinuousPerfEnv{
-		MountPoint:  "/mnt/drive9",
+		MountPoint:  "/mnt/agent-drive",
 		RemoteRoot:  "/",
 		Server:      "http://127.0.0.1:8080",
 		SyncMode:    "strict",
@@ -87,7 +87,7 @@ func TestContinuousPerfRecorderWritesJSONLSamples(t *testing.T) {
 	if last.Process.UserCPUNS == 0 && last.Process.SystemCPUNS == 0 {
 		t.Fatalf("process stats not populated: %+v", last.Process)
 	}
-	if last.Context.Component != "drive9-fuse" || last.Context.PID <= 0 {
+	if last.Context.Component != "agent-drive-fuse" || last.Context.PID <= 0 {
 		t.Fatalf("context not populated: %+v", last.Context)
 	}
 	if last.Context.SyncMode != "strict" {
@@ -165,8 +165,8 @@ func TestContinuousPerfRecorderWithoutCounters(t *testing.T) {
 	if last.Queues != (QueueStats{}) {
 		t.Fatalf("stop sample queues = %+v, want zero value", last.Queues)
 	}
-	if last.Context.Component != "drive9-fuse" {
-		t.Fatalf("stop sample component = %q, want drive9-fuse", last.Context.Component)
+	if last.Context.Component != "agent-drive-fuse" {
+		t.Fatalf("stop sample component = %q, want agent-drive-fuse", last.Context.Component)
 	}
 }
 

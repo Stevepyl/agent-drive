@@ -28,7 +28,7 @@ import (
 // cache/writeback/core data path. Applications must receive all unchanged bytes.
 func TestSSEDisconnectReadKernel(t *testing.T) {
 	if _, err := os.Stat("/dev/fuse"); err != nil {
-		if os.Getenv("DRIVE9_REQUIRE_KERNEL_FUSE") == "1" {
+		if os.Getenv("AGENT_DRIVE_REQUIRE_KERNEL_FUSE") == "1" {
 			t.Fatal(err)
 		}
 		t.Skipf("Linux FUSE unavailable: %v", err)
@@ -95,9 +95,9 @@ func TestSSEDisconnectReadKernel(t *testing.T) {
 		}
 	})
 	mp := t.TempDir()
-	server, err := gofuse.NewServer(f, mp, &gofuse.MountOptions{FsName: "drive9", Name: "drive9", MaxWrite: 1 << 20, DirectMountStrict: os.Geteuid() == 0})
+	server, err := gofuse.NewServer(f, mp, &gofuse.MountOptions{FsName: "agent-drive", Name: "agent-drive", MaxWrite: 1 << 20, DirectMountStrict: os.Geteuid() == 0})
 	if err != nil {
-		if os.Getenv("DRIVE9_REQUIRE_KERNEL_FUSE") == "1" {
+		if os.Getenv("AGENT_DRIVE_REQUIRE_KERNEL_FUSE") == "1" {
 			t.Fatal(err)
 		}
 		t.Skipf("cannot mount Linux FUSE: %v", err)

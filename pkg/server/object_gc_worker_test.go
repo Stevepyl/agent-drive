@@ -326,7 +326,7 @@ func objectGCTenant(t *testing.T, rt *objectGCTestRuntime, tenantID string) *met
 	return tenant
 }
 
-func objectGCFileStorageRef(t *testing.T, backendFS *backendpkg.Dat9Backend, path string) string {
+func objectGCFileStorageRef(t *testing.T, backendFS *backendpkg.AgentDriveBackend, path string) string {
 	t.Helper()
 	node, err := backendFS.Store().Stat(context.Background(), path)
 	if err != nil {
@@ -338,7 +338,7 @@ func objectGCFileStorageRef(t *testing.T, backendFS *backendpkg.Dat9Backend, pat
 	return node.File.StorageRef
 }
 
-func assertObjectGCBackendVisibleBytes(t *testing.T, backendFS *backendpkg.Dat9Backend, path string, want []byte) {
+func assertObjectGCBackendVisibleBytes(t *testing.T, backendFS *backendpkg.AgentDriveBackend, path string, want []byte) {
 	t.Helper()
 	info, err := backendFS.Stat(path)
 	if err != nil {
@@ -356,7 +356,7 @@ func assertObjectGCBackendVisibleBytes(t *testing.T, backendFS *backendpkg.Dat9B
 	}
 }
 
-func assertObjectGCS3ObjectBytes(t *testing.T, backendFS *backendpkg.Dat9Backend, storageRef string, want []byte) {
+func assertObjectGCS3ObjectBytes(t *testing.T, backendFS *backendpkg.AgentDriveBackend, storageRef string, want []byte) {
 	t.Helper()
 	reader, err := backendFS.S3().GetObject(context.Background(), storageRef)
 	if err != nil {
@@ -372,7 +372,7 @@ func assertObjectGCS3ObjectBytes(t *testing.T, backendFS *backendpkg.Dat9Backend
 	}
 }
 
-func assertObjectGCS3ObjectMissing(t *testing.T, backendFS *backendpkg.Dat9Backend, storageRef string) {
+func assertObjectGCS3ObjectMissing(t *testing.T, backendFS *backendpkg.AgentDriveBackend, storageRef string) {
 	t.Helper()
 	reader, err := backendFS.S3().GetObject(context.Background(), storageRef)
 	if err == nil {

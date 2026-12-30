@@ -94,7 +94,7 @@ const fsEventsCountCap = 100000
 // CountFSEvents returns the number of rows in fs_events, capped at
 // fsEventsCountCap: the result is exact below the cap and equal to the cap
 // when more rows exist. Used by the tenant worker's piggybacked maintenance to
-// report drive9_fs_events_rows so operators can monitor table growth without
+// report agent_drive_fs_events_rows so operators can monitor table growth without
 // direct DB access.
 //
 // The cap keeps the query bounded: COUNT(*) is a full table scan on

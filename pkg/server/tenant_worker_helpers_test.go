@@ -34,7 +34,7 @@ func (e staticServerImageExtractor) ExtractImageText(_ context.Context, _ backen
 	return e.text, backend.ImageExtractUsage{}, nil
 }
 
-func waitForTaskStatus(t *testing.T, b *backend.Dat9Backend, fileID string, version int64, want string, timeout time.Duration) {
+func waitForTaskStatus(t *testing.T, b *backend.AgentDriveBackend, fileID string, version int64, want string, timeout time.Duration) {
 	t.Helper()
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
@@ -52,7 +52,7 @@ func waitForTaskStatus(t *testing.T, b *backend.Dat9Backend, fileID string, vers
 	t.Fatalf("task status=%q, want %q", status, want)
 }
 
-func waitForContentTextOnServer(t *testing.T, b *backend.Dat9Backend, path, wantSubstring string, timeout time.Duration) {
+func waitForContentTextOnServer(t *testing.T, b *backend.AgentDriveBackend, path, wantSubstring string, timeout time.Duration) {
 	t.Helper()
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
@@ -69,7 +69,7 @@ func waitForContentTextOnServer(t *testing.T, b *backend.Dat9Backend, path, want
 	t.Fatalf("content_text=%q, want substring %q", nf.File.ContentText, wantSubstring)
 }
 
-func loadSemanticTaskRowsForResource(t *testing.T, b *backend.Dat9Backend, resourceID string) []serverSemanticTaskRow {
+func loadSemanticTaskRowsForResource(t *testing.T, b *backend.AgentDriveBackend, resourceID string) []serverSemanticTaskRow {
 	t.Helper()
 	rows, err := b.Store().DB().Query(`SELECT task_type, status FROM semantic_tasks WHERE resource_id = ? ORDER BY created_at, task_id`, resourceID)
 	if err != nil {
@@ -91,7 +91,7 @@ func loadSemanticTaskRowsForResource(t *testing.T, b *backend.Dat9Backend, resou
 	return out
 }
 
-func mustServerFile(t *testing.T, b *backend.Dat9Backend, path string) *datastore.File {
+func mustServerFile(t *testing.T, b *backend.AgentDriveBackend, path string) *datastore.File {
 	t.Helper()
 	nf, err := b.Store().Stat(context.Background(), path)
 	if err != nil || nf.File == nil {

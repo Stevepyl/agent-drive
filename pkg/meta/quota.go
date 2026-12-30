@@ -472,11 +472,10 @@ func (s *Store) AcquireTiDBCloudFreeQuotaLock(ctx context.Context, organizationI
 			_ = conn.Close()
 		}
 	}()
-	var databaseName sql.NullString
-	if err := conn.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&databaseName); err != nil {
+	lockName, err := scopedLockName(ctx, conn, tidbCloudFreeQuotaLockName(organizationID))
+	if err != nil {
 		return nil, err
 	}
-	lockName := tenantPoolDatabaseLockName(tidbCloudFreeQuotaLockName(organizationID), databaseName.String)
 	var got sql.NullInt64
 	if err := conn.QueryRowContext(ctx, "SELECT /*+ IGNORE_PLAN_CACHE() */ GET_LOCK(?, ?)", lockName, tidbCloudFreeQuotaLockTimeoutSeconds).Scan(&got); err != nil {
 		return nil, err
@@ -534,7 +533,7 @@ func (s *Store) WithTiDBCloudFreeQuotaLock(ctx context.Context, organizationID s
 
 func tidbCloudFreeQuotaLockName(organizationID string) string {
 	sum := sha256.Sum256([]byte(strings.TrimSpace(organizationID)))
-	return "d9_free_quota:" + hex.EncodeToString(sum[:16])
+	return "agent-drive:quota:" + hex.EncodeToString(sum[:16])
 }
 
 // SetTiDBCloudSpendingLimitIfNotUpdatedAfter stores a TiDB Cloud spending-limit

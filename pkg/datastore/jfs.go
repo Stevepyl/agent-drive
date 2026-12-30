@@ -135,7 +135,7 @@ func (s *Store) overlayExtentStat(ctx context.Context, db execer, nf *NodeWithFi
 	nf.File.SizeBytes = length.Int64
 	if typ.Valid && perm.Valid {
 		// Permission bits only, matching what the classic projection stores in
-		// inodes.mode: X-Dat9-Mode carries st_mode & 07777 (the file type a
+		// inodes.mode: X-Agent-Drive-Mode carries st_mode & 07777 (the file type a
 		// client needs comes from the listing overlay and the FUSE attr
 		// refresh, both of which do carry it). perm.Valid guards the same
 		// NULL-vs-0 distinction jfsTypeToStatMode makes for listings — both
@@ -370,7 +370,7 @@ func (s *Store) jfsEnsureInitTx(tx *sql.Tx) error {
 		{"nextChunk", 1},
 		{"nextSession", 0},
 		// usedSpace/totalInodes are seeded for completeness (JuiceFS's format
-		// init writes them) but drive9 never advances them: extent quota is
+		// init writes them) but agent-drive never advances them: extent quota is
 		// enforced by ExtentQuotaLimit inside the meta transaction, not by
 		// JuiceFS's directory counters. They are deliberately not read either,
 		// so nothing can mistake a zero here for "no usage".
@@ -398,7 +398,7 @@ func (s *Store) jfsEnsureInitTx(tx *sql.Tx) error {
 // pkg/mysqlutil) therefore stays exactly as it is for every other tenant and
 // for the classic write path; only a tenant whose extent meta is initialized
 // pays for the extra connections, and the budget itself is configurable with
-// DRIVE9_EXTENT_DB_MAX_OPEN_CONNS / DRIVE9_EXTENT_DB_MAX_IDLE_CONNS.
+// AGENT_DRIVE_EXTENT_DB_MAX_OPEN_CONNS / AGENT_DRIVE_EXTENT_DB_MAX_IDLE_CONNS.
 func (s *Store) applyExtentPoolBudget() {
 	if s == nil || s.db == nil || !s.extentPoolRaised.CompareAndSwap(false, true) {
 		return

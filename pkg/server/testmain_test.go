@@ -12,12 +12,12 @@ import (
 var testDSN string
 
 func TestMain(m *testing.M) {
-	_ = os.Setenv("DRIVE9_META_DB_MAX_OPEN_CONNS", "8")
-	_ = os.Setenv("DRIVE9_META_DB_MAX_IDLE_CONNS", "1")
-	_ = os.Setenv("DRIVE9_USER_DB_MAX_OPEN_CONNS", "2")
-	_ = os.Setenv("DRIVE9_USER_DB_MAX_IDLE_CONNS", "1")
-	_ = os.Setenv("DRIVE9_USER_SCHEMA_DB_MAX_OPEN_CONNS", "4")
-	_ = os.Setenv("DRIVE9_USER_SCHEMA_DB_MAX_IDLE_CONNS", "1")
+	_ = os.Setenv("AGENT_DRIVE_META_DB_MAX_OPEN_CONNS", "8")
+	_ = os.Setenv("AGENT_DRIVE_META_DB_MAX_IDLE_CONNS", "1")
+	_ = os.Setenv("AGENT_DRIVE_USER_DB_MAX_OPEN_CONNS", "2")
+	_ = os.Setenv("AGENT_DRIVE_USER_DB_MAX_IDLE_CONNS", "1")
+	_ = os.Setenv("AGENT_DRIVE_USER_SCHEMA_DB_MAX_OPEN_CONNS", "4")
+	_ = os.Setenv("AGENT_DRIVE_USER_SCHEMA_DB_MAX_IDLE_CONNS", "1")
 
 	inst, err := testtidb.Start(context.Background())
 	if err != nil {

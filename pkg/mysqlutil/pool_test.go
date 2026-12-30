@@ -6,9 +6,9 @@ import (
 )
 
 func TestPoolEnvIntUsesRoleSpecificValue(t *testing.T) {
-	t.Setenv("DRIVE9_META_DB_MAX_OPEN_CONNS", "20")
-	t.Setenv("DRIVE9_USER_DB_MAX_OPEN_CONNS", "5")
-	t.Setenv("DRIVE9_USER_SCHEMA_DB_MAX_OPEN_CONNS", "2")
+	t.Setenv("AGENT_DRIVE_META_DB_MAX_OPEN_CONNS", "20")
+	t.Setenv("AGENT_DRIVE_USER_DB_MAX_OPEN_CONNS", "5")
+	t.Setenv("AGENT_DRIVE_USER_SCHEMA_DB_MAX_OPEN_CONNS", "2")
 
 	if got := poolEnvInt(RoleMeta, "MAX_OPEN_CONNS", 0); got != 20 {
 		t.Fatalf("meta max open = %d, want 20", got)
@@ -39,7 +39,7 @@ func TestPoolEnvIntUsesDefaultWhenRoleSpecificValueUnset(t *testing.T) {
 }
 
 func TestPoolEnvIntIgnoresInvalidRoleSpecificValue(t *testing.T) {
-	t.Setenv("DRIVE9_USER_DB_MAX_IDLE_CONNS", "bad")
+	t.Setenv("AGENT_DRIVE_USER_DB_MAX_IDLE_CONNS", "bad")
 
 	if got := poolEnvInt(RoleUser, "MAX_IDLE_CONNS", defaultUserMaxIdleConns); got != defaultUserMaxIdleConns {
 		t.Fatalf("user max idle = %d, want %d", got, defaultUserMaxIdleConns)
@@ -122,8 +122,8 @@ func TestDefaultPoolLimits(t *testing.T) {
 }
 
 func TestMetaPoolDurationEnvAllowsZeroIdleTime(t *testing.T) {
-	t.Setenv("DRIVE9_META_DB_CONN_MAX_LIFETIME", "1h")
-	t.Setenv("DRIVE9_META_DB_CONN_MAX_IDLE_TIME", "0s")
+	t.Setenv("AGENT_DRIVE_META_DB_CONN_MAX_LIFETIME", "1h")
+	t.Setenv("AGENT_DRIVE_META_DB_CONN_MAX_IDLE_TIME", "0s")
 
 	lifetime, idleTime := poolLifetime(RoleMeta)
 	if lifetime != time.Hour || idleTime != 0 {
@@ -132,8 +132,8 @@ func TestMetaPoolDurationEnvAllowsZeroIdleTime(t *testing.T) {
 }
 
 func TestMetaPoolDurationEnvRejectsZeroLifetime(t *testing.T) {
-	t.Setenv("DRIVE9_META_DB_CONN_MAX_LIFETIME", "0s")
-	t.Setenv("DRIVE9_META_DB_CONN_MAX_IDLE_TIME", "0s")
+	t.Setenv("AGENT_DRIVE_META_DB_CONN_MAX_LIFETIME", "0s")
+	t.Setenv("AGENT_DRIVE_META_DB_CONN_MAX_IDLE_TIME", "0s")
 
 	lifetime, idleTime := poolLifetime(RoleMeta)
 	if lifetime != defaultMetaConnMaxLifetime || idleTime != 0 {

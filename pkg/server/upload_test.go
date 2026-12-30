@@ -34,13 +34,13 @@ func newTestServerWithS3(t *testing.T) (*Server, *s3client.LocalS3Client) {
 
 func newTestServerWithS3Config(t *testing.T, backendOpts backend.Options, workerOpts TenantWorkerOptions) (*Server, *s3client.LocalS3Client) {
 	t.Helper()
-	blobDir, err := os.MkdirTemp("", "dat9-srv-blobs-*")
+	blobDir, err := os.MkdirTemp("", "agent-drive-srv-blobs-*")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(blobDir) })
 
-	s3Dir, err := os.MkdirTemp("", "dat9-srv-s3-*")
+	s3Dir, err := os.MkdirTemp("", "agent-drive-srv-s3-*")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,13 +78,13 @@ func (s *failingCreateMultipartS3) CreateMultipartUpload(ctx context.Context, ke
 func newTestServerWithCreateMultipartError(t *testing.T, err error) *Server {
 	t.Helper()
 
-	blobDir, err2 := os.MkdirTemp("", "dat9-srv-blobs-*")
+	blobDir, err2 := os.MkdirTemp("", "agent-drive-srv-blobs-*")
 	if err2 != nil {
 		t.Fatal(err2)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(blobDir) })
 
-	s3Dir, err2 := os.MkdirTemp("", "dat9-srv-s3-*")
+	s3Dir, err2 := os.MkdirTemp("", "agent-drive-srv-s3-*")
 	if err2 != nil {
 		t.Fatal(err2)
 	}
@@ -130,7 +130,7 @@ func mustUploadLargeServerFile(t *testing.T, ts *httptest.Server, s *Server, s3c
 
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs"+path, bytes.NewReader(body))
 	req.ContentLength = int64(len(body))
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestLargeFilePut202(t *testing.T) {
 	body := make([]byte, 1<<20) // exactly 1MB
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/big.bin", bytes.NewReader(body))
 	req.ContentLength = int64(len(body))
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -211,7 +211,7 @@ func TestUploadCompleteRejectsInvalidJSONTags(t *testing.T) {
 	body := make([]byte, 1<<20)
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/bad-tags.bin", bytes.NewReader(body))
 	req.ContentLength = int64(len(body))
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -351,7 +351,7 @@ func TestUploadInitiatePreservesSpaceOnlyPath(t *testing.T) {
 }
 
 func TestUploadInitiateSanitizesCreateMultipartProviderError(t *testing.T) {
-	leakedErr := errors.New("operation error S3: CreateMultipartUpload, https response error StatusCode: 403, RequestID: QCRQPQAG0J880ZFK, HostID: KAjMF1T1LtFzMU/V7Tzp0rt14AqR7irO2HJtlHdXBCQioAv14tJsNkbUWvBZbSGYcFxqroX6fdo=, api error AccessDenied: User: arn:aws:sts::401696231252:assumed-role/prod-dat9-server-irsa/1777968029598718639 is not authorized to perform: kms:GenerateDataKey on resource: arn:aws:kms:ap-southeast-1:401696231252:key/fca526d7-bbff-44d4-9eee-7dd44053e85b")
+	leakedErr := errors.New("operation error S3: CreateMultipartUpload, https response error StatusCode: 403, RequestID: QCRQPQAG0J880ZFK, HostID: KAjMF1T1LtFzMU/V7Tzp0rt14AqR7irO2HJtlHdXBCQioAv14tJsNkbUWvBZbSGYcFxqroX6fdo=, api error AccessDenied: User: arn:aws:sts::401696231252:assumed-role/prod-agent-drive-server-irsa/1777968029598718639 is not authorized to perform: kms:GenerateDataKey on resource: arn:aws:kms:ap-southeast-1:401696231252:key/fca526d7-bbff-44d4-9eee-7dd44053e85b")
 	s := newTestServerWithCreateMultipartError(t, leakedErr)
 	ts := httptest.NewServer(s)
 	defer ts.Close()
@@ -395,7 +395,7 @@ func TestUploadInitiateSanitizesCreateMultipartProviderError(t *testing.T) {
 			}
 			if tt.req.Method == http.MethodPut {
 				tt.req.ContentLength = int64(len(body))
-				tt.req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+				tt.req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 			}
 			resp, err := http.DefaultClient.Do(tt.req)
 			if err != nil {
@@ -416,7 +416,7 @@ func TestUploadInitiateSanitizesCreateMultipartProviderError(t *testing.T) {
 				"RequestID",
 				"HostID",
 				"GenerateDataKey",
-				"prod-dat9-server-irsa",
+				"prod-agent-drive-server-irsa",
 				"operation error S3",
 				"fca526d7-bbff-44d4-9eee-7dd44053e85b",
 			} {
@@ -601,7 +601,7 @@ func TestV1LargeFilePutRequiresChecksumHeader(t *testing.T) {
 		t.Fatalf("expected 400, got %d: %s", resp.StatusCode, b)
 	}
 	b, _ := io.ReadAll(resp.Body)
-	if !strings.Contains(string(b), "missing X-Dat9-Part-Checksums header") {
+	if !strings.Contains(string(b), "missing X-Agent-Drive-Part-Checksums header") {
 		t.Fatalf("expected missing checksum header error, got %s", b)
 	}
 }
@@ -827,7 +827,7 @@ func TestUploadCompleteEndpoint(t *testing.T) {
 	body := make([]byte, 1<<20)
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/complete-test.bin", bytes.NewReader(body))
 	req.ContentLength = int64(len(body))
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -877,7 +877,7 @@ func TestUploadResumeEndpoint(t *testing.T) {
 	body := make([]byte, totalSize)
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/resume-test.bin", bytes.NewReader(body))
 	req.ContentLength = totalSize
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -898,7 +898,7 @@ func TestUploadResumeEndpoint(t *testing.T) {
 
 	// POST /v1/uploads/{id}/resume
 	req, _ = http.NewRequest(http.MethodPost, ts.URL+"/v1/uploads/"+plan.UploadID+"/resume", nil)
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -929,7 +929,7 @@ func TestUploadResumeEndpointByBody(t *testing.T) {
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/resume-body-test.bin", bytes.NewReader(body))
 	req.ContentLength = totalSize
 	checksumsHeader := partChecksumHeader(body)
-	req.Header.Set("X-Dat9-Part-Checksums", checksumsHeader)
+	req.Header.Set("X-Agent-Drive-Part-Checksums", checksumsHeader)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -978,7 +978,7 @@ func TestV1UploadResumeRequiresChecksums(t *testing.T) {
 	body := make([]byte, totalSize)
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/resume-missing-checksums.bin", bytes.NewReader(body))
 	req.ContentLength = totalSize
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -1002,7 +1002,7 @@ func TestV1UploadResumeRequiresChecksums(t *testing.T) {
 		t.Fatalf("expected 400, got %d: %s", resp.StatusCode, b)
 	}
 	b, _ := io.ReadAll(resp.Body)
-	if !strings.Contains(string(b), "missing X-Dat9-Part-Checksums header") {
+	if !strings.Contains(string(b), "missing X-Agent-Drive-Part-Checksums header") {
 		t.Fatalf("expected missing checksum header error, got %s", b)
 	}
 }
@@ -1016,7 +1016,7 @@ func TestV1UploadResumeByBodyRequiresPartChecksums(t *testing.T) {
 	body := make([]byte, totalSize)
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/resume-missing-body-checksums.bin", bytes.NewReader(body))
 	req.ContentLength = totalSize
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -1055,7 +1055,7 @@ func TestV1PatchUsesFixedPartSizeBoundary(t *testing.T) {
 	body := make([]byte, totalSize)
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/patch-fixed-boundary.bin", bytes.NewReader(body))
 	req.ContentLength = totalSize
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -1220,7 +1220,7 @@ func TestLargeUploadOverwritesExistingSmallFile(t *testing.T) {
 	largeBody := make([]byte, totalSize)
 	req, _ = http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/overwrite.bin", bytes.NewReader(largeBody))
 	req.ContentLength = totalSize
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(largeBody))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(largeBody))
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -1309,7 +1309,7 @@ func TestAutoImageMultipartOverwriteWritesContentTextEndToEnd(t *testing.T) {
 	body := make([]byte, totalSize)
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/overwrite-auto.png", bytes.NewReader(body))
 	req.ContentLength = totalSize
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -1376,7 +1376,7 @@ func TestListUploadsEndpoint(t *testing.T) {
 	body := make([]byte, 1<<20)
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/list-test.bin", bytes.NewReader(body))
 	req.ContentLength = int64(len(body))
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, _ := http.DefaultClient.Do(req)
 	_ = resp.Body.Close()
 
@@ -1436,7 +1436,7 @@ func TestSecondUploadSamePathSupersedesFirst(t *testing.T) {
 	body := make([]byte, 1<<20)
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/dup-test.bin", bytes.NewReader(body))
 	req.ContentLength = int64(len(body))
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, _ := http.DefaultClient.Do(req)
 	var plan1 backend.UploadPlan
 	_ = json.NewDecoder(resp.Body).Decode(&plan1)
@@ -1448,7 +1448,7 @@ func TestSecondUploadSamePathSupersedesFirst(t *testing.T) {
 	// Second upload for same path supersedes the dangling first session.
 	req, _ = http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/dup-test.bin", bytes.NewReader(body))
 	req.ContentLength = int64(len(body))
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, _ = http.DefaultClient.Do(req)
 	var plan2 backend.UploadPlan
 	_ = json.NewDecoder(resp.Body).Decode(&plan2)
@@ -1488,7 +1488,7 @@ func TestAbortUploadEndpoint(t *testing.T) {
 	body := make([]byte, 1<<20)
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/abort-test.bin", bytes.NewReader(body))
 	req.ContentLength = int64(len(body))
-	req.Header.Set("X-Dat9-Part-Checksums", partChecksumHeader(body))
+	req.Header.Set("X-Agent-Drive-Part-Checksums", partChecksumHeader(body))
 	resp, _ := http.DefaultClient.Do(req)
 
 	var plan backend.UploadPlan
@@ -1588,7 +1588,7 @@ func TestDeclaredContentLengthOverMaxRejected(t *testing.T) {
 	defer ts.Close()
 
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/declared-too-big.bin", http.NoBody)
-	req.Header.Set("X-Dat9-Content-Length", "11")
+	req.Header.Set("X-Agent-Drive-Content-Length", "11")
 	req.ContentLength = 0
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -1609,7 +1609,7 @@ func TestContentLengthHeaderMismatchRejected(t *testing.T) {
 
 	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/fs/mismatch.bin", bytes.NewReader([]byte("1234")))
 	req.ContentLength = 4
-	req.Header.Set("X-Dat9-Content-Length", "5")
+	req.Header.Set("X-Agent-Drive-Content-Length", "5")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

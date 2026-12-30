@@ -105,7 +105,7 @@ const (
 // SupportsAsyncAudioExtract reports whether this backend instance has a fully
 // wired audio transcript runtime (enabled flag and non-nil extractor). Phase 2
 // does not supply an implicit default extractor when Extractor is nil.
-func (b *Dat9Backend) SupportsAsyncAudioExtract() bool {
+func (b *AgentDriveBackend) SupportsAsyncAudioExtract() bool {
 	return b != nil && b.audioExtractEnabled && b.audioExtractor != nil
 }
 
@@ -280,7 +280,7 @@ func resolvedAudioExtractContentType(storedContentType, payloadContentType, reso
 // ProcessAudioExtractTask runs transcript extraction for one durable
 // audio_extract_text task. Terminal business outcomes return a nil error; runtime
 // misconfiguration and transient failures return a retryable error.
-func (b *Dat9Backend) ProcessAudioExtractTask(ctx context.Context, task AudioExtractTaskSpec) (AudioExtractResult, error) {
+func (b *AgentDriveBackend) ProcessAudioExtractTask(ctx context.Context, task AudioExtractTaskSpec) (AudioExtractResult, error) {
 	start := time.Now()
 	var result AudioExtractResult
 	defer func() {
@@ -423,7 +423,7 @@ func injectedAudioExtractWritebackError(name string) error {
 	return injected
 }
 
-func (b *Dat9Backend) loadAudioBytesForExtract(ctx context.Context, f *datastore.File) ([]byte, error) {
+func (b *AgentDriveBackend) loadAudioBytesForExtract(ctx context.Context, f *datastore.File) ([]byte, error) {
 	if b.audioExtractMaxSize > 0 && f.SizeBytes > b.audioExtractMaxSize {
 		return nil, errAudioExtractSourceTooLarge
 	}

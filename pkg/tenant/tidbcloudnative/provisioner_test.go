@@ -323,7 +323,7 @@ func tiDBCloudOpenAPIMetricValue(t *testing.T, api, operation, result string) fl
 	t.Helper()
 	rec := httptest.NewRecorder()
 	metrics.WritePrometheus(rec)
-	prefix := fmt.Sprintf(`drive9_tidbcloud_openapi_requests_total{api=%q,operation=%q,result=%q} `, api, operation, result)
+	prefix := fmt.Sprintf(`agent_drive_tidbcloud_openapi_requests_total{api=%q,operation=%q,result=%q} `, api, operation, result)
 	for _, line := range strings.Split(rec.Body.String(), "\n") {
 		if !strings.HasPrefix(line, prefix) {
 			continue
@@ -493,7 +493,7 @@ func assertTiDBCloudOpenAPIMetric(t *testing.T, api, operation, result string, c
 	t.Helper()
 	rec := httptest.NewRecorder()
 	metrics.WritePrometheus(rec)
-	want := fmt.Sprintf(`drive9_tidbcloud_openapi_requests_total{api=%q,operation=%q,result=%q} %d`, api, operation, result, count)
+	want := fmt.Sprintf(`agent_drive_tidbcloud_openapi_requests_total{api=%q,operation=%q,result=%q} %d`, api, operation, result, count)
 	if !strings.Contains(rec.Body.String(), want) {
 		t.Fatalf("missing metric %q:\n%s", want, rec.Body.String())
 	}
@@ -852,10 +852,10 @@ func TestNewProvisionerFromEnvReadsServerSideConfigOnly(t *testing.T) {
 	t.Setenv(EnvTiDBCloudNativeAPIURL, "https://serverless.tidbapi.com")
 	t.Setenv(EnvTiDBCloudNativeCloudProvider, "aws")
 	t.Setenv(EnvTiDBCloudNativeRegion, "us-east-1")
-	t.Setenv(EnvTiDBCloudNativeDefaultDatabaseName, "drive9_db")
+	t.Setenv(EnvTiDBCloudNativeDefaultDatabaseName, "agent_drive_db")
 	t.Setenv(EnvTiDBCloudDefaultSpendingLimit, "5000")
-	t.Setenv("DRIVE9_TIDBCLOUD_NATIVE_PUBLIC_KEY", "must-not-be-read")
-	t.Setenv("DRIVE9_TIDBCLOUD_NATIVE_PRIVATE_KEY", "must-not-be-read")
+	t.Setenv("AGENT_DRIVE_TIDBCLOUD_NATIVE_PUBLIC_KEY", "must-not-be-read")
+	t.Setenv("AGENT_DRIVE_TIDBCLOUD_NATIVE_PRIVATE_KEY", "must-not-be-read")
 
 	p, err := NewProvisionerFromEnv(tenant.ProviderTiDBCloudNative)
 	if err != nil {
@@ -867,7 +867,7 @@ func TestNewProvisionerFromEnvReadsServerSideConfigOnly(t *testing.T) {
 	if p.cloudProvider != "aws" || p.region != "us-east-1" {
 		t.Fatalf("cloud/region = %s/%s", p.cloudProvider, p.region)
 	}
-	if p.defaultDatabaseName != "drive9_db" {
+	if p.defaultDatabaseName != "agent_drive_db" {
 		t.Fatalf("default db = %q", p.defaultDatabaseName)
 	}
 	if p.defaultSpendLimit == nil || *p.defaultSpendLimit != 5000 {
@@ -1076,11 +1076,11 @@ func TestCreateAndWaitForClusterMetadataUseRequestCredentialsAndServerConfig(t *
 	if gotBody.RootPassword == "" {
 		t.Fatal("rootPassword was empty")
 	}
-	if gotBody.Labels[Drive9ManagedLabel] != "true" || gotBody.Labels[Drive9TenantIDLabel] != "tenant-1" {
+	if gotBody.Labels[AgentDriveManagedLabel] != "true" || gotBody.Labels[AgentDriveTenantIDLabel] != "tenant-1" {
 		t.Fatalf("labels = %#v", gotBody.Labels)
 	}
-	if _, ok := gotBody.Labels[Drive9QuotaUpdateAtLabel]; ok {
-		t.Fatalf("create labels unexpectedly included %s: %#v", Drive9QuotaUpdateAtLabel, gotBody.Labels)
+	if _, ok := gotBody.Labels[AgentDriveQuotaUpdateAtLabel]; ok {
+		t.Fatalf("create labels unexpectedly included %s: %#v", AgentDriveQuotaUpdateAtLabel, gotBody.Labels)
 	}
 	if gotBody.SpendingLimit.Monthly != 5000 {
 		t.Fatalf("spendingLimit.monthly = %d, want 5000", gotBody.SpendingLimit.Monthly)
@@ -1140,11 +1140,11 @@ func TestCreateClusterWithCredentialsAndQuotaSendsCreateTimeSpendingLimit(t *tes
 	if gotBody.SpendingLimit.Monthly != int32(monthly) {
 		t.Fatalf("spendingLimit.monthly = %d, want %d", gotBody.SpendingLimit.Monthly, monthly)
 	}
-	if gotBody.Labels[Drive9ManagedLabel] != "true" || gotBody.Labels[Drive9TenantIDLabel] != "tenant-1" {
+	if gotBody.Labels[AgentDriveManagedLabel] != "true" || gotBody.Labels[AgentDriveTenantIDLabel] != "tenant-1" {
 		t.Fatalf("labels = %#v", gotBody.Labels)
 	}
-	if _, ok := gotBody.Labels[Drive9QuotaUpdateAtLabel]; ok {
-		t.Fatalf("create labels unexpectedly included %s: %#v", Drive9QuotaUpdateAtLabel, gotBody.Labels)
+	if _, ok := gotBody.Labels[AgentDriveQuotaUpdateAtLabel]; ok {
+		t.Fatalf("create labels unexpectedly included %s: %#v", AgentDriveQuotaUpdateAtLabel, gotBody.Labels)
 	}
 	if cloudCfg == nil || cloudCfg.TiDBCloudSpendingLimitMonthly == nil || *cloudCfg.TiDBCloudSpendingLimitMonthly != monthly {
 		t.Fatalf("cloud config = %#v, want spending limit %d", cloudCfg, monthly)
@@ -1255,14 +1255,14 @@ func TestBatchProvisionFreeClustersUsesBatchCreateAndFreeLabel(t *testing.T) {
 				{
 					"clusterId":  "cluster-1",
 					"state":      "ACTIVE",
-					"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", Drive9TenantIDLabel: "tenant-1"},
+					"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", AgentDriveTenantIDLabel: "tenant-1"},
 					"userPrefix": "u1",
 					"endpoints":  map[string]any{"public": map[string]any{"host": "db1.example", "port": 4000}},
 				},
 				{
 					"clusterId":  "cluster-2",
 					"state":      "ACTIVE",
-					"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", Drive9TenantIDLabel: "tenant-2"},
+					"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", AgentDriveTenantIDLabel: "tenant-2"},
 					"userPrefix": "u2",
 					"endpoints":  map[string]any{"public": map[string]any{"host": "db2.example", "port": 4000}},
 				},
@@ -1291,10 +1291,10 @@ func TestBatchProvisionFreeClustersUsesBatchCreateAndFreeLabel(t *testing.T) {
 	}
 	for i, req := range gotBody.Requests {
 		wantTenantID := fmt.Sprintf("tenant-%d", i+1)
-		if req.Cluster.Labels[Drive9ManagedLabel] != "true" ||
-			req.Cluster.Labels[Drive9TenantIDLabel] != wantTenantID ||
-			req.Cluster.Labels[Drive9PoolStatusLabel] != "free" ||
-			req.Cluster.Labels[Drive9PoolIDLabel] != "pool-1" {
+		if req.Cluster.Labels[AgentDriveManagedLabel] != "true" ||
+			req.Cluster.Labels[AgentDriveTenantIDLabel] != wantTenantID ||
+			req.Cluster.Labels[AgentDrivePoolStatusLabel] != "free" ||
+			req.Cluster.Labels[AgentDrivePoolIDLabel] != "pool-1" {
 			t.Fatalf("request %d labels = %#v", i, req.Cluster.Labels)
 		}
 		if req.Cluster.RootPassword == "" {
@@ -1310,7 +1310,7 @@ func TestBatchProvisionFreeClustersUsesBatchCreateAndFreeLabel(t *testing.T) {
 	if len(out) != 2 || out[0].TenantID != "tenant-1" || out[0].ClusterID != "cluster-1" || out[1].TenantID != "tenant-2" || out[1].ClusterID != "cluster-2" {
 		t.Fatalf("clusters = %#v", out)
 	}
-	if cloudCfg == nil || cloudCfg.Labels[Drive9PoolStatusLabel] != "free" || cloudCfg.Labels[Drive9PoolIDLabel] != "pool-1" {
+	if cloudCfg == nil || cloudCfg.Labels[AgentDrivePoolStatusLabel] != "free" || cloudCfg.Labels[AgentDrivePoolIDLabel] != "pool-1" {
 		t.Fatalf("cloud config = %#v", cloudCfg)
 	}
 }
@@ -1331,14 +1331,14 @@ func TestBatchProvisionFreeClustersDefersIncompletePublicHostWithoutMetadataWait
 					{
 						"clusterId":  "cluster-1",
 						"state":      "ACTIVE",
-						"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", Drive9TenantIDLabel: "tenant-1"},
+						"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", AgentDriveTenantIDLabel: "tenant-1"},
 						"userPrefix": "u1",
 						"endpoints":  map[string]any{"public": map[string]any{"host": "db1.example", "port": 4000}},
 					},
 					{
 						"clusterId":  "cluster-2",
 						"state":      "CREATING",
-						"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", Drive9TenantIDLabel: "tenant-2"},
+						"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", AgentDriveTenantIDLabel: "tenant-2"},
 						"userPrefix": "u2",
 					},
 				},
@@ -1401,7 +1401,7 @@ func TestBatchProvisionFreeClustersDefersPrivateEndpointPublicHostWithoutMapping
 					{
 						"clusterId":  "cluster-1",
 						"state":      "ACTIVE",
-						"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", Drive9TenantIDLabel: "tenant-1"},
+						"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", AgentDriveTenantIDLabel: "tenant-1"},
 						"userPrefix": "u1",
 						"endpoints":  map[string]any{"private": map[string]any{"port": 4001}},
 					},
@@ -1461,7 +1461,7 @@ func TestWaitForPoolClustersMetadataUsesList(t *testing.T) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/v1beta1/clusters":
 			listCalls.Add(1)
-			if filter := r.URL.Query().Get("filter"); !strings.Contains(filter, `clusterId = "cluster-1,cluster-2"`) || !strings.Contains(filter, Drive9ManagedLabel) {
+			if filter := r.URL.Query().Get("filter"); !strings.Contains(filter, `clusterId = "cluster-1,cluster-2"`) || !strings.Contains(filter, AgentDriveManagedLabel) {
 				handlerErrs <- fmt.Errorf("unexpected list filter %q", filter)
 				http.Error(w, "unexpected filter", http.StatusBadRequest)
 				return
@@ -1473,8 +1473,8 @@ func TestWaitForPoolClustersMetadataUsesList(t *testing.T) {
 						"state":     "ACTIVE",
 						"labels": map[string]string{
 							TiDBCloudOrganizationLabel: "org-1",
-							Drive9TenantIDLabel:        "tenant-1",
-							Drive9PoolIDLabel:          "pool-1",
+							AgentDriveTenantIDLabel:    "tenant-1",
+							AgentDrivePoolIDLabel:      "pool-1",
 						},
 						"userPrefix": "u1",
 						"endpoints":  map[string]any{"public": map[string]any{"host": "db1.example", "port": 4000}},
@@ -1484,8 +1484,8 @@ func TestWaitForPoolClustersMetadataUsesList(t *testing.T) {
 						"state":     "ACTIVE",
 						"labels": map[string]string{
 							TiDBCloudOrganizationLabel: "org-1",
-							Drive9TenantIDLabel:        "tenant-2",
-							Drive9PoolIDLabel:          "pool-1",
+							AgentDriveTenantIDLabel:    "tenant-2",
+							AgentDrivePoolIDLabel:      "pool-1",
 						},
 						"userPrefix": "u2",
 						"endpoints":  map[string]any{"public": map[string]any{"host": "db2.example", "port": 4000}},
@@ -1551,7 +1551,7 @@ func TestWaitForClusterProvisionMetadataRetriesRateLimit(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"clusterId":  "cluster-1",
 			"state":      "ACTIVE",
-			"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", Drive9TenantIDLabel: "tenant-1"},
+			"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", AgentDriveTenantIDLabel: "tenant-1"},
 			"userPrefix": "u1",
 			"endpoints":  map[string]any{"public": map[string]any{"host": "db1.example", "port": 4000}},
 		})
@@ -1614,7 +1614,7 @@ func TestBatchProvisionFreeClustersRequiresTenantIDLabel(t *testing.T) {
 		PublicKey:  "public-1",
 		PrivateKey: "private-1",
 	}, tenant.QuotaUpdateOptions{})
-	if err == nil || !strings.Contains(err.Error(), "missing "+Drive9TenantIDLabel) {
+	if err == nil || !strings.Contains(err.Error(), "missing "+AgentDriveTenantIDLabel) {
 		t.Fatalf("error = %v, want missing tenant id label", err)
 	}
 	assertNoHandlerError(t, handlerErrs)
@@ -2036,7 +2036,7 @@ func TestDeprovisionWithCredentialsDeletesCluster(t *testing.T) {
 	}
 }
 
-func TestMarkQuotaUpdateStartedMergesDrive9Labels(t *testing.T) {
+func TestMarkQuotaUpdateStartedMergesAgentDriveLabels(t *testing.T) {
 	var patchCalled bool
 	var gotAuth string
 	var order []string
@@ -2060,9 +2060,9 @@ func TestMarkQuotaUpdateStartedMergesDrive9Labels(t *testing.T) {
 				"clusterId": "cluster-1",
 				"labels": map[string]string{
 					"environment":             "prod",
-					Drive9ManagedLabel:        "old",
-					Drive9TenantIDLabel:       "old-tenant",
-					"drive9.ai/unrelated":     "keep",
+					AgentDriveManagedLabel:    "old",
+					AgentDriveTenantIDLabel:   "old-tenant",
+					"agent-drive/unrelated":   "keep",
 					"tidb.cloud/project":      "123",
 					"tidb.cloud/organization": "456",
 				},
@@ -2107,7 +2107,7 @@ func TestMarkQuotaUpdateStartedMergesDrive9Labels(t *testing.T) {
 		t.Fatalf("updateMask = %q, want labels", gotPatch.UpdateMask)
 	}
 	labels := gotPatch.Cluster.Labels
-	if labels["environment"] != "prod" || labels["drive9.ai/unrelated"] != "keep" {
+	if labels["environment"] != "prod" || labels["agent-drive/unrelated"] != "keep" {
 		t.Fatalf("existing labels were not preserved: %#v", labels)
 	}
 	if _, ok := labels["tidb.cloud/project"]; ok {
@@ -2116,16 +2116,16 @@ func TestMarkQuotaUpdateStartedMergesDrive9Labels(t *testing.T) {
 	if _, ok := labels["tidb.cloud/organization"]; ok {
 		t.Fatalf("immutable label tidb.cloud/organization was not stripped: %#v", labels)
 	}
-	if labels[Drive9ManagedLabel] != "true" || labels[Drive9TenantIDLabel] != "tenant-1" {
-		t.Fatalf("drive9 labels = %#v", labels)
+	if labels[AgentDriveManagedLabel] != "true" || labels[AgentDriveTenantIDLabel] != "tenant-1" {
+		t.Fatalf("agent-drive labels = %#v", labels)
 	}
-	if labels[Drive9QuotaUpdateAtLabel] == "" {
-		t.Fatalf("%s label was empty: %#v", Drive9QuotaUpdateAtLabel, labels)
+	if labels[AgentDriveQuotaUpdateAtLabel] == "" {
+		t.Fatalf("%s label was empty: %#v", AgentDriveQuotaUpdateAtLabel, labels)
 	}
 	if cfg == nil || cfg.TiDBCloudSpendingLimitMonthly != nil {
 		t.Fatalf("cloud config = %#v, want no spending limit", cfg)
 	}
-	if cfg.Labels[Drive9ManagedLabel] != "true" || cfg.Labels[Drive9TenantIDLabel] != "tenant-1" {
+	if cfg.Labels[AgentDriveManagedLabel] != "true" || cfg.Labels[AgentDriveTenantIDLabel] != "tenant-1" {
 		t.Fatalf("cloud config labels = %#v", cfg.Labels)
 	}
 }
@@ -2305,7 +2305,7 @@ func TestGetQuotaUsesBasicClusterInfoForAuthorization(t *testing.T) {
 			gotRawQuery = r.URL.RawQuery
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"clusterId": "cluster-1",
-				"labels":    map[string]string{Drive9ManagedLabel: "true"},
+				"labels":    map[string]string{AgentDriveManagedLabel: "true"},
 			})
 		case http.MethodPatch:
 			patchCalled = true
@@ -2348,7 +2348,7 @@ func TestGetQuotaDoesNotReadSpendingLimit(t *testing.T) {
 		case http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"clusterId": "cluster-1",
-				"labels":    map[string]string{Drive9ManagedLabel: "true"},
+				"labels":    map[string]string{AgentDriveManagedLabel: "true"},
 				"spendingLimit": map[string]int32{
 					"monthly": 15000,
 				},
@@ -2380,7 +2380,7 @@ func TestGetQuotaDoesNotReadSpendingLimit(t *testing.T) {
 	if cfg.TiDBCloudSpendingLimitMonthly != nil {
 		t.Fatalf("spending limit = %#v, want nil for BASIC authorization", cfg.TiDBCloudSpendingLimitMonthly)
 	}
-	if cfg.Labels[Drive9ManagedLabel] != "true" {
+	if cfg.Labels[AgentDriveManagedLabel] != "true" {
 		t.Fatalf("labels = %#v, want parsed BASIC labels", cfg.Labels)
 	}
 }
@@ -3023,7 +3023,7 @@ func TestBatchProvisionFreeClustersReturnsSpendingLimitOnPartialFailure(t *testi
 				{
 					"clusterId":  "cluster-1",
 					"state":      "ACTIVE",
-					"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", Drive9TenantIDLabel: "tenant-1"},
+					"labels":     map[string]string{TiDBCloudOrganizationLabel: "org-1", AgentDriveTenantIDLabel: "tenant-1"},
 					"userPrefix": "u1",
 					"endpoints":  map[string]any{"public": map[string]any{"host": "db1.example", "port": 4000}},
 				},

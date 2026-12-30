@@ -341,7 +341,7 @@ func TestFenceRecoverySerializesWithControlCutover(t *testing.T) {
 	}
 	controlDone := make(chan error, 1)
 	go func() {
-		controlDone <- Control(context.Background(), socket, ControlRequest{Command: "prepare-drive9-cutover"}, io.Discard)
+		controlDone <- Control(context.Background(), socket, ControlRequest{Command: "prepare-agent-drive-cutover"}, io.Discard)
 	}()
 	close(releaseWrite)
 	if err := <-controlDone; err != nil {

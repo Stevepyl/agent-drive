@@ -1,6 +1,6 @@
 package schema
 
-// FSLayerTiDBSchemaStatements returns tenant-local tables for generic Drive9
+// FSLayerTiDBSchemaStatements returns tenant-local tables for generic Agent Drive
 // filesystem layers. These tables sit beside file_nodes/inodes/contents: base
 // data remains unchanged until an explicit layer commit applies overlay entries.
 //

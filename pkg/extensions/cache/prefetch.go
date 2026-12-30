@@ -368,7 +368,7 @@ func (p *Prefetcher) debugf(format string, args ...any) {
 	if p == nil || !p.debug {
 		return
 	}
-	logger.L().Sugar().Infof("dat9 debug: prefetch "+format, args...)
+	logger.L().Sugar().Infof("agent-drive debug: prefetch "+format, args...)
 }
 
 // invalidateWithSize publishes the replacement file size together with cache

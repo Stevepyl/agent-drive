@@ -26,8 +26,8 @@ import (
 // would hand any caller that can guess a key the bytes of another tenant's
 // object, and PUT /s3/upload/{uploadID}/{part} would accept anonymous writes.
 const (
-	localPresignExpiresParam   = "x-drive9-expires"
-	localPresignSignatureParam = "x-drive9-signature"
+	localPresignExpiresParam   = "x-agent-drive-expires"
+	localPresignSignatureParam = "x-agent-drive-signature"
 	localPresignDefaultTTL     = 10 * time.Minute
 )
 

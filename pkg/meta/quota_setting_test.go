@@ -382,7 +382,7 @@ func TestRetryMetaLockConflictRetriesDeadlock(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	metrics.WritePrometheus(rec)
-	if !strings.Contains(rec.Body.String(), `drive9_service_operations_total{component="central_quota",operation="reserve_upload",result="lock_conflict_retry"} 2`) {
+	if !strings.Contains(rec.Body.String(), `agent_drive_service_operations_total{component="central_quota",operation="reserve_upload",result="lock_conflict_retry"} 2`) {
 		t.Fatalf("missing lock conflict retry metric:\n%s", rec.Body.String())
 	}
 }

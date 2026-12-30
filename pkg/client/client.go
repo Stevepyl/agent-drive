@@ -1,4 +1,4 @@
-// Package client provides the drive9 Go SDK.
+// Package client provides the agent-drive Go SDK.
 // Strictly references agfs-sdk/go/client design patterns.
 package client
 
@@ -24,11 +24,11 @@ import (
 	"github.com/Stevepyl/agent-drive/pkg/tagutil"
 )
 
-// Client is the drive9 HTTP client.
+// Client is the agent-drive HTTP client.
 type Client struct {
 	baseURL               string
 	apiKey                string
-	actor                 string // X-Dat9-Actor header value (per-mount ID)
+	actor                 string // X-Agent-Drive-Actor header value (per-mount ID)
 	httpClient            *http.Client
 	smallFileThreshold    int64 // 0 means use DefaultSmallFileThreshold
 	multipartAbortTimeout time.Duration
@@ -85,32 +85,32 @@ type MigrationCapabilities struct {
 
 // MigrationEvent is one post-grace conditional-write diagnostic event.
 type MigrationEvent struct {
-	EventID              string `json:"event_id"`
-	EmittedAt            string `json:"emitted_at"`
-	Phase                string `json:"phase"`
-	RoundID              string `json:"round_id"`
-	CASAttempt           int64  `json:"cas_attempt"`
-	FirstSeenAt          string `json:"first_seen_at"`
-	GraceSeconds         int64  `json:"grace_seconds"`
-	JobID                string `json:"job_id"`
-	VolumeID             string `json:"volume_id"`
-	NodeName             string `json:"node_name"`
-	PodName              string `json:"pod_name"`
-	SpaceID              string `json:"space_id"`
-	SourcePath           string `json:"source_path"`
-	TargetPath           string `json:"target_path"`
-	SourceVersionToken   string `json:"source_version_token"`
-	Size                 int64  `json:"size"`
-	Mtime                int64  `json:"mtime"`
-	SourceChecksumSHA256 string `json:"source_checksum_sha256"`
-	ResourceID           string `json:"resource_id"`
-	Revision             int64  `json:"revision"`
-	Drive9ChecksumSHA256 string `json:"drive9_checksum_sha256"`
-	ExpectedRevision     int64  `json:"expected_revision"`
-	Operation            string `json:"operation"`
-	Result               string `json:"result"`
-	ErrorClass           string `json:"error_class"`
-	LatencyMS            int64  `json:"latency_ms"`
+	EventID                  string `json:"event_id"`
+	EmittedAt                string `json:"emitted_at"`
+	Phase                    string `json:"phase"`
+	RoundID                  string `json:"round_id"`
+	CASAttempt               int64  `json:"cas_attempt"`
+	FirstSeenAt              string `json:"first_seen_at"`
+	GraceSeconds             int64  `json:"grace_seconds"`
+	JobID                    string `json:"job_id"`
+	VolumeID                 string `json:"volume_id"`
+	NodeName                 string `json:"node_name"`
+	PodName                  string `json:"pod_name"`
+	SpaceID                  string `json:"space_id"`
+	SourcePath               string `json:"source_path"`
+	TargetPath               string `json:"target_path"`
+	SourceVersionToken       string `json:"source_version_token"`
+	Size                     int64  `json:"size"`
+	Mtime                    int64  `json:"mtime"`
+	SourceChecksumSHA256     string `json:"source_checksum_sha256"`
+	ResourceID               string `json:"resource_id"`
+	Revision                 int64  `json:"revision"`
+	AgentDriveChecksumSHA256 string `json:"agent_drive_checksum_sha256"`
+	ExpectedRevision         int64  `json:"expected_revision"`
+	Operation                string `json:"operation"`
+	Result                   string `json:"result"`
+	ErrorClass               string `json:"error_class"`
+	LatencyMS                int64  `json:"latency_ms"`
 }
 
 // ErrConflict reports an HTTP 409 write conflict from the server.
@@ -156,7 +156,7 @@ func IsUnauthorized(err error) bool {
 	return errors.As(err, &se) && se.StatusCode == http.StatusUnauthorized
 }
 
-// New creates a new drive9 client authenticated with an owner API key.
+// New creates a new agent-drive client authenticated with an owner API key.
 //
 // Owner credentials reach the tenant management plane (CreateVaultSecret,
 // IssueVaultGrant, audit, etc.) as well as the data plane. Use NewWithToken
@@ -167,7 +167,7 @@ func New(baseURL, apiKey string) *Client {
 	return newClient(baseURL, apiKey)
 }
 
-// NewWithToken creates a new drive9 client authenticated with a delegated
+// NewWithToken creates a new agent-drive client authenticated with a delegated
 // capability token (JWT). Delegated callers can only reach read-path vault
 // endpoints and the FUSE data-plane routes that capabilityAuthMiddleware
 // resolves; admin-plane endpoints will 401 server-side. Choosing the
@@ -188,7 +188,7 @@ func NewWithToken(baseURL, token string) *Client {
 func newClient(baseURL, credential string) *Client {
 	// Clone DefaultTransport to preserve Proxy, HTTP/2, dialer, and TLS defaults,
 	// then tune connection pooling for concurrent multipart uploads, prefetch,
-	// and repeated range reads against both drive9 and presigned S3 URLs.
+	// and repeated range reads against both agent-drive and presigned S3 URLs.
 	// Default MaxIdleConnsPerHost=2 forces new TLS handshakes for every
 	// request beyond 2 in-flight, adding ~50-100ms per connection in WAN
 	// deployments. Keep headroom above uploadMaxConcurrency so reads and
@@ -250,7 +250,7 @@ func newClient(baseURL, credential string) *Client {
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) > 0 && req.URL.Host != via[0].URL.Host {
 					req.Header.Del("Authorization")
-					req.Header.Del("X-Dat9-Actor")
+					req.Header.Del("X-Agent-Drive-Actor")
 				}
 				if len(via) >= 10 {
 					return fmt.Errorf("too many redirects")
@@ -296,7 +296,7 @@ type ListResult struct {
 
 // StatResult represents file metadata from HEAD.
 // StorageType identifies the server-side storage class of a file's content,
-// as advertised in the X-Dat9-Storage-Type stat header. It mirrors the
+// as advertised in the X-Agent-Drive-Storage-Type stat header. It mirrors the
 // datastore storage-type enum on the wire: "db9" means the file content is
 // stored inline in the database contents table (regardless of the database
 // product), "s3" means it lives in object storage.
@@ -330,12 +330,12 @@ type StatResult struct {
 	// A valid checksum, including that of an empty file, is always non-empty.
 	ChecksumSHA256 string
 	// StorageType is the server-authoritative storage class (StorageTypeDB9
-	// or StorageTypeS3) from the X-Dat9-Storage-Type header. Empty when the
+	// or StorageTypeS3) from the X-Agent-Drive-Storage-Type header. Empty when the
 	// server predates the header; callers must treat empty as "unknown" and
 	// fall back to local heuristics.
 	StorageType StorageType
 	// ContentLayout is the server-authoritative physical layout from
-	// X-Dat9-Content-Layout. Empty means the server omitted the header.
+	// X-Agent-Drive-Content-Layout. Empty means the server omitted the header.
 	ContentLayout ContentLayout
 	// ExtentIno is the JuiceFS inode for content_layout=extent files.
 	ExtentIno uint64
@@ -490,7 +490,7 @@ func setSourcePathHeader(req *http.Request, header, path string) {
 		return
 	}
 	req.Header.Set(header, base64.RawURLEncoding.EncodeToString([]byte(path)))
-	req.Header.Set("X-Dat9-Path-Encoding", pathHeaderEncodingBase64URL)
+	req.Header.Set("X-Agent-Drive-Path-Encoding", pathHeaderEncodingBase64URL)
 }
 
 func (c *Client) RawGet(endpoint string) (*http.Response, error) {
@@ -521,7 +521,7 @@ func (c *Client) RawDelete(endpoint string, body io.Reader) (*http.Response, err
 	return c.do(req)
 }
 
-// SetActor sets the X-Dat9-Actor header value for all subsequent requests.
+// SetActor sets the X-Agent-Drive-Actor header value for all subsequent requests.
 // Used by FUSE mounts to identify the per-mount actor for SSE self-filtering.
 func (c *Client) SetActor(actor string) {
 	c.actor = actor
@@ -772,7 +772,7 @@ func (c *Client) doWith(req *http.Request, hc *http.Client) (*http.Response, err
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
 	if c.actor != "" {
-		req.Header.Set("X-Dat9-Actor", c.actor)
+		req.Header.Set("X-Agent-Drive-Actor", c.actor)
 	}
 	return hc.Do(req)
 }
@@ -802,7 +802,7 @@ func (c *Client) WriteCtxConditional(ctx context.Context, path string, data []by
 // This method issues a single PUT request and is therefore intended for direct
 // write paths. When tags are provided for a large file, the server rejects the
 // request because large-file uploads must send tags in the multipart complete
-// request instead of X-Dat9-Tag headers. Callers that need tag-aware uploads
+// request instead of X-Agent-Drive-Tag headers. Callers that need tag-aware uploads
 // for large files should use WriteStreamWithSummaryAndTags or
 // ResumeUploadWithSummaryAndTags.
 //
@@ -904,7 +904,7 @@ func (c *Client) HardlinkCtx(ctx context.Context, srcPath, dstPath string) error
 	if err != nil {
 		return err
 	}
-	setSourcePathHeader(req, "X-Dat9-Hardlink-Source", srcPath)
+	setSourcePathHeader(req, "X-Agent-Drive-Hardlink-Source", srcPath)
 	resp, err := c.do(req)
 	if err != nil {
 		return err
@@ -923,13 +923,13 @@ func (c *Client) writeCtxConditionalFull(ctx context.Context, path string, data 
 	}
 	req.Header.Set("Content-Type", "application/octet-stream")
 	if expectedRevision >= 0 {
-		req.Header.Set("X-Dat9-Expected-Revision", strconv.FormatInt(expectedRevision, 10))
+		req.Header.Set("X-Agent-Drive-Expected-Revision", strconv.FormatInt(expectedRevision, 10))
 	}
 	if err := setTagHeaders(req, tags); err != nil {
 		return 0, err
 	}
 	if description != "" {
-		req.Header.Set("X-Dat9-Description", description)
+		req.Header.Set("X-Agent-Drive-Description", description)
 	}
 	resp, err := c.do(req)
 	if err != nil {
@@ -1274,33 +1274,33 @@ func (c *Client) StatCtx(ctx context.Context, path string) (*StatResult, error) 
 		return nil, readError(resp)
 	}
 	s := &StatResult{
-		IsDir: resp.Header.Get("X-Dat9-IsDir") == "true",
+		IsDir: resp.Header.Get("X-Agent-Drive-IsDir") == "true",
 	}
 	if cl := resp.Header.Get("Content-Length"); cl != "" {
 		s.Size, _ = strconv.ParseInt(cl, 10, 64)
 	}
-	if rev := resp.Header.Get("X-Dat9-Revision"); rev != "" {
+	if rev := resp.Header.Get("X-Agent-Drive-Revision"); rev != "" {
 		s.Revision, _ = strconv.ParseInt(rev, 10, 64)
 	}
-	if mode := resp.Header.Get("X-Dat9-Mode"); mode != "" {
+	if mode := resp.Header.Get("X-Agent-Drive-Mode"); mode != "" {
 		s.HasMode = true
 		if m, err := strconv.ParseUint(mode, 10, 32); err == nil {
 			s.Mode = uint32(m)
 		}
 	}
-	if mt := resp.Header.Get("X-Dat9-Mtime"); mt != "" {
+	if mt := resp.Header.Get("X-Agent-Drive-Mtime"); mt != "" {
 		if sec, err := strconv.ParseInt(mt, 10, 64); err == nil {
 			s.Mtime = time.Unix(sec, 0)
 		}
 	}
-	s.ResourceID = resp.Header.Get("X-Dat9-Resource-ID")
-	s.StorageType = StorageType(resp.Header.Get("X-Dat9-Storage-Type"))
-	s.ContentLayout = ContentLayout(resp.Header.Get("X-Dat9-Content-Layout"))
-	if ino := resp.Header.Get("X-Dat9-Extent-Ino"); ino != "" {
+	s.ResourceID = resp.Header.Get("X-Agent-Drive-Resource-ID")
+	s.StorageType = StorageType(resp.Header.Get("X-Agent-Drive-Storage-Type"))
+	s.ContentLayout = ContentLayout(resp.Header.Get("X-Agent-Drive-Content-Layout"))
+	if ino := resp.Header.Get("X-Agent-Drive-Extent-Ino"); ino != "" {
 		s.ExtentIno, _ = strconv.ParseUint(ino, 10, 64)
 	}
-	s.ChecksumSHA256 = resp.Header.Get("X-Dat9-Checksum-SHA256")
-	if nlink := resp.Header.Get("X-Dat9-Nlink"); nlink != "" {
+	s.ChecksumSHA256 = resp.Header.Get("X-Agent-Drive-Checksum-SHA256")
+	if nlink := resp.Header.Get("X-Agent-Drive-Nlink"); nlink != "" {
 		if n, err := strconv.ParseUint(nlink, 10, 32); err == nil {
 			s.Nlink = uint32(n)
 		}
@@ -1332,7 +1332,7 @@ func (c *Client) StatMetadataCtx(ctx context.Context, path string) (*StatMetadat
 	if !strings.HasPrefix(contentType, "application/json") {
 		return nil, fmt.Errorf("%w: unexpected Content-Type %q", errStatMetadataCompatFallback, resp.Header.Get("Content-Type"))
 	}
-	// Intentionally do not require X-Dat9-Mtime here yet. The stat-specific
+	// Intentionally do not require X-Agent-Drive-Mtime here yet. The stat-specific
 	// marker check will become useful once the server rollout is complete, and
 	// for now we only gate the compat fallback on obvious non-JSON responses.
 	var out StatMetadataResult
@@ -1550,7 +1550,7 @@ func (c *Client) CopyCtx(ctx context.Context, srcPath, dstPath string) error {
 	if err != nil {
 		return err
 	}
-	setSourcePathHeader(req, "X-Dat9-Copy-Source", srcPath)
+	setSourcePathHeader(req, "X-Agent-Drive-Copy-Source", srcPath)
 	resp, err := c.do(req)
 	if err != nil {
 		return err
@@ -1576,7 +1576,7 @@ func (c *Client) RenameCtx(ctx context.Context, oldPath, newPath string) error {
 	if err != nil {
 		return err
 	}
-	setSourcePathHeader(req, "X-Dat9-Rename-Source", oldPath)
+	setSourcePathHeader(req, "X-Agent-Drive-Rename-Source", oldPath)
 	resp, err := c.do(req)
 	if err != nil {
 		return err
@@ -1776,7 +1776,7 @@ func setTagHeaders(req *http.Request, tags map[string]string) error {
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		req.Header.Add("X-Dat9-Tag", k+"="+tags[k])
+		req.Header.Add("X-Agent-Drive-Tag", k+"="+tags[k])
 	}
 	return nil
 }

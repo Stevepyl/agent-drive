@@ -685,7 +685,7 @@ func (g *Git) scheduleGitStateCheckpoint(path string) {
 		ctx, cancel := context.WithTimeout(context.Background(), gitCheckpointTimeout)
 		defer cancel()
 		if err := g.checkpointWorkspace(ctx, w, gitDir); err != nil {
-			fmt.Fprintf(os.Stderr, "drive9: git state checkpoint failed for workspace %s: %v\n", w.id, err)
+			fmt.Fprintf(os.Stderr, "agent-drive: git state checkpoint failed for workspace %s: %v\n", w.id, err)
 		}
 	})
 }
@@ -757,7 +757,7 @@ func (g *Git) checkpointAllGitWorkspaces() {
 			continue
 		}
 		if err := g.checkpointWorkspace(ctx, w, gitDir); err != nil {
-			fmt.Fprintf(os.Stderr, "drive9: git state final checkpoint failed for workspace %s: %v\n", w.id, err)
+			fmt.Fprintf(os.Stderr, "agent-drive: git state final checkpoint failed for workspace %s: %v\n", w.id, err)
 		}
 	}
 }
@@ -797,7 +797,7 @@ func (g *Git) restoreWorkspaceState(ctx context.Context, w *workspace) error {
 		gitDir = target
 	}
 	// v1 ensureGitStateRestored: a usable local .git owns the truth — a
-	// live `drive9 git clone --fast` on THIS mount built it, and the
+	// live `agent-drive git clone --fast` on THIS mount built it, and the
 	// server's checkpoint lags the live writes. Swapping here would wipe
 	// post-clone .git changes (the identity config, exercise commits)
 	// back to the clone-time archive. Only a missing or unusable .git
@@ -829,7 +829,7 @@ func (g *Git) restoreWorkspaceState(ctx context.Context, w *workspace) error {
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
-	tmpRoot, err := os.MkdirTemp(parent, ".drive9-git-state-restore-*")
+	tmpRoot, err := os.MkdirTemp(parent, ".agent-drive-git-state-restore-*")
 	if err != nil {
 		return err
 	}
@@ -988,7 +988,7 @@ func (g *Git) restoreGitObjectsFromRemote(ctx context.Context, w *workspace, git
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
-	tmpWorktree, err := os.MkdirTemp(parent, ".drive9-git-restore-*")
+	tmpWorktree, err := os.MkdirTemp(parent, ".agent-drive-git-restore-*")
 	if err != nil {
 		return err
 	}

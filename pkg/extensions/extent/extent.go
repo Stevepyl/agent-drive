@@ -532,7 +532,7 @@ func (e *Extent) Do(ctx context.Context, op *fs.Op, next fs.Next) (fs.Result, er
 	case fs.OpMkdir:
 		// v1 extentMkdir: a directory created inside an already-mirrored
 		// subtree lands in the JuiceFS namespace too (with its projection
-		// row), then the classic plane creates the drive9 side.
+		// row), then the classic plane creates the agent-drive side.
 		if e.enabled() {
 			if err := e.mirrorMkdir(ctx, op); err != nil {
 				return fs.Result{}, err

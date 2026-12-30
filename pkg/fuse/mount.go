@@ -283,12 +283,12 @@ func (p WritePolicy) String() string {
 // build-up ordering. Mount converts it to the internal MountConfig — the
 // wire-level semantics are unchanged.
 type MountOptions struct {
-	Server                      string        // drive9 server URL
+	Server                      string        // agent-drive server URL
 	APIKey                      string        // owner API key (mutually exclusive with Token)
 	Token                       string        // delegated capability JWT (mutually exclusive with APIKey)
 	MountPoint                  string        // local mount point
 	RemoteRoot                  string        // remote subtree root (default "/")
-	CacheDir                    string        // write-back cache directory (default ~/.cache/drive9)
+	CacheDir                    string        // write-back cache directory (default ~/.cache/agent-drive)
 	CacheSize                   int64         // ReadCache max size in bytes (default 128MB)
 	ReadCacheMaxFileBytes       int64         // largest single file admitted to ReadCache (default 4MiB)
 	ReadCacheTTL                time.Duration // ReadCache TTL (default 30s)
@@ -535,7 +535,7 @@ func buildMountProcessState(remoteRoot, profile, localRoot, server, apiKey, toke
 	return mountstate.ProcessState{
 		PID:                 os.Getpid(),
 		CreationTime:        creationTime,
-		Component:           "drive9-fuse",
+		Component:           "agent-drive-fuse",
 		MountKind:           mountstate.MountKindFUSE,
 		MountPoint:          mountPoint,
 		RemoteRoot:          remoteRoot,
@@ -573,10 +573,10 @@ func newMountProcessState(opts *MountOptions, mountPoint string, creationTime ui
 // may run with a credential-bearing endpoint, so it omits the server.
 func readyMessage(mountPoint, server, actorID string, readonly bool, policy, cacheBase, shadowDir string, omit bool) string {
 	if omit {
-		return fmt.Sprintf("drive9: mounted on %s (actor: %s, readonly: %v, write_policy: %s, cache: %s, shadow: %s)\n",
+		return fmt.Sprintf("agent-drive: mounted on %s (actor: %s, readonly: %v, write_policy: %s, cache: %s, shadow: %s)\n",
 			mountPoint, actorID, readonly, policy, cacheBase, shadowDir)
 	}
-	return fmt.Sprintf("drive9: mounted on %s (server: %s, actor: %s, readonly: %v, write_policy: %s, cache: %s, shadow: %s)\n",
+	return fmt.Sprintf("agent-drive: mounted on %s (server: %s, actor: %s, readonly: %v, write_policy: %s, cache: %s, shadow: %s)\n",
 		mountPoint, server, actorID, readonly, policy, cacheBase, shadowDir)
 }
 
@@ -717,7 +717,7 @@ func mountWithConfig(cfg MountConfig) error {
 	cacheBase := cfg.CacheDir
 	if cacheBase == "" {
 		if home, herr := os.UserHomeDir(); herr == nil {
-			cacheBase = filepath.Join(home, ".cache", "drive9")
+			cacheBase = filepath.Join(home, ".cache", "agent-drive")
 		}
 	}
 	// v1 mount-scoped cache namespaces: writeback-side state keys on the
@@ -858,7 +858,7 @@ func mountWithConfig(cfg MountConfig) error {
 	default:
 		return fmt.Errorf("fuse: unknown sync mode %q", cfg.SyncMode)
 	}
-	fmt.Fprintf(os.Stderr, "drive9: sync mode: %s\n", syncMode)
+	fmt.Fprintf(os.Stderr, "agent-drive: sync mode: %s\n", syncMode)
 
 	// A sandbox presents the workspace as owned by its unprivileged
 	// application user (v1 DefaultOwner); everything else reports the
@@ -924,7 +924,7 @@ func mountWithConfig(cfg MountConfig) error {
 			// stay on their classified route).
 			transientRoot := transientOverlayRoot(cacheBase, readCacheHash)
 			if err := os.MkdirAll(transientRoot, 0o700); err != nil {
-				fmt.Fprintf(os.Stderr, "drive9: transient local overlay init failed: %v (continuing without)\n", err)
+				fmt.Fprintf(os.Stderr, "agent-drive: transient local overlay init failed: %v (continuing without)\n", err)
 			} else {
 				localizeOpts.TransientRoot = transientRoot
 			}
@@ -951,7 +951,7 @@ func mountWithConfig(cfg MountConfig) error {
 			return fmt.Errorf("fuse: layer extension: %w", err)
 		}
 		built["layer"] = layerExt
-		// Control/session consumers resolve the layer AGAIN (drive9 exec
+		// Control/session consumers resolve the layer AGAIN (agent-drive exec
 		// on the mount directory): report the PINNED id, or a name/tag
 		// that later points elsewhere sends them to a different layer
 		// than the one this mount reads/writes.
@@ -1203,12 +1203,12 @@ func mountWithConfig(cfg MountConfig) error {
 	// FUSE mount: the pidfile's EvalSymlinks stats the mountpoint, which
 	// after NewServer is served by a serve loop that does not exist yet —
 	// the daemon would deadlock on its own mount. The pidfile is how
-	// `drive9 mount drain/umount/status` find this worker and its control
+	// `agent-drive mount drain/umount/status` find this worker and its control
 	// socket; a supervised worker skips it — the supervisor owns the state
 	// file (v1 SkipProcessState: opts.Supervised).
 	ctrl, cerr := startMountControlServer(cfg.MountPoint, cfg.LayerRef, f)
 	if cerr != nil {
-		fmt.Fprintf(os.Stderr, "drive9: mount control server failed: %v (continuing)\n", cerr)
+		fmt.Fprintf(os.Stderr, "agent-drive: mount control server failed: %v (continuing)\n", cerr)
 	} else {
 		defer ctrl.Close()
 	}
@@ -1242,7 +1242,7 @@ func mountWithConfig(cfg MountConfig) error {
 		}
 		defer func() {
 			if removeErr := os.Remove(pidFile); removeErr != nil && !os.IsNotExist(removeErr) {
-				fmt.Fprintf(os.Stderr, "drive9: remove mount pid file %s: %v\n", pidFile, removeErr)
+				fmt.Fprintf(os.Stderr, "agent-drive: remove mount pid file %s: %v\n", pidFile, removeErr)
 			}
 		}()
 	}
@@ -1260,7 +1260,7 @@ func mountWithConfig(cfg MountConfig) error {
 		// unmount through — detach the mountpoint ourselves so the failed
 		// attempt does not leave a dead endpoint behind.
 		if shouldForceUnmountAfterNewServerError(err) {
-			fmt.Fprintf(os.Stderr, "drive9: mount startup failed during fuse server initialization failure at %s: %v\n", cfg.MountPoint, err)
+			fmt.Fprintf(os.Stderr, "agent-drive: mount startup failed during fuse server initialization failure at %s: %v\n", cfg.MountPoint, err)
 			forceUnmount(cfg.MountPoint)
 		}
 		return ExitStartupTransientErr("fuse mount", err)
@@ -1284,9 +1284,9 @@ func mountWithConfig(cfg MountConfig) error {
 	// the mount must fail instead of reporting success (review: Init2's
 	// startErr was saved but never checked).
 	if err := f.StartErr(); err != nil {
-		fmt.Fprintf(os.Stderr, "drive9: mount startup failed during extension start at %s: %v\n", cfg.MountPoint, err)
+		fmt.Fprintf(os.Stderr, "agent-drive: mount startup failed during extension start at %s: %v\n", cfg.MountPoint, err)
 		if uerr := server.Unmount(); uerr != nil {
-			fmt.Fprintf(os.Stderr, "drive9: cleanup after extension start failure: unmount failed: %v\n", uerr)
+			fmt.Fprintf(os.Stderr, "agent-drive: cleanup after extension start failure: unmount failed: %v\n", uerr)
 			forceUnmount(cfg.MountPoint)
 		}
 		select {
@@ -1300,23 +1300,23 @@ func mountWithConfig(cfg MountConfig) error {
 		// surface EACCES/EPERM for a mount that is actually serving; the
 		// readiness probe decides whether to keep serving.
 		if ok, probeErr := shouldContinueAfterWaitMountPermissionError(err, cfg.MountPoint, probeMountPointReady); ok {
-			fmt.Fprintf(os.Stderr, "drive9: fuse wait mount permission error ignored after readiness probe passed at %s: %v\n", cfg.MountPoint, err)
+			fmt.Fprintf(os.Stderr, "agent-drive: fuse wait mount permission error ignored after readiness probe passed at %s: %v\n", cfg.MountPoint, err)
 		} else {
 			if probeErr != nil {
-				fmt.Fprintf(os.Stderr, "drive9: fuse wait mount permission fallback probe failed at %s: %v\n", cfg.MountPoint, probeErr)
+				fmt.Fprintf(os.Stderr, "agent-drive: fuse wait mount permission fallback probe failed at %s: %v\n", cfg.MountPoint, probeErr)
 			}
 			// v1 cleanupMountStartFailure: NewServer succeeded and Serve is
 			// running, so drain the write plane before detaching the kernel
 			// mount; an unmount failure falls back to a forced detach so the
 			// mountpoint is never left wedged (ENOTCONN) behind a failed
 			// startup.
-			fmt.Fprintf(os.Stderr, "drive9: mount startup failed during fuse wait mount failure at %s: %v\n", cfg.MountPoint, err)
+			fmt.Fprintf(os.Stderr, "agent-drive: mount startup failed during fuse wait mount failure at %s: %v\n", cfg.MountPoint, err)
 			cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 30*time.Second)
 			_ = f.flushOpenHandles(cleanupCtx)
 			_ = f.chain.Drain(cleanupCtx)
 			cleanupCancel()
 			if uerr := server.Unmount(); uerr != nil {
-				fmt.Fprintf(os.Stderr, "drive9: cleanup after fuse wait mount failure: unmount failed: %v\n", uerr)
+				fmt.Fprintf(os.Stderr, "agent-drive: cleanup after fuse wait mount failure: unmount failed: %v\n", uerr)
 				forceUnmount(cfg.MountPoint)
 			}
 			select {
@@ -1353,10 +1353,10 @@ func mountWithConfig(cfg MountConfig) error {
 	go func() {
 		<-sigCh
 		f.shutdownRequested.Store(true)
-		fmt.Fprintf(os.Stderr, "\ndrive9: unmounting %s...\n", cfg.MountPoint)
+		fmt.Fprintf(os.Stderr, "\nagent-drive: unmounting %s...\n", cfg.MountPoint)
 		go func() {
 			<-sigCh
-			fmt.Fprintf(os.Stderr, "drive9: force-quit\n")
+			fmt.Fprintf(os.Stderr, "agent-drive: force-quit\n")
 			ForceUnmount(cfg.MountPoint)
 		}()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -1483,7 +1483,7 @@ func remoteRootValidationError(remoteRoot string, err error) *MountExitError {
 		return ExitStartupPermanentErr(fmt.Sprintf("remote root %q authorization denied", remoteRoot), err)
 	}
 	if remoteRoot == "/" {
-		return ExitStartupTransientErr("cannot reach drive9 server", err)
+		return ExitStartupTransientErr("cannot reach agent-drive server", err)
 	}
 	return ExitStartupTransientErr(fmt.Sprintf("remote root %q", remoteRoot), err)
 }
@@ -1518,7 +1518,7 @@ func appendLogSnapshotDir(cacheBase, mountHash string) string {
 	}
 	dir := filepath.Join(cacheBase, mountHash, "append-log-snapshots")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		fmt.Fprintf(os.Stderr, "drive9: append-log snapshot dir init failed: %v (continuing without)\n", err)
+		fmt.Fprintf(os.Stderr, "agent-drive: append-log snapshot dir init failed: %v (continuing without)\n", err)
 		return ""
 	}
 	return dir
@@ -1671,7 +1671,7 @@ func shouldForceUnmountAfterNewServerError(err error) bool {
 func forceUnmount(mountpoint string) {
 	if runtime.GOOS == "darwin" {
 		if err := runUnmountCmd(5*time.Second, "diskutil", "unmount", "force", mountpoint); err != nil {
-			fmt.Fprintf(os.Stderr, "drive9: force unmount failed: %v\n", err)
+			fmt.Fprintf(os.Stderr, "agent-drive: force unmount failed: %v\n", err)
 		}
 		return
 	}
@@ -1688,11 +1688,11 @@ func forceUnmount(mountpoint string) {
 	}
 	if _, err := exec.LookPath("umount"); err == nil {
 		if err := runUnmountCmd(5*time.Second, "umount", "-l", mountpoint); err != nil {
-			fmt.Fprintf(os.Stderr, "drive9: force unmount (umount -l) failed: %v\n", err)
+			fmt.Fprintf(os.Stderr, "agent-drive: force unmount (umount -l) failed: %v\n", err)
 		}
 		return
 	}
-	fmt.Fprintf(os.Stderr, "drive9: force unmount: no fusermount/umount available\n")
+	fmt.Fprintf(os.Stderr, "agent-drive: force unmount: no fusermount/umount available\n")
 }
 
 // newGoFuseMountOptions renders the kernel mount options from the config
@@ -1708,8 +1708,8 @@ func newGoFuseMountOptions(cfg MountConfig) *gofuse.MountOptions {
 // testable on any host.
 func newGoFuseMountOptionsFor(goos string, cfg MountConfig) *gofuse.MountOptions {
 	opts := &gofuse.MountOptions{
-		FsName:             "drive9",
-		Name:               "drive9",
+		FsName:             "agent-drive",
+		Name:               "agent-drive",
 		MaxReadAhead:       8 * 1024 * 1024,
 		MaxWrite:           128 * 1024,
 		MaxBackground:      32,

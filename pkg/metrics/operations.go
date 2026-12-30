@@ -23,7 +23,7 @@ const tenantMetricGuestTiDBCloudOrgID = "guest"
 // range from sub-second probes to long-lived mounts. Buckets extend well
 // beyond httpDurationBounds so long-lived connections are visible without
 // piling into +Inf. These are recorded into a dedicated histogram
-// (drive9_sse_connection_duration_seconds), NOT drive9_http_request_duration_seconds.
+// (agent_drive_sse_connection_duration_seconds), NOT agent_drive_http_request_duration_seconds.
 var sseConnectionDurationBounds = []float64{0.005, 0.05, 0.1, 0.5, 1, 5, 10, 30, 60, 300, 600, 1800, 3600}
 
 // eventBusQueryDurationBounds covers fs_events DB query latencies. These
@@ -46,71 +46,71 @@ var fuseMeter = globalMeterProvider.Meter("fuse")
 var sseMeter = globalMeterProvider.Meter("sse")
 var tenantMeter = globalMeterProvider.Meter("tenant")
 
-var serviceOperationsTotal = serviceMeter.Int64Counter("drive9_service_operations_total", "Service operations by component/operation/result")
-var tenantOperationFailuresTotal = serviceMeter.Int64Counter("drive9_tenant_operation_failures_total", "Tenant-scoped service operation failures by component/operation/result/tenant/tidbcloud_org")
-var serviceOperationDuration = serviceMeter.Float64Histogram("drive9_service_operation_duration_seconds", "Service operation duration histogram by component/operation/result", operationDurationBounds)
-var serviceGauge = serviceMeter.Float64Gauge("drive9_service_gauge", "Service gauges by component/name")
-var featureEnabled = serviceMeter.Float64Gauge("drive9_feature_enabled", "Configured Drive9 feature state")
-var tenantPoolMetadataResumeWaitTotal = serviceMeter.Int64Counter("drive9_tenant_pool_metadata_resume_wait_total", "Tenant pool metadata resume wait attempts by pool_id/organization_id/scope/result")
-var tenantPoolMetadataResumeWaitDuration = serviceMeter.Float64Histogram("drive9_tenant_pool_metadata_resume_wait_duration_seconds", "Tenant pool metadata resume wait duration by pool_id/organization_id/scope/result", tenantPoolMetadataResumeWaitDurationBounds)
-var tenantPoolCapacity = serviceMeter.Float64Gauge("drive9_tenant_pool_capacity", "Tenant pool capacity by pool_id/organization_id/state")
-var tenantPoolBindings = serviceMeter.Float64Gauge("drive9_tenant_pool_bindings", "Tenant pool binding count by pool_id/tidbcloud_org_id/status")
-var tidbCloudRBACCacheRequestsTotal = serviceMeter.Int64Counter("drive9_tidbcloud_rbac_cache_requests_total", "TiDB Cloud API key to cluster RBAC cache requests by path/scope/result")
-var tidbCloudBillingCacheRequestsTotal = serviceMeter.Int64Counter("drive9_tidbcloud_billing_cache_requests_total", "TiDB Cloud non-free Billing plan cache requests by path/result")
-var tidbCloudOpenAPIRequestsTotal = serviceMeter.Int64Counter("drive9_tidbcloud_openapi_requests_total", "TiDB Cloud OpenAPI requests by api/operation/result")
-var tidbCloudSpendingLimitSyncTotal = serviceMeter.Int64Counter("drive9_tidbcloud_spending_limit_sync_total", "TiDB Cloud spending limit local sync outcomes by source/result")
-var tidbCloudSpendingLimitMissingTotal = serviceMeter.Int64Counter("drive9_tidbcloud_spending_limit_missing_total", "TiDB Cloud spending limit missing local config observations by path")
+var serviceOperationsTotal = serviceMeter.Int64Counter("agent_drive_service_operations_total", "Service operations by component/operation/result")
+var tenantOperationFailuresTotal = serviceMeter.Int64Counter("agent_drive_tenant_operation_failures_total", "Tenant-scoped service operation failures by component/operation/result/tenant/tidbcloud_org")
+var serviceOperationDuration = serviceMeter.Float64Histogram("agent_drive_service_operation_duration_seconds", "Service operation duration histogram by component/operation/result", operationDurationBounds)
+var serviceGauge = serviceMeter.Float64Gauge("agent_drive_service_gauge", "Service gauges by component/name")
+var featureEnabled = serviceMeter.Float64Gauge("agent_drive_feature_enabled", "Configured Agent Drive feature state")
+var tenantPoolMetadataResumeWaitTotal = serviceMeter.Int64Counter("agent_drive_tenant_pool_metadata_resume_wait_total", "Tenant pool metadata resume wait attempts by pool_id/organization_id/scope/result")
+var tenantPoolMetadataResumeWaitDuration = serviceMeter.Float64Histogram("agent_drive_tenant_pool_metadata_resume_wait_duration_seconds", "Tenant pool metadata resume wait duration by pool_id/organization_id/scope/result", tenantPoolMetadataResumeWaitDurationBounds)
+var tenantPoolCapacity = serviceMeter.Float64Gauge("agent_drive_tenant_pool_capacity", "Tenant pool capacity by pool_id/organization_id/state")
+var tenantPoolBindings = serviceMeter.Float64Gauge("agent_drive_tenant_pool_bindings", "Tenant pool binding count by pool_id/tidbcloud_org_id/status")
+var tidbCloudRBACCacheRequestsTotal = serviceMeter.Int64Counter("agent_drive_tidbcloud_rbac_cache_requests_total", "TiDB Cloud API key to cluster RBAC cache requests by path/scope/result")
+var tidbCloudBillingCacheRequestsTotal = serviceMeter.Int64Counter("agent_drive_tidbcloud_billing_cache_requests_total", "TiDB Cloud non-free Billing plan cache requests by path/result")
+var tidbCloudOpenAPIRequestsTotal = serviceMeter.Int64Counter("agent_drive_tidbcloud_openapi_requests_total", "TiDB Cloud OpenAPI requests by api/operation/result")
+var tidbCloudSpendingLimitSyncTotal = serviceMeter.Int64Counter("agent_drive_tidbcloud_spending_limit_sync_total", "TiDB Cloud spending limit local sync outcomes by source/result")
+var tidbCloudSpendingLimitMissingTotal = serviceMeter.Int64Counter("agent_drive_tidbcloud_spending_limit_missing_total", "TiDB Cloud spending limit missing local config observations by path")
 
-var httpRequestsTotal = httpMeter.Int64Counter("drive9_http_requests_total", "Total HTTP requests by method/route/status")
-var httpRequestDuration = httpMeter.Float64Histogram("drive9_http_request_duration_seconds", "HTTP request duration histogram by method/route", httpDurationBounds)
-var httpRequestBodyReadDuration = httpMeter.Float64Histogram("drive9_http_request_body_read_duration_seconds", "HTTP request body read duration histogram by method/route/status_class/body_size_bucket", httpDurationBounds)
-var httpInflight = httpMeter.Float64Gauge("drive9_http_inflight_requests", "Current in-flight HTTP requests")
+var httpRequestsTotal = httpMeter.Int64Counter("agent_drive_http_requests_total", "Total HTTP requests by method/route/status")
+var httpRequestDuration = httpMeter.Float64Histogram("agent_drive_http_request_duration_seconds", "HTTP request duration histogram by method/route", httpDurationBounds)
+var httpRequestBodyReadDuration = httpMeter.Float64Histogram("agent_drive_http_request_body_read_duration_seconds", "HTTP request body read duration histogram by method/route/status_class/body_size_bucket", httpDurationBounds)
+var httpInflight = httpMeter.Float64Gauge("agent_drive_http_inflight_requests", "Current in-flight HTTP requests")
 
-var businessEventsTotal = eventMeter.Int64Counter("drive9_business_events_total", "Business lifecycle events")
+var businessEventsTotal = eventMeter.Int64Counter("agent_drive_business_events_total", "Business lifecycle events")
 
-var fuseOperationsTotal = fuseMeter.Int64Counter("drive9_fuse_operations_total", "FUSE operations by operation/result")
-var fuseOperationDuration = fuseMeter.Float64Histogram("drive9_fuse_operation_duration_seconds", "FUSE operation duration histogram", operationDurationBounds)
-var fuseOperationBytes = fuseMeter.Int64Counter("drive9_fuse_operation_bytes_total", "Bytes processed by FUSE operation/result")
-var fuseInterruptsTotal = fuseMeter.Int64Counter("drive9_fuse_interrupts_total", "FUSE request interrupts observed by the mount (kernel interrupted a waiter before the daemon replied) plus connection teardown (unmount); each interrupted request is counted once even when its handler derives multiple contexts")
-var fuseRemoteOperationsTotal = fuseMeter.Int64Counter("drive9_fuse_remote_operations_total", "Remote FUSE operations by operation/result")
-var fuseRemoteOperationDuration = fuseMeter.Float64Histogram("drive9_fuse_remote_operation_duration_seconds", "Remote FUSE operation duration histogram", operationDurationBounds)
-var fuseRemoteOperationBytes = fuseMeter.Int64Counter("drive9_fuse_remote_operation_bytes_total", "Bytes processed by remote FUSE operation/result")
+var fuseOperationsTotal = fuseMeter.Int64Counter("agent_drive_fuse_operations_total", "FUSE operations by operation/result")
+var fuseOperationDuration = fuseMeter.Float64Histogram("agent_drive_fuse_operation_duration_seconds", "FUSE operation duration histogram", operationDurationBounds)
+var fuseOperationBytes = fuseMeter.Int64Counter("agent_drive_fuse_operation_bytes_total", "Bytes processed by FUSE operation/result")
+var fuseInterruptsTotal = fuseMeter.Int64Counter("agent_drive_fuse_interrupts_total", "FUSE request interrupts observed by the mount (kernel interrupted a waiter before the daemon replied) plus connection teardown (unmount); each interrupted request is counted once even when its handler derives multiple contexts")
+var fuseRemoteOperationsTotal = fuseMeter.Int64Counter("agent_drive_fuse_remote_operations_total", "Remote FUSE operations by operation/result")
+var fuseRemoteOperationDuration = fuseMeter.Float64Histogram("agent_drive_fuse_remote_operation_duration_seconds", "Remote FUSE operation duration histogram", operationDurationBounds)
+var fuseRemoteOperationBytes = fuseMeter.Int64Counter("agent_drive_fuse_remote_operation_bytes_total", "Bytes processed by remote FUSE operation/result")
 
-var tenantRequestsTotal = tenantMeter.Int64Counter("drive9_tenant_requests_total", "Organization-scoped requests by tidbcloud_org/surface/action/status_class, with tenant attribution on data-plane requests and errors")
-var tenantRequestDuration = tenantMeter.Float64Histogram("drive9_tenant_request_duration_seconds", "Tenant request duration histogram by surface/status_class", httpDurationBounds)
-var tenantInflight = tenantMeter.Float64Gauge("drive9_tenant_inflight_requests", "Current in-flight tenant-scoped requests by tenant/tidbcloud_org/surface")
-var tenantFileBytes = tenantMeter.Int64Counter("drive9_tenant_file_bytes_total", "Tenant-scoped logical file bytes by tenant/tidbcloud_org/direction")
-var tenantCount = tenantMeter.Float64Gauge("drive9_tenant_count", "Tenant count by status")
-var tenantStorageBytes = tenantMeter.Float64Gauge("drive9_tenant_storage_bytes", "Tenant storage bytes by tenant/tidbcloud_org/state")
-var tenantMediaFiles = tenantMeter.Float64Gauge("drive9_tenant_media_files", "Tenant media file count by tenant/tidbcloud_org/state")
-var tenantVideoFiles = tenantMeter.Float64Gauge("drive9_tenant_video_files", "Tenant video extraction count by tenant/tidbcloud_org/state")
+var tenantRequestsTotal = tenantMeter.Int64Counter("agent_drive_tenant_requests_total", "Organization-scoped requests by tidbcloud_org/surface/action/status_class, with tenant attribution on data-plane requests and errors")
+var tenantRequestDuration = tenantMeter.Float64Histogram("agent_drive_tenant_request_duration_seconds", "Tenant request duration histogram by surface/status_class", httpDurationBounds)
+var tenantInflight = tenantMeter.Float64Gauge("agent_drive_tenant_inflight_requests", "Current in-flight tenant-scoped requests by tenant/tidbcloud_org/surface")
+var tenantFileBytes = tenantMeter.Int64Counter("agent_drive_tenant_file_bytes_total", "Tenant-scoped logical file bytes by tenant/tidbcloud_org/direction")
+var tenantCount = tenantMeter.Float64Gauge("agent_drive_tenant_count", "Tenant count by status")
+var tenantStorageBytes = tenantMeter.Float64Gauge("agent_drive_tenant_storage_bytes", "Tenant storage bytes by tenant/tidbcloud_org/state")
+var tenantMediaFiles = tenantMeter.Float64Gauge("agent_drive_tenant_media_files", "Tenant media file count by tenant/tidbcloud_org/state")
+var tenantVideoFiles = tenantMeter.Float64Gauge("agent_drive_tenant_video_files", "Tenant video extraction count by tenant/tidbcloud_org/state")
 
 // SSE-specific instruments. SSE connection lifetimes are recorded here, not
-// in drive9_http_request_duration_seconds (which would pollute HTTP latency
+// in agent_drive_http_request_duration_seconds (which would pollute HTTP latency
 // alerts — SSE connections live as long as the client stays subscribed).
-var sseConnectionsTotal = sseMeter.Int64Counter("drive9_sse_connections_total", "SSE /v1/events connections opened by tenant_id/tidbcloud_org_id/reason")
-var sseConnectionDuration = sseMeter.Float64Histogram("drive9_sse_connection_duration_seconds", "SSE connection lifetime by tenant_id/tidbcloud_org_id (client stay-open duration, not request processing time)", sseConnectionDurationBounds)
-var sseInflight = sseMeter.Float64Gauge("drive9_sse_inflight_connections", "Active SSE /v1/events connections by tenant_id/tidbcloud_org_id")
-var ssePhase1Duration = sseMeter.Float64Histogram("drive9_sse_phase1_duration_seconds", "SSE Phase-1 replay/reset duration by tenant_id/tidbcloud_org_id (one EventsSince call + buffered stream)", ssePhase1DurationBounds)
-var sseEventsSentTotal = sseMeter.Int64Counter("drive9_sse_events_sent_total", "SSE events sent to clients by type/tenant_id/tidbcloud_org_id")
-var sseResetsSentTotal = sseMeter.Int64Counter("drive9_sse_resets_sent_total", "SSE reset events sent by reason/tenant_id/tidbcloud_org_id")
-var sseHeartbeatsSentTotal = sseMeter.Int64Counter("drive9_sse_heartbeats_sent_total", "SSE heartbeat events sent by tenant_id/tidbcloud_org_id")
+var sseConnectionsTotal = sseMeter.Int64Counter("agent_drive_sse_connections_total", "SSE /v1/events connections opened by tenant_id/tidbcloud_org_id/reason")
+var sseConnectionDuration = sseMeter.Float64Histogram("agent_drive_sse_connection_duration_seconds", "SSE connection lifetime by tenant_id/tidbcloud_org_id (client stay-open duration, not request processing time)", sseConnectionDurationBounds)
+var sseInflight = sseMeter.Float64Gauge("agent_drive_sse_inflight_connections", "Active SSE /v1/events connections by tenant_id/tidbcloud_org_id")
+var ssePhase1Duration = sseMeter.Float64Histogram("agent_drive_sse_phase1_duration_seconds", "SSE Phase-1 replay/reset duration by tenant_id/tidbcloud_org_id (one EventsSince call + buffered stream)", ssePhase1DurationBounds)
+var sseEventsSentTotal = sseMeter.Int64Counter("agent_drive_sse_events_sent_total", "SSE events sent to clients by type/tenant_id/tidbcloud_org_id")
+var sseResetsSentTotal = sseMeter.Int64Counter("agent_drive_sse_resets_sent_total", "SSE reset events sent by reason/tenant_id/tidbcloud_org_id")
+var sseHeartbeatsSentTotal = sseMeter.Int64Counter("agent_drive_sse_heartbeats_sent_total", "SSE heartbeat events sent by tenant_id/tidbcloud_org_id")
 
 // Event-bus query instruments. Covers all fs_events DB reads (events_since,
 // poll, latest, oldest) so DB pressure and table growth on the events path
 // are observable without direct DB access.
-var eventBusQueryDuration = serviceMeter.Float64Histogram("drive9_event_bus_query_duration_seconds", "Event-bus fs_events query duration by operation/result", eventBusQueryDurationBounds)
+var eventBusQueryDuration = serviceMeter.Float64Histogram("agent_drive_event_bus_query_duration_seconds", "Event-bus fs_events query duration by operation/result", eventBusQueryDurationBounds)
 
 // fs_events table instruments. Compensates for the lack of direct TiDB
 // access: row count and prune volume are reported by the server itself.
-var fsEventsRows = sseMeter.Float64Gauge("drive9_fs_events_rows", "fs_events table row count by tenant_id/tidbcloud_org_id (capped at 100000)")
-var fsEventsPrunedTotal = sseMeter.Int64Counter("drive9_fs_events_pruned_total", "fs_events rows pruned by retention cleanup")
+var fsEventsRows = sseMeter.Float64Gauge("agent_drive_fs_events_rows", "fs_events table row count by tenant_id/tidbcloud_org_id (capped at 100000)")
+var fsEventsPrunedTotal = sseMeter.Int64Counter("agent_drive_fs_events_pruned_total", "fs_events rows pruned by retention cleanup")
 
 // Event retry-buffer instruments (see pkg/server/event_retry.go). The dropped
 // counter is the hard-loss SLI for the buffer: entries evicted by the
 // per-tenant or global cap, or expired before a durable insert.
-var sseEventRetryDroppedTotal = sseMeter.Int64Counter("drive9_sse_event_retry_dropped_total", "SSE event retry-buffer entries dropped before durable insert by tenant_id/tidbcloud_org_id/reason")
-var sseEventRetryBufferDepth = sseMeter.Float64Gauge("drive9_sse_event_retry_buffer_depth", "Current number of buffered SSE events awaiting retry insert")
+var sseEventRetryDroppedTotal = sseMeter.Int64Counter("agent_drive_sse_event_retry_dropped_total", "SSE event retry-buffer entries dropped before durable insert by tenant_id/tidbcloud_org_id/reason")
+var sseEventRetryBufferDepth = sseMeter.Float64Gauge("agent_drive_sse_event_retry_buffer_depth", "Current number of buffered SSE events awaiting retry insert")
 
 func RegisterModule(module string) {
 	globalRegistry.RegisterModule(module)
@@ -219,7 +219,7 @@ func DeleteTenantRequestCounters(tenantID string) {
 	if tenantID == "unknown" {
 		return
 	}
-	globalRegistry.DeleteCounterByLabel("drive9_tenant_requests_total", "tenant_id", tenantID)
+	globalRegistry.DeleteCounterByLabel("agent_drive_tenant_requests_total", "tenant_id", tenantID)
 }
 
 func RecordTiDBCloudRBACCacheRequest(path, scope, result string) {
@@ -810,7 +810,7 @@ func RecordFuseRemoteOperation(operation, result string, d time.Duration, bytes 
 // RecordSSEConnection records an SSE connection lifecycle: it increments the
 // connection counter and observes the connection lifetime (time from accept
 // to client disconnect) into the dedicated SSE histogram. This duration must
-// NOT be recorded into drive9_http_request_duration_seconds — SSE connections
+// NOT be recorded into agent_drive_http_request_duration_seconds — SSE connections
 // live as long as the client stays subscribed, so mixing them into the HTTP
 // latency histogram would make all HTTP P95/P99 alerts meaningless.
 func RecordSSEConnection(tenantID, reason string, d time.Duration) {

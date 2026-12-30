@@ -53,7 +53,7 @@ func TestLeaderAcquireAndLose(t *testing.T) {
 	loseCount := 0
 
 	m1 := NewManager(db,
-		WithLockName("drive9:test:acquire-lose"),
+		WithLockName("agent-drive:test:acquire-lose"),
 		WithHeartbeatInterval(100*time.Millisecond),
 		WithCallbacks(
 			func() { mu.Lock(); leadCount++; mu.Unlock() },
@@ -77,7 +77,7 @@ func TestLeaderAcquireAndLose(t *testing.T) {
 
 	// m2 tries to acquire the same lock — should not become leader.
 	m2 := NewManager(db,
-		WithLockName("drive9:test:acquire-lose"),
+		WithLockName("agent-drive:test:acquire-lose"),
 		WithHeartbeatInterval(100*time.Millisecond),
 	)
 	m2.Start(context.Background())
@@ -116,11 +116,11 @@ func TestLeaderExclusive(t *testing.T) {
 	db := newTestDB(t)
 
 	m1 := NewManager(db,
-		WithLockName("drive9:test:exclusive"),
+		WithLockName("agent-drive:test:exclusive"),
 		WithHeartbeatInterval(100*time.Millisecond),
 	)
 	m2 := NewManager(db,
-		WithLockName("drive9:test:exclusive"),
+		WithLockName("agent-drive:test:exclusive"),
 		WithHeartbeatInterval(100*time.Millisecond),
 	)
 	m1.Start(context.Background())
@@ -164,7 +164,7 @@ func TestLeaderDirectDBCheck(t *testing.T) {
 	t.Cleanup(func() { _ = conn1.Close() })
 
 	var got sql.NullInt64
-	if err := conn1.QueryRowContext(ctx, getLockSQL, "drive9:test:primitive").Scan(&got); err != nil {
+	if err := conn1.QueryRowContext(ctx, getLockSQL, "agent-drive:test:primitive").Scan(&got); err != nil {
 		t.Fatal(err)
 	}
 	if !got.Valid || got.Int64 != 1 {
@@ -177,7 +177,7 @@ func TestLeaderDirectDBCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ownerID sql.NullInt64
-	if err := conn1.QueryRowContext(ctx, isUsedLockSQL, "drive9:test:primitive").Scan(&ownerID); err != nil {
+	if err := conn1.QueryRowContext(ctx, isUsedLockSQL, "agent-drive:test:primitive").Scan(&ownerID); err != nil {
 		t.Fatal(err)
 	}
 	if !ownerID.Valid || ownerID.Int64 != connID {
@@ -192,7 +192,7 @@ func TestLeaderDirectDBCheck(t *testing.T) {
 	t.Cleanup(func() { _ = conn2.Close() })
 
 	var got2 sql.NullInt64
-	if err := conn2.QueryRowContext(ctx, getLockSQL, "drive9:test:primitive").Scan(&got2); err != nil {
+	if err := conn2.QueryRowContext(ctx, getLockSQL, "agent-drive:test:primitive").Scan(&got2); err != nil {
 		t.Fatal(err)
 	}
 	if got2.Valid && got2.Int64 == 1 {
@@ -201,7 +201,7 @@ func TestLeaderDirectDBCheck(t *testing.T) {
 
 	// Release.
 	var released sql.NullInt64
-	if err := conn1.QueryRowContext(ctx, releaseLockSQL, "drive9:test:primitive").Scan(&released); err != nil {
+	if err := conn1.QueryRowContext(ctx, releaseLockSQL, "agent-drive:test:primitive").Scan(&released); err != nil {
 		t.Fatal(err)
 	}
 	if !released.Valid || released.Int64 != 1 {
@@ -217,7 +217,7 @@ func TestLeaderCtxCancellation(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	m := NewManager(db,
-		WithLockName("drive9:test:ctx-cancel"),
+		WithLockName("agent-drive:test:ctx-cancel"),
 		WithHeartbeatInterval(100*time.Millisecond),
 	)
 	m.Start(ctx)

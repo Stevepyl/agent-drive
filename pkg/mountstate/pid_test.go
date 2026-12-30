@@ -117,8 +117,8 @@ func TestPIDFilePathCanonicalizesMountPoint(t *testing.T) {
 	if relPath != relCollapsed {
 		t.Fatalf("PIDFilePath mnt = %q, mnt/../mnt = %q", relPath, relCollapsed)
 	}
-	if !strings.Contains(relPath, "drive9-mount-") {
-		t.Fatalf("PIDFilePath = %q, want drive9-mount- prefix", relPath)
+	if !strings.Contains(relPath, "agent-drive-mount-") {
+		t.Fatalf("PIDFilePath = %q, want agent-drive-mount- prefix", relPath)
 	}
 }
 
@@ -144,7 +144,7 @@ func TestControlSocketPathFallbackIsUIDScoped(t *testing.T) {
 	mountPoint := filepath.Join(t.TempDir(), "mnt")
 
 	path := ControlSocketPath(mountPoint)
-	wantDir := filepath.Join(os.TempDir(), "drive9-"+currentUID())
+	wantDir := filepath.Join(os.TempDir(), "agent-drive-"+currentUID())
 	if filepath.Dir(path) != wantDir {
 		t.Fatalf("ControlSocketPath dir = %q, want %q", filepath.Dir(path), wantDir)
 	}
@@ -309,7 +309,7 @@ func TestWriteReadProcessState(t *testing.T) {
 	want := ProcessState{
 		PID:            12345,
 		CreationTime:   67890,
-		Server:         "https://drive9.example",
+		Server:         "https://agent-drive.example",
 		CredentialKind: CredentialKindAPIKey,
 		APIKey:         "sk-mounted",
 	}

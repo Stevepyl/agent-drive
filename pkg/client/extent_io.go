@@ -45,14 +45,14 @@ func extentHintFromResponse(resp *http.Response) (ino, length uint64, ok bool) {
 	if resp == nil || resp.StatusCode != http.StatusUnprocessableEntity {
 		return 0, 0, false
 	}
-	if ContentLayout(resp.Header.Get("X-Dat9-Content-Layout")) != ContentLayoutExtent {
+	if ContentLayout(resp.Header.Get("X-Agent-Drive-Content-Layout")) != ContentLayoutExtent {
 		return 0, 0, false
 	}
-	ino, _ = strconv.ParseUint(resp.Header.Get("X-Dat9-Extent-Ino"), 10, 64)
+	ino, _ = strconv.ParseUint(resp.Header.Get("X-Agent-Drive-Extent-Ino"), 10, 64)
 	if ino == 0 {
 		return 0, 0, false
 	}
-	length, _ = strconv.ParseUint(resp.Header.Get("X-Dat9-Extent-Length"), 10, 64)
+	length, _ = strconv.ParseUint(resp.Header.Get("X-Agent-Drive-Extent-Length"), 10, 64)
 	return ino, length, true
 }
 

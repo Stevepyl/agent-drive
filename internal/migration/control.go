@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	DefaultControlSocket = "/run/drive9-migration/control.sock"
+	DefaultControlSocket = "/run/agent-drive-migration/control.sock"
 	controlLimit         = 64 << 10
 )
 
@@ -394,7 +394,7 @@ func (w *Worker) handleControlLocked(ctx context.Context, output io.Writer, requ
 			return err
 		}
 		return json.NewEncoder(output).Encode(result)
-	case "prepare-drive9-cutover":
+	case "prepare-agent-drive-cutover":
 		result, err := w.prepareCutoverLocked(ctx)
 		if err != nil {
 			return err
@@ -439,7 +439,7 @@ func (w *Worker) statusOutput() StatusOutput {
 }
 
 func isControlMutation(command string) bool {
-	return command == "verify-full" || command == "prepare-drive9-cutover"
+	return command == "verify-full" || command == "prepare-agent-drive-cutover"
 }
 
 func controlErrorCode(err error) int {
@@ -479,7 +479,7 @@ func controlErrorMessage(err error) string {
 	}
 	var status *client.StatusError
 	if errors.As(err, &status) {
-		return fmt.Sprintf("drive9 request failed: HTTP %d", status.StatusCode)
+		return fmt.Sprintf("agent-drive request failed: HTTP %d", status.StatusCode)
 	}
 	return "migration control operation failed"
 }
@@ -628,7 +628,7 @@ func validateControlPayload(command string, body []byte) error {
 			return errors.New("invalid verify-full status")
 		}
 		return nil
-	case "prepare-drive9-cutover":
+	case "prepare-agent-drive-cutover":
 		checkpoint := &Checkpoint{}
 		if err := decodeControlJSON(body, checkpoint); err != nil {
 			return fmt.Errorf("invalid cutover response: %w", err)

@@ -18,7 +18,7 @@ type ChangeEvent struct {
 	Seq   uint64 `json:"seq"`             // monotonic per-tenant seq (fs_events.seq AUTO_INCREMENT)
 	Path  string `json:"path"`            // affected path
 	Op    string `json:"op"`              // "write" | "delete" | "rename" | "mkdir" | "copy" | "upload_complete"
-	Actor string `json:"actor,omitempty"` // X-Dat9-Actor header value (per-mount ID)
+	Actor string `json:"actor,omitempty"` // X-Agent-Drive-Actor header value (per-mount ID)
 	Ts    int64  `json:"ts"`              // unix milliseconds
 }
 

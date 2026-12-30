@@ -1,4 +1,4 @@
-// v1 dat9fs setattr-mode rows, retargeted to the core terminal: the
+// v1 agentdrivefs setattr-mode rows, retargeted to the core terminal: the
 // remote chmod strips privilege bits (0o6755 → 0o755 on the wire, the
 // reply keeps the full set), directory chmods go to the trailing-slash
 // form, transient post-chmod 404s retry, and a 404 whose target still
@@ -59,8 +59,8 @@ func TestPortSetAttrModeStripsPrivilegeBitsRemotely(t *testing.T) {
 			}
 			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodHead:
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "2")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "2")
 			w.Header().Set("Content-Length", "12")
 			w.WriteHeader(http.StatusOK)
 		default:
@@ -103,8 +103,8 @@ func TestPortSetAttrDirectoryChmodUsesTrailingSlash(t *testing.T) {
 			rec.record(r.URL.Path, 0)
 			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodHead:
-			w.Header().Set("X-Dat9-IsDir", "true")
-			w.Header().Set("X-Dat9-Revision", "2")
+			w.Header().Set("X-Agent-Drive-IsDir", "true")
+			w.Header().Set("X-Agent-Drive-Revision", "2")
 			w.Header().Set("Content-Length", "0")
 			w.WriteHeader(http.StatusOK)
 		default:

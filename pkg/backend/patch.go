@@ -56,19 +56,19 @@ const patchPartCopyConcurrency = 8
 //   - path: the file to patch
 //   - newSize: the total size of the file after patching
 //   - dirtyParts: 1-based part numbers that the client has modified
-func (b *Dat9Backend) InitiatePatchUpload(ctx context.Context, path string, newSize int64, dirtyParts []int, clientPartSize int64) (*PatchPlan, error) {
+func (b *AgentDriveBackend) InitiatePatchUpload(ctx context.Context, path string, newSize int64, dirtyParts []int, clientPartSize int64) (*PatchPlan, error) {
 	return b.InitiatePatchUploadIfRevision(ctx, path, newSize, dirtyParts, clientPartSize, -1)
 }
 
 // InitiateAppendUpload starts an incremental append upload for an existing
 // large S3-backed file.
-func (b *Dat9Backend) InitiateAppendUpload(ctx context.Context, path string, appendSize int64, clientPartSize int64) (*AppendPlan, error) {
+func (b *AgentDriveBackend) InitiateAppendUpload(ctx context.Context, path string, appendSize int64, clientPartSize int64) (*AppendPlan, error) {
 	return b.InitiateAppendUploadIfRevision(ctx, path, appendSize, clientPartSize, -1)
 }
 
 // InitiateAppendUploadIfRevision starts an incremental append upload with
 // optional CAS semantics.
-func (b *Dat9Backend) InitiateAppendUploadIfRevision(ctx context.Context, path string, appendSize int64, clientPartSize int64, expectedRevision int64) (*AppendPlan, error) {
+func (b *AgentDriveBackend) InitiateAppendUploadIfRevision(ctx context.Context, path string, appendSize int64, clientPartSize int64, expectedRevision int64) (*AppendPlan, error) {
 	if appendSize <= 0 {
 		return nil, fmt.Errorf("append_size must be positive")
 	}
@@ -149,7 +149,7 @@ func appendDirtyPartNumbers(baseSize int64, newSize int64, partSize int64) []int
 }
 
 // InitiatePatchUploadIfRevision starts a patch upload with optional CAS semantics.
-func (b *Dat9Backend) InitiatePatchUploadIfRevision(ctx context.Context, path string, newSize int64, dirtyParts []int, clientPartSize int64, expectedRevision int64) (*PatchPlan, error) {
+func (b *AgentDriveBackend) InitiatePatchUploadIfRevision(ctx context.Context, path string, newSize int64, dirtyParts []int, clientPartSize int64, expectedRevision int64) (*PatchPlan, error) {
 	start := time.Now()
 	if err := b.ensureUploadSizeAllowed(newSize); err != nil {
 		b.recordTenantOperation("backend", "patch_upload", "error", time.Since(start))

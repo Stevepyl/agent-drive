@@ -1,4 +1,4 @@
-// v1 dat9fs_test.go rename/rmdir retry rows (B2-4), retargeted to the
+// v1 agentdrivefs_test.go rename/rmdir retry rows (B2-4), retargeted to the
 // core terminal: rename transient recovery (interrupted commit retried,
 // the committed-probe accepts a visible target, and a pre-existing target
 // is not mistaken for the rename's own landing) and the rmdir
@@ -49,7 +49,7 @@ func TestPortRenameRetriesAfterInterrupt(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/fs"+newP && r.URL.RawQuery == "rename":
-			if r.Header.Get("X-Dat9-Rename-Source") != oldP {
+			if r.Header.Get("X-Agent-Drive-Rename-Source") != oldP {
 				wrongSource.Store(true)
 			}
 			if renameCalls.Add(1) == 1 {
@@ -118,7 +118,7 @@ func TestPortRenameAcceptsTargetVisibleAfterInterrupt(t *testing.T) {
 			// Target visible AND source gone: the interrupted rename
 			// committed server-side.
 			if r.URL.Path == "/v1/fs"+newP {
-				w.Header().Set("X-Dat9-Revision", "2")
+				w.Header().Set("X-Agent-Drive-Revision", "2")
 				w.WriteHeader(http.StatusOK)
 				return
 			}
@@ -171,7 +171,7 @@ func TestPortRenameDoesNotAcceptPreexistingTarget(t *testing.T) {
 		case r.Method == http.MethodHead:
 			// BOTH ends exist: the target preexisted; this is not a
 			// landing.
-			w.Header().Set("X-Dat9-Revision", "9")
+			w.Header().Set("X-Agent-Drive-Revision", "9")
 			w.WriteHeader(http.StatusOK)
 		default:
 			http.NotFound(w, r)

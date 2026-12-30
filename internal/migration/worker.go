@@ -129,7 +129,7 @@ func (w *Worker) refreshClientLocked(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	api := client.New(w.startup.Config.Drive9.Endpoint, key)
+	api := client.New(w.startup.Config.AgentDrive.Endpoint, key)
 	caps, err := api.GetMigrationCapabilities(ctx)
 	if err != nil {
 		return err
@@ -632,7 +632,7 @@ func newWorkerRunError(err error) error {
 	var status *client.StatusError
 	switch {
 	case errors.As(err, &status):
-		result.class = fmt.Sprintf("drive9_http_%d", status.StatusCode)
+		result.class = fmt.Sprintf("agent_drive_http_%d", status.StatusCode)
 		result.cause = &client.StatusError{StatusCode: status.StatusCode}
 	case errors.Is(err, ErrUnsafeApply):
 		result.class, result.cause = "unsafe_apply", ErrUnsafeApply
@@ -681,7 +681,7 @@ func (w *Worker) reportCAS(source SourceEntry, target *client.StatResult, expect
 	}
 	event.PodName, _ = os.Hostname()
 	if target != nil {
-		event.ResourceID, event.Revision, event.Drive9ChecksumSHA256 = target.ResourceID, target.Revision, target.ChecksumSHA256
+		event.ResourceID, event.Revision, event.AgentDriveChecksumSHA256 = target.ResourceID, target.Revision, target.ChecksumSHA256
 	}
 	w.reporter.enqueue(event)
 }

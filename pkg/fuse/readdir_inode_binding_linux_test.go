@@ -35,7 +35,7 @@ var nativeEndian = func() binary.ByteOrder {
 
 func TestReadDirPlusReplacedInodeKernel(t *testing.T) {
 	if _, err := os.Stat("/dev/fuse"); err != nil {
-		if os.Getenv("DRIVE9_REQUIRE_KERNEL_FUSE") == "1" {
+		if os.Getenv("AGENT_DRIVE_REQUIRE_KERNEL_FUSE") == "1" {
 			t.Fatal(err)
 		}
 		t.Skipf("Linux FUSE unavailable: %v", err)
@@ -126,16 +126,16 @@ func testReadDirPlusReplacedInodeKernel(t *testing.T, mode string, oldSize, newS
 			}
 			mu.Unlock()
 			if p == "/" {
-				w.Header().Set("X-Dat9-IsDir", "true")
+				w.Header().Set("X-Agent-Drive-IsDir", "true")
 			} else if !found {
 				w.WriteHeader(http.StatusNotFound)
 				return
 			}
 			w.Header().Set("Content-Length", strconv.Itoa(len(data)))
-			w.Header().Set("X-Dat9-Revision", "1")
+			w.Header().Set("X-Agent-Drive-Revision", "1")
 			if id != "" {
-				w.Header().Set("X-Dat9-Resource-ID", id)
-				w.Header().Set("X-Dat9-Nlink", strconv.Itoa(nlink))
+				w.Header().Set("X-Agent-Drive-Resource-ID", id)
+				w.Header().Set("X-Agent-Drive-Nlink", strconv.Itoa(nlink))
 			}
 			if req.Method == http.MethodGet {
 				_, _ = w.Write(data)
@@ -150,7 +150,7 @@ func testReadDirPlusReplacedInodeKernel(t *testing.T, mode string, oldSize, newS
 			w.WriteHeader(http.StatusOK)
 		case req.Method == http.MethodPost && req.URL.Query().Has("hardlink"):
 			mu.Lock()
-			source := req.Header.Get("X-Dat9-Hardlink-Source")
+			source := req.Header.Get("X-Agent-Drive-Hardlink-Source")
 			data, ok := remote[source]
 			if ok {
 				remote[p] = data

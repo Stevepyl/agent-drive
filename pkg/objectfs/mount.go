@@ -77,7 +77,7 @@ func Mount(opts Options) error {
 	ofs := newRcloneFUSE(v, opts.ReadOnly)
 	fuseOpts := &gofuse.MountOptions{
 		FsName:     opts.Location.Raw,
-		Name:       "drive9-object",
+		Name:       "agent-drive-object",
 		Debug:      opts.Debug,
 		AllowOther: opts.AllowOther,
 	}
@@ -119,7 +119,7 @@ func Mount(opts Options) error {
 }
 
 // resolveObjectCacheDir uses --cache-dir when set, otherwise
-// ~/.cache/drive9/object so rclone VFS data stays off the Dat9FS tree.
+// ~/.cache/agent-drive/object so rclone VFS data stays off the AgentDriveFS tree.
 func resolveObjectCacheDir(user, rawURI string) string {
 	base := strings.TrimSpace(user)
 	if base != "" {
@@ -127,7 +127,7 @@ func resolveObjectCacheDir(user, rawURI string) string {
 			base = abs
 		}
 	} else if home, err := os.UserHomeDir(); err == nil && home != "" {
-		base = filepath.Join(home, ".cache", "drive9", "object")
+		base = filepath.Join(home, ".cache", "agent-drive", "object")
 	} else {
 		return ""
 	}
@@ -204,7 +204,7 @@ func writeObjectMountState(mountPoint, remote string, supervised bool) (string, 
 	return mountstate.WriteProcessState(mountPoint, mountstate.ProcessState{
 		PID:          os.Getpid(),
 		CreationTime: creation,
-		Component:    "drive9-object",
+		Component:    "agent-drive-object",
 		MountKind:    mountstate.MountKindObject,
 		MountPoint:   stateMountPoint,
 		RemoteRoot:   remote,

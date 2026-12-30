@@ -48,10 +48,10 @@ func TestMetaDBMetrics(t *testing.T) {
 	rec := httptest.NewRecorder()
 	metrics.WritePrometheus(rec)
 	text := rec.Body.String()
-	if !strings.Contains(text, `drive9_db_operations_total{operation="`) || !strings.Contains(text, `role="meta"`) {
+	if !strings.Contains(text, `agent_drive_db_operations_total{operation="`) || !strings.Contains(text, `role="meta"`) {
 		t.Fatalf("expected meta db operation metric in response: %s", text)
 	}
-	if !strings.Contains(text, `drive9_db_pool_registered{role="meta"}`) {
+	if !strings.Contains(text, `agent_drive_db_pool_registered{role="meta"}`) {
 		t.Fatalf("expected meta db pool metric in response: %s", text)
 	}
 }
@@ -434,18 +434,24 @@ func assertRepeatedNamedLockHandoffs(t *testing.T, withLock func(func(context.Co
 	}
 }
 
-func TestTenantPoolDatabaseLockNameStaysWithinMySQLLimit(t *testing.T) {
-	base := tenantPoolLockName("pool-lock-test")
-	got := tenantPoolDatabaseLockName(base, "drive9_test_with_a_long_database_name")
-	if len(got) >= 64 {
-		t.Fatalf("lock name length = %d, want below 64", len(got))
-	}
-	if !strings.HasPrefix(got, base+":") {
-		t.Fatalf("lock name = %q, want base prefix %q", got, base+":")
-	}
-	other := tenantPoolDatabaseLockName(base, "drive9_test_other")
-	if got == other {
-		t.Fatalf("database-scoped lock names should differ: %q", got)
+func TestDatabaseLockNamesStayWithinMySQLLimit(t *testing.T) {
+	for _, base := range []string{
+		metaSchemaMigrateLockName,
+		tenantPoolLockName("pool"),
+		externalBindingLockName("slock", "srv:sub"),
+		tidbCloudOrgBindingLockName("org", "cluster", "branch"),
+		tidbCloudFreeQuotaLockName("org"),
+	} {
+		got := databaseLockName(base, strings.Repeat("a", 64))
+		if len(got) > 64 {
+			t.Fatalf("lock name %q exceeds the 64-character limit", got)
+		}
+		if !strings.HasPrefix(got, base+":") {
+			t.Fatalf("lock name = %q, want base prefix %q", got, base+":")
+		}
+		if got == databaseLockName(base, "agent_drive_test_other") {
+			t.Fatalf("database-scoped lock names should differ: %q", got)
+		}
 	}
 }
 

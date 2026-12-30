@@ -30,14 +30,14 @@ const (
 // budget is raised only for that tenant and only once its extent meta is
 // initialized (datastore.applyExtentPoolBudget), never for the classic path.
 const (
-	ExtentRoleUserEnvPrefix   = "DRIVE9_EXTENT_DB_"
+	ExtentRoleUserEnvPrefix   = "AGENT_DRIVE_EXTENT_DB_"
 	DefaultExtentMaxOpenConns = 64
 	DefaultExtentMaxIdleConns = 16
 )
 
 // ExtentPoolLimits returns the connection budget an extent-using tenant may
 // raise its RoleUser pool to. Both values are configurable through
-// DRIVE9_EXTENT_DB_MAX_OPEN_CONNS / DRIVE9_EXTENT_DB_MAX_IDLE_CONNS; a
+// AGENT_DRIVE_EXTENT_DB_MAX_OPEN_CONNS / AGENT_DRIVE_EXTENT_DB_MAX_IDLE_CONNS; a
 // non-positive open limit keeps the global default.
 func ExtentPoolLimits() (maxOpen, maxIdle int) {
 	// An operator who set the tenant pool explicitly keeps that decision: the
@@ -73,10 +73,10 @@ func envIntWithDefault(key string, def int) int {
 // limits via role-specific env vars.
 //
 // Supported role-specific env vars:
-//   - DRIVE9_META_DB_MAX_OPEN_CONNS / DRIVE9_META_DB_MAX_IDLE_CONNS
-//   - DRIVE9_META_DB_CONN_MAX_LIFETIME / DRIVE9_META_DB_CONN_MAX_IDLE_TIME
-//   - DRIVE9_USER_DB_MAX_OPEN_CONNS / DRIVE9_USER_DB_MAX_IDLE_CONNS
-//   - DRIVE9_USER_SCHEMA_DB_MAX_OPEN_CONNS / DRIVE9_USER_SCHEMA_DB_MAX_IDLE_CONNS
+//   - AGENT_DRIVE_META_DB_MAX_OPEN_CONNS / AGENT_DRIVE_META_DB_MAX_IDLE_CONNS
+//   - AGENT_DRIVE_META_DB_CONN_MAX_LIFETIME / AGENT_DRIVE_META_DB_CONN_MAX_IDLE_TIME
+//   - AGENT_DRIVE_USER_DB_MAX_OPEN_CONNS / AGENT_DRIVE_USER_DB_MAX_IDLE_CONNS
+//   - AGENT_DRIVE_USER_SCHEMA_DB_MAX_OPEN_CONNS / AGENT_DRIVE_USER_SCHEMA_DB_MAX_IDLE_CONNS
 //
 // The limits apply to each *sql.DB pool.
 func ApplyPoolDefaults(db *sql.DB, role string) {
@@ -153,11 +153,11 @@ func poolEnvDuration(role, suffix string, def time.Duration, allowZero bool) tim
 func rolePoolEnvKey(role, suffix string) string {
 	switch role {
 	case RoleMeta:
-		return "DRIVE9_META_DB_" + suffix
+		return "AGENT_DRIVE_META_DB_" + suffix
 	case RoleUser:
-		return "DRIVE9_USER_DB_" + suffix
+		return "AGENT_DRIVE_USER_DB_" + suffix
 	case RoleUserSchema:
-		return "DRIVE9_USER_SCHEMA_DB_" + suffix
+		return "AGENT_DRIVE_USER_SCHEMA_DB_" + suffix
 	default:
 		return ""
 	}

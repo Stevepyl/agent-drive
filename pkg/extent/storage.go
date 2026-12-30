@@ -108,7 +108,7 @@ func canonicalExtentScheme(scheme string) string {
 // file is the in-process mock used by unit tests. s3 is the production and
 // local-MinIO data plane (STS or static keys). gcs is the Google Cloud Storage
 // data plane, authenticated with the server's downscoped, tenant-prefix-bound
-// OAuth token. Blocks are never proxied through drive9-server.
+// OAuth token. Blocks are never proxied through agent-drive-server.
 func OpenStorage(cred *Credential, src CredentialSource) (object.ObjectStorage, error) {
 	if cred == nil {
 		return nil, fmt.Errorf("nil data credential")
@@ -350,8 +350,8 @@ func openInner(cred *Credential, src CredentialSource) (object.ObjectStorage, er
 			return nil, fmt.Errorf("gcs access token is required")
 		}
 		return newGCSTokenStorage(context.Background(), cred.Bucket, newGCSTokenSource(*cred, src), cred.Endpoint)
-	case "drive9":
-		return nil, fmt.Errorf("extent data plane does not proxy blocks through drive9-server")
+	case "agent-drive":
+		return nil, fmt.Errorf("extent data plane does not proxy blocks through agent-drive-server")
 	default:
 		return nil, fmt.Errorf("unsupported data-credential scheme %q", cred.Scheme)
 	}
@@ -414,7 +414,7 @@ type refreshingStore struct {
 }
 
 func (s *refreshingStore) String() string {
-	return "drive9-" + s.scheme
+	return "agent-drive-" + s.scheme
 }
 
 func (s *refreshingStore) Scheme() string { return s.scheme }

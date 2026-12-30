@@ -1,4 +1,4 @@
-// Package mountcontrol defines the JSON protocol used by drive9 mount
+// Package mountcontrol defines the JSON protocol used by agent-drive mount
 // control sockets.
 package mountcontrol
 

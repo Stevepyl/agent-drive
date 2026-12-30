@@ -361,7 +361,7 @@ func (s *Store) jfsEnsureParentsTx(tx *sql.Tx, filePath string, uid, gid uint32)
 		ino := uint64(v)
 		now := time.Now().UnixNano()
 		atime, asec := jfsSplitTime(now)
-		// A mirrored parent is created permissively on purpose. drive9's
+		// A mirrored parent is created permissively on purpose. agent-drive's
 		// authorization is the projection's (keys, scopes, layers), and the
 		// jfs tree is an implementation detail a client reaches only through
 		// the projection, so a restrictive mode here buys nothing and can deny
@@ -520,7 +520,7 @@ func (s *Store) jfsOpenRefTx(tx *sql.Tx, sid, ino uint64) (int, error) {
 // jfsUnlinkTx removes one edge, its projection row, and — when this was the
 // last reference — the jfs node and its blocks.
 //
-// It also performs the drive9-side last-reference cleanup the classic delete
+// It also performs the agent-drive-side last-reference cleanup the classic delete
 // does (mark the inodes row DELETED and drop its tags). Without that, the
 // extent file's inode row stays CONFIRMED, and since jfsTruncateTx keeps
 // inodes.size_bytes exact for extent files, ConfirmedStorageBytesTx — the number
@@ -577,7 +577,7 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 				s.scope.Args(fileNodePathHash(projPath), projPath)...); derr != nil {
 				return nil, 0, derr
 			}
-			// The drive9 inode goes with its last dentry, exactly as on the
+			// The agent-drive inode goes with its last dentry, exactly as on the
 			// normal unlink path: a leftover projection row must not keep the
 			// inode CONFIRMED, which would hold its size_bytes against the
 			// quota with nothing referencing it.
@@ -644,7 +644,7 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 	if path == "" {
 		path, _ = s.jfsProjectionPathTx(tx, parent, name)
 	}
-	// Capture the drive9 inode id before the projection row goes: the
+	// Capture the agent-drive inode id before the projection row goes: the
 	// last-reference branch below has to mark it deleted.
 	var driveInodeID sql.NullString
 	if path != "" {
@@ -665,7 +665,7 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 		_, err = tx.ExecContext(ctx, `UPDATE jfs_node SET nlink = ?, ctime = ?, ctimensec = ? WHERE inode = ?`, attr.Nlink, ctime, csec, ino)
 		return attr, 0, err
 	}
-	// The drive9 entity goes now, on both branches. The projection row is
+	// The agent-drive entity goes now, on both branches. The projection row is
 	// already deleted and this was the last name, so leaving the inode
 	// CONFIRMED would hold its size_bytes against the tenant quota for ever
 	// (jfsTruncateTx keeps that column exact for extent files and
@@ -700,7 +700,7 @@ func (s *Store) jfsUnlinkTx(ctx context.Context, tx *sql.Tx, parent uint64, name
 	if opened {
 		// The jfs node and its blocks stay past this transaction: jfs_sustained
 		// is the record jfsDeleteSustainedTx acts on, and that op only needs
-		// jfs_node/jfs_chunk, so the drive9 cleanup above is independent of it.
+		// jfs_node/jfs_chunk, so the agent-drive cleanup above is independent of it.
 		// Rows go on the holders' last close (the engine sends delete_sustained
 		// there) or, if a runtime dies first, when the stale-session sweep ends
 		// its session — POSIX holds either way, because the data outlives every
@@ -1131,7 +1131,7 @@ func (s *Store) jfsMoveProjectionTx(tx *sql.Tx, extentIno uint64, srcPath, srcNa
 					return 0, derr
 				}
 			}
-			// reclaimReplacedTargetTx intentionally enqueues no drive9 file GC
+			// reclaimReplacedTargetTx intentionally enqueues no agent-drive file GC
 			// for an extent target (the jfs block drain owns those bytes), so
 			// the jfs side is recorded here — the replaced row was this inode's
 			// last name and no edge is left to find it by.

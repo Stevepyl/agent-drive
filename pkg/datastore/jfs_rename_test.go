@@ -839,7 +839,7 @@ func TestExtentRenameOntoNonEmptyDirectoryKeepsBothTrees(t *testing.T) {
 			t.Fatalf("edge %q under %d -> inode %d, want %d", want.name, want.parent, ino, want.inode)
 		}
 	}
-	// The drive9 rows keep their routing: a rejected rename must not clear the
+	// The agent-drive rows keep their routing: a rejected rename must not clear the
 	// directory's extent_ino on the way to failing.
 	for _, d := range []struct {
 		path  string

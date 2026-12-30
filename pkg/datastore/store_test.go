@@ -109,8 +109,8 @@ func TestObserveStoreOpConflictLogsWarnDetail(t *testing.T) {
 
 func TestOpenForTenantPropagatesTraceToDBTiming(t *testing.T) {
 	initDatastoreSchema(t, testDSN)
-	t.Setenv("DRIVE9_DB_TRACE_LOG_ENABLED", "true")
-	t.Setenv("DRIVE9_DB_SLOW_TRACE_MS", "0")
+	t.Setenv("AGENT_DRIVE_DB_TRACE_LOG_ENABLED", "true")
+	t.Setenv("AGENT_DRIVE_DB_SLOW_TRACE_MS", "0")
 	logger.ResetDBTraceLogEnabledForTest()
 	logger.ResetDBSlowTraceThresholdForTest()
 	t.Cleanup(logger.ResetDBTraceLogEnabledForTest)
@@ -291,7 +291,7 @@ func TestStatLite(t *testing.T) {
 		t.Fatalf("Description should be empty in lite path, got %q", nf.File.Description)
 	}
 	// StorageType IS fetched by the lite path: the server's HEAD handler
-	// advertises it as X-Dat9-Storage-Type so clients can route partial
+	// advertises it as X-Agent-Drive-Storage-Type so clients can route partial
 	// updates on fact instead of a size heuristic.
 	if nf.File.StorageType != StorageDB9 {
 		t.Fatalf("StorageType = %q, want %q", nf.File.StorageType, StorageDB9)
@@ -827,10 +827,10 @@ func TestReplaceFileTagsByPrefixTxPreservesOtherTags(t *testing.T) {
 
 	err := s.InTx(context.Background(), func(tx *sql.Tx) error {
 		return s.ReplaceFileTagsTx(tx, "f-prefix-tags", map[string]string{
-			"album":                  "Inbox",
-			"drive9.image.schema":    "old_schema",
-			"drive9.image.tag.en.0":  "old",
-			"drive9.thumbnail.ready": "true",
+			"album":                       "Inbox",
+			"agent-drive.image.schema":    "old_schema",
+			"agent-drive.image.tag.en.0":  "old",
+			"agent-drive.thumbnail.ready": "true",
 		})
 	})
 	if err != nil {
@@ -838,9 +838,9 @@ func TestReplaceFileTagsByPrefixTxPreservesOtherTags(t *testing.T) {
 	}
 
 	err = s.InTx(context.Background(), func(tx *sql.Tx) error {
-		return s.ReplaceFileTagsByPrefixTx(tx, "f-prefix-tags", "drive9.image.", map[string]string{
-			"drive9.image.schema":   "structured_v1",
-			"drive9.image.tag.en.0": "autumn road",
+		return s.ReplaceFileTagsByPrefixTx(tx, "f-prefix-tags", "agent-drive.image.", map[string]string{
+			"agent-drive.image.schema":   "structured_v1",
+			"agent-drive.image.tag.en.0": "autumn road",
 		})
 	})
 	if err != nil {
@@ -851,17 +851,17 @@ func TestReplaceFileTagsByPrefixTxPreservesOtherTags(t *testing.T) {
 		t.Fatalf("GetFileTags(replace): %v", err)
 	}
 	want := map[string]string{
-		"album":                  "Inbox",
-		"drive9.image.schema":    "structured_v1",
-		"drive9.image.tag.en.0":  "autumn road",
-		"drive9.thumbnail.ready": "true",
+		"album":                       "Inbox",
+		"agent-drive.image.schema":    "structured_v1",
+		"agent-drive.image.tag.en.0":  "autumn road",
+		"agent-drive.thumbnail.ready": "true",
 	}
 	if !reflect.DeepEqual(tags, want) {
 		t.Fatalf("tags after prefix replace = %+v, want %+v", tags, want)
 	}
 
 	err = s.InTx(context.Background(), func(tx *sql.Tx) error {
-		return s.ReplaceFileTagsByPrefixTx(tx, "f-prefix-tags", "drive9.image.", nil)
+		return s.ReplaceFileTagsByPrefixTx(tx, "f-prefix-tags", "agent-drive.image.", nil)
 	})
 	if err != nil {
 		t.Fatalf("ReplaceFileTagsByPrefixTx(clear): %v", err)
@@ -871,8 +871,8 @@ func TestReplaceFileTagsByPrefixTxPreservesOtherTags(t *testing.T) {
 		t.Fatalf("GetFileTags(clear): %v", err)
 	}
 	want = map[string]string{
-		"album":                  "Inbox",
-		"drive9.thumbnail.ready": "true",
+		"album":                       "Inbox",
+		"agent-drive.thumbnail.ready": "true",
 	}
 	if !reflect.DeepEqual(tags, want) {
 		t.Fatalf("tags after prefix clear = %+v, want %+v", tags, want)

@@ -49,7 +49,7 @@ func (s *Server) resolveTiDBCloudIdentity(ctx context.Context, cred tenant.Crede
 
 // requireTiDBCloudRole enforces the minimum role for one surface.
 //
-// project:owner is a project-scoped role. Drive9 has no project dimension to
+// project:owner is a project-scoped role. Agent Drive has no project dimension to
 // match it against (tenant_tidbcloud_org_bindings carries no project id), so
 // accepting it on an organization-wide surface would silently promote it to
 // organization admin. Those surfaces therefore require org:owner; the

@@ -18,7 +18,7 @@ func setMetaStringPtr(s string) *string { return &s }
 // claimable task exists. The claim timestamp is nudged forward because TiDB
 // DATETIME(3) rounds available_at up to the next millisecond, which can
 // otherwise land just after time.Now().
-func setMetaClaimableEmbedTask(t *testing.T, b *Dat9Backend, now time.Time) *semantic.Task {
+func setMetaClaimableEmbedTask(t *testing.T, b *AgentDriveBackend, now time.Time) *semantic.Task {
 	t.Helper()
 	task, found, err := b.Store().ClaimSemanticTask(context.Background(), now.Add(time.Second), time.Minute, semantic.TaskTypeEmbed)
 	if err != nil {

@@ -349,7 +349,7 @@ func TestPreparedRenameBindsExactProcessLocalLineageToCommitEntry(t *testing.T) 
 	}
 
 	// v1 additionally bound the prepared meta onto a CommitEntry through
-	// Dat9FS.bindCommitEntryToPreparedPendingMeta; that binding is a
+	// AgentDriveFS.bindCommitEntryToPreparedPendingMeta; that binding is a
 	// writeback-plane concern now and is covered by the writeback package.
 }
 

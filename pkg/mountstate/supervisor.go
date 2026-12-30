@@ -56,7 +56,7 @@ func SupervisorStatePath(mountPoint string) string {
 }
 
 func supervisorStatePathForCanonical(canonical string) string {
-	return filepath.Join(stateDir(), "drive9-mount-"+hash8(canonical)+".supervise.json")
+	return filepath.Join(stateDir(), "agent-drive-mount-"+hash8(canonical)+".supervise.json")
 }
 
 func StopTokenPath(mountPoint string) string {
@@ -64,11 +64,11 @@ func StopTokenPath(mountPoint string) string {
 }
 
 func stopTokenPathForCanonical(canonical string) string {
-	return filepath.Join(stateDir(), "drive9-mount-"+hash8(canonical)+".stop")
+	return filepath.Join(stateDir(), "agent-drive-mount-"+hash8(canonical)+".stop")
 }
 
 func SupervisorLockPath(mountPoint string) string {
-	return filepath.Join(stateDir(), "drive9-mount-"+hash8(canonicalMountPoint(mountPoint))+".supervise.lock")
+	return filepath.Join(stateDir(), "agent-drive-mount-"+hash8(canonicalMountPoint(mountPoint))+".supervise.lock")
 }
 
 // legacyTempStatePath is the pre-UID-scoped location under bare os.TempDir().
@@ -77,7 +77,7 @@ func legacyTempStatePath(suffix, mountPoint string) string {
 }
 
 func legacyTempStatePathForCanonical(suffix, canonical string) string {
-	return filepath.Join(os.TempDir(), "drive9-mount-"+hash8(canonical)+suffix)
+	return filepath.Join(os.TempDir(), "agent-drive-mount-"+hash8(canonical)+suffix)
 }
 
 func supervisorStateReadPaths(mountPoint string) (primary string, alts []string) {

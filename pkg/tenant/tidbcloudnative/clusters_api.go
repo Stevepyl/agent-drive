@@ -16,11 +16,11 @@ import (
 //
 //	"" or "http" — real TiDB Cloud OpenAPI (default)
 //	"local"      — LocalClustersAPI (Docker/Podman TiDB instances)
-const EnvTiDBCloudClustersBackend = "DRIVE9_TIDBCLOUD_CLUSTERS_BACKEND"
+const EnvTiDBCloudClustersBackend = "AGENT_DRIVE_TIDBCLOUD_CLUSTERS_BACKEND"
 
 // ClustersAPI is the TiDB Cloud control-plane surface used by Provisioner.
 // HTTPClustersAPI talks to the real OpenAPI; LocalClustersAPI simulates it with
-// one local TiDB instance per Cloud cluster so drive9 warm-pool logic
+// one local TiDB instance per Cloud cluster so agent-drive warm-pool logic
 // can run unchanged.
 type ClustersAPI interface {
 	CreateCluster(ctx context.Context, publicKey, privateKey string, body []byte) (*clusterInfo, error)
@@ -59,7 +59,7 @@ func IsLocalClustersBackend() bool {
 // DBTLSModeForBackend returns the mysql driver TLS mode for tenant DB
 // connections. Local Docker TiDB has no TLS; every other endpoint is verified.
 // Private-link gateways whose certificate is not issued for the address the
-// client dials need the explicit DRIVE9_DB_TLS_SKIP_VERIFY opt-out instead of
+// client dials need the explicit AGENT_DRIVE_DB_TLS_SKIP_VERIFY opt-out instead of
 // the default, because these connections carry tenant database passwords.
 func DBTLSModeForBackend() string {
 	if IsLocalClustersBackend() {

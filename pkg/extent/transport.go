@@ -18,7 +18,7 @@ import (
 // or an HTTP client of POST /v1/extent/meta).
 type MetaOpFunc func(ctx context.Context, op string, raw json.RawMessage) (json.RawMessage, int, error)
 
-// Transport implements juicefs meta.Drive9Transport.
+// Transport implements juicefs meta.AgentDriveTransport.
 type Transport struct {
 	CallFn MetaOpFunc
 	Delay  time.Duration
@@ -58,7 +58,7 @@ func NewTransport(fn MetaOpFunc) *Transport {
 	return &Transport{CallFn: fn, Timeout: MetaCallTimeout}
 }
 
-// ExtentMetaClient is the HTTP meta RPC used by FUSE and drive9 fs.
+// ExtentMetaClient is the HTTP meta RPC used by FUSE and agent-drive fs.
 type ExtentMetaClient interface {
 	ExtentMeta(ctx context.Context, op string, req any) ([]byte, error)
 }
@@ -105,7 +105,7 @@ func (t *Transport) Call(ctx jfsmeta.Context, op string, req, resp any) syscall.
 	if err != nil {
 		return syscall.EINVAL
 	}
-	block := lockBlockFromCtx(ctx) && (op == jfsmeta.Drive9OpSetlk || op == jfsmeta.Drive9OpFlock)
+	block := lockBlockFromCtx(ctx) && (op == jfsmeta.AgentDriveOpSetlk || op == jfsmeta.AgentDriveOpFlock)
 	sid := t.sessionID.Load()
 	if block || sid != 0 {
 		// RawMessage preserves uint64 inode/owner/SID values above 2^53.
@@ -178,7 +178,7 @@ func (t *Transport) Call(ctx jfsmeta.Context, op string, req, resp any) syscall.
 			return syscall.EIO
 		}
 	}
-	if op == jfsmeta.Drive9OpNewSession {
+	if op == jfsmeta.AgentDriveOpNewSession {
 		var ack struct {
 			Errno        *int `json:"errno"`
 			SessionGuard bool `json:"session_guard"`

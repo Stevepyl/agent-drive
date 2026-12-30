@@ -17,10 +17,10 @@ import (
 )
 
 const (
-	envDSN       = "DRIVE9_TEST_TIDB_DSN"
+	envDSN       = "AGENT_DRIVE_TEST_TIDB_DSN"
 	tidbImage    = "pingcap/tidb:v8.5.6"
 	tidbPort     = "4000/tcp"
-	testDatabase = "drive9_test"
+	testDatabase = "agent_drive_test"
 	startTimeout = 4 * time.Minute
 )
 

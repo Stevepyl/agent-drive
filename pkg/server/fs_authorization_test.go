@@ -485,7 +485,7 @@ func TestC2aHandleChmodRejectsScopedToken(t *testing.T) {
 
 // TestC2aHandleCopyAuthorizesSrcViaHeader is the critical regression for
 // the copy dual-path invariant (banked from cp -r PR #434 work): copy's
-// source path comes from X-Dat9-Copy-Source HEADER, not the URL. A scoped
+// source path comes from X-Agent-Drive-Copy-Source HEADER, not the URL. A scoped
 // token allowed write on dst but NOT read on src must STILL get 403,
 // not 200 just because the URL path looks fine to a careless dispatcher.
 func TestC2aHandleCopyAuthorizesSrcViaHeader(t *testing.T) {
@@ -500,7 +500,7 @@ func TestC2aHandleCopyAuthorizesSrcViaHeader(t *testing.T) {
 	// URL = dst = /scratch/exfil.env (in zone, write allowed).
 	// Header = src = /secrets/api-key.env (out of zone, read denied).
 	r := newScopedRequest(t, http.MethodPost, "/v1/fs/scratch/exfil.env", "copy=1")
-	r.Header.Set("X-Dat9-Copy-Source", "/secrets/api-key.env")
+	r.Header.Set("X-Agent-Drive-Copy-Source", "/secrets/api-key.env")
 	r = r.WithContext(withScope(r.Context(), scope))
 	w := httptest.NewRecorder()
 	(&Server{}).handleCopy(w, r, "/scratch/exfil.env")
@@ -524,7 +524,7 @@ func TestC2aHandleCopyAllowsBothInZone(t *testing.T) {
 		},
 	}
 	r := newScopedRequest(t, http.MethodPost, "/v1/fs/dest/a.txt", "copy=1")
-	r.Header.Set("X-Dat9-Copy-Source", "/source/a.txt")
+	r.Header.Set("X-Agent-Drive-Copy-Source", "/source/a.txt")
 	r = r.WithContext(withScope(r.Context(), scope))
 	w := httptest.NewRecorder()
 	(&Server{}).handleCopy(w, r, "/dest/a.txt")
@@ -547,7 +547,7 @@ func TestC2aHandleHardlinkAuthorizesSrcViaHeader(t *testing.T) {
 		}},
 	}
 	r := newScopedRequest(t, http.MethodPost, "/v1/fs/scratch/exfil.env", "hardlink=1")
-	r.Header.Set("X-Dat9-Hardlink-Source", "/secrets/api-key.env")
+	r.Header.Set("X-Agent-Drive-Hardlink-Source", "/secrets/api-key.env")
 	r = r.WithContext(withScope(r.Context(), scope))
 	w := httptest.NewRecorder()
 	(&Server{}).handleHardlink(w, r, "/scratch/exfil.env")
@@ -567,7 +567,7 @@ func TestC2aHandleHardlinkAllowsBothInZone(t *testing.T) {
 		},
 	}
 	r := newScopedRequest(t, http.MethodPost, "/v1/fs/dest/a.txt", "hardlink=1")
-	r.Header.Set("X-Dat9-Hardlink-Source", "/source/a.txt")
+	r.Header.Set("X-Agent-Drive-Hardlink-Source", "/source/a.txt")
 	r = r.WithContext(withScope(r.Context(), scope))
 	w := httptest.NewRecorder()
 	(&Server{}).handleHardlink(w, r, "/dest/a.txt")
@@ -592,7 +592,7 @@ func TestC2aHandleRenameSrcRequiresDeleteNotWrite(t *testing.T) {
 		}},
 	}
 	r := newScopedRequest(t, http.MethodPost, "/v1/fs/scratch/new.txt", "rename=1")
-	r.Header.Set("X-Dat9-Rename-Source", "/scratch/old.txt")
+	r.Header.Set("X-Agent-Drive-Rename-Source", "/scratch/old.txt")
 	r = r.WithContext(withScope(r.Context(), scope))
 	w := httptest.NewRecorder()
 	(&Server{}).handleRename(w, r, "/scratch/new.txt")
@@ -617,7 +617,7 @@ func TestC2aHandleRenameAllowsDeletePlusWrite(t *testing.T) {
 		}},
 	}
 	r := newScopedRequest(t, http.MethodPost, "/v1/fs/scratch/new.txt", "rename=1")
-	r.Header.Set("X-Dat9-Rename-Source", "/scratch/old.txt")
+	r.Header.Set("X-Agent-Drive-Rename-Source", "/scratch/old.txt")
 	r = r.WithContext(withScope(r.Context(), scope))
 	w := httptest.NewRecorder()
 	(&Server{}).handleRename(w, r, "/scratch/new.txt")
@@ -977,7 +977,7 @@ func BenchmarkAuthorizeFSTenZones(b *testing.B) {
 }
 
 // A copy or hardlink makes the destination a second name for the source's
-// drive9 entity, so a write through the destination rewrites the source. A
+// agent-drive entity, so a write through the destination rewrites the source. A
 // scoped token that may only READ the source must not be able to alias it into
 // a zone it may write.
 func TestAuthorizeFSScopedAliasRequiresWriteOnSource(t *testing.T) {
@@ -1028,8 +1028,8 @@ func TestC2aScopedAliasDeniedForReadOnlySource(t *testing.T) {
 		header string
 		handle func(*Server, http.ResponseWriter, *http.Request, string)
 	}{
-		{name: "copy", query: "copy=1", header: "X-Dat9-Copy-Source", handle: func(s *Server, w http.ResponseWriter, r *http.Request, p string) { s.handleCopy(w, r, p) }},
-		{name: "hardlink", query: "hardlink=1", header: "X-Dat9-Hardlink-Source", handle: func(s *Server, w http.ResponseWriter, r *http.Request, p string) { s.handleHardlink(w, r, p) }},
+		{name: "copy", query: "copy=1", header: "X-Agent-Drive-Copy-Source", handle: func(s *Server, w http.ResponseWriter, r *http.Request, p string) { s.handleCopy(w, r, p) }},
+		{name: "hardlink", query: "hardlink=1", header: "X-Agent-Drive-Hardlink-Source", handle: func(s *Server, w http.ResponseWriter, r *http.Request, p string) { s.handleHardlink(w, r, p) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newScopedRequest(t, http.MethodPost, "/v1/fs/writable/alias.txt", tc.query)

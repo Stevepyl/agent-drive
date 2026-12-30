@@ -17,7 +17,7 @@ import (
 )
 
 func TestObserveDBOperationLogsSQLTraceWithoutArgs(t *testing.T) {
-	t.Setenv("DRIVE9_DB_TRACE_LOG_ENABLED", "true")
+	t.Setenv("AGENT_DRIVE_DB_TRACE_LOG_ENABLED", "true")
 	logger.ResetBenchTimingLogEnabledForTest()
 	logger.ResetDBTraceLogEnabledForTest()
 	t.Cleanup(logger.ResetBenchTimingLogEnabledForTest)
@@ -58,8 +58,8 @@ func TestObserveDBOperationLogsSQLTraceWithoutArgs(t *testing.T) {
 }
 
 func TestObserveDBOperationLogsSQLTraceWhenDBTraceEnabled(t *testing.T) {
-	t.Setenv("DRIVE9_BENCH_TIMING_LOG_ENABLED", "false")
-	t.Setenv("DRIVE9_DB_TRACE_LOG_ENABLED", "true")
+	t.Setenv("AGENT_DRIVE_BENCH_TIMING_LOG_ENABLED", "false")
+	t.Setenv("AGENT_DRIVE_DB_TRACE_LOG_ENABLED", "true")
 	logger.ResetBenchTimingLogEnabledForTest()
 	logger.ResetDBTraceLogEnabledForTest()
 	t.Cleanup(logger.ResetBenchTimingLogEnabledForTest)
@@ -112,7 +112,7 @@ func TestNormalizeSQLForTraceStripsComments(t *testing.T) {
 }
 
 func TestObserveDBOperationLogsSafeErrorDetails(t *testing.T) {
-	t.Setenv("DRIVE9_DB_TRACE_LOG_ENABLED", "true")
+	t.Setenv("AGENT_DRIVE_DB_TRACE_LOG_ENABLED", "true")
 	logger.ResetBenchTimingLogEnabledForTest()
 	logger.ResetDBTraceLogEnabledForTest()
 	t.Cleanup(logger.ResetBenchTimingLogEnabledForTest)
@@ -148,7 +148,7 @@ func TestObserveDBOperationLogsSafeErrorDetails(t *testing.T) {
 }
 
 func TestObserveDBOperationBoundsSQLTraceField(t *testing.T) {
-	t.Setenv("DRIVE9_DB_TRACE_LOG_ENABLED", "true")
+	t.Setenv("AGENT_DRIVE_DB_TRACE_LOG_ENABLED", "true")
 	logger.ResetBenchTimingLogEnabledForTest()
 	logger.ResetDBTraceLogEnabledForTest()
 	t.Cleanup(logger.ResetBenchTimingLogEnabledForTest)
@@ -183,8 +183,8 @@ func TestObserveDBOperationBoundsSQLTraceField(t *testing.T) {
 }
 
 func TestObserveDBOperationSkipsTraceFieldsWhenBenchTimingDisabled(t *testing.T) {
-	t.Setenv("DRIVE9_BENCH_TIMING_LOG_ENABLED", "false")
-	t.Setenv("DRIVE9_DB_TRACE_LOG_ENABLED", "false")
+	t.Setenv("AGENT_DRIVE_BENCH_TIMING_LOG_ENABLED", "false")
+	t.Setenv("AGENT_DRIVE_DB_TRACE_LOG_ENABLED", "false")
 	logger.ResetBenchTimingLogEnabledForTest()
 	logger.ResetDBTraceLogEnabledForTest()
 	t.Cleanup(logger.ResetBenchTimingLogEnabledForTest)
@@ -207,8 +207,8 @@ func TestObserveDBOperationSkipsTraceFieldsWhenBenchTimingDisabled(t *testing.T)
 }
 
 func TestObserveDBOperationSkipsTraceWhenOnlyBenchTimingEnabled(t *testing.T) {
-	t.Setenv("DRIVE9_BENCH_TIMING_LOG_ENABLED", "true")
-	t.Setenv("DRIVE9_DB_TRACE_LOG_ENABLED", "false")
+	t.Setenv("AGENT_DRIVE_BENCH_TIMING_LOG_ENABLED", "true")
+	t.Setenv("AGENT_DRIVE_DB_TRACE_LOG_ENABLED", "false")
 	logger.ResetBenchTimingLogEnabledForTest()
 	logger.ResetDBTraceLogEnabledForTest()
 	t.Cleanup(logger.ResetBenchTimingLogEnabledForTest)
@@ -227,7 +227,7 @@ func TestObserveDBOperationSkipsTraceWhenOnlyBenchTimingEnabled(t *testing.T) {
 }
 
 func TestObserveDBOperationSkipsTraceBelowDefaultSlowThreshold(t *testing.T) {
-	t.Setenv("DRIVE9_DB_TRACE_LOG_ENABLED", "true")
+	t.Setenv("AGENT_DRIVE_DB_TRACE_LOG_ENABLED", "true")
 	logger.ResetDBTraceLogEnabledForTest()
 	logger.ResetDBSlowTraceThresholdForTest()
 	t.Cleanup(logger.ResetDBTraceLogEnabledForTest)
@@ -264,8 +264,8 @@ func TestObserveDBOperationLogsTraceAboveDefaultSlowThreshold(t *testing.T) {
 }
 
 func TestObserveDBOperationLogsTraceWhenSlowThresholdIsZero(t *testing.T) {
-	t.Setenv("DRIVE9_DB_TRACE_LOG_ENABLED", "true")
-	t.Setenv("DRIVE9_DB_SLOW_TRACE_MS", "0")
+	t.Setenv("AGENT_DRIVE_DB_TRACE_LOG_ENABLED", "true")
+	t.Setenv("AGENT_DRIVE_DB_SLOW_TRACE_MS", "0")
 	logger.ResetDBTraceLogEnabledForTest()
 	logger.ResetDBSlowTraceThresholdForTest()
 	t.Cleanup(logger.ResetDBTraceLogEnabledForTest)

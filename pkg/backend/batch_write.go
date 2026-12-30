@@ -79,7 +79,7 @@ type batchWriteMutation struct {
 // The batch primitive is intentionally limited to DB-inline content. Larger
 // files keep using the existing multipart path, and callers should fall back
 // to single-file writes for unsupported items.
-func (b *Dat9Backend) BatchWriteCtx(ctx context.Context, items []BatchWriteItem) ([]BatchWriteResult, error) {
+func (b *AgentDriveBackend) BatchWriteCtx(ctx context.Context, items []BatchWriteItem) ([]BatchWriteResult, error) {
 	results := make([]BatchWriteResult, len(items))
 	prepared := make([]*preparedBatchWriteItem, len(items))
 	for i, item := range items {
@@ -135,7 +135,7 @@ func (b *Dat9Backend) BatchWriteCtx(ctx context.Context, items []BatchWriteItem)
 	return results, nil
 }
 
-func (b *Dat9Backend) prepareBatchWriteItem(ctx context.Context, item BatchWriteItem) (*preparedBatchWriteItem, error) {
+func (b *AgentDriveBackend) prepareBatchWriteItem(ctx context.Context, item BatchWriteItem) (*preparedBatchWriteItem, error) {
 	path, err := pathutil.Canonicalize(item.Path)
 	if err != nil {
 		return nil, err
@@ -175,7 +175,7 @@ func (b *Dat9Backend) prepareBatchWriteItem(ctx context.Context, item BatchWrite
 	}, nil
 }
 
-func (b *Dat9Backend) batchWriteItemTx(ctx context.Context, tx *sql.Tx, resultIndex int, item *preparedBatchWriteItem, result *BatchWriteResult, mutations *[]batchWriteMutation, semanticTaskEnqueued *bool) error {
+func (b *AgentDriveBackend) batchWriteItemTx(ctx context.Context, tx *sql.Tx, resultIndex int, item *preparedBatchWriteItem, result *BatchWriteResult, mutations *[]batchWriteMutation, semanticTaskEnqueued *bool) error {
 	existing, err := b.store.StatTx(ctx, tx, item.path)
 	if errors.Is(err, datastore.ErrNotFound) {
 		return b.batchWriteCreateTx(ctx, tx, resultIndex, item, result, mutations, semanticTaskEnqueued)
@@ -186,7 +186,7 @@ func (b *Dat9Backend) batchWriteItemTx(ctx context.Context, tx *sql.Tx, resultIn
 	return b.batchWriteOverwriteTx(ctx, tx, resultIndex, item, existing, result, mutations, semanticTaskEnqueued)
 }
 
-func (b *Dat9Backend) batchWriteCreateTx(ctx context.Context, tx *sql.Tx, resultIndex int, item *preparedBatchWriteItem, result *BatchWriteResult, mutations *[]batchWriteMutation, semanticTaskEnqueued *bool) error {
+func (b *AgentDriveBackend) batchWriteCreateTx(ctx context.Context, tx *sql.Tx, resultIndex int, item *preparedBatchWriteItem, result *BatchWriteResult, mutations *[]batchWriteMutation, semanticTaskEnqueued *bool) error {
 	if item.expectedRevision > 0 {
 		return datastore.ErrRevisionConflict
 	}
@@ -256,7 +256,7 @@ func (b *Dat9Backend) batchWriteCreateTx(ctx context.Context, tx *sql.Tx, result
 	return nil
 }
 
-func (b *Dat9Backend) batchWriteOverwriteTx(ctx context.Context, tx *sql.Tx, resultIndex int, item *preparedBatchWriteItem, existing *datastore.NodeWithFile, result *BatchWriteResult, mutations *[]batchWriteMutation, semanticTaskEnqueued *bool) error {
+func (b *AgentDriveBackend) batchWriteOverwriteTx(ctx context.Context, tx *sql.Tx, resultIndex int, item *preparedBatchWriteItem, existing *datastore.NodeWithFile, result *BatchWriteResult, mutations *[]batchWriteMutation, semanticTaskEnqueued *bool) error {
 	if item.expectedRevision == 0 {
 		return datastore.ErrRevisionConflict
 	}
@@ -329,7 +329,7 @@ func (b *Dat9Backend) batchWriteOverwriteTx(ctx context.Context, tx *sql.Tx, res
 	return nil
 }
 
-func (b *Dat9Backend) enqueueBatchWriteSemanticTasks(ctx context.Context, tx *sql.Tx, item *preparedBatchWriteItem, fileID string, revision int64, oldContentType string, semanticTaskEnqueued *bool) error {
+func (b *AgentDriveBackend) enqueueBatchWriteSemanticTasks(ctx context.Context, tx *sql.Tx, item *preparedBatchWriteItem, fileID string, revision int64, oldContentType string, semanticTaskEnqueued *bool) error {
 	currentMediaDelta := quotaMediaDelta(isQuotaMediaContentType(oldContentType), isQuotaMediaContentType(item.contentType))
 	if b.UsesDatabaseAutoEmbedding() {
 		created, err := b.enqueueExtractSemanticTasksTx(ctx, tx, fileID, revision, item.path, item.contentType, currentMediaDelta)

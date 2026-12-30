@@ -33,8 +33,8 @@ func TestParseRejectsUnknownQuery(t *testing.T) {
 	}
 }
 
-func TestParseRejectsDrive9(t *testing.T) {
-	_, err := Parse("drive9://abc")
+func TestParseRejectsAgentDrive(t *testing.T) {
+	_, err := Parse("agent-drive://abc")
 	if !errors.Is(err, ErrUnsupportedScheme) {
 		t.Fatalf("err=%v", err)
 	}

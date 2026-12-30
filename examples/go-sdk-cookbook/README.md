@@ -1,6 +1,6 @@
-# drive9 Go SDK cookbook
+# agent-drive Go SDK cookbook
 
-This package contains compile-tested examples for the drive9 Go SDK.
+This package contains compile-tested examples for the agent-drive Go SDK.
 
 Run:
 

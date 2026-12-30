@@ -232,13 +232,13 @@ func TestHandlerMetricsExposed(t *testing.T) {
 	}
 
 	metricsText := readWebDAVMetrics()
-	if !strings.Contains(metricsText, "drive9_module_up{module=\"webdav\"} 1") {
+	if !strings.Contains(metricsText, "agent_drive_module_up{module=\"webdav\"} 1") {
 		t.Fatalf("metrics missing webdav module availability: %s", metricsText)
 	}
-	if !strings.Contains(metricsText, "drive9_service_operations_total{component=\"webdav\",operation=\"put\",result=\"conflict\"}") {
+	if !strings.Contains(metricsText, "agent_drive_service_operations_total{component=\"webdav\",operation=\"put\",result=\"conflict\"}") {
 		t.Fatalf("metrics missing webdav service counter: %s", metricsText)
 	}
-	if !strings.Contains(metricsText, "drive9_service_operation_duration_seconds_count{component=\"webdav\",operation=\"put\",result=\"conflict\"}") {
+	if !strings.Contains(metricsText, "agent_drive_service_operation_duration_seconds_count{component=\"webdav\",operation=\"put\",result=\"conflict\"}") {
 		t.Fatalf("metrics missing webdav duration histogram: %s", metricsText)
 	}
 }
@@ -347,8 +347,8 @@ func TestRemoteRootStatMapsPath(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodHead {
 			statPath = r.URL.Path
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Size", "42")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Size", "42")
 			w.WriteHeader(http.StatusOK)
 			return
 		}
@@ -403,7 +403,7 @@ func TestRemoteRootRootStatMapsToRemoteRoot(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodHead {
 			statPath = r.URL.Path
-			w.Header().Set("X-Dat9-IsDir", "true")
+			w.Header().Set("X-Agent-Drive-IsDir", "true")
 			w.WriteHeader(http.StatusOK)
 			return
 		}
@@ -428,7 +428,7 @@ func TestRemoteRootDefaultIsRoot(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodHead {
 			statPath = r.URL.Path
-			w.Header().Set("X-Dat9-IsDir", "true")
+			w.Header().Set("X-Agent-Drive-IsDir", "true")
 			w.WriteHeader(http.StatusOK)
 			return
 		}
@@ -454,7 +454,7 @@ func newWriteOnlyTestClient(t *testing.T, onWrite func(string)) *client.Client {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/dir":
-			w.Header().Set("X-Dat9-IsDir", "true")
+			w.Header().Set("X-Agent-Drive-IsDir", "true")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPut && r.URL.Path == "/v1/fs/dir/file.txt":
 			body, err := io.ReadAll(r.Body)
@@ -488,12 +488,12 @@ func newDeadPropTestClient(t *testing.T) *client.Client {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/dir":
-			w.Header().Set("X-Dat9-IsDir", "true")
+			w.Header().Set("X-Agent-Drive-IsDir", "true")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/dir/file.txt":
-			w.Header().Set("X-Dat9-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
 			w.Header().Set("Content-Length", "7")
-			w.Header().Set("X-Dat9-Revision", "1")
+			w.Header().Set("X-Agent-Drive-Revision", "1")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/fs/dir/file.txt":
 			w.WriteHeader(http.StatusOK)

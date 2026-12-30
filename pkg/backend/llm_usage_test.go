@@ -101,7 +101,7 @@ func (m *mockQuotaStore) SetQuotaCounters(_ context.Context, _ string, _, _ int6
 
 func TestMonthlyLLMCostExceeded_ServerQuota(t *testing.T) {
 	mock := &mockQuotaStore{monthlyCost: 5000}
-	b := &Dat9Backend{
+	b := &AgentDriveBackend{
 		metaStore:                   mock,
 		tenantID:                    "tenant-1",
 		maxMonthlyLLMCostMillicents: 4000,
@@ -113,7 +113,7 @@ func TestMonthlyLLMCostExceeded_ServerQuota(t *testing.T) {
 
 func TestMonthlyLLMCostExceeded_ServerQuota_NotExceeded(t *testing.T) {
 	mock := &mockQuotaStore{monthlyCost: 3000}
-	b := &Dat9Backend{
+	b := &AgentDriveBackend{
 		metaStore:                   mock,
 		tenantID:                    "tenant-1",
 		maxMonthlyLLMCostMillicents: 4000,
@@ -131,7 +131,7 @@ func TestMonthlyLLMCostExceeded_ServerQuotaZeroUsesDefault(t *testing.T) {
 			MaxMonthlyCostMC: 0,
 		},
 	}
-	b := &Dat9Backend{
+	b := &AgentDriveBackend{
 		metaStore:                   mock,
 		tenantID:                    "tenant-1",
 		maxMonthlyLLMCostMillicents: 4000,
@@ -143,7 +143,7 @@ func TestMonthlyLLMCostExceeded_ServerQuotaZeroUsesDefault(t *testing.T) {
 
 func TestMonthlyLLMCostExceeded_ServerQuota_FailOpen(t *testing.T) {
 	mock := &mockQuotaStore{monthlyCostErr: errors.New("meta db down")}
-	b := &Dat9Backend{
+	b := &AgentDriveBackend{
 		metaStore:                   mock,
 		tenantID:                    "tenant-1",
 		maxMonthlyLLMCostMillicents: 4000,
@@ -154,7 +154,7 @@ func TestMonthlyLLMCostExceeded_ServerQuota_FailOpen(t *testing.T) {
 }
 
 func TestMonthlyLLMCostExceeded_DisabledBudget(t *testing.T) {
-	b := &Dat9Backend{
+	b := &AgentDriveBackend{
 		maxMonthlyLLMCostMillicents: 0,
 	}
 	if b.monthlyLLMCostExceeded() {

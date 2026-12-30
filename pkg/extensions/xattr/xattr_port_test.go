@@ -1,4 +1,4 @@
-// v1 dat9fs_test.go xattr rows, direct ports against the extension
+// v1 agentdrivefs_test.go xattr rows, direct ports against the extension
 // store (the facade's Get/Set/List/Remove translate 1:1 onto it; the
 // facade-level namespace gating is covered by pkg/fuse
 // TestErrnoAlignmentXAttrNamespaces).

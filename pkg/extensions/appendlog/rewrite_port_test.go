@@ -44,7 +44,7 @@ func (p *putRecorder) intercept(w http.ResponseWriter, r *http.Request) bool {
 		path string
 		rev  string
 		body []byte
-	}{r.URL.Path, r.Header.Get("X-Dat9-Expected-Revision"), body})
+	}{r.URL.Path, r.Header.Get("X-Agent-Drive-Expected-Revision"), body})
 	p.mu.Unlock()
 	return false
 }

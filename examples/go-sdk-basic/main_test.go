@@ -16,7 +16,7 @@ import (
 	"github.com/Stevepyl/agent-drive/pkg/client"
 )
 
-func TestRunUsesDrive9GoSDK(t *testing.T) {
+func TestRunUsesAgentDriveGoSDK(t *testing.T) {
 	const apiKey = "test-api-key"
 	const root = "/sdk-test/"
 	const remoteFile = root + "hello.txt"
@@ -68,12 +68,12 @@ func TestRunUsesDrive9GoSDK(t *testing.T) {
 			if remotePath != remoteFile {
 				t.Fatalf("write path = %q, want %q", remotePath, remoteFile)
 			}
-			if got := r.Header.Get("X-Dat9-Description"); got == "" {
-				t.Fatal("missing X-Dat9-Description")
+			if got := r.Header.Get("X-Agent-Drive-Description"); got == "" {
+				t.Fatal("missing X-Agent-Drive-Description")
 			}
-			gotTags := r.Header.Values("X-Dat9-Tag")
+			gotTags := r.Header.Values("X-Agent-Drive-Tag")
 			if len(gotTags) != 2 || gotTags[0] != "example=go-sdk" || gotTags[1] != "kind=smoke" {
-				t.Fatalf("X-Dat9-Tag = %v, want [example=go-sdk kind=smoke]", gotTags)
+				t.Fatalf("X-Agent-Drive-Tag = %v, want [example=go-sdk kind=smoke]", gotTags)
 			}
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
@@ -93,7 +93,7 @@ func TestRunUsesDrive9GoSDK(t *testing.T) {
 				"isdir":         false,
 				"revision":      7,
 				"content_type":  "text/plain",
-				"semantic_text": "drive9 Go SDK smoke payload",
+				"semantic_text": "agent-drive Go SDK smoke payload",
 				"tags":          map[string]string{"example": "go-sdk", "kind": "smoke"},
 			})
 		case r.Method == http.MethodGet && r.URL.Query().Has("list"):
@@ -111,8 +111,8 @@ func TestRunUsesDrive9GoSDK(t *testing.T) {
 			if remotePath != root {
 				t.Fatalf("grep path = %q, want %q", remotePath, root)
 			}
-			if got := r.URL.Query().Get("grep"); got != "drive9 sdk" {
-				t.Fatalf("grep query = %q, want drive9 sdk", got)
+			if got := r.URL.Query().Get("grep"); got != "agent-drive sdk" {
+				t.Fatalf("grep query = %q, want agent-drive sdk", got)
 			}
 			writeJSON(t, w, []map[string]any{
 				{"path": remoteFile, "name": "hello.txt", "size_bytes": len(files[remoteFile])},
@@ -221,9 +221,9 @@ func TestResolveCredentialsEnvOverridesConfig(t *testing.T) {
 	  }
 	}`)
 
-	t.Setenv("DRIVE9_CONFIG", configPath)
-	t.Setenv("DRIVE9_SERVER", "https://env.example")
-	t.Setenv("DRIVE9_API_KEY", "env-key")
+	t.Setenv("AGENT_DRIVE_CONFIG", configPath)
+	t.Setenv("AGENT_DRIVE_SERVER", "https://env.example")
+	t.Setenv("AGENT_DRIVE_API_KEY", "env-key")
 
 	creds, err := resolveCredentials()
 	if err != nil {

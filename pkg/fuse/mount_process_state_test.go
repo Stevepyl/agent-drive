@@ -64,15 +64,15 @@ func TestMountProcessStateFixtureContainsNoCredentialBytes(t *testing.T) {
 }
 
 func TestMountProcessStateKeepsCredentialsByDefault(t *testing.T) {
-	state := newMountProcessState(&MountOptions{Server: "https://drive9.example", Token: "delegated-token"}, "/mnt/default", 42, mountstate.CredentialKindToken, "", time.Unix(1, 0).UTC())
-	if state.Token != "delegated-token" || state.Server != "https://drive9.example" {
+	state := newMountProcessState(&MountOptions{Server: "https://agent-drive.example", Token: "delegated-token"}, "/mnt/default", 42, mountstate.CredentialKindToken, "", time.Unix(1, 0).UTC())
+	if state.Token != "delegated-token" || state.Server != "https://agent-drive.example" {
 		t.Fatalf("default process state token/server = %q/%q", state.Token, state.Server)
 	}
 }
 
 func TestMountReadyMessageKeepsServerByDefault(t *testing.T) {
-	message := mountReadyMessage(&MountOptions{Server: "https://drive9.example", MountPoint: "/mnt"}, "actor-1", "/cache", "/shadow")
-	if !strings.Contains(message, "server: https://drive9.example") {
+	message := mountReadyMessage(&MountOptions{Server: "https://agent-drive.example", MountPoint: "/mnt"}, "actor-1", "/cache", "/shadow")
+	if !strings.Contains(message, "server: https://agent-drive.example") {
 		t.Fatalf("default mount ready message lost the server: %q", message)
 	}
 }

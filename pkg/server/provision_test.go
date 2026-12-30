@@ -2817,7 +2817,7 @@ func TestInitTenantSchemaAsyncRecordsOrgScopedEvent(t *testing.T) {
 
 	recorder := httptest.NewRecorder()
 	srv.metrics.writePrometheus(recorder)
-	want := `drive9_business_events_total{event="tenant_schema_init",provider="tidb_cloud_native",result="ok",tenant_id="tenant-schema-init-event",tidbcloud_org_id="org-schema-init-event"} 1`
+	want := `agent_drive_business_events_total{event="tenant_schema_init",provider="tidb_cloud_native",result="ok",tenant_id="tenant-schema-init-event",tidbcloud_org_id="org-schema-init-event"} 1`
 	if !strings.Contains(recorder.Body.String(), want) {
 		t.Errorf("missing organization-scoped schema-init event %q:\n%s", want, recorder.Body.String())
 	}

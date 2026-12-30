@@ -13,7 +13,7 @@ func TestDecodeMountInfoField(t *testing.T) {
 		in   string
 		want string
 	}{
-		{"/mnt/drive9", "/mnt/drive9"},
+		{"/mnt/agent-drive", "/mnt/agent-drive"},
 		{"/mnt/with\\040space", "/mnt/with space"},
 		{"/mnt/with\\011tab", "/mnt/with\ttab"},
 		{"/mnt/with\\012newline", "/mnt/with\nnewline"},
@@ -30,13 +30,13 @@ func TestDecodeMountInfoField(t *testing.T) {
 }
 
 func TestParseMountInfoMountPoints(t *testing.T) {
-	data := []byte("36 35 98:0 /mnt1 /mnt/drive9 rw,relatime - fuse.drive9 fuse.drive9 rw,user_id=1000,group_id=1000\n" +
-		"37 36 0:31 / /mnt/with\\040space rw - fuse.drive9 fuse.drive9 rw\n" +
+	data := []byte("36 35 98:0 /mnt1 /mnt/agent-drive rw,relatime - fuse.agent-drive fuse.agent-drive rw,user_id=1000,group_id=1000\n" +
+		"37 36 0:31 / /mnt/with\\040space rw - fuse.agent-drive fuse.agent-drive rw\n" +
 		"malformed line\n" +
 		"\n" +
 		"38 35 0:32 / /mnt/other rw - ext4 /dev/sda1 rw\n")
 	got := parseMountInfoMountPoints(data)
-	want := []string{"/mnt/drive9", "/mnt/with space", "/mnt/other"}
+	want := []string{"/mnt/agent-drive", "/mnt/with space", "/mnt/other"}
 	if len(got) != len(want) {
 		t.Fatalf("parsed %d mount points (%v), want %d (%v)", len(got), got, len(want), want)
 	}
@@ -139,7 +139,7 @@ func TestKernelMountTableHasFixture(t *testing.T) {
 	}
 	mp := t.TempDir()
 	fixture := t.TempDir()
-	line := "36 35 98:0 /mnt1 " + mp + " rw,relatime - fuse.drive9 fuse.drive9 rw,user_id=1000,group_id=1000\n"
+	line := "36 35 98:0 /mnt1 " + mp + " rw,relatime - fuse.agent-drive fuse.agent-drive rw,user_id=1000,group_id=1000\n"
 	if err := os.WriteFile(filepath.Join(fixture, "mountinfo"), []byte(line), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +181,7 @@ func TestKernelMountTableHasUnresolvedSpellingFailsClosed(t *testing.T) {
 	}
 	fixture := t.TempDir()
 	// The kernel table lists the post-symlink dentry path only.
-	line := "36 35 98:0 /mnt1 " + target + " rw,relatime - fuse.drive9 fuse.drive9 rw,user_id=1000,group_id=1000\n"
+	line := "36 35 98:0 /mnt1 " + target + " rw,relatime - fuse.agent-drive fuse.agent-drive rw,user_id=1000,group_id=1000\n"
 	if err := os.WriteFile(filepath.Join(fixture, "mountinfo"), []byte(line), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +236,7 @@ func TestMountTableProbeFailedTimeoutFailsClosedWithoutReprobe(t *testing.T) {
 
 	// Pre-seed the counter: kernelMountTableHas on these platforms runs the
 	// probe once; the timeout must not trigger a second run.
-	if !mountTableProbeFailed("/mnt/drive9", errActiveMountProbeTimeout) {
+	if !mountTableProbeFailed("/mnt/agent-drive", errActiveMountProbeTimeout) {
 		t.Fatal("probe timeout must conservatively report still listed")
 	}
 	if calls != 0 {

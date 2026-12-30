@@ -156,7 +156,7 @@ func TestScopedTokenCannotManageTokens(t *testing.T) {
 		t.Fatalf("status=%d, want 403", resp.StatusCode)
 	}
 
-	revokeReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/v1/tokens/revoke", strings.NewReader(`{"api_key":"dat9_target"}`))
+	revokeReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/v1/tokens/revoke", strings.NewReader(`{"api_key":"agent_drive_target"}`))
 	revokeReq.Header.Set("Authorization", "Bearer "+rt.token)
 	revokeReq.Header.Set("Content-Type", "application/json")
 	revokeResp, err := http.DefaultClient.Do(revokeReq)

@@ -9,7 +9,7 @@ import (
 )
 
 func TestMountControlStatusReportsResolvedLayer(t *testing.T) {
-	runtimeDir, err := os.MkdirTemp("/tmp", "d9rt")
+	runtimeDir, err := os.MkdirTemp("/tmp", "adrt")
 	if err != nil {
 		t.Fatal(err)
 	}

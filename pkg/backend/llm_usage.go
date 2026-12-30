@@ -22,7 +22,7 @@ type AudioExtractUsage struct {
 	OutputTokens    int     // gpt-4o-transcribe: from usage.output_tokens
 }
 
-func (b *Dat9Backend) recordImageExtractUsage(taskID string, usage ImageExtractUsage) {
+func (b *AgentDriveBackend) recordImageExtractUsage(taskID string, usage ImageExtractUsage) {
 	totalTokens := int64(usage.TotalTokens())
 	cost := b.imageTokenCostMillicents(totalTokens)
 	if cost == 0 && totalTokens == 0 {
@@ -52,7 +52,7 @@ func (b *Dat9Backend) recordImageExtractUsage(taskID string, usage ImageExtractU
 	}
 }
 
-func (b *Dat9Backend) recordAudioExtractUsage(taskID string, usage AudioExtractUsage) {
+func (b *AgentDriveBackend) recordAudioExtractUsage(taskID string, usage AudioExtractUsage) {
 	var cost int64
 	var rawUnits int64
 	var rawUnitType string
@@ -94,7 +94,7 @@ func (b *Dat9Backend) recordAudioExtractUsage(taskID string, usage AudioExtractU
 	}
 }
 
-func (b *Dat9Backend) recordVideoExtractUsage(taskID string, usage VideoExtractUsage) {
+func (b *AgentDriveBackend) recordVideoExtractUsage(taskID string, usage VideoExtractUsage) {
 	totalTokens := int64(usage.TotalTokens())
 	cost := b.imageTokenCostMillicents(totalTokens) // reuse vision cost rate
 	if cost == 0 && totalTokens == 0 {
@@ -123,21 +123,21 @@ func (b *Dat9Backend) recordVideoExtractUsage(taskID string, usage VideoExtractU
 	}
 }
 
-func (b *Dat9Backend) imageTokenCostMillicents(totalTokens int64) int64 {
+func (b *AgentDriveBackend) imageTokenCostMillicents(totalTokens int64) int64 {
 	if b.visionCostPerKTokenMillicents <= 0 || totalTokens <= 0 {
 		return 0
 	}
 	return (totalTokens * b.visionCostPerKTokenMillicents) / 1000
 }
 
-func (b *Dat9Backend) audioTokenCostMillicents(totalTokens int64) int64 {
+func (b *AgentDriveBackend) audioTokenCostMillicents(totalTokens int64) int64 {
 	if b.audioLLMCostPerKTokenMillicents <= 0 || totalTokens <= 0 {
 		return 0
 	}
 	return (totalTokens * b.audioLLMCostPerKTokenMillicents) / 1000
 }
 
-func (b *Dat9Backend) audioDurationCostMillicents(durationSeconds float64) int64 {
+func (b *AgentDriveBackend) audioDurationCostMillicents(durationSeconds float64) int64 {
 	if b.whisperCostPerMinuteMillicents <= 0 || durationSeconds <= 0 {
 		return 0
 	}
@@ -148,7 +148,7 @@ func (b *Dat9Backend) audioDurationCostMillicents(durationSeconds float64) int64
 // LLM cost budget. When meta store is configured, it reads from there
 // (with optional dual-read summing costs from both stores during transition).
 // Returns true when the total settled cost exceeds the limit.
-func (b *Dat9Backend) monthlyLLMCostExceeded() bool {
+func (b *AgentDriveBackend) monthlyLLMCostExceeded() bool {
 	if b.UseServerQuota() && b.metaStore != nil && b.tenantID != "" {
 		return b.monthlyLLMCostExceededServer(backgroundWithTrace())
 	}

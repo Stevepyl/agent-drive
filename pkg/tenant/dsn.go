@@ -12,7 +12,7 @@ import (
 // certificate the client cannot validate (typically a private-link gateway
 // whose certificate is not issued for the address the client dials). Without
 // it, every non-loopback tenant connection is verified.
-const EnvDBTLSSkipVerify = "DRIVE9_DB_TLS_SKIP_VERIFY"
+const EnvDBTLSSkipVerify = "AGENT_DRIVE_DB_TLS_SKIP_VERIFY"
 
 // DBTLSSkipVerifyRequested reports whether the deployment explicitly opted out
 // of tenant DB certificate verification.
@@ -32,7 +32,7 @@ func DBTLSSkipVerifyRequested() bool {
 // Every non-loopback host gets TLS regardless of the provider or of the stored
 // DBTLS flag: the DSN carries the tenant's database password, so an unverified
 // or absent channel would expose it to anyone on the path.
-// DRIVE9_DB_TLS_SKIP_VERIFY only trades certificate verification for
+// AGENT_DRIVE_DB_TLS_SKIP_VERIFY only trades certificate verification for
 // encryption — it never removes encryption — so a deployment that opts out
 // still gets a TLS connection, not a plaintext one.
 func MySQLTLSParam(tlsEnabled bool, provider, host string) string {

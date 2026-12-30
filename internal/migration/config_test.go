@@ -11,8 +11,8 @@ import (
 )
 
 const validConfigYAML = `version: v4
-drive9:
-  endpoint: https://drive9.example.com
+agent_drive:
+  endpoint: https://agent-drive.example.com
 job_defaults:
   sync:
     grace_period: 60s
@@ -50,7 +50,7 @@ func TestLoadConfigStrictAndDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Version != "v4" || cfg.Drive9.Endpoint != "https://drive9.example.com" {
+	if cfg.Version != "v4" || cfg.AgentDrive.Endpoint != "https://agent-drive.example.com" {
 		t.Fatalf("config = %+v", cfg)
 	}
 	if time.Duration(cfg.JobDefaults.Sync.GracePeriod) != time.Minute {

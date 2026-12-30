@@ -21,10 +21,7 @@ type Claims struct {
 	JournalPermissions []string `json:"journal_permissions,omitempty"`
 }
 
-const (
-	TokenPrefix       = "drive9_"
-	LegacyTokenPrefix = "dat9_"
-)
+const TokenPrefix = "agent_drive_"
 
 func NewID() string { return uuid.NewString() }
 
@@ -75,13 +72,8 @@ func ParseAndVerifyToken(secret []byte, raw string) (*Claims, error) {
 }
 
 func parseAndVerifyTokenAt(secret []byte, raw string, nowUnix int64) (*Claims, error) {
-	var stripped string
-	switch {
-	case strings.HasPrefix(raw, TokenPrefix):
-		stripped = strings.TrimPrefix(raw, TokenPrefix)
-	case strings.HasPrefix(raw, LegacyTokenPrefix):
-		stripped = strings.TrimPrefix(raw, LegacyTokenPrefix)
-	default:
+	stripped, ok := strings.CutPrefix(raw, TokenPrefix)
+	if !ok {
 		return nil, fmt.Errorf("invalid token format")
 	}
 	decoded, err := base64.RawURLEncoding.DecodeString(stripped)

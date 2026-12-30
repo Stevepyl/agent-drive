@@ -478,8 +478,8 @@ func TestPortCloseSyncCommitFailureKeepsDirtyForRetry(t *testing.T) {
 		case r.Method == http.MethodHead:
 			if committed != nil {
 				w.Header().Set("Content-Length", fmt.Sprint(len(committed)))
-				w.Header().Set("X-Dat9-IsDir", "false")
-				w.Header().Set("X-Dat9-Revision", "1")
+				w.Header().Set("X-Agent-Drive-IsDir", "false")
+				w.Header().Set("X-Agent-Drive-Revision", "1")
 				w.WriteHeader(http.StatusOK)
 				return
 			}
@@ -561,8 +561,8 @@ func TestPortCloseSyncLostAckRetryLandsSameImage(t *testing.T) {
 		case r.Method == http.MethodHead:
 			if data, ok := remote[path]; ok {
 				w.Header().Set("Content-Length", fmt.Sprint(len(data)))
-				w.Header().Set("X-Dat9-IsDir", "false")
-				w.Header().Set("X-Dat9-Revision", fmt.Sprint(revisions[path]))
+				w.Header().Set("X-Agent-Drive-IsDir", "false")
+				w.Header().Set("X-Agent-Drive-Revision", fmt.Sprint(revisions[path]))
 				w.WriteHeader(http.StatusOK)
 				return
 			}

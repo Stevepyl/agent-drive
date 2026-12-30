@@ -72,7 +72,7 @@ type PathLockEntry struct {
 // serialized per-path by pathLocks. This allows different files to write
 // concurrently while keeping same-path operations safe.
 type WriteBackCache struct {
-	dir     string // e.g. ~/.cache/drive9/{mount-hash}/pending
+	dir     string // e.g. ~/.cache/agent-drive/{mount-hash}/pending
 	mu      sync.Mutex
 	nextGen atomic.Uint64
 	// metas is the authoritative in-memory metadata index.
@@ -1347,7 +1347,7 @@ func atomicWrite(path string, data []byte) error {
 // torn); only the durability window changes. It is meant for snapshot
 // writes whose durable authority is already carried elsewhere (shadow
 // store + pending index), e.g. the post-durable-stage Flush snapshot —
-// see Dat9FS.snapshotWriteBackLocked.
+// see AgentDriveFS.snapshotWriteBackLocked.
 func atomicWriteNoSync(path string, data []byte) error {
 	return atomicWriteMode(path, data, false, false)
 }

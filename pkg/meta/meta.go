@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/base32"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -370,7 +371,7 @@ func OpenContext(ctx context.Context, dsn string) (*Store, error) {
 func (s *Store) Close() error { return mysqlutil.CloseInstrumented(s.db) }
 func (s *Store) DB() *sql.DB  { return s.db }
 
-const metaSchemaMigrateLockNamePrefix = "dat9_meta_schema_migrate:"
+const metaSchemaMigrateLockName = "agent-drive:schema"
 const metaSchemaMigrateLockTimeoutSeconds = 30
 const externalBindingLockTimeoutSeconds = 90
 const externalBindingReleaseLockTimeout = 5 * time.Second
@@ -441,10 +442,15 @@ func acquireMetaSchemaMigrationLock(ctx context.Context, db *sql.DB) (func() err
 		return nil, err
 	}
 
+	lockName, err := scopedLockName(ctx, conn, metaSchemaMigrateLockName)
+	if err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
 	var got sql.NullInt64
 	if err := conn.QueryRowContext(ctx,
-		"SELECT GET_LOCK(CONCAT(?, DATABASE()), ?)",
-		metaSchemaMigrateLockNamePrefix,
+		"SELECT /*+ IGNORE_PLAN_CACHE() */ GET_LOCK(?, ?)",
+		lockName,
 		metaSchemaMigrateLockTimeoutSeconds,
 	).Scan(&got); err != nil {
 		_ = conn.Close()
@@ -464,8 +470,8 @@ func acquireMetaSchemaMigrationLock(ctx context.Context, db *sql.DB) (func() err
 
 		var released sql.NullInt64
 		if err := conn.QueryRowContext(ctx,
-			"SELECT RELEASE_LOCK(CONCAT(?, DATABASE()))",
-			metaSchemaMigrateLockNamePrefix,
+			"SELECT /*+ IGNORE_PLAN_CACHE() */ RELEASE_LOCK(?)",
+			lockName,
 		).Scan(&released); err != nil {
 			return err
 		}
@@ -804,7 +810,7 @@ func metaInitSchemaStatements() []string {
 			INDEX idx_pending_tenant_age (status, tenant_id, created_at),
 			INDEX idx_tenant_order (tenant_id, id)
 		)`,
-		// pod_registry tracks all drive9-server pods for cross-pod SSE push
+		// pod_registry tracks all agent-drive-server pods for cross-pod SSE push
 		// notification routing. Each pod upserts its row on startup and heartbeats
 		// every ~10s. The leader marks pods with stale heartbeats as inactive so
 		// writers don't push to dead pods. This table lives in the central meta DB
@@ -1903,11 +1909,10 @@ func (s *Store) withTiDBCloudOrgBindingLock(ctx context.Context, organizationID,
 	}
 	defer func() { _ = conn.Close() }()
 
-	var databaseName sql.NullString
-	if err := conn.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&databaseName); err != nil {
+	lockName, err = scopedLockName(ctx, conn, lockName)
+	if err != nil {
 		return err
 	}
-	lockName = tenantPoolDatabaseLockName(lockName, databaseName.String)
 
 	// These parameterized operations own connection-local locks; TiDB must
 	// execute them each time instead of reusing a folded prepared plan.
@@ -2699,15 +2704,18 @@ func (s *Store) WithExternalBindingLock(ctx context.Context, provider, subjectKe
 	if fn == nil {
 		return fmt.Errorf("external binding lock callback is required")
 	}
-	lockName := externalBindingLockName(provider, subjectKey)
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = conn.Close() }()
 
+	lockName, err := scopedLockName(ctx, conn, externalBindingLockName(provider, subjectKey))
+	if err != nil {
+		return err
+	}
 	var got sql.NullInt64
-	if err := conn.QueryRowContext(ctx, "SELECT GET_LOCK(CONCAT(?, DATABASE()), ?)", lockName, externalBindingLockTimeoutSeconds).Scan(&got); err != nil {
+	if err := conn.QueryRowContext(ctx, "SELECT /*+ IGNORE_PLAN_CACHE() */ GET_LOCK(?, ?)", lockName, externalBindingLockTimeoutSeconds).Scan(&got); err != nil {
 		return err
 	}
 	if !got.Valid {
@@ -2720,7 +2728,7 @@ func (s *Store) WithExternalBindingLock(ctx context.Context, provider, subjectKe
 		releaseCtx, cancel := context.WithTimeout(context.Background(), externalBindingReleaseLockTimeout)
 		defer cancel()
 		var released sql.NullInt64
-		releaseErr := conn.QueryRowContext(releaseCtx, "SELECT RELEASE_LOCK(CONCAT(?, DATABASE()))", lockName).Scan(&released)
+		releaseErr := conn.QueryRowContext(releaseCtx, "SELECT /*+ IGNORE_PLAN_CACHE() */ RELEASE_LOCK(?)", lockName).Scan(&released)
 		if releaseErr != nil {
 			err = errors.Join(err, releaseErr)
 			return
@@ -2753,11 +2761,10 @@ func (s *Store) WithTenantPoolLock(ctx context.Context, poolID string, fn func(c
 	}
 	defer func() { _ = conn.Close() }()
 
-	var databaseName sql.NullString
-	if err := conn.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&databaseName); err != nil {
+	lockName, err = scopedLockName(ctx, conn, lockName)
+	if err != nil {
 		return err
 	}
-	lockName = tenantPoolDatabaseLockName(lockName, databaseName.String)
 
 	// These parameterized operations own connection-local locks; TiDB must
 	// execute them each time instead of reusing a folded prepared plan.
@@ -2794,12 +2801,12 @@ func (s *Store) WithTenantPoolLock(ctx context.Context, poolID string, fn func(c
 
 func externalBindingLockName(provider, subjectKey string) string {
 	sum := sha256.Sum256([]byte(provider + "\x00" + subjectKey))
-	return "d9_extbind:" + hex.EncodeToString(sum[:20])
+	return "agent-drive:binding:" + base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(sum[:20])
 }
 
 func tidbCloudOrgBindingLockName(organizationID, clusterID, branchID string) string {
 	sum := sha256.Sum256([]byte(strings.TrimSpace(organizationID) + "\x00" + strings.TrimSpace(clusterID) + "\x00" + strings.TrimSpace(branchID)))
-	return "d9_tidb_orgbind:" + hex.EncodeToString(sum[:16])
+	return "agent-drive:org:" + hex.EncodeToString(sum[:16])
 }
 
 func tenantPoolLockName(poolID string) string {
@@ -2808,10 +2815,18 @@ func tenantPoolLockName(poolID string) string {
 		return ""
 	}
 	sum := sha256.Sum256([]byte(poolID))
-	return "d9_tenant_pool:" + hex.EncodeToString(sum[:16])
+	return "agent-drive:pool:" + hex.EncodeToString(sum[:16])
 }
 
-func tenantPoolDatabaseLockName(baseLockName, databaseName string) string {
+func scopedLockName(ctx context.Context, conn *sql.Conn, base string) (string, error) {
+	var databaseName sql.NullString
+	if err := conn.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&databaseName); err != nil {
+		return "", err
+	}
+	return databaseLockName(base, databaseName.String), nil
+}
+
+func databaseLockName(baseLockName, databaseName string) string {
 	sum := sha256.Sum256([]byte(strings.TrimSpace(databaseName)))
 	return baseLockName + ":" + hex.EncodeToString(sum[:4])
 }

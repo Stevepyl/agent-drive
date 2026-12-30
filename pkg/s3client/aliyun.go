@@ -97,7 +97,7 @@ func (p *rrsaProvider) Retrieve(ctx context.Context) (aws.Credentials, error) {
 	req.RoleArn = p.roleARN
 	req.OIDCProviderArn = p.oidcProviderARN
 	req.OIDCToken = strings.TrimSpace(string(tokenBytes))
-	req.RoleSessionName = "drive9-rrsa"
+	req.RoleSessionName = "agent-drive-rrsa"
 	req.DurationSeconds = "3600"
 
 	resp, err := stsClient.AssumeRoleWithOIDC(req)

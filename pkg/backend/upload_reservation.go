@@ -37,7 +37,7 @@ import (
 // Idempotency: a duplicate (tenant_id, upload_id) is treated as
 // (true, nil) — the original initiate already claimed the reservation;
 // retrying MUST NOT bump reserved_bytes a second time.
-func (b *Dat9Backend) reserveUploadOnServer(ctx context.Context, uploadID, targetPath string, totalSize, fileCountDelta int64) (bool, error) {
+func (b *AgentDriveBackend) reserveUploadOnServer(ctx context.Context, uploadID, targetPath string, totalSize, fileCountDelta int64) (bool, error) {
 	if b.metaStore == nil {
 		return false, nil
 	}
@@ -112,7 +112,7 @@ func (b *Dat9Backend) reserveUploadOnServer(ctx context.Context, uploadID, targe
 	}
 }
 
-func (b *Dat9Backend) ensureUploadReserveFitsPendingQuota(ctx context.Context, totalSize, fileCountDelta int64) error {
+func (b *AgentDriveBackend) ensureUploadReserveFitsPendingQuota(ctx context.Context, totalSize, fileCountDelta int64) error {
 	if !b.UseServerQuota() || (totalSize <= 0 && fileCountDelta <= 0) {
 		return nil
 	}
@@ -149,7 +149,7 @@ func (b *Dat9Backend) ensureUploadReserveFitsPendingQuota(ctx context.Context, t
 // It releases the reserved_bytes back to the pool. Only adjusts counters if a
 // server-side reservation row exists and is active/completing, preventing
 // counter corruption when the initiate-time reserve was a fail-open no-op.
-func (b *Dat9Backend) abortUploadReservation(ctx context.Context, uploadID string, totalSize int64) {
+func (b *AgentDriveBackend) abortUploadReservation(ctx context.Context, uploadID string, totalSize int64) {
 	if b.metaStore == nil {
 		return
 	}
@@ -218,7 +218,7 @@ type uploadCompleteMutationData struct {
 // actually found (settled=true). When no active row exists (fail-open
 // initiate or already-completed), the transfer is skipped so counters stay
 // consistent.
-func (b *Dat9Backend) completeUploadReservation(ctx context.Context, uploadID string, reservedBytes int64, fileID string, oldSizeBytes int64, oldIsMedia bool, newSizeBytes int64, newIsMedia bool) error {
+func (b *AgentDriveBackend) completeUploadReservation(ctx context.Context, uploadID string, reservedBytes int64, fileID string, oldSizeBytes int64, oldIsMedia bool, newSizeBytes int64, newIsMedia bool) error {
 	if b.metaStore == nil {
 		return nil
 	}
@@ -268,7 +268,7 @@ func (b *Dat9Backend) completeUploadReservation(ctx context.Context, uploadID st
 //     (cases 2, 3), so we skip the reserved→storage transfer and charge
 //     storage_bytes directly with newSizeBytes.
 //
-// This function is package-level (not a *Dat9Backend method) so that the
+// This function is package-level (not a *AgentDriveBackend method) so that the
 // replay worker — which only holds a MetaQuotaStore, no backend — can call
 // it directly without duplicating logic. Caller owns MarkMutationAppliedTx:
 // the inline path calls it inside completeUploadReservation's InTx, and the

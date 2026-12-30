@@ -17,7 +17,7 @@ import (
 	"github.com/Stevepyl/agent-drive/pkg/mountstate"
 )
 
-// VaultMountOptions configures a `drive9 mount vault <path>` mount.
+// VaultMountOptions configures a `agent-drive mount vault <path>` mount.
 //
 // Like MountOptions, APIKey and Token are mutually exclusive — exactly one
 // must be set, and the chosen credential is locked for the mount's lifetime
@@ -78,7 +78,7 @@ func MountVault(opts *VaultMountOptions) error {
 	}
 	defer func() {
 		if err := os.Remove(pidFile); err != nil && !os.IsNotExist(err) {
-			fmt.Fprintf(os.Stderr, "drive9: remove mount pid file %s: %v\n", pidFile, err)
+			fmt.Fprintf(os.Stderr, "agent-drive: remove mount pid file %s: %v\n", pidFile, err)
 		}
 	}()
 
@@ -87,10 +87,10 @@ func MountVault(opts *VaultMountOptions) error {
 
 	go func() {
 		<-sigCh
-		fmt.Fprintf(os.Stderr, "\ndrive9: unmounting vault %s...\n", opts.MountPoint)
+		fmt.Fprintf(os.Stderr, "\nagent-drive: unmounting vault %s...\n", opts.MountPoint)
 		go func() {
 			<-sigCh
-			fmt.Fprintf(os.Stderr, "drive9: forced exit\n")
+			fmt.Fprintf(os.Stderr, "agent-drive: forced exit\n")
 			os.Exit(1)
 		}()
 		const maxRetries = 5
@@ -99,16 +99,16 @@ func MountVault(opts *VaultMountOptions) error {
 			if unmountErr = server.Unmount(); unmountErr == nil {
 				return
 			}
-			fmt.Fprintf(os.Stderr, "drive9: vault unmount attempt %d/%d failed: %v\n", i+1, maxRetries, unmountErr)
+			fmt.Fprintf(os.Stderr, "agent-drive: vault unmount attempt %d/%d failed: %v\n", i+1, maxRetries, unmountErr)
 			if i < maxRetries-1 {
 				time.Sleep(500 * time.Millisecond)
 			}
 		}
-		fmt.Fprintf(os.Stderr, "drive9: vault retries exhausted, force-unmounting %s\n", opts.MountPoint)
+		fmt.Fprintf(os.Stderr, "agent-drive: vault retries exhausted, force-unmounting %s\n", opts.MountPoint)
 		forceUnmountVault(opts.MountPoint)
 	}()
 
-	fmt.Fprintf(os.Stderr, "drive9: vault mounted on %s (server: %s, secrets: %d)\n", opts.MountPoint, opts.Server, len(secrets))
+	fmt.Fprintf(os.Stderr, "agent-drive: vault mounted on %s (server: %s, secrets: %d)\n", opts.MountPoint, opts.Server, len(secrets))
 	server.Wait()
 	return nil
 }
@@ -130,8 +130,8 @@ func newVaultMountOptions(opts *VaultMountOptions) *gofuse.MountOptions {
 // are testable on any host.
 func newVaultMountOptionsFor(goos string, opts *VaultMountOptions) *gofuse.MountOptions {
 	fuseOpts := &gofuse.MountOptions{
-		FsName:     "drive9-vault",
-		Name:       "drive9-vault",
+		FsName:     "agent-drive-vault",
+		Name:       "agent-drive-vault",
 		Debug:      opts.Debug,
 		AllowOther: opts.AllowOther,
 		// Always read-only at the kernel level too (belt-and-braces with
@@ -217,7 +217,7 @@ func forceUnmountVault(mountpoint string) {
 	if runtime.GOOS == "darwin" {
 		cmd = exec.CommandContext(context.Background(), "diskutil", "unmount", "force", mountpoint)
 	} else {
-		// Prefer fusermount3 (matches canonical selection in cmd/drive9/cli/mount.go).
+		// Prefer fusermount3 (matches canonical selection in cmd/agent-drive/cli/mount.go).
 		if _, err := exec.LookPath("fusermount3"); err == nil {
 			cmd = exec.CommandContext(context.Background(), "fusermount3", "-u", mountpoint)
 		} else if _, err := exec.LookPath("fusermount"); err == nil {
@@ -229,7 +229,7 @@ func forceUnmountVault(mountpoint string) {
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "drive9: vault force unmount failed: %v\n", err)
+		fmt.Fprintf(os.Stderr, "agent-drive: vault force unmount failed: %v\n", err)
 	}
 }
 

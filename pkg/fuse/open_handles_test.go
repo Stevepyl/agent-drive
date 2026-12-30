@@ -7,8 +7,8 @@ package fuse
 // rename-prefix rebinding map, and the unlink-anonymization/relink round
 // trip (v1 unlink-survivor bookkeeping).
 //
-// Not ported: TestDat9FSFinishLocalRenameUpdatesOpenHandleIndex and the two
-// TestDat9FSClearReadTargetsForPath* rows — their subjects (FileHandle
+// Not ported: TestAgentDriveFSFinishLocalRenameUpdatesOpenHandleIndex and the two
+// TestAgentDriveFSClearReadTargetsForPath* rows — their subjects (FileHandle
 // streamer/prefetch/read-target rewiring) moved into the writeback
 // extension with the data plane; the facade's rename hook is the
 // openIdx.RenamePathPrefix call covered below, and read-target clearing is

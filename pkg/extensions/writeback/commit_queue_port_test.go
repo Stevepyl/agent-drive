@@ -48,7 +48,7 @@ func attachTestStagingGens(shadow *staging.ShadowStore, pending *staging.Pending
 func TestCommitQueueConditionalCommitSuccess(t *testing.T) {
 	var gotExpected string
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotExpected = r.Header.Get("X-Dat9-Expected-Revision")
+		gotExpected = r.Header.Get("X-Agent-Drive-Expected-Revision")
 		// Return committed revision in JSON (direct PUT response format).
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok","revision":8}`))
@@ -231,8 +231,8 @@ func TestCommitQueueBatchWriteValidatesPayloadUnderPathLocks(t *testing.T) {
 				http.Error(w, "read b body", http.StatusInternalServerError)
 				return
 			}
-			if r.Header.Get("X-Dat9-Expected-Revision") != "0" {
-				recordHandlerErr(fmt.Errorf("b.txt expected revision = %q, want create revision 0", r.Header.Get("X-Dat9-Expected-Revision")))
+			if r.Header.Get("X-Agent-Drive-Expected-Revision") != "0" {
+				recordHandlerErr(fmt.Errorf("b.txt expected revision = %q, want create revision 0", r.Header.Get("X-Agent-Drive-Expected-Revision")))
 				http.Error(w, "unexpected b expected revision", http.StatusInternalServerError)
 				return
 			}
@@ -1639,7 +1639,7 @@ func TestCommitQueueAutoResolveLWW(t *testing.T) {
 		case http.MethodHead:
 			// Stat: return current revision.
 			statCalls++
-			w.Header().Set("X-Dat9-Revision", "10")
+			w.Header().Set("X-Agent-Drive-Revision", "10")
 			w.Header().Set("Content-Length", "12")
 			w.WriteHeader(http.StatusOK)
 		case http.MethodGet:
@@ -1650,7 +1650,7 @@ func TestCommitQueueAutoResolveLWW(t *testing.T) {
 		default:
 			// PUT/POST: upload path.
 			uploadCalls++
-			rev := r.Header.Get("X-Dat9-Expected-Revision")
+			rev := r.Header.Get("X-Agent-Drive-Expected-Revision")
 			if rev == "5" {
 				// First upload: 409 conflict.
 				http.Error(w, `{"error":"revision conflict"}`, http.StatusConflict)
@@ -1729,7 +1729,7 @@ func TestCommitQueueAutoResolveIdempotent(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodHead:
-			w.Header().Set("X-Dat9-Revision", "8")
+			w.Header().Set("X-Agent-Drive-Revision", "8")
 			w.Header().Set("Content-Length", "10")
 			w.WriteHeader(http.StatusOK)
 		case http.MethodGet:
@@ -1799,7 +1799,7 @@ func TestCommitQueueAutoResolveLWWSecond409Fallback(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodHead:
-			w.Header().Set("X-Dat9-Revision", "10")
+			w.Header().Set("X-Agent-Drive-Revision", "10")
 			w.Header().Set("Content-Length", "12")
 			w.WriteHeader(http.StatusOK)
 		case http.MethodGet:
@@ -1920,7 +1920,7 @@ func TestCommitQueueNonConflictErrorUnchanged(t *testing.T) {
 
 	logged := logBuf.String()
 	for _, want := range []string{
-		"drive9: error",
+		"agent-drive: error",
 		"event=commit_terminal_failure",
 		"path=/500.txt",
 	} {
@@ -1928,12 +1928,12 @@ func TestCommitQueueNonConflictErrorUnchanged(t *testing.T) {
 			t.Fatalf("terminal failure log missing %q:\n%s", want, logged)
 		}
 	}
-	if strings.Count(logged, "drive9: error event=commit_terminal_failure path=/500.txt reason=upload_failure") != 1 {
+	if strings.Count(logged, "agent-drive: error event=commit_terminal_failure path=/500.txt reason=upload_failure") != 1 {
 		t.Fatalf("want exactly one alertable upload_failure line for /500.txt, got:\n%s", logged)
 	}
 	for _, line := range strings.Split(logged, "\n") {
-		if strings.Contains(line, "upload attempt") && strings.Contains(line, "drive9: error") {
-			t.Fatalf("retry attempts must not be logged as drive9: error: %s", line)
+		if strings.Contains(line, "upload attempt") && strings.Contains(line, "agent-drive: error") {
+			t.Fatalf("retry attempts must not be logged as agent-drive: error: %s", line)
 		}
 	}
 	snap := perf.snapshot()
@@ -2062,7 +2062,7 @@ func TestCommitQueueShadowSpillUpload(t *testing.T) {
 		switch {
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/big.bin":
 			statCalls.Add(1)
-			w.Header().Set("X-Dat9-Revision", "13")
+			w.Header().Set("X-Agent-Drive-Revision", "13")
 			w.Header().Set("Content-Length", "1700")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && r.URL.Path == "/v2/uploads/initiate":
@@ -2185,7 +2185,7 @@ func TestCommitQueueShadowSpillSmallFileDirectPUTCleansState(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read direct PUT body: %v", err)
 			}
-			gotExpected, err = strconv.ParseInt(r.Header.Get("X-Dat9-Expected-Revision"), 10, 64)
+			gotExpected, err = strconv.ParseInt(r.Header.Get("X-Agent-Drive-Expected-Revision"), 10, 64)
 			if err != nil {
 				t.Fatalf("expected revision header: %v", err)
 			}
@@ -2358,7 +2358,7 @@ func TestCommitQueueMultipartCreateInfersRevisionForOpenHandle(t *testing.T) {
 		t.Fatalf("server received %d bytes, want %d", len(gotBody), len(data))
 	}
 	// (v1 additionally asserted the open handle's IsNew/BaseVec rebind via
-	// the Dat9FS callbacks; the writeback layer owns that state now and the
+	// the AgentDriveFS callbacks; the writeback layer owns that state now and the
 	// queue-level effects below carry the row.)
 	if pending.HasPending(path) {
 		t.Fatal("pending entry should be removed after commit")
@@ -2379,7 +2379,7 @@ func TestCommitQueueShadowSpillConflictTerminal(t *testing.T) {
 		case http.MethodHead:
 			headCalls++
 			// Server size differs from local 4 bytes → genuine conflict.
-			w.Header().Set("X-Dat9-Revision", "9")
+			w.Header().Set("X-Agent-Drive-Revision", "9")
 			w.Header().Set("Content-Length", "999")
 			w.WriteHeader(http.StatusOK)
 		case http.MethodGet:
@@ -2451,7 +2451,7 @@ func TestCommitQueueShadowSpillConflictIdempotent(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodHead:
-			w.Header().Set("X-Dat9-Revision", "7")
+			w.Header().Set("X-Agent-Drive-Revision", "7")
 			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(data)))
 			w.WriteHeader(http.StatusOK)
 		case http.MethodGet:
@@ -2520,7 +2520,7 @@ func TestCommitQueueAutoResolveNotFoundRetriesAsCreate(t *testing.T) {
 			http.Error(w, `{"error":"unexpected read"}`, http.StatusInternalServerError)
 		default:
 			uploadCalls++
-			if r.Header.Get("X-Dat9-Expected-Revision") != "0" {
+			if r.Header.Get("X-Agent-Drive-Expected-Revision") != "0" {
 				http.Error(w, `{"error":"unexpected revision"}`, http.StatusBadRequest)
 				return
 			}
@@ -2714,7 +2714,7 @@ func TestCommitQueueRecoverPendingShadowSpill(t *testing.T) {
 		switch {
 		case r.Method == http.MethodHead && r.URL.Path == "/v1/fs/recover.bin":
 			statCalls.Add(1)
-			w.Header().Set("X-Dat9-Revision", "9")
+			w.Header().Set("X-Agent-Drive-Revision", "9")
 			w.Header().Set("Content-Length", "1600")
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && r.URL.Path == "/v2/uploads/initiate":
@@ -3355,8 +3355,8 @@ func TestCommitQueueCancelQueuedZeroTruncateCancelsAllDelayedSamePath(t *testing
 func TestCommitQueueDelayedZeroTruncateTimerDispatches(t *testing.T) {
 	uploadDone := make(chan struct{}, 1)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Dat9-Expected-Revision") != "7" {
-			t.Errorf("X-Dat9-Expected-Revision = %q, want 7", r.Header.Get("X-Dat9-Expected-Revision"))
+		if r.Header.Get("X-Agent-Drive-Expected-Revision") != "7" {
+			t.Errorf("X-Agent-Drive-Expected-Revision = %q, want 7", r.Header.Get("X-Agent-Drive-Expected-Revision"))
 		}
 		select {
 		case uploadDone <- struct{}{}:

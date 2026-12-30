@@ -473,7 +473,7 @@ func TestProcessImageExtractTaskWritesContentTextAndQueuesEmbedTask(t *testing.T
 func TestProcessImageExtractTaskDisabledSemanticWritesTextButSkipsEmbedTask(t *testing.T) {
 	b := newTestBackendWithOptions(t, Options{
 		// AppSemanticTasksEnabled intentionally false — simulates deployment
-		// without DRIVE9_EMBED_* worker configured.
+		// without AGENT_DRIVE_EMBED_* worker configured.
 		AsyncImageExtract: AsyncImageExtractOptions{
 			Enabled:   true,
 			Workers:   1,
@@ -508,7 +508,7 @@ func TestProcessImageExtractTaskDisabledSemanticWritesTextButSkipsEmbedTask(t *t
 	}
 }
 
-func TestProcessImageExtractTaskStructuredJSONWritesCanonicalTextAndDrive9Tags(t *testing.T) {
+func TestProcessImageExtractTaskStructuredJSONWritesCanonicalTextAndAgentDriveTags(t *testing.T) {
 	b := newTestBackendWithOptions(t, Options{
 		AsyncImageExtract: AsyncImageExtractOptions{
 			Enabled:   true,
@@ -531,9 +531,9 @@ func TestProcessImageExtractTaskStructuredJSONWritesCanonicalTextAndDrive9Tags(t
 	fileID := insertImageFileForExtractTest(t, b, "/img/structured.png", "image/png", []byte("fake-png"))
 	err := b.Store().InTx(context.Background(), func(tx *sql.Tx) error {
 		return b.Store().ReplaceFileTagsTx(tx, fileID, map[string]string{
-			"album":                  "Inbox",
-			"drive9.image.tag.en.0":  "old",
-			"drive9.thumbnail.ready": "true",
+			"album":                       "Inbox",
+			"agent-drive.image.tag.en.0":  "old",
+			"agent-drive.thumbnail.ready": "true",
 		})
 	})
 	if err != nil {
@@ -564,18 +564,18 @@ func TestProcessImageExtractTaskStructuredJSONWritesCanonicalTextAndDrive9Tags(t
 	if err != nil {
 		t.Fatalf("GetFileTags: %v", err)
 	}
-	if tags["album"] != "Inbox" || tags["drive9.thumbnail.ready"] != "true" {
+	if tags["album"] != "Inbox" || tags["agent-drive.thumbnail.ready"] != "true" {
 		t.Fatalf("application tags were not preserved: %+v", tags)
 	}
-	if tags["drive9.image.schema"] != imageExtractStructuredSchema {
-		t.Fatalf("drive9.image.schema=%q, want %q", tags["drive9.image.schema"], imageExtractStructuredSchema)
+	if tags["agent-drive.image.schema"] != imageExtractStructuredSchema {
+		t.Fatalf("agent-drive.image.schema=%q, want %q", tags["agent-drive.image.schema"], imageExtractStructuredSchema)
 	}
-	if tags["drive9.image.tag.en.0"] != "autumn" || tags["drive9.image.tag.zh.1"] != "林荫路" {
-		t.Fatalf("unexpected drive9 image tags: %+v", tags)
+	if tags["agent-drive.image.tag.en.0"] != "autumn" || tags["agent-drive.image.tag.zh.1"] != "林荫路" {
+		t.Fatalf("unexpected agent-drive image tags: %+v", tags)
 	}
 }
 
-func TestProcessImageExtractTaskFallbackTextClearsDrive9ImageTagsOnly(t *testing.T) {
+func TestProcessImageExtractTaskFallbackTextClearsAgentDriveImageTagsOnly(t *testing.T) {
 	b := newTestBackendWithOptions(t, Options{
 		AsyncImageExtract: AsyncImageExtractOptions{
 			Enabled:   true,
@@ -588,9 +588,9 @@ func TestProcessImageExtractTaskFallbackTextClearsDrive9ImageTagsOnly(t *testing
 	fileID := insertImageFileForExtractTest(t, b, "/img/fallback-tags.png", "image/png", []byte("fake-png"))
 	err := b.Store().InTx(context.Background(), func(tx *sql.Tx) error {
 		return b.Store().ReplaceFileTagsTx(tx, fileID, map[string]string{
-			"album":                 "Inbox",
-			"drive9.image.schema":   imageExtractStructuredSchema,
-			"drive9.image.tag.en.0": "old",
+			"album":                      "Inbox",
+			"agent-drive.image.schema":   imageExtractStructuredSchema,
+			"agent-drive.image.tag.en.0": "old",
 		})
 	})
 	if err != nil {
@@ -682,7 +682,7 @@ func TestProcessImageExtractTaskTooLargeReturnsTerminalResult(t *testing.T) {
 	}
 }
 
-func insertImageFileForExtractTest(t *testing.T, b *Dat9Backend, path, contentType string, data []byte) string {
+func insertImageFileForExtractTest(t *testing.T, b *AgentDriveBackend, path, contentType string, data []byte) string {
 	t.Helper()
 	fileID := b.genID()
 	now := time.Now().UTC()
@@ -720,7 +720,7 @@ func insertImageFileForExtractTest(t *testing.T, b *Dat9Backend, path, contentTy
 	return fileID
 }
 
-func waitForContentText(t *testing.T, b *Dat9Backend, path string, timeout time.Duration) string {
+func waitForContentText(t *testing.T, b *AgentDriveBackend, path string, timeout time.Duration) string {
 	t.Helper()
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {

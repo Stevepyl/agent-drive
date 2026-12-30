@@ -37,7 +37,7 @@ func TestConfigureOptions_MonthlyLLMCostDefault(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			b := &Dat9Backend{}
+			b := &AgentDriveBackend{}
 			b.configureOptions(Options{
 				LLMCostBudget: LLMCostBudgetOptions{
 					MaxMonthlyMillicents: tc.configured,

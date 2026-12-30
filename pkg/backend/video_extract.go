@@ -118,7 +118,7 @@ func isSupportedVideoForSemanticTask(path, contentType string) bool {
 
 // SupportsAsyncVideoExtract reports whether this backend instance has the
 // runtime dependencies needed to extract video visual text.
-func (b *Dat9Backend) SupportsAsyncVideoExtract() bool {
+func (b *AgentDriveBackend) SupportsAsyncVideoExtract() bool {
 	return b != nil && b.videoExtractEnabled && b.videoExtractor != nil
 }
 
@@ -128,7 +128,7 @@ var ErrVideoExtractSourceTooLarge = errors.New("video extract source exceeds con
 // ProcessVideoExtractTask runs visual extraction for one durable
 // video_extract_visual task. Terminal business outcomes return a nil error;
 // runtime misconfiguration and transient failures return a retryable error.
-func (b *Dat9Backend) ProcessVideoExtractTask(ctx context.Context, task VideoExtractTaskSpec) (VideoExtractResult, error) {
+func (b *AgentDriveBackend) ProcessVideoExtractTask(ctx context.Context, task VideoExtractTaskSpec) (VideoExtractResult, error) {
 	start := time.Now()
 	var result VideoExtractResult
 	defer func() {
@@ -256,7 +256,7 @@ func injectedVideoExtractWritebackError(name string) error {
 	return injected
 }
 
-func (b *Dat9Backend) loadVideoBytesForExtract(ctx context.Context, f *datastore.File) ([]byte, error) {
+func (b *AgentDriveBackend) loadVideoBytesForExtract(ctx context.Context, f *datastore.File) ([]byte, error) {
 	if b.videoExtractMaxSize > 0 && f.SizeBytes > b.videoExtractMaxSize {
 		return nil, ErrVideoExtractSourceTooLarge
 	}

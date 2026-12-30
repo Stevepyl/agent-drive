@@ -21,7 +21,7 @@ import (
 	"github.com/Stevepyl/agent-drive/pkg/mountpath"
 )
 
-// fileSystem implements webdav.FileSystem over a drive9 client.
+// fileSystem implements webdav.FileSystem over an agent-drive client.
 type fileSystem struct {
 	client     *client.Client
 	remoteRoot string // normalized remote root path, default "/"
@@ -30,7 +30,7 @@ type fileSystem struct {
 
 var _ webdav.FileSystem = (*fileSystem)(nil)
 
-// remotePath maps a local WebDAV path to the remote drive9 path.
+// remotePath maps a local WebDAV path to the remote agent-drive path.
 func (f *fileSystem) remotePath(localPath string) string {
 	return mountpath.ToRemote(f.remoteRoot, normPath(localPath))
 }
@@ -133,8 +133,8 @@ func (f *fileSystem) Stat(ctx context.Context, name string) (os.FileInfo, error)
 	return &fileInfo{name: path.Base(local), stat: stat}, nil
 }
 
-// normPath normalizes a WebDAV path to a drive9 path.
-// WebDAV paths are absolute (e.g. "/foo/bar"); drive9 expects the same.
+// normPath normalizes a WebDAV path to an agent-drive path.
+// WebDAV paths are absolute (e.g. "/foo/bar"); agent-drive expects the same.
 func normPath(p string) string {
 	p = path.Clean(p)
 	if p == "." || p == "" {
@@ -167,7 +167,7 @@ func mapError(err error) error {
 	return err
 }
 
-// fileInfo implements os.FileInfo for drive9 stat results.
+// fileInfo implements os.FileInfo for agent-drive stat results.
 type fileInfo struct {
 	name string
 	stat *client.StatResult
@@ -413,7 +413,7 @@ func (w *writeFile) Close() error {
 	// webdav.File.Close has no context parameter. Do not retain the
 	// OpenFile request context here: clients can finish sending a PUT body
 	// and close the connection before the server flushes the buffered bytes
-	// to Drive9. Close is the commit point for this lightweight WebDAV
+	// to Agent Drive. Close is the commit point for this lightweight WebDAV
 	// bridge, so it uses a fresh background context.
 	return mapError(w.client.WriteCtx(context.Background(), w.path, w.buf.Bytes()))
 }

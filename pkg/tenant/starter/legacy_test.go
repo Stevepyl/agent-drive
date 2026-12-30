@@ -10,11 +10,10 @@ import (
 	"github.com/Stevepyl/agent-drive/pkg/tenant"
 )
 
-func TestNewLegacyProvisionerFromEnvReadsNativeURLAndDAT9Secret(t *testing.T) {
+func TestNewLegacyProvisionerFromEnvReadsNativeURLAndSecret(t *testing.T) {
 	t.Setenv(EnvTiDBCloudNativeAPIURL, "https://serverless.tidbapi.com/")
 	t.Setenv(EnvTiDBCloudAPIKey, "key-1")
-	t.Setenv(EnvTiDBCloudDAT9APISecret, "secret-1")
-	t.Setenv(EnvTiDBCloudLegacyAPISecret, "legacy-secret")
+	t.Setenv(EnvTiDBCloudAPISecret, "secret-1")
 
 	p, err := NewLegacyProvisionerFromEnv()
 	if err != nil {
@@ -28,18 +27,12 @@ func TestNewLegacyProvisionerFromEnvReadsNativeURLAndDAT9Secret(t *testing.T) {
 	}
 }
 
-func TestNewLegacyProvisionerFromEnvFallsBackToHistoricalSecret(t *testing.T) {
+func TestNewLegacyProvisionerFromEnvRequiresSecret(t *testing.T) {
 	t.Setenv(EnvTiDBCloudNativeAPIURL, "https://serverless.tidbapi.com")
 	t.Setenv(EnvTiDBCloudAPIKey, "key-1")
-	t.Setenv(EnvTiDBCloudDAT9APISecret, "")
-	t.Setenv(EnvTiDBCloudLegacyAPISecret, "legacy-secret")
-
-	p, err := NewLegacyProvisionerFromEnv()
-	if err != nil {
-		t.Fatalf("NewLegacyProvisionerFromEnv: %v", err)
-	}
-	if p.apiSecret != "legacy-secret" {
-		t.Fatalf("apiSecret = %q", p.apiSecret)
+	t.Setenv(EnvTiDBCloudAPISecret, "")
+	if _, err := NewLegacyProvisionerFromEnv(); err == nil {
+		t.Fatal("expected missing secret error")
 	}
 }
 
@@ -47,8 +40,7 @@ func TestNewLegacyProvisionerFromEnvFallsBackToHistoricalURL(t *testing.T) {
 	t.Setenv(EnvTiDBCloudNativeAPIURL, "")
 	t.Setenv(EnvTiDBCloudLegacyAPIURL, "https://starter.tidbapi.com/")
 	t.Setenv(EnvTiDBCloudAPIKey, "key-1")
-	t.Setenv(EnvTiDBCloudDAT9APISecret, "secret-1")
-	t.Setenv(EnvTiDBCloudLegacyAPISecret, "")
+	t.Setenv(EnvTiDBCloudAPISecret, "secret-1")
 
 	p, err := NewLegacyProvisionerFromEnv()
 	if err != nil {
@@ -62,8 +54,7 @@ func TestNewLegacyProvisionerFromEnvFallsBackToHistoricalURL(t *testing.T) {
 func TestNewLegacyProvisionerFromEnvRequiresOldCredentials(t *testing.T) {
 	t.Setenv(EnvTiDBCloudNativeAPIURL, "https://serverless.tidbapi.com")
 	t.Setenv(EnvTiDBCloudAPIKey, "")
-	t.Setenv(EnvTiDBCloudDAT9APISecret, "secret-1")
-	t.Setenv(EnvTiDBCloudLegacyAPISecret, "")
+	t.Setenv(EnvTiDBCloudAPISecret, "secret-1")
 
 	if _, err := NewLegacyProvisionerFromEnv(); err == nil {
 		t.Fatal("NewLegacyProvisionerFromEnv error = nil, want missing key error")

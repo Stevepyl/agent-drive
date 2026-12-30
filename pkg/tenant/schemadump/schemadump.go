@@ -9,7 +9,7 @@ import (
 	tenantschema "github.com/Stevepyl/agent-drive/pkg/tenant/schema"
 )
 
-const usage = "usage: drive9-server schema dump-init-sql --provider <db9|tidb_zero|tidb_cloud_native|local>"
+const usage = "usage: agent-drive-server schema dump-init-sql --provider <db9|tidb_zero|tidb_cloud_native|local>"
 
 // ResolveProvider normalizes a schema dump provider selection.
 func ResolveProvider(provider string) (string, error) {

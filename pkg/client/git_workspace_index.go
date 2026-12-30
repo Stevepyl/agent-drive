@@ -24,11 +24,11 @@ const (
 var ErrGitWorkspaceIndexTooLarge = errors.New("git workspace index exceeds size or entry limit")
 
 // Tenant-absolute path for the cross-sandbox git workspace existence index.
-// Aligns with pack metadata under /.drive9/packs.
+// Aligns with pack metadata under /.agent-drive/packs.
 const GitWorkspaceIndexPath = gitwsindex.Path
 
 // GitWorkspaceIndex is the remote FS document that signals whether any
-// drive9 git --fast workspaces exist. FUSE uses it only as an arming signal;
+// agent-drive git --fast workspaces exist. FUSE uses it only as an arming signal;
 // runtime content always comes from ListGitWorkspaces.
 type GitWorkspaceIndex = gitwsindex.Index
 

@@ -99,7 +99,7 @@ func uploadPhaseMs(start time.Time) float64 {
 }
 
 // S3 returns the S3Client (nil when not configured).
-func (b *Dat9Backend) S3() s3client.S3Client { return b.s3 }
+func (b *AgentDriveBackend) S3() s3client.S3Client { return b.s3 }
 
 func expectedRevisionPtr(expectedRevision int64) *int64 {
 	if expectedRevision < 0 {
@@ -116,7 +116,7 @@ func uploadExpectedRevision(upload *datastore.Upload) int64 {
 	return *upload.ExpectedRevision
 }
 
-func (b *Dat9Backend) ensureUploadPresignable(ctx context.Context, uploadID string, upload *datastore.Upload) (*datastore.Upload, error) {
+func (b *AgentDriveBackend) ensureUploadPresignable(ctx context.Context, uploadID string, upload *datastore.Upload) (*datastore.Upload, error) {
 	if upload.Status != datastore.UploadUploading && upload.Status != datastore.UploadInitiated {
 		return nil, datastore.ErrUploadNotActive
 	}
@@ -152,7 +152,7 @@ func (b *Dat9Backend) ensureUploadPresignable(ctx context.Context, uploadID stri
 	return nil, datastore.ErrUploadNotActive
 }
 
-func (b *Dat9Backend) activeUploadByPath(ctx context.Context, path string) (*datastore.Upload, error) {
+func (b *AgentDriveBackend) activeUploadByPath(ctx context.Context, path string) (*datastore.Upload, error) {
 	upload, err := lookupActiveUploadByPath(b.store, ctx, path)
 	if err != nil {
 		if errors.Is(err, datastore.ErrNotFound) {
@@ -173,7 +173,7 @@ func (b *Dat9Backend) activeUploadByPath(ctx context.Context, path string) (*dat
 // expected-revision check still guards correctness. The unique
 // idx_uploads_active index remains the backstop for concurrent initiates
 // racing past the lookup.
-func (b *Dat9Backend) supersedeActiveUpload(ctx context.Context, op string, existing *datastore.Upload) error {
+func (b *AgentDriveBackend) supersedeActiveUpload(ctx context.Context, op string, existing *datastore.Upload) error {
 	logger.Warn(ctx, "backend_"+op+"_supersede_active_upload",
 		zap.String("path", existing.TargetPath),
 		zap.String("superseded_upload_id", existing.UploadID),
@@ -183,7 +183,7 @@ func (b *Dat9Backend) supersedeActiveUpload(ctx context.Context, op string, exis
 	return err
 }
 
-func (b *Dat9Backend) validateUploadTargetRevision(ctx context.Context, path string, expectedRevision int64) (*datastore.NodeWithFile, bool, error) {
+func (b *AgentDriveBackend) validateUploadTargetRevision(ctx context.Context, path string, expectedRevision int64) (*datastore.NodeWithFile, bool, error) {
 	// Refuse a multipart upload onto an extent file before spending an object
 	// PUT on it. The extent data plane owns those bytes. finalizeUpload checks
 	// again inside its transaction, because the target can become an extent
@@ -220,7 +220,7 @@ func uploadFileCountDelta(targetExists bool) int64 {
 	return 1
 }
 
-func (b *Dat9Backend) cleanupFailedFinalizeUpload(ctx context.Context, upload *datastore.Upload) {
+func (b *AgentDriveBackend) cleanupFailedFinalizeUpload(ctx context.Context, upload *datastore.Upload) {
 	if upload == nil {
 		return
 	}
@@ -237,26 +237,26 @@ func (b *Dat9Backend) cleanupFailedFinalizeUpload(ctx context.Context, upload *d
 
 // IsLargeFile returns true if the given size exceeds the small file threshold
 // and S3 is configured.
-func (b *Dat9Backend) IsLargeFile(size int64) bool {
+func (b *AgentDriveBackend) IsLargeFile(size int64) bool {
 	return b.s3 != nil && size >= b.inlineThreshold
 }
 
 // InitiateUpload creates a multipart upload for a large file.
 // Returns an UploadPlan with presigned URLs for all parts.
-func (b *Dat9Backend) InitiateUpload(ctx context.Context, path string, totalSize int64) (*UploadPlan, error) {
+func (b *AgentDriveBackend) InitiateUpload(ctx context.Context, path string, totalSize int64) (*UploadPlan, error) {
 	return b.InitiateUploadIfRevision(ctx, path, totalSize, -1)
 }
 
 // InitiateUploadIfRevision starts a v1 multipart upload with optional CAS semantics.
-func (b *Dat9Backend) InitiateUploadIfRevision(ctx context.Context, path string, totalSize int64, expectedRevision int64) (*UploadPlan, error) {
+func (b *AgentDriveBackend) InitiateUploadIfRevision(ctx context.Context, path string, totalSize int64, expectedRevision int64) (*UploadPlan, error) {
 	return b.InitiateUploadWithChecksumsIfRevision(ctx, path, totalSize, nil, expectedRevision, "")
 }
 
-func (b *Dat9Backend) InitiateUploadWithChecksums(ctx context.Context, path string, totalSize int64, partChecksums []string) (*UploadPlan, error) {
+func (b *AgentDriveBackend) InitiateUploadWithChecksums(ctx context.Context, path string, totalSize int64, partChecksums []string) (*UploadPlan, error) {
 	return b.InitiateUploadWithChecksumsIfRevision(ctx, path, totalSize, partChecksums, -1, "")
 }
 
-func (b *Dat9Backend) InitiateUploadWithChecksumsIfRevision(ctx context.Context, path string, totalSize int64, partChecksums []string, expectedRevision int64, description string) (*UploadPlan, error) {
+func (b *AgentDriveBackend) InitiateUploadWithChecksumsIfRevision(ctx context.Context, path string, totalSize int64, partChecksums []string, expectedRevision int64, description string) (*UploadPlan, error) {
 	start := time.Now()
 	if utf8.RuneCountInString(description) > MaxDescriptionLen {
 		b.recordTenantOperation("backend", "initiate_upload", "error", time.Since(start))
@@ -430,12 +430,12 @@ func (b *Dat9Backend) InitiateUploadWithChecksumsIfRevision(ctx context.Context,
 
 // InitiateUploadV2 creates a multipart upload with adaptive part size.
 // Unlike v1, it does NOT presign any URLs — clients fetch them on demand.
-func (b *Dat9Backend) InitiateUploadV2(ctx context.Context, path string, totalSize int64) (*UploadPlanV2, error) {
+func (b *AgentDriveBackend) InitiateUploadV2(ctx context.Context, path string, totalSize int64) (*UploadPlanV2, error) {
 	return b.InitiateUploadV2IfRevision(ctx, path, totalSize, -1, "")
 }
 
 // InitiateUploadV2IfRevision starts a v2 multipart upload with optional CAS semantics.
-func (b *Dat9Backend) InitiateUploadV2IfRevision(ctx context.Context, path string, totalSize int64, expectedRevision int64, description string) (*UploadPlanV2, error) {
+func (b *AgentDriveBackend) InitiateUploadV2IfRevision(ctx context.Context, path string, totalSize int64, expectedRevision int64, description string) (*UploadPlanV2, error) {
 	start := time.Now()
 	if utf8.RuneCountInString(description) > MaxDescriptionLen {
 		b.recordTenantOperation("backend", "initiate_upload_v2", "error", time.Since(start))
@@ -655,7 +655,7 @@ func resolveChecksumSHA256(cs *PresignChecksum) (string, error) {
 
 // PresignPart presigns a single part URL for an active upload.
 // Transitions INITIATED → UPLOADING on first presign.
-func (b *Dat9Backend) PresignPart(ctx context.Context, uploadID string, partNumber int, checksum *PresignChecksum) (*s3client.UploadPartURL, error) {
+func (b *AgentDriveBackend) PresignPart(ctx context.Context, uploadID string, partNumber int, checksum *PresignChecksum) (*s3client.UploadPartURL, error) {
 	start := time.Now()
 
 	upload, err := b.store.GetUpload(ctx, uploadID)
@@ -701,7 +701,7 @@ func (b *Dat9Backend) PresignPart(ctx context.Context, uploadID string, partNumb
 
 // PresignParts presigns multiple part URLs for an active upload.
 // Transitions INITIATED → UPLOADING on first presign.
-func (b *Dat9Backend) PresignParts(ctx context.Context, uploadID string, entries []PresignPartEntry) ([]*s3client.UploadPartURL, error) {
+func (b *AgentDriveBackend) PresignParts(ctx context.Context, uploadID string, entries []PresignPartEntry) ([]*s3client.UploadPartURL, error) {
 	start := time.Now()
 
 	getUploadStart := time.Now()
@@ -814,7 +814,7 @@ type CompletePart struct {
 
 // ConfirmUploadV2 validates client-supplied parts against S3, then completes the upload.
 // It shares finalizeUpload with ConfirmUpload, so TiDB auto-semantic task enqueue matches the v1 path.
-func (b *Dat9Backend) ConfirmUploadV2(ctx context.Context, uploadID string, clientParts []CompletePart) error {
+func (b *AgentDriveBackend) ConfirmUploadV2(ctx context.Context, uploadID string, clientParts []CompletePart) error {
 	return b.ConfirmUploadV2WithTags(ctx, uploadID, clientParts, nil)
 }
 
@@ -822,7 +822,7 @@ func (b *Dat9Backend) ConfirmUploadV2(ctx context.Context, uploadID string, clie
 // completes the upload and optionally replaces file tags in the same
 // completion transaction. Passing nil preserves any existing tags on the file;
 // passing a non-nil empty map clears all existing tags.
-func (b *Dat9Backend) ConfirmUploadV2WithTags(ctx context.Context, uploadID string, clientParts []CompletePart, tags map[string]string) error {
+func (b *AgentDriveBackend) ConfirmUploadV2WithTags(ctx context.Context, uploadID string, clientParts []CompletePart, tags map[string]string) error {
 	start := time.Now()
 	tags = cloneFileTags(tags)
 
@@ -933,7 +933,7 @@ func (b *Dat9Backend) ConfirmUploadV2WithTags(ctx context.Context, uploadID stri
 // ConfirmUpload completes the multipart upload and creates the file node.
 // TiDB auto-embedding tenants: when applicable, finalizeUpload enqueues durable
 // img_extract_text / audio_extract_text in the completion transaction (same contract as create/overwrite).
-func (b *Dat9Backend) ConfirmUpload(ctx context.Context, uploadID string) error {
+func (b *AgentDriveBackend) ConfirmUpload(ctx context.Context, uploadID string) error {
 	return b.ConfirmUploadWithTags(ctx, uploadID, nil)
 }
 
@@ -941,7 +941,7 @@ func (b *Dat9Backend) ConfirmUpload(ctx context.Context, uploadID string) error 
 // file tags in the same completion transaction. Passing nil preserves any
 // existing tags on the file; passing a non-nil empty map clears all existing
 // tags.
-func (b *Dat9Backend) ConfirmUploadWithTags(ctx context.Context, uploadID string, tags map[string]string) error {
+func (b *AgentDriveBackend) ConfirmUploadWithTags(ctx context.Context, uploadID string, tags map[string]string) error {
 	start := time.Now()
 	tags = cloneFileTags(tags)
 
@@ -994,7 +994,7 @@ func (b *Dat9Backend) ConfirmUploadWithTags(ctx context.Context, uploadID string
 // For TiDB auto-embedding tenants, durable img_extract_text / audio_extract_text
 // tasks are registered in the same transaction via enqueueExtractSemanticTasksTx,
 // matching create/overwrite semantics (MP3/WAV closed set, runtime gates, payloads).
-func (b *Dat9Backend) finalizeUpload(ctx context.Context, upload *datastore.Upload, parts []s3client.Part, tags map[string]string) error {
+func (b *AgentDriveBackend) finalizeUpload(ctx context.Context, upload *datastore.Upload, parts []s3client.Part, tags map[string]string) error {
 	start := time.Now()
 	uploadID := upload.UploadID
 	if err := rejectRootFileNodePath(upload.TargetPath); err != nil {
@@ -1293,11 +1293,11 @@ func (b *Dat9Backend) finalizeUpload(ctx context.Context, upload *datastore.Uplo
 }
 
 // ResumeUpload returns presigned URLs for the missing parts of an in-progress upload.
-func (b *Dat9Backend) ResumeUpload(ctx context.Context, uploadID string) (*UploadPlan, error) {
+func (b *AgentDriveBackend) ResumeUpload(ctx context.Context, uploadID string) (*UploadPlan, error) {
 	return b.ResumeUploadWithChecksums(ctx, uploadID, nil)
 }
 
-func (b *Dat9Backend) ResumeUploadWithChecksums(ctx context.Context, uploadID string, partChecksums []string) (*UploadPlan, error) {
+func (b *AgentDriveBackend) ResumeUploadWithChecksums(ctx context.Context, uploadID string, partChecksums []string) (*UploadPlan, error) {
 	start := time.Now()
 
 	upload, err := b.store.GetUpload(ctx, uploadID)
@@ -1371,7 +1371,7 @@ func (b *Dat9Backend) ResumeUploadWithChecksums(ctx context.Context, uploadID st
 }
 
 // AbortUpload cancels an in-progress upload.
-func (b *Dat9Backend) AbortUpload(ctx context.Context, uploadID string) error {
+func (b *AgentDriveBackend) AbortUpload(ctx context.Context, uploadID string) error {
 	start := time.Now()
 	upload, err := b.store.GetUpload(ctx, uploadID)
 	if err != nil {
@@ -1397,12 +1397,12 @@ func (b *Dat9Backend) AbortUpload(ctx context.Context, uploadID string) error {
 
 // AbortUploadV2 cancels an upload (idempotent — returns nil for not-found or already-aborted).
 // Cleans up: aborts S3 multipart, marks upload ABORTED, marks pending file DELETED.
-func (b *Dat9Backend) AbortUploadV2(ctx context.Context, uploadID string) error {
+func (b *AgentDriveBackend) AbortUploadV2(ctx context.Context, uploadID string) error {
 	_, err := b.abortUploadV2(ctx, uploadID)
 	return err
 }
 
-func (b *Dat9Backend) abortUploadV2(ctx context.Context, uploadID string) (bool, error) {
+func (b *AgentDriveBackend) abortUploadV2(ctx context.Context, uploadID string) (bool, error) {
 	start := time.Now()
 	upload, err := b.store.GetUpload(ctx, uploadID)
 	if err != nil {
@@ -1444,12 +1444,12 @@ func (b *Dat9Backend) abortUploadV2(ctx context.Context, uploadID string) (bool,
 }
 
 // GetUpload returns the upload record.
-func (b *Dat9Backend) GetUpload(ctx context.Context, uploadID string) (*datastore.Upload, error) {
+func (b *AgentDriveBackend) GetUpload(ctx context.Context, uploadID string) (*datastore.Upload, error) {
 	return b.store.GetUpload(ctx, uploadID)
 }
 
 // ListUploads returns uploads for a given path and status.
-func (b *Dat9Backend) ListUploads(ctx context.Context, path string, status datastore.UploadStatus) ([]*datastore.Upload, error) {
+func (b *AgentDriveBackend) ListUploads(ctx context.Context, path string, status datastore.UploadStatus) ([]*datastore.Upload, error) {
 	path, err := pathutil.Canonicalize(path)
 	if err != nil {
 		return nil, err
@@ -1461,7 +1461,7 @@ func (b *Dat9Backend) ListUploads(ctx context.Context, path string, status datas
 }
 
 // PresignGetObject returns a presigned URL for reading an S3-stored file.
-func (b *Dat9Backend) PresignGetObject(ctx context.Context, path string) (string, error) {
+func (b *AgentDriveBackend) PresignGetObject(ctx context.Context, path string) (string, error) {
 	start := time.Now()
 	path, err := pathutil.Canonicalize(path)
 	if err != nil {

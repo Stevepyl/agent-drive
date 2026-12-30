@@ -115,7 +115,7 @@ func TestAdminSetTenantExtractConfigPreservesPartialFieldPresence(t *testing.T) 
 func TestAdminTenantExtractConfigRejectsEmptyIdentity(t *testing.T) {
 	t.Parallel()
 
-	c := New("https://drive9.example.com", "")
+	c := New("https://agent-drive.example.com", "")
 	if _, err := c.AdminGetTenantExtractConfig(context.Background(), AdminTenantExtractConfigGetRequest{MediaType: ExtractMediaTypeImage}); err == nil {
 		t.Fatal("empty tenant ID error = nil")
 	}

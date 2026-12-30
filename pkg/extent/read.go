@@ -12,7 +12,7 @@ import (
 )
 
 // OpenRead returns a reader for an extent inode. Bytes come from object
-// storage (S3/MinIO/file mock), not from drive9-server HTTP.
+// storage (S3/MinIO/file mock), not from agent-drive-server HTTP.
 //
 // ctx is the caller's request context: cancellation and deadlines are honoured
 // between reads, and the read stops with ctx.Err() instead of continuing to

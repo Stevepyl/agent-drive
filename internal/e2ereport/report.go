@@ -1,4 +1,4 @@
-// Package e2ereport defines the structured drive9 e2e suite-summary contract and
+// Package e2ereport defines the structured agent-drive e2e suite-summary contract and
 // the run-level aggregator that turns many suite outputs into one product-quality
 // report: a workflow summary, a GitHub issue body with a stable failure
 // signature, a Feishu/Lark notification decision, and the notification card.

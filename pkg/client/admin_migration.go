@@ -30,7 +30,7 @@ func (c AdminMigrationCredentials) setHeaders(req *http.Request) {
 }
 
 // AdminMigrationBatchCreateRequest registers a batch of tenant IDs. The batch
-// itself is a controller-owned concept; drive9 only admits the request against
+// itself is a controller-owned concept; agent-drive only admits the request against
 // the caller's migration plan.
 type AdminMigrationBatchCreateRequest struct {
 	Credentials AdminMigrationCredentials
@@ -81,7 +81,7 @@ type AdminMigrationWatchRequest struct {
 }
 
 // AdminMigrationEvent is one SSE event from the migration controller, relayed
-// by the drive9 migration admin API. Data is kept raw so a controller that adds
+// by the agent-drive migration admin API. Data is kept raw so a controller that adds
 // fields does not require a CLI release.
 type AdminMigrationEvent struct {
 	Type string
@@ -187,7 +187,7 @@ func (c *Client) AdminGetMigrationTenant(ctx context.Context, req AdminMigration
 }
 
 // AdminGetMigrationTenantState reads the tenant's local migration fence state
-// (status, epoch, quota_reconciled) from drive9-server. This is the local view,
+// (status, epoch, quota_reconciled) from agent-drive-server. This is the local view,
 // not the controller's richer migration state.
 func (c *Client) AdminGetMigrationTenantState(ctx context.Context, req AdminMigrationTenantRequest) (json.RawMessage, error) {
 	if strings.TrimSpace(req.TenantID) == "" {
@@ -239,7 +239,7 @@ func (c *Client) adminMigrationRequest(ctx context.Context, method, path string,
 	return json.RawMessage(raw), nil
 }
 
-// WatchAdminMigrationEvents streams controller events through the drive9
+// WatchAdminMigrationEvents streams controller events through the agent-drive
 // migration admin SSE endpoint. It reconnects with bounded exponential backoff
 // until ctx is canceled or the handler returns an error. A 4xx response is not
 // retried: the caller's plan/admission/credential is wrong and retrying would

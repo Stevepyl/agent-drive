@@ -776,7 +776,7 @@ func (w *Writeback) Start(ctx context.Context) error {
 	}
 	if w.opts.Staging != nil && w.opts.Staging.Pending != nil {
 		if err := w.opts.Staging.Pending.RecoverFromDisk(); err != nil {
-			fmt.Fprintf(os.Stderr, "drive9: pending index recovery: %v\n", err)
+			fmt.Fprintf(os.Stderr, "agent-drive: pending index recovery: %v\n", err)
 		}
 	}
 	// Recovery ownership is snapshotted BEFORE either track starts: the
@@ -4345,7 +4345,7 @@ func (w *Writeback) captureSnapshot(h *bufferingHandle, size int64) ([]byte, *os
 		}
 		return buf, nil, nil
 	}
-	tmp, err := os.CreateTemp("", "drive9-anon-*")
+	tmp, err := os.CreateTemp("", "agent-drive-anon-*")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -4570,7 +4570,7 @@ func (w *Writeback) dropUnlinkedShadow(path string) {
 // DrainPending reports undrained write-side work after a drain (v1
 // drainPendingHasUndrainedWork): conflicted queue entries, uploader-cached
 // snapshots, and dirty open handles each fail the drain — syncfs(2) and
-// `drive9 mount drain` must not report success over abandoned data.
+// `agent-drive mount drain` must not report success over abandoned data.
 func (w *Writeback) DrainPending() (string, int) {
 	if w.queue != nil {
 		if snap := w.queue.Snapshot(); snap.Conflicts > 0 {
@@ -5380,7 +5380,7 @@ func (w *Writeback) commitReaderOpt(ctx context.Context, path string, newReader 
 	}
 	// Upload through the size-aware client path (commitWhole): inline
 	// PUTs below the threshold, multipart above it — the server rejects
-	// large plain PUTs with "missing X-Dat9-Part-Checksums".
+	// large plain PUTs with "missing X-Agent-Drive-Part-Checksums".
 	for attempt := 0; attempt <= commitRetries; attempt++ {
 		// The conditional write carries the image's CAPTURED base. Only a
 		// missing lineage discovers the remote revision, and a conflict may

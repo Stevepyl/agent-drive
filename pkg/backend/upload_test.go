@@ -26,14 +26,14 @@ func entriesFromInts(nums []int) []PresignPartEntry {
 	return entries
 }
 
-func newTestBackendWithS3(t *testing.T) *Dat9Backend {
+func newTestBackendWithS3(t *testing.T) *AgentDriveBackend {
 	t.Helper()
 	return newTestBackendWithS3AndOptions(t, Options{})
 }
 
-func newTestBackendWithS3AndOptions(t *testing.T, opts Options) *Dat9Backend {
+func newTestBackendWithS3AndOptions(t *testing.T, opts Options) *AgentDriveBackend {
 	t.Helper()
-	s3Dir, err := os.MkdirTemp("", "dat9-s3-*")
+	s3Dir, err := os.MkdirTemp("", "agent-drive-s3-*")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func (c *cancelAfterCompleteS3Client) CompleteMultipartUpload(ctx context.Contex
 	return err
 }
 
-func newTestBackendNoS3(t *testing.T) *Dat9Backend {
+func newTestBackendNoS3(t *testing.T) *AgentDriveBackend {
 	t.Helper()
 	initBackendSchema(t, testDSN)
 	store, err := datastore.Open(testDSN)

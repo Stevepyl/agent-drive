@@ -122,7 +122,7 @@ func TestAdminSetTenantEmbeddingConfigDisableOmitsProviderFields(t *testing.T) {
 func TestAdminTenantEmbeddingConfigRejectsEmptyTenantID(t *testing.T) {
 	t.Parallel()
 
-	c := New("https://drive9.example.com", "")
+	c := New("https://agent-drive.example.com", "")
 	if _, err := c.AdminGetTenantEmbeddingConfig(context.Background(), AdminTenantEmbeddingConfigGetRequest{}); err == nil {
 		t.Fatal("get empty tenant ID error = nil")
 	}

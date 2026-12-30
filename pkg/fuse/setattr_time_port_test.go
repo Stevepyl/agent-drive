@@ -163,14 +163,14 @@ func TestPortGetAttrServesTimeOverride(t *testing.T) {
 			// traversable directory (the fixture previously looked like a
 			// 0644 file, which no caller can search). The mode header is
 			// decimal, as the server writes it.
-			w.Header().Set("X-Dat9-IsDir", "true")
-			w.Header().Set("X-Dat9-Mode", "493") // 0o755
+			w.Header().Set("X-Agent-Drive-IsDir", "true")
+			w.Header().Set("X-Agent-Drive-Mode", "493") // 0o755
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodHead:
 			w.Header().Set("Content-Length", "3")
-			w.Header().Set("X-Dat9-IsDir", "false")
-			w.Header().Set("X-Dat9-Revision", "2")
-			w.Header().Set("X-Dat9-Mtime", time.Unix(mtime.Load(), 0).Format(time.RFC3339))
+			w.Header().Set("X-Agent-Drive-IsDir", "false")
+			w.Header().Set("X-Agent-Drive-Revision", "2")
+			w.Header().Set("X-Agent-Drive-Mtime", time.Unix(mtime.Load(), 0).Format(time.RFC3339))
 			w.WriteHeader(http.StatusOK)
 		default:
 			http.NotFound(w, r)

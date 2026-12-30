@@ -203,7 +203,7 @@ type entry struct {
 	tenantID           string
 	storageNamespaceID string
 	s3EncryptionPolicy meta.S3EncryptionPolicy
-	backend            *backend.Dat9Backend
+	backend            *backend.AgentDriveBackend
 	store              *datastore.Store
 	elem               *list.Element
 	refs               int
@@ -256,7 +256,7 @@ func (p *Pool) SetTenantWorkNotifier(fn func(tenantID, tidbCloudOrgID string, wo
 	p.tenantWorkNotifier.Store(&fn)
 }
 
-func (p *Pool) wireTenantWorkNotifier(b *backend.Dat9Backend, tenantID string) {
+func (p *Pool) wireTenantWorkNotifier(b *backend.AgentDriveBackend, tenantID string) {
 	// Resolve the notifier at call time, not wire time, so backends created
 	// before SetTenantWorkNotifier (e.g. during tenant resume on startup) still
 	// notify once the tenant worker registers.
@@ -271,7 +271,7 @@ func (p *Pool) wireTenantWorkNotifier(b *backend.Dat9Backend, tenantID string) {
 // traffic and durable background work. It may cold-open the tenant and promotes
 // cache hits in the capacity LRU.
 // The returned release callback must be called when the caller is done.
-func (p *Pool) Acquire(ctx context.Context, t *meta.Tenant) (out *backend.Dat9Backend, release func(), err error) {
+func (p *Pool) Acquire(ctx context.Context, t *meta.Tenant) (out *backend.AgentDriveBackend, release func(), err error) {
 	start := time.Now()
 	defer observePool(ctx, "acquire", t.ID, &err, start)
 
@@ -425,7 +425,7 @@ func (p *Pool) WaitTenantIdle(ctx context.Context, tenantID string) error {
 // expired lease recovery is deferred until the next write kick triggers a
 // fresh Acquire with the updated policy. This is acceptable because policy
 // changes are rare and the tenant's tasks remain durable in its TiDB.
-func (p *Pool) AcquireCached(t *meta.Tenant) (b *backend.Dat9Backend, release func(), ok bool) {
+func (p *Pool) AcquireCached(t *meta.Tenant) (b *backend.AgentDriveBackend, release func(), ok bool) {
 	return p.acquireCached(t, false)
 }
 
@@ -434,7 +434,7 @@ func (p *Pool) AcquireCached(t *meta.Tenant) (b *backend.Dat9Backend, release fu
 // the capacity LRU.
 // AcquireCached passes false for safety-net observation; the local S3 gateway
 // passes true after resolving the tenant from a presigned URL.
-func (p *Pool) acquireCached(t *meta.Tenant, refreshActivity bool) (b *backend.Dat9Backend, release func(), ok bool) {
+func (p *Pool) acquireCached(t *meta.Tenant, refreshActivity bool) (b *backend.AgentDriveBackend, release func(), ok bool) {
 	if p == nil || t == nil {
 		return nil, nil, false
 	}
@@ -696,7 +696,7 @@ func (p *Pool) SupportsAsyncImageExtract() bool {
 // Image: viability matches backend.Options.configureOptions — when Enabled, a nil
 // Image Extractor is replaced with NewBasicImageTextExtractor before workers start.
 // Audio: Phase 2 requires Enabled and a non-nil Extractor (no implicit default);
-// pool routing must stay aligned with Dat9Backend.SupportsAsyncAudioExtract.
+// pool routing must stay aligned with AgentDriveBackend.SupportsAsyncAudioExtract.
 func (p *Pool) AutoSemanticTaskTypes() []semantic.TaskType {
 	if p == nil {
 		return nil
@@ -718,7 +718,7 @@ func (p *Pool) AutoSemanticTaskTypes() []semantic.TaskType {
 // one local presigned-URL request. Local mock-S3 URLs do not carry independent
 // tenant authentication, so this path must never cold-open a tenant database.
 // A warm hit is still real activity and refreshes the normal LRU/idle state.
-func (p *Pool) LoadS3Backend(ctx context.Context, metaStore *meta.Store, tenantID string) (out *backend.Dat9Backend, release func()) {
+func (p *Pool) LoadS3Backend(ctx context.Context, metaStore *meta.Store, tenantID string) (out *backend.AgentDriveBackend, release func()) {
 	start := time.Now()
 	var err error
 	defer observePool(ctx, "load_s3_backend", tenantID, &err, start)
@@ -763,7 +763,7 @@ func (p *Pool) tenantMetricTiDBCloudOrgID(ctx context.Context, t *meta.Tenant) s
 	return orgID
 }
 
-func (p *Pool) createBackend(ctx context.Context, t *meta.Tenant) (*backend.Dat9Backend, *datastore.Store, string, error) {
+func (p *Pool) createBackend(ctx context.Context, t *meta.Tenant) (*backend.AgentDriveBackend, *datastore.Store, string, error) {
 	start := time.Now()
 	tidbCloudOrgID := p.tenantMetricTiDBCloudOrgID(ctx, t)
 	opts := p.cfg.BackendOptions
@@ -1077,7 +1077,7 @@ func (p *Pool) defaultStorageNamespacePrefix(tenantID, backendName string) strin
 
 // wireQuotaStore sets the central quota store on a newly created backend.
 // No-op when the pool's metaStore is nil (tests, non-multi-tenant mode).
-func (p *Pool) wireQuotaStore(ctx context.Context, b *backend.Dat9Backend, tenantID string) {
+func (p *Pool) wireQuotaStore(ctx context.Context, b *backend.AgentDriveBackend, tenantID string) {
 	if p.metaStore == nil {
 		return
 	}

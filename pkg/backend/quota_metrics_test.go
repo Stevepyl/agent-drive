@@ -34,7 +34,7 @@ func TestRecordTenantQuotaSnapshotReplacesOldLimitsAndOrgLabels(t *testing.T) {
 			t.Fatalf("removed quota limit remains exported: %s", line)
 		}
 	}
-	if !strings.Contains(text, `drive9_tenant_storage_bytes{state="confirmed",tenant_id="`+tenantID+`",tidbcloud_org_id="org-new"} 11.000000`) {
+	if !strings.Contains(text, `agent_drive_tenant_storage_bytes{state="confirmed",tenant_id="`+tenantID+`",tidbcloud_org_id="org-new"} 11.000000`) {
 		t.Fatalf("new quota usage snapshot missing:\n%s", text)
 	}
 }
@@ -57,9 +57,9 @@ func TestRecordTenantQuotaSnapshotPreservesKnownLimitsWhenConfigUnavailable(t *t
 	metrics.WritePrometheus(rec)
 	text := rec.Body.String()
 	for _, want := range []string{
-		`drive9_tenant_storage_bytes{state="limit",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 100.000000`,
-		`drive9_tenant_media_files{state="limit",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 20.000000`,
-		`drive9_tenant_video_files{state="limit",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 10.000000`,
+		`agent_drive_tenant_storage_bytes{state="limit",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 100.000000`,
+		`agent_drive_tenant_media_files{state="limit",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 20.000000`,
+		`agent_drive_tenant_video_files{state="limit",tenant_id="` + tenantID + `",tidbcloud_org_id="` + orgID + `"} 10.000000`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("known quota limit disappeared while config was unavailable; missing %q:\n%s", want, text)

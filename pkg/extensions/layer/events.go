@@ -67,7 +67,7 @@ func (l *Layer) startEventWatcher() {
 				return
 			case <-ticker.C:
 				if err := l.refreshEvents(ctx); err != nil {
-					fmt.Fprintf(os.Stderr, "drive9: layer event refresh failed for %s: %v\n", l.layerRef, err)
+					fmt.Fprintf(os.Stderr, "agent-drive: layer event refresh failed for %s: %v\n", l.layerRef, err)
 				}
 			}
 		}

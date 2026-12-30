@@ -93,7 +93,7 @@ func attrFromJuice(a *jfsmeta.Attr) fs.Attr {
 // createInVFS resolves the parent chain in the JuiceFS namespace (the
 // mount root maps to the tenant's extent subtree), creates the file with
 // the caller's mode, and returns its inode. The create context carries the
-// drive9 projection path so the engine publishes the file_nodes row (v1:
+// agent-drive projection path so the engine publishes the file_nodes row (v1:
 // without it, the new extent file is invisible to listings, other mounts,
 // and re-mounts).
 func (e *Extent) createInVFS(ctx context.Context, op *fs.Op) (uint64, uint64, *jfsmeta.Attr, syscall.Errno, bool) {
@@ -124,8 +124,8 @@ func (e *Extent) createInVFS(ctx context.Context, op *fs.Op) (uint64, uint64, *j
 
 // ensureParent walks from the extent mount root, creating missing
 // directories (mkdir -p semantics in the JuiceFS namespace), and returns
-// the parent inode. Each created directory carries its drive9 projection
-// path (v1 extentEnsureParent) and inherits the drive9-side directory's
+// the parent inode. Each created directory carries its agent-drive projection
+// path (v1 extentEnsureParent) and inherits the agent-drive-side directory's
 // mode (v1 juiceDirCreateMode: sticky/permission bits must not collapse to
 // a blanket 0755).
 func (e *Extent) ensureParent(jctx vfs.LogContext, dirPath string) (jfsmeta.Ino, syscall.Errno) {
@@ -155,7 +155,7 @@ func (e *Extent) ensureParent(jctx vfs.LogContext, dirPath string) (jfsmeta.Ino,
 			// mode lookup view-relative and re-prefixing doubled the
 			// RemoteRoot (the projection missed the real parent row).
 			mode := uint16(e.mirroredDirMode(acc))
-			mkdirCtx := vfs.NewLogContext(e.jfsMetaCtx(caller).WithValue(jfsmeta.Drive9PathKey, e.remotePath(acc)+"/"))
+			mkdirCtx := vfs.NewLogContext(e.jfsMetaCtx(caller).WithValue(jfsmeta.AgentDrivePathKey, e.remotePath(acc)+"/"))
 			newEntry, mkErrn := v.Mkdir(mkdirCtx, cur, seg, mode, 0)
 			if mkErrn != 0 && mkErrn != syscall.EEXIST {
 				return 0, mkErrn
@@ -177,7 +177,7 @@ func (e *Extent) ensureParent(jctx vfs.LogContext, dirPath string) (jfsmeta.Ino,
 }
 
 // mirroredDirMode resolves the mode a newly mirrored jfs parent directory
-// takes: the drive9-side directory's mode when the server knows it (sticky
+// takes: the agent-drive-side directory's mode when the server knows it (sticky
 // and permission bits survive), 0755 otherwise (v1 juiceDirCreateMode's
 // fallback).
 func (e *Extent) mirroredDirMode(dirPath string) uint32 {
@@ -308,7 +308,7 @@ func (e *Extent) mknodSpecialInVFS(ctx context.Context, op *fs.Op) (fs.Result, e
 
 // mirrorSymlink ports v1 extentSymlink: a symlink inside a mirrored
 // subtree also lands in the JuiceFS namespace; the classic plane still
-// creates the drive9-side row.
+// creates the agent-drive-side row.
 func (e *Extent) mirrorSymlink(ctx context.Context, op *fs.Op) error {
 	parentPath := pathutil.DirOf(op.Path)
 	if _, ok := e.cachedIno(parentPath); !ok {

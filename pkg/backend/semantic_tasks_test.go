@@ -22,7 +22,7 @@ type backendSemanticTaskRow struct {
 	ResourceVersion int64
 }
 
-func loadSemanticTasksForFile(t *testing.T, b *Dat9Backend, fileID string) []backendSemanticTaskRow {
+func loadSemanticTasksForFile(t *testing.T, b *AgentDriveBackend, fileID string) []backendSemanticTaskRow {
 	t.Helper()
 	rows, err := b.Store().DB().Query(`SELECT task_type, status, resource_version
 		FROM semantic_tasks WHERE resource_id = ?
@@ -46,7 +46,7 @@ func loadSemanticTasksForFile(t *testing.T, b *Dat9Backend, fileID string) []bac
 	return tasks
 }
 
-func setStoredEmbeddingState(t *testing.T, b *Dat9Backend, fileID string, revision int64) {
+func setStoredEmbeddingState(t *testing.T, b *AgentDriveBackend, fileID string, revision int64) {
 	t.Helper()
 	vector := embedding.FormatVector(make([]float32, schema.TiDBAutoEmbeddingDimensions))
 	if _, err := b.Store().DB().Exec(`UPDATE files SET embedding = ?, embedding_revision = ? WHERE file_id = ?`, vector, revision, fileID); err != nil {
@@ -57,7 +57,7 @@ func setStoredEmbeddingState(t *testing.T, b *Dat9Backend, fileID string, revisi
 	}
 }
 
-func uploadAllPartsForPlan(t *testing.T, b *Dat9Backend, plan *UploadPlan, uploadID string, totalSize int64) {
+func uploadAllPartsForPlan(t *testing.T, b *AgentDriveBackend, plan *UploadPlan, uploadID string, totalSize int64) {
 	t.Helper()
 	ctx := context.Background()
 	upload, err := b.GetUpload(ctx, uploadID)
@@ -82,7 +82,7 @@ func uploadAllPartsForPlan(t *testing.T, b *Dat9Backend, plan *UploadPlan, uploa
 
 // completePartsForConfirmV2 builds the client part list for ConfirmUploadV2 after
 // parts have been uploaded to S3 (same bytes as uploadAllPartsForPlan).
-func completePartsForConfirmV2(t *testing.T, b *Dat9Backend, uploadID string) []CompletePart {
+func completePartsForConfirmV2(t *testing.T, b *AgentDriveBackend, uploadID string) []CompletePart {
 	t.Helper()
 	ctx := context.Background()
 	u, err := b.GetUpload(ctx, uploadID)
@@ -100,7 +100,7 @@ func completePartsForConfirmV2(t *testing.T, b *Dat9Backend, uploadID string) []
 	return out
 }
 
-func mustFileForPath(t *testing.T, b *Dat9Backend, path string) (string, int64, *int64, string) {
+func mustFileForPath(t *testing.T, b *AgentDriveBackend, path string) (string, int64, *int64, string) {
 	t.Helper()
 	nf, err := b.Store().Stat(context.Background(), path)
 	if err != nil {

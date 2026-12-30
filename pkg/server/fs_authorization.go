@@ -207,7 +207,7 @@ func authorizeFSPair(w http.ResponseWriter, r *http.Request, srcOp FSOp, srcPath
 // authorizeFSScopedAlias rejects a copy/hardlink whose destination would become
 // a write alias of a source the caller may only read.
 //
-// Copy and hardlink both create a second name for the source's drive9 entity
+// Copy and hardlink both create a second name for the source's agent-drive entity
 // (CopyFileCtx inserts a node with the source's FileID; hardlink links the same
 // inode). A write through the copy therefore mutates the source's content. The
 // scope check for the operation only asks for read on the source and write on
@@ -252,7 +252,7 @@ func authorizeFSScopedAlias(w http.ResponseWriter, r *http.Request, srcPath stri
 // Returns the session on allow so callers don't have to look it up twice.
 // On any non-nil error, the response has been written and the caller should
 // return.
-func authorizeUploadSession(ctx context.Context, w http.ResponseWriter, scope *TenantScope, b *backend.Dat9Backend, uploadID string, op FSOp) (*datastore.Upload, error) {
+func authorizeUploadSession(ctx context.Context, w http.ResponseWriter, scope *TenantScope, b *backend.AgentDriveBackend, uploadID string, op FSOp) (*datastore.Upload, error) {
 	if scope == nil {
 		errJSON(w, http.StatusUnauthorized, "missing tenant scope")
 		return nil, errors.New("missing tenant scope")

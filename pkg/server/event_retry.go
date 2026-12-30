@@ -93,7 +93,7 @@ type eventRetryEntry struct {
 // so a tenant with a hung DB cannot delay other tenants' flushes. The buffer
 // never blocks the mutation path: overflow drops the oldest non-flushing
 // entry (per tenant first, then globally) and counts it as hard loss via
-// drive9_sse_event_retry_dropped_total.
+// agent_drive_sse_event_retry_dropped_total.
 //
 // The queue stays enqueuedAt-ordered by construction: new entries append at
 // the tail, failed entries update their backoff in place (they do NOT move),

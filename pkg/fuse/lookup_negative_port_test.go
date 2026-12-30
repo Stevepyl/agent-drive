@@ -1,4 +1,4 @@
-// v1 dat9fs_test.go Lookup negative-cache rows (B2-4), retargeted to the
+// v1 agentdrivefs_test.go Lookup negative-cache rows (B2-4), retargeted to the
 // facade + core terminal: a cached-negative namespace row answers ENOENT
 // without a remote stat (and does not poison the entry timeout for other
 // error classes), a partial miss falls through to the remote HEAD, and a
@@ -115,8 +115,8 @@ func TestPortLookupPartialMissFallsThroughToStat(t *testing.T) {
 		}
 		headCalls.Add(1)
 		w.Header().Set("Content-Length", "9")
-		w.Header().Set("X-Dat9-Is-Dir", "false")
-		w.Header().Set("X-Dat9-Revision", "4")
+		w.Header().Set("X-Agent-Drive-Is-Dir", "false")
+		w.Header().Set("X-Agent-Drive-Revision", "4")
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer ts.Close()
@@ -179,7 +179,7 @@ func TestPortCreateClearsNegativeRow(t *testing.T) {
 		case r.Method == http.MethodHead:
 			if created.Load() {
 				w.Header().Set("Content-Length", "0")
-				w.Header().Set("X-Dat9-Revision", "2")
+				w.Header().Set("X-Agent-Drive-Revision", "2")
 				w.WriteHeader(http.StatusOK)
 				return
 			}
@@ -187,7 +187,7 @@ func TestPortCreateClearsNegativeRow(t *testing.T) {
 		case r.Method == http.MethodPost, r.Method == http.MethodPut:
 			puts.Add(1)
 			created.Store(true)
-			w.Header().Set("X-Dat9-Revision", "2")
+			w.Header().Set("X-Agent-Drive-Revision", "2")
 			w.WriteHeader(http.StatusOK)
 		default:
 			http.NotFound(w, r)

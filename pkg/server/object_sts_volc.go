@@ -31,7 +31,7 @@ func mintVolcengineTOSSession(ctx context.Context, backend *meta.OrgObjectBacken
 	query.Set("Action", "AssumeRole")
 	query.Set("Version", "2018-01-01")
 	query.Set("RoleTrn", backend.RoleARN)
-	query.Set("RoleSessionName", "drive9-object")
+	query.Set("RoleSessionName", "agent-drive-object")
 	query.Set("DurationSeconds", strconv.Itoa(ttl))
 	query.Set("Policy", tosSessionPolicy(backend.Bucket, prefix, write))
 	if externalID != "" {

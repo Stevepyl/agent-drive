@@ -14,7 +14,7 @@ import (
 
 // newBatchWriteModeTestServer builds a server over a real tenant schema so the mode
 // bits can be read back from the datastore after the request.
-func newBatchWriteModeTestServer(t *testing.T) (*Server, *backend.Dat9Backend) {
+func newBatchWriteModeTestServer(t *testing.T) (*Server, *backend.AgentDriveBackend) {
 	t.Helper()
 	s := newTestServer(t)
 	return s, s.fallback

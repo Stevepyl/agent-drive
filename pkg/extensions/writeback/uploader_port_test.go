@@ -905,7 +905,7 @@ func TestWriteBackUploader_PendingNewUsesCreateIfAbsent(t *testing.T) {
 	var gotExpected string
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPut {
-			gotExpected = r.Header.Get("X-Dat9-Expected-Revision")
+			gotExpected = r.Header.Get("X-Agent-Drive-Expected-Revision")
 			w.WriteHeader(http.StatusOK)
 			return
 		}
@@ -923,7 +923,7 @@ func TestWriteBackUploader_PendingNewUsesCreateIfAbsent(t *testing.T) {
 	uploader.DrainAll()
 
 	if gotExpected != "0" {
-		t.Fatalf("X-Dat9-Expected-Revision = %q, want %q", gotExpected, "0")
+		t.Fatalf("X-Agent-Drive-Expected-Revision = %q, want %q", gotExpected, "0")
 	}
 }
 
@@ -931,7 +931,7 @@ func TestWriteBackUploader_PendingOverwriteUsesBaseRevision(t *testing.T) {
 	var gotExpected string
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPut {
-			gotExpected = r.Header.Get("X-Dat9-Expected-Revision")
+			gotExpected = r.Header.Get("X-Agent-Drive-Expected-Revision")
 			w.WriteHeader(http.StatusOK)
 			return
 		}
@@ -949,7 +949,7 @@ func TestWriteBackUploader_PendingOverwriteUsesBaseRevision(t *testing.T) {
 	uploader.DrainAll()
 
 	if gotExpected != "23" {
-		t.Fatalf("X-Dat9-Expected-Revision = %q, want %q", gotExpected, "23")
+		t.Fatalf("X-Agent-Drive-Expected-Revision = %q, want %q", gotExpected, "23")
 	}
 }
 
@@ -1031,7 +1031,7 @@ func TestWriteBackUploader_OnSuccessInfersStreamRevision(t *testing.T) {
 	uploader.DrainAll()
 
 	if gotExpected != "23" {
-		t.Fatalf("X-Dat9-Expected-Revision = %q, want %q", gotExpected, "23")
+		t.Fatalf("X-Agent-Drive-Expected-Revision = %q, want %q", gotExpected, "23")
 	}
 	if successMeta.Path != "/existing.txt" {
 		t.Fatalf("OnSuccess path = %q, want /existing.txt", successMeta.Path)
@@ -1083,7 +1083,7 @@ func TestWriteBackUploader_UploadSyncLegacyOverwriteFallsBackToUnconditional(t *
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPut {
 			putCalls.Add(1)
-			gotExpected = r.Header.Get("X-Dat9-Expected-Revision")
+			gotExpected = r.Header.Get("X-Agent-Drive-Expected-Revision")
 			w.WriteHeader(http.StatusOK)
 			return
 		}
@@ -1110,7 +1110,7 @@ func TestWriteBackUploader_UploadSyncLegacyOverwriteFallsBackToUnconditional(t *
 		t.Fatalf("putCalls = %d, want 1", putCalls.Load())
 	}
 	if gotExpected != "" {
-		t.Fatalf("X-Dat9-Expected-Revision = %q, want empty for unconditional legacy fallback", gotExpected)
+		t.Fatalf("X-Agent-Drive-Expected-Revision = %q, want empty for unconditional legacy fallback", gotExpected)
 	}
 	if _, ok := cache.Get("/legacy-sync.txt"); ok {
 		t.Fatal("legacy overwrite cache entry should be removed after UploadSync fallback")

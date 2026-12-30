@@ -1,5 +1,5 @@
 // Package slockoauth implements the Login-with-Slock OAuth-like flow used by
-// Drive9 to bind a Slock principal to a tenant.
+// Agent Drive to bind a Slock principal to a tenant.
 package slockoauth
 
 import (

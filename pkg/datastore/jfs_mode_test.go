@@ -21,7 +21,7 @@ func TestExtentChmodZeroStatAndListDirAgree(t *testing.T) {
 	rt := newExtentRuntime(t, s, 0)
 	t.Cleanup(func() { _ = extent.CloseRuntime(rt) })
 
-	ctx := jfsmeta.NewContext(1, 0, []uint32{0}).WithValue(jfsmeta.Drive9PathKey, "/locked.db")
+	ctx := jfsmeta.NewContext(1, 0, []uint32{0}).WithValue(jfsmeta.AgentDrivePathKey, "/locked.db")
 	var ino jfsmeta.Ino
 	var attr jfsmeta.Attr
 	if st := rt.Meta.Create(ctx, jfsmeta.RootInode, "locked.db", 0644, 0, 0, &ino, &attr); st != 0 {

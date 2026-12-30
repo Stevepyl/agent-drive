@@ -32,7 +32,7 @@ func TestJournalCreateConcurrentIdempotency(t *testing.T) {
 		JournalID: "jrn_concurrent",
 		Kind:      "agent",
 		Title:     "same create",
-		Meta:      map[string]string{"repo": "drive9"},
+		Meta:      map[string]string{"repo": "agent-drive"},
 	}
 
 	const workers = 12
@@ -417,7 +417,7 @@ func TestJournalSearchLabelsAndValidation(t *testing.T) {
 		Labels: []journal.Label{
 			{Key: "env", Value: "prod"},
 			{Key: "env", Value: "us-east"},
-			{Key: "repo", Value: "drive9"},
+			{Key: "repo", Value: "agent-drive"},
 		},
 	}); err != nil {
 		t.Fatalf("CreateJournal: %v", err)

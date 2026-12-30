@@ -149,7 +149,7 @@ func TestNativePrivilegeRetireRevokesLegacyGrant(t *testing.T) {
 	t.Cleanup(func() { _ = admin.Close() })
 
 	const role = "tdc_fs_admin"
-	const password = "drive9-retire-test"
+	const password = "agent-drive-retire-test"
 	// A principal unique to this run: the fixture then never has to delete an account it
 	// did not create, and cannot leave a fixed-name privileged principal behind either.
 	// The name has to keep the <prefix>.root form the remediation derives from
