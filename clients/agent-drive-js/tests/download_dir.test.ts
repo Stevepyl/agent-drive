@@ -29,7 +29,7 @@ function fileBodyHandler(body: string): ReturnType<typeof http.get> {
 }
 
 describe("downloadDir", () => {
-  it("downloads a nested tree with files and empty dirs", async () => {
+  it.each(["/tree", "/tree/"])("downloads files and empty dirs under %s", async (root) => {
     // Remote tree:
     //   /tree/
     //     a.txt      "alpha"
@@ -69,7 +69,7 @@ describe("downloadDir", () => {
 
     const client = new Client(BASE, "test-key");
     const dst = fs.mkdtempSync(path.join(os.tmpdir(), "agent-drive-dl-"));
-    await client.downloadDir("/tree", dst);
+    await client.downloadDir(root, dst);
 
     expect(fs.readFileSync(path.join(dst, "a.txt"), "utf8")).toBe("alpha");
     expect(fs.readFileSync(path.join(dst, "sub", "b.txt"), "utf8")).toBe("bravo");
