@@ -1,5 +1,5 @@
 /**
- * Lightweight i18n helper for drive9 Obsidian plugin.
+ * Lightweight i18n helper for agent-drive Obsidian plugin.
  *
  * - Follows Obsidian's language setting (moment.locale())
  * - Falls back to English for unknown locales
@@ -39,7 +39,7 @@ export function initLocale(): void {
  *
  * Usage:
  *   t("notice.uploading", { count: 42 })
- *   // → "drive9: uploading 42 files to drive9..."
+ *   // → "agent-drive: uploading 42 files to agent-drive..."
  */
 export function t(key: LocaleKeys, params?: Record<string, string | number>): string {
   let text = currentLocale[key] ?? en[key] ?? key;

@@ -2,7 +2,7 @@
 export type ProgressFn = (partNumber: number, totalParts: number) => void;
 
 /** Plugin settings persisted in data.json. */
-export interface Drive9Settings {
+export interface AgentDriveSettings {
   serverUrl: string;
   apiKey: string;
   pushDebounce: number;
@@ -11,8 +11,8 @@ export interface Drive9Settings {
   mobileMaxFileSize: number; // bytes — lower limit on mobile to avoid OOM
 }
 
-export const DEFAULT_SETTINGS: Drive9Settings = {
-  serverUrl: "https://api.drive9.ai",
+export const DEFAULT_SETTINGS: AgentDriveSettings = {
+  serverUrl: "http://127.0.0.1:9009",
   apiKey: "",
   pushDebounce: 2000,
   ignorePaths: [".obsidian/**", ".trash/**", "*.tmp", ".DS_Store"],
@@ -87,7 +87,7 @@ export interface SyncState {
 
 /** Persisted plugin data (settings + sync state). */
 export interface PluginData {
-  settings: Drive9Settings;
+  settings: AgentDriveSettings;
   syncStates: Record<string, SyncState>;
   firstRunComplete: boolean;
   actorId: string;

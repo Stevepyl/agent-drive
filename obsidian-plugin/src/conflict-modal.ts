@@ -37,15 +37,15 @@ export class ConflictModal extends Modal {
   onOpen(): void {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.addClass("drive9-conflict-modal");
+    contentEl.addClass("agent-drive-conflict-modal");
 
     contentEl.createEl("h2", { text: t("conflict.title") });
     contentEl.createEl("p", {
       text: this.info.path,
-      cls: "drive9-conflict-path",
+      cls: "agent-drive-conflict-path",
     });
 
-    const table = contentEl.createEl("table", { cls: "drive9-conflict-table" });
+    const table = contentEl.createEl("table", { cls: "agent-drive-conflict-table" });
     const header = table.createEl("tr");
     header.createEl("th", { text: "" });
     header.createEl("th", { text: t("conflict.local") });
@@ -64,11 +64,11 @@ export class ConflictModal extends Modal {
     if (this.info.diffPreview) {
       const details = contentEl.createEl("details");
       details.createEl("summary", { text: t("conflict.diffPreview") });
-      const pre = details.createEl("pre", { cls: "drive9-conflict-diff" });
+      const pre = details.createEl("pre", { cls: "agent-drive-conflict-diff" });
       pre.createEl("code", { text: this.info.diffPreview });
     }
 
-    const actions = contentEl.createEl("div", { cls: "drive9-conflict-actions" });
+    const actions = contentEl.createEl("div", { cls: "agent-drive-conflict-actions" });
 
     const localBtn = actions.createEl("button", { text: t("conflict.keepLocal"), cls: "mod-warning" });
     localBtn.addEventListener("click", () => this.choose("keep_local"));

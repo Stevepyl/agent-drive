@@ -1,5 +1,5 @@
 import { App, Vault, TFile, Notice } from "obsidian";
-import { Drive9Client, Drive9Error } from "./client";
+import { AgentDriveClient, AgentDriveError } from "./client";
 import { ShadowStore } from "./shadow-store";
 import { merge3, simpleDiff } from "./diff3";
 import { ConflictModal, createConflictInfo, isTextFile } from "./conflict-modal";
@@ -20,7 +20,7 @@ export class ConflictResolver {
   constructor(
     private app: App,
     private vault: Vault,
-    private client: Drive9Client,
+    private client: AgentDriveClient,
     private syncStates: Record<string, SyncState>,
     private persistData: () => Promise<void>,
   ) {
@@ -113,7 +113,7 @@ export class ConflictResolver {
     try {
       remoteData = await this.client.read(path);
     } catch {
-      console.warn(`[drive9] cannot read remote for conflict resolution: ${path}`);
+      console.warn(`[agent-drive] cannot read remote for conflict resolution: ${path}`);
       return;
     }
 
@@ -206,7 +206,7 @@ export class ConflictResolver {
       try {
         writeResult = await this.client.write(path, mergedData, state.remoteRevision);
       } catch (e) {
-        if (e instanceof Drive9Error && e.status === 409) {
+        if (e instanceof AgentDriveError && e.status === 409) {
           // Remote changed again during merge — stay in conflict for next cycle
           // Do NOT modify local vault; caller will not show modal either
           return true;
@@ -260,7 +260,7 @@ export class ConflictResolver {
           };
           new Notice(t("notice.keptLocal", { path }));
         } catch (e) {
-          if (e instanceof Drive9Error && e.status === 409) {
+          if (e instanceof AgentDriveError && e.status === 409) {
             new Notice(t("notice.remoteChangedRetry", { path }));
             return;
           }
@@ -320,7 +320,7 @@ export class ConflictResolver {
           };
           new Notice(t("notice.keptBoth", { path }));
         } catch (e) {
-          if (e instanceof Drive9Error && e.status === 409) {
+          if (e instanceof AgentDriveError && e.status === 409) {
             new Notice(t("notice.remoteChangedRetry", { path }));
             return;
           }

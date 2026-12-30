@@ -1,17 +1,17 @@
 import { App, PluginSettingTab, Setting, Notice } from "obsidian";
-import type Drive9Plugin from "./main";
-import { Drive9Client, Drive9Error, sanitizeError } from "./client";
+import type AgentDrivePlugin from "./main";
+import { AgentDriveClient, AgentDriveError, sanitizeError } from "./client";
 import { t } from "./i18n";
 
 const PROVISION_POLL_INTERVAL = 2000;
 const PROVISION_POLL_TIMEOUT = 600_000; // 10 minutes — matches server retry window
 
-export class Drive9SettingTab extends PluginSettingTab {
+export class AgentDriveSettingTab extends PluginSettingTab {
   private validateTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     app: App,
-    private plugin: Drive9Plugin,
+    private plugin: AgentDrivePlugin,
   ) {
     super(app, plugin);
   }
@@ -70,14 +70,14 @@ export class Drive9SettingTab extends PluginSettingTab {
     // --- Advanced settings (collapsed) ---
 
     const details = containerEl.createEl("details");
-    details.createEl("summary", { text: t("settings.advanced"), cls: "drive9-advanced-summary" });
+    details.createEl("summary", { text: t("settings.advanced"), cls: "agent-drive-advanced-summary" });
 
     new Setting(details)
       .setName(t("settings.serverUrl"))
       .setDesc(t("settings.serverUrl.desc"))
       .addText((text) =>
         text
-          .setPlaceholder("https://api.drive9.ai")
+          .setPlaceholder("http://127.0.0.1:9009")
           .setValue(this.plugin.settings.serverUrl)
           .onChange(async (value) => {
             this.plugin.settings.serverUrl = value.trim();
@@ -167,7 +167,7 @@ export class Drive9SettingTab extends PluginSettingTab {
       new Notice(t("settings.enterApiKey"));
       return;
     }
-    const testClient = new Drive9Client(
+    const testClient = new AgentDriveClient(
       this.plugin.settings.serverUrl,
       this.plugin.settings.apiKey,
     );
@@ -193,7 +193,7 @@ export class Drive9SettingTab extends PluginSettingTab {
       // in the background so the Test button returns immediately.
       void this.plugin.startSyncIfReady();
     } catch (e) {
-      if (e instanceof Drive9Error && e.status === 503) {
+      if (e instanceof AgentDriveError && e.status === 503) {
         new Notice(t("settings.provisioningInProgress"));
         return;
       }
@@ -241,7 +241,7 @@ export class Drive9SettingTab extends PluginSettingTab {
   }
 
   private addGitignoreWarning(containerEl: HTMLElement, message: string): void {
-    const warning = containerEl.createEl("div", { cls: "drive9-gitignore-warning" });
+    const warning = containerEl.createEl("div", { cls: "agent-drive-gitignore-warning" });
     warning.style.padding = "8px 12px";
     warning.style.marginTop = "12px";
     warning.style.borderRadius = "4px";
@@ -254,7 +254,7 @@ export class Drive9SettingTab extends PluginSettingTab {
   private renderQuickSetup(containerEl: HTMLElement): void {
     const alreadyConfigured = !!(this.plugin.settings.serverUrl && this.plugin.settings.apiKey);
 
-    const wrapper = containerEl.createEl("div", { cls: "drive9-quick-setup" });
+    const wrapper = containerEl.createEl("div", { cls: "agent-drive-quick-setup" });
     wrapper.style.padding = "12px 16px";
     wrapper.style.marginBottom = "16px";
     wrapper.style.borderRadius = "8px";
@@ -263,13 +263,13 @@ export class Drive9SettingTab extends PluginSettingTab {
 
     wrapper.createEl("div", {
       text: t("settings.quickSetup"),
-      cls: "drive9-quick-setup-title",
+      cls: "agent-drive-quick-setup-title",
     }).style.fontWeight = "bold";
 
     if (alreadyConfigured) {
       wrapper.createEl("div", {
         text: t("settings.quickSetupConnected"),
-        cls: "drive9-quick-setup-desc",
+        cls: "agent-drive-quick-setup-desc",
       }).style.cssText = "margin-top: 4px; color: var(--text-muted);";
       return;
     }
@@ -277,7 +277,7 @@ export class Drive9SettingTab extends PluginSettingTab {
     // --- Path 1: Create new account ---
     wrapper.createEl("div", {
       text: t("settings.quickSetupNewUser"),
-      cls: "drive9-quick-setup-desc",
+      cls: "agent-drive-quick-setup-desc",
     }).style.cssText = "margin-top: 8px; font-size: 0.9em;";
 
     const createBtnRow = wrapper.createEl("div");
@@ -286,11 +286,11 @@ export class Drive9SettingTab extends PluginSettingTab {
     const createBtn = createBtnRow.createEl("button", { text: t("settings.createAccount") });
     createBtn.classList.add("mod-cta");
 
-    const statusEl = wrapper.createEl("div", { cls: "drive9-quick-setup-status" });
+    const statusEl = wrapper.createEl("div", { cls: "agent-drive-quick-setup-status" });
     statusEl.style.cssText = "margin-top: 8px; font-size: 0.85em; color: var(--text-muted); display: none;";
 
     // --- Divider ---
-    const divider = wrapper.createEl("div", { cls: "drive9-quick-setup-divider" });
+    const divider = wrapper.createEl("div", { cls: "agent-drive-quick-setup-divider" });
     divider.style.cssText = "display: flex; align-items: center; margin: 12px 0; gap: 8px;";
     const line = () => {
       const el = divider.createEl("div");
@@ -304,15 +304,15 @@ export class Drive9SettingTab extends PluginSettingTab {
     // --- Path 2: Existing API key ---
     wrapper.createEl("div", {
       text: t("settings.quickSetupExistingUser"),
-      cls: "drive9-quick-setup-desc",
+      cls: "agent-drive-quick-setup-desc",
     }).style.cssText = "font-size: 0.9em;";
 
     wrapper.createEl("div", {
       text: t("settings.quickSetupExistingHint"),
-      cls: "drive9-quick-setup-hint",
+      cls: "agent-drive-quick-setup-hint",
     }).style.cssText = "font-size: 0.8em; color: var(--text-muted); margin-top: 2px;";
 
-    const keyRow = wrapper.createEl("div", { cls: "drive9-quick-setup-key-row" });
+    const keyRow = wrapper.createEl("div", { cls: "agent-drive-quick-setup-key-row" });
     keyRow.style.cssText = "display: flex; gap: 8px; margin-top: 6px; align-items: center;";
 
     const keyInput = keyRow.createEl("input", { type: "password", placeholder: t("settings.quickSetupKeyPlaceholder") });
@@ -321,7 +321,7 @@ export class Drive9SettingTab extends PluginSettingTab {
 
     const connectBtn = keyRow.createEl("button", { text: t("settings.quickSetupConnect") });
 
-    const keyStatusEl = wrapper.createEl("div", { cls: "drive9-quick-setup-key-status" });
+    const keyStatusEl = wrapper.createEl("div", { cls: "agent-drive-quick-setup-key-status" });
     keyStatusEl.style.cssText = "margin-top: 6px; font-size: 0.85em; display: none;";
 
     connectBtn.addEventListener("click", () => {
@@ -361,7 +361,7 @@ export class Drive9SettingTab extends PluginSettingTab {
     statusEl.style.color = "var(--text-muted)";
     statusEl.setText(t("settings.quickSetupVerifying"));
 
-    const testClient = new Drive9Client(
+    const testClient = new AgentDriveClient(
       this.plugin.settings.serverUrl,
       key,
     );
@@ -397,7 +397,7 @@ export class Drive9SettingTab extends PluginSettingTab {
     statusEl.setText(t("settings.provisionConnecting"));
 
     try {
-      const client = new Drive9Client(this.plugin.settings.serverUrl, "");
+      const client = new AgentDriveClient(this.plugin.settings.serverUrl, "");
       statusEl.setText(t("settings.provisionInitializing"));
       const result = await client.provision();
 
@@ -429,7 +429,7 @@ export class Drive9SettingTab extends PluginSettingTab {
   }
 
   private async pollUntilActive(statusEl: HTMLElement): Promise<boolean> {
-    const client = new Drive9Client(
+    const client = new AgentDriveClient(
       this.plugin.settings.serverUrl,
       this.plugin.settings.apiKey,
     );

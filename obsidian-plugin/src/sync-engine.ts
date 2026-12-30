@@ -1,9 +1,9 @@
 import { Vault, TFile, TAbstractFile, Notice, Platform } from "obsidian";
-import { Drive9Client, Drive9Error, sanitizeError } from "./client";
+import { AgentDriveClient, AgentDriveError, sanitizeError } from "./client";
 import { IgnoreMatcher } from "./ignore";
 import { t } from "./i18n";
 import type { ShadowStore } from "./shadow-store";
-import type { SyncState, Drive9Settings } from "./types";
+import type { SyncState, AgentDriveSettings } from "./types";
 
 export type SyncStatus = "idle" | "syncing" | "error" | "offline";
 
@@ -34,9 +34,9 @@ export class SyncEngine {
 
   constructor(
     private vault: Vault,
-    private client: Drive9Client,
+    private client: AgentDriveClient,
     private syncStates: Record<string, SyncState>,
-    private settings: Drive9Settings,
+    private settings: AgentDriveSettings,
     private persistData: () => Promise<void>,
   ) {
     this.ignoreMatcher = new IgnoreMatcher(settings.ignorePaths);
@@ -79,7 +79,7 @@ export class SyncEngine {
     }
   }
 
-  updateSettings(settings: Drive9Settings): void {
+  updateSettings(settings: AgentDriveSettings): void {
     this.settings = settings;
     this.ignoreMatcher = new IgnoreMatcher(settings.ignorePaths);
   }
@@ -154,7 +154,7 @@ export class SyncEngine {
             await this.handleRemoteMissing(path);
           }
         } else {
-          console.warn("[drive9] remote tree scan incomplete; skipping delete detection");
+          console.warn("[agent-drive] remote tree scan incomplete; skipping delete detection");
         }
       } finally {
         this.setStatus("idle", this.dirtyPaths.size);
@@ -208,7 +208,7 @@ export class SyncEngine {
           if (this.isNetworkError(e)) {
             networkError = true;
           }
-          console.error(`[drive9] push failed: ${path}`, e instanceof Error ? e.message : sanitizeError(String(e)));
+          console.error(`[agent-drive] push failed: ${path}`, e instanceof Error ? e.message : sanitizeError(String(e)));
           this.dirtyPaths.add(path);
         }
       }
@@ -237,7 +237,7 @@ export class SyncEngine {
         try {
           await this.client.delete(path);
         } catch (e) {
-          if (!(e instanceof Drive9Error && e.status === 404)) {
+          if (!(e instanceof AgentDriveError && e.status === 404)) {
             throw e;
           }
         }
@@ -252,7 +252,7 @@ export class SyncEngine {
     if (file.stat.size > effectiveMaxSize) {
       const sizeMB = (file.stat.size / (1024 * 1024)).toFixed(1);
       const limitMB = (effectiveMaxSize / (1024 * 1024)).toFixed(0);
-      console.warn(`[drive9] skipping large file: ${path} (${file.stat.size} bytes, limit ${effectiveMaxSize})`);
+      console.warn(`[agent-drive] skipping large file: ${path} (${file.stat.size} bytes, limit ${effectiveMaxSize})`);
       new Notice(t("notice.skippedLarge", { path, sizeMB, limitMB }));
       if (!this._skippedLargeFiles.includes(path)) {
         this._skippedLargeFiles.push(path);
@@ -273,7 +273,7 @@ export class SyncEngine {
         existingState.status = "local_dirty";
       } catch {
         existingState.status = "needs_refresh";
-        console.warn(`[drive9] cannot refresh revision for ${path}, blocking push`);
+        console.warn(`[agent-drive] cannot refresh revision for ${path}, blocking push`);
         return;
       }
     }
@@ -309,10 +309,10 @@ export class SyncEngine {
           status: "needs_refresh",
           lastSyncedContentHash: contentHash,
         };
-        console.warn(`[drive9] write succeeded but revision unknown for ${path}`);
+        console.warn(`[agent-drive] write succeeded but revision unknown for ${path}`);
       }
     } catch (e) {
-      if (e instanceof Drive9Error && e.status === 409) {
+      if (e instanceof AgentDriveError && e.status === 409) {
         if (existingState) {
           existingState.status = "conflict";
         } else {
@@ -395,7 +395,7 @@ export class SyncEngine {
       const remoteStat = await this.client.stat(path);
       remoteRevision = remoteStat.revision;
     } catch (error) {
-      if (error instanceof Drive9Error && error.status === 404) {
+      if (error instanceof AgentDriveError && error.status === 404) {
         await this.handleRemoteMissing(path, deleteSource ?? "polling");
         return;
       }
@@ -546,7 +546,7 @@ export class SyncEngine {
   }
 
   private isNetworkError(e: unknown): boolean {
-    if (e instanceof Drive9Error) {
+    if (e instanceof AgentDriveError) {
       // 0 = no response (network), 502/503/504 = server unreachable
       return e.status === 0 || e.status >= 502;
     }

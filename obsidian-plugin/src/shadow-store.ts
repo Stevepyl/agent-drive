@@ -1,7 +1,7 @@
 import type { DataAdapter } from "obsidian";
 import type { SyncState } from "./types";
 
-const SHADOW_DIR = ".obsidian/plugins/drive9/shadow";
+const SHADOW_DIR = ".obsidian/plugins/agent-drive/shadow";
 
 /**
  * ShadowStore saves a copy of file content at last-sync for use as the

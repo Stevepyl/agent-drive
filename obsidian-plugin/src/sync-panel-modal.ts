@@ -24,30 +24,30 @@ export class SyncPanelModal extends Modal {
   onOpen(): void {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.addClass("drive9-sync-panel");
+    contentEl.addClass("agent-drive-sync-panel");
 
     contentEl.createEl("h2", { text: t("syncPanel.title") });
 
     // Status section
-    const statusEl = contentEl.createEl("div", { cls: "drive9-sync-status" });
+    const statusEl = contentEl.createEl("div", { cls: "agent-drive-sync-status" });
     const { status } = this.info;
 
     if (status === "offline") {
-      statusEl.createEl("p", { text: t("syncPanel.offline"), cls: "drive9-status-offline" });
+      statusEl.createEl("p", { text: t("syncPanel.offline"), cls: "agent-drive-status-offline" });
     } else if (status === "error") {
       const detail = this.info.lastErrorDetail;
       statusEl.createEl("p", {
         text: detail ? t("syncPanel.errorDetail", { detail }) : t("syncPanel.error"),
-        cls: "drive9-status-error",
+        cls: "agent-drive-status-error",
       });
     } else if (status === "syncing") {
       const count = this.info.pendingCount;
       statusEl.createEl("p", {
         text: t(count !== 1 ? "syncPanel.syncingPlural" : "syncPanel.syncing", { count }),
-        cls: "drive9-status-syncing",
+        cls: "agent-drive-status-syncing",
       });
     } else {
-      statusEl.createEl("p", { text: t("syncPanel.allSynced"), cls: "drive9-status-ok" });
+      statusEl.createEl("p", { text: t("syncPanel.allSynced"), cls: "agent-drive-status-ok" });
     }
 
     // Retry button for error/offline states
@@ -61,16 +61,16 @@ export class SyncPanelModal extends Modal {
 
     // Conflicts section
     if (this.info.conflicts.length > 0) {
-      const conflictSection = contentEl.createEl("div", { cls: "drive9-sync-conflicts" });
+      const conflictSection = contentEl.createEl("div", { cls: "agent-drive-sync-conflicts" });
       const cLen = this.info.conflicts.length;
       conflictSection.createEl("h3", {
         text: t(cLen > 1 ? "syncPanel.conflictsTitlePlural" : "syncPanel.conflictsTitle", { count: cLen }),
       });
 
-      const list = conflictSection.createEl("ul", { cls: "drive9-conflict-list" });
+      const list = conflictSection.createEl("ul", { cls: "agent-drive-conflict-list" });
       for (const { path } of this.info.conflicts) {
         const li = list.createEl("li");
-        const link = li.createEl("a", { text: path, cls: "drive9-conflict-link" });
+        const link = li.createEl("a", { text: path, cls: "agent-drive-conflict-link" });
         link.addEventListener("click", (e) => {
           e.preventDefault();
           this.info.onOpenFile(path);
@@ -84,13 +84,13 @@ export class SyncPanelModal extends Modal {
       const pCount = this.info.pendingCount;
       contentEl.createEl("p", {
         text: t(pCount !== 1 ? "syncPanel.pendingFilesPlural" : "syncPanel.pendingFiles", { count: pCount }),
-        cls: "drive9-sync-pending",
+        cls: "agent-drive-sync-pending",
       });
     }
 
     // Skipped files
     if (this.info.skippedLargeFiles.length > 0) {
-      const skippedSection = contentEl.createEl("div", { cls: "drive9-sync-skipped" });
+      const skippedSection = contentEl.createEl("div", { cls: "agent-drive-sync-skipped" });
       skippedSection.createEl("h3", {
         text: t("syncPanel.skippedTitle", { count: this.info.skippedLargeFiles.length }),
       });

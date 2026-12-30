@@ -5,10 +5,10 @@ import type { StatResult, FileInfo, ProgressFn, SearchResult } from "./types";
 const MULTIPART_THRESHOLD = 50_000; // 50 KB
 
 /**
- * Drive9Client wraps the drive9 REST API using Obsidian's requestUrl
+ * AgentDriveClient wraps the agent-drive REST API using Obsidian's requestUrl
  * (bypasses CORS, works on mobile).
  */
-export class Drive9Client {
+export class AgentDriveClient {
   constructor(
     private serverUrl: string,
     private apiKey: string,
@@ -57,7 +57,7 @@ export class Drive9Client {
           msg = resp.json.error;
         }
       } catch { /* no body */ }
-      throw new Drive9Error(msg, resp.status);
+      throw new AgentDriveError(msg, resp.status);
     }
     return resp.json as { api_key: string; status: string };
   }
@@ -73,9 +73,9 @@ export class Drive9Client {
     const resp = await this.request("HEAD", `/v1/fs/${encodePath(path)}`);
     return {
       size: parseInt(resp.headers["content-length"] ?? "0", 10),
-      isDir: resp.headers["x-dat9-isdir"] === "true",
-      revision: parseInt(resp.headers["x-dat9-revision"] ?? "0", 10),
-      mtime: parseInt(resp.headers["x-dat9-mtime"] ?? "0", 10),
+      isDir: resp.headers["x-agent-drive-isdir"] === "true",
+      revision: parseInt(resp.headers["x-agent-drive-revision"] ?? "0", 10),
+      mtime: parseInt(resp.headers["x-agent-drive-mtime"] ?? "0", 10),
     };
   }
 
@@ -104,7 +104,7 @@ export class Drive9Client {
       try {
         return await this.writeMultipart(path, data, expectedRevision, onProgress);
       } catch (e) {
-        if (e instanceof Drive9Error && e.status === 404) {
+        if (e instanceof AgentDriveError && e.status === 404) {
           // Server doesn't support v2 uploads — fall through to direct PUT.
         } else {
           throw e;
@@ -114,7 +114,7 @@ export class Drive9Client {
 
     const headers: Record<string, string> = this.mutationHeaders();
     if (expectedRevision !== undefined && expectedRevision !== null) {
-      headers["X-Dat9-Expected-Revision"] = String(expectedRevision);
+      headers["X-Agent-Drive-Expected-Revision"] = String(expectedRevision);
     }
 
     await this.request("PUT", `/v1/fs/${encodePath(path)}`, {
@@ -254,7 +254,7 @@ export class Drive9Client {
     }
 
     if (resp.status >= 300) {
-      throw new Drive9Error(`part upload failed: HTTP ${resp.status}`, resp.status);
+      throw new AgentDriveError(`part upload failed: HTTP ${resp.status}`, resp.status);
     }
 
     return resp.headers["etag"] ?? resp.headers["ETag"] ?? "";
@@ -288,7 +288,7 @@ export class Drive9Client {
     await this.request("POST", `/v1/fs/${encodePath(newPath)}?rename`, {
       headers: {
         ...this.mutationHeaders(),
-        "X-Dat9-Rename-Source": oldPath,
+        "X-Agent-Drive-Rename-Source": oldPath,
       },
     });
   }
@@ -401,24 +401,24 @@ export class Drive9Client {
       } catch {
         // HEAD responses have no body — json access may throw.
       }
-      throw new Drive9Error(msg, resp.status);
+      throw new AgentDriveError(msg, resp.status);
     }
 
     return resp;
   }
 
   private mutationHeaders(): Record<string, string> {
-    return this.actorId ? { "X-Dat9-Actor": this.actorId } : {};
+    return this.actorId ? { "X-Agent-Drive-Actor": this.actorId } : {};
   }
 }
 
-export class Drive9Error extends Error {
+export class AgentDriveError extends Error {
   constructor(
     message: string,
     public status: number,
   ) {
     super(sanitizeError(message));
-    this.name = "Drive9Error";
+    this.name = "AgentDriveError";
   }
 }
 

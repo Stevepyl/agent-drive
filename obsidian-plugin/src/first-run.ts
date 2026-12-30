@@ -1,5 +1,5 @@
 import { Vault, TFile, Modal, App, Setting, Notice } from "obsidian";
-import { Drive9Client, Drive9Error } from "./client";
+import { AgentDriveClient, AgentDriveError } from "./client";
 import { t } from "./i18n";
 import type { ShadowStore } from "./shadow-store";
 import type { SyncState } from "./types";
@@ -18,7 +18,7 @@ export type FirstRunResult =
 export async function runFirstRunReconciliation(
   app: App,
   vault: Vault,
-  client: Drive9Client,
+  client: AgentDriveClient,
   ignorePaths: string[],
 ): Promise<FirstRunResult> {
   const ignore = new IgnoreMatcher(ignorePaths);
@@ -41,7 +41,7 @@ export async function runFirstRunReconciliation(
         .map((e) => [e.name, { size: e.size, mtime: e.mtime }]),
     );
   } catch (e) {
-    if (e instanceof Drive9Error && e.status === 404) {
+    if (e instanceof AgentDriveError && e.status === 404) {
       remoteFiles = new Map();
     } else {
       throw e;
@@ -159,7 +159,7 @@ export async function runFirstRunReconciliation(
  */
 export async function pullAllRemote(
   vault: Vault,
-  client: Drive9Client,
+  client: AgentDriveClient,
   syncStates: Record<string, SyncState>,
   ignorePaths: string[],
   shadowStore?: ShadowStore,

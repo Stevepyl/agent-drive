@@ -1,7 +1,7 @@
 {
-  "name": "obsidian-drive9",
+  "name": "obsidian-agent-drive",
   "version": "0.1.0",
-  "description": "Sync your Obsidian vault to drive9 — semantic search & AI-agent accessibility",
+  "description": "Sync your Obsidian vault to agent-drive — semantic search & AI-agent accessibility",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",

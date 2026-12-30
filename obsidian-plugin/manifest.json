@@ -1,9 +1,9 @@
 {
-  "id": "drive9",
-  "name": "drive9",
+  "id": "agent-drive",
+  "name": "Agent Drive",
   "version": "0.1.0",
   "minAppVersion": "1.5.0",
-  "description": "Sync your vault to drive9 — semantic search & AI-agent accessibility for your notes.",
+  "description": "Sync your vault to agent-drive — semantic search & AI-agent accessibility for your notes.",
   "author": "mem9-ai",
   "authorUrl": "https://github.com/mem9-ai",
   "isDesktopOnly": false

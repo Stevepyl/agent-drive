@@ -1,5 +1,5 @@
 import { Platform } from "obsidian";
-import { Drive9Client, sanitizeError } from "./client";
+import { AgentDriveClient, sanitizeError } from "./client";
 import type { ChangeEvent, ResetEvent } from "./types";
 
 const POLL_INTERVAL_DESKTOP_MS = 30_000;
@@ -20,7 +20,7 @@ export class RemoteWatcher {
   private activeRequest: { destroy: () => void } | null = null;
 
   constructor(
-    private client: Drive9Client,
+    private client: AgentDriveClient,
     private callbacks: {
       onChange: (event: ChangeEvent) => Promise<void> | void;
       onReset: (event: ResetEvent) => Promise<void> | void;
@@ -76,7 +76,7 @@ export class RemoteWatcher {
         try {
           await this.streamOnce();
         } catch (error) {
-          console.warn("[drive9] SSE disconnected", error instanceof Error ? error.message : sanitizeError(String(error)));
+          console.warn("[agent-drive] SSE disconnected", error instanceof Error ? error.message : sanitizeError(String(error)));
         }
         if (this.stopped) return;
 
@@ -114,7 +114,7 @@ export class RemoteWatcher {
     try {
       await this.callbacks.onPoll();
     } catch (error) {
-      console.warn("[drive9] polling sync failed", error instanceof Error ? error.message : sanitizeError(String(error)));
+      console.warn("[agent-drive] polling sync failed", error instanceof Error ? error.message : sanitizeError(String(error)));
     } finally {
       this.pollInFlight = false;
     }
@@ -222,7 +222,7 @@ export class RemoteWatcher {
     return {
       Accept: "text/event-stream",
       ...(this.client.getAPIKey() ? { Authorization: `Bearer ${this.client.getAPIKey()}` } : {}),
-      ...(this.client.getActorId() ? { "X-Dat9-Actor": this.client.getActorId() } : {}),
+      ...(this.client.getActorId() ? { "X-Agent-Drive-Actor": this.client.getActorId() } : {}),
     };
   }
 

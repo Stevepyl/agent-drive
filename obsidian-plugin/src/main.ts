@@ -1,20 +1,20 @@
 import { Plugin, Notice, TFile, addIcon } from "obsidian";
-import { Drive9Client, sanitizeError } from "./client";
+import { AgentDriveClient, sanitizeError } from "./client";
 import { RemoteWatcher } from "./remote-watcher";
 import { SyncEngine } from "./sync-engine";
 import { ShadowStore } from "./shadow-store";
 import { ConflictResolver } from "./conflict-resolver";
-import { Drive9SettingTab } from "./settings";
-import { Drive9SearchModal } from "./search-modal";
+import { AgentDriveSettingTab } from "./settings";
+import { AgentDriveSearchModal } from "./search-modal";
 import { SyncPanelModal } from "./sync-panel-modal";
 import { runFirstRunReconciliation, pullAllRemote } from "./first-run";
 import { initLocale, t } from "./i18n";
-import type { PluginData, Drive9Settings, SyncState } from "./types";
+import type { PluginData, AgentDriveSettings, SyncState } from "./types";
 import { DEFAULT_PLUGIN_DATA, DEFAULT_SETTINGS } from "./types";
 
-export default class Drive9Plugin extends Plugin {
-  settings: Drive9Settings = DEFAULT_SETTINGS;
-  private client!: Drive9Client;
+export default class AgentDrivePlugin extends Plugin {
+  settings: AgentDriveSettings = DEFAULT_SETTINGS;
+  private client!: AgentDriveClient;
   private remoteWatcher: RemoteWatcher | null = null;
   private syncEngine!: SyncEngine;
   private conflictResolver!: ConflictResolver;
@@ -36,7 +36,7 @@ export default class Drive9Plugin extends Plugin {
       this.actorId = generateActorId();
     }
 
-    this.client = new Drive9Client(
+    this.client = new AgentDriveClient(
       this.settings.serverUrl,
       this.settings.apiKey,
     );
@@ -80,22 +80,22 @@ export default class Drive9Plugin extends Plugin {
     this.updateStatusBar();
     this.syncEngine.onStatusChange(() => this.updateStatusBar());
 
-    this.addSettingTab(new Drive9SettingTab(this.app, this));
+    this.addSettingTab(new AgentDriveSettingTab(this.app, this));
 
     this.addCommand({
-      id: "drive9-search",
+      id: "agent-drive-search",
       name: t("cmd.search"),
       callback: () => {
         if (!this.settings.serverUrl || !this.settings.apiKey) {
           new Notice(t("notice.configureFirst"));
           return;
         }
-        new Drive9SearchModal(this.app, this.client).open();
+        new AgentDriveSearchModal(this.app, this.client).open();
       },
     });
 
     this.addCommand({
-      id: "drive9-retry-sync",
+      id: "agent-drive-retry-sync",
       name: t("cmd.retrySync"),
       callback: () => {
         this.syncEngine.retrySync();
@@ -103,13 +103,13 @@ export default class Drive9Plugin extends Plugin {
       },
     });
 
-    addIcon("drive9", DRIVE9_ICON_SVG);
-    this.addRibbonIcon("drive9", t("cmd.searchRibbon"), () => {
+    addIcon("agent-drive", AGENT_DRIVE_ICON_SVG);
+    this.addRibbonIcon("agent-drive", t("cmd.searchRibbon"), () => {
       if (!this.settings.serverUrl || !this.settings.apiKey) {
         new Notice(t("notice.configureFirst"));
         return;
       }
-      new Drive9SearchModal(this.app, this.client).open();
+      new AgentDriveSearchModal(this.app, this.client).open();
     });
 
     this.app.workspace.onLayoutReady(() => {
@@ -142,7 +142,7 @@ export default class Drive9Plugin extends Plugin {
       try {
         await this.doFirstRun();
       } catch (e) {
-        console.error("[drive9] first-run failed", e instanceof Error ? e.message : sanitizeError(String(e)));
+        console.error("[agent-drive] first-run failed", e instanceof Error ? e.message : sanitizeError(String(e)));
         new Notice(t("notice.firstRunFailed", { error: e instanceof Error ? e.message : sanitizeError(String(e)) }));
         this.setStatusBar(t("status.firstRunFailed"));
         return;
@@ -275,7 +275,7 @@ export default class Drive9Plugin extends Plugin {
               state.status = state.remoteRevision !== null ? "synced" : "needs_refresh";
               state.syncedAt = Date.now();
             } catch (e) {
-              console.error(`[drive9] pull failed: ${path}`, e instanceof Error ? e.message : sanitizeError(String(e)));
+              console.error(`[agent-drive] pull failed: ${path}`, e instanceof Error ? e.message : sanitizeError(String(e)));
             }
           }
         }
@@ -427,8 +427,7 @@ export default class Drive9Plugin extends Plugin {
   }
 }
 
-/** drive9 "9" glyph as SVG for Obsidian's addIcon (100×100 viewBox, currentColor for theme compat). */
-const DRIVE9_ICON_SVG = `<g transform="translate(13.4,3) scale(1.136)"><path d="M366.829 88L393.478 56.8333C392.954 57.3571 392.037 57.8809 390.728 58.4048C389.418 58.8849 387.694 59.125 385.555 59.125C381.059 59.125 376.716 57.9683 372.525 55.6548C368.378 53.3413 364.952 50.0456 362.246 45.7679C359.583 41.4464 358.251 36.2956 358.251 30.3155C358.251 24.4226 359.692 19.2064 362.573 14.6667C365.497 10.127 369.382 6.54762 374.228 3.92858C379.073 1.30953 384.442 0 390.335 0C396.359 0 401.793 1.24405 406.638 3.73214C411.484 6.17659 415.347 9.73413 418.228 14.4048C421.152 19.0318 422.615 24.5754 422.615 31.0357C422.615 38.1508 421.458 44.1528 419.144 49.0417C416.831 53.8869 414.19 58.0992 411.222 61.6786L389.746 88H366.829ZM390.4 43.4762C392.976 43.4762 395.289 42.8651 397.341 41.6429C399.436 40.4206 401.095 38.7619 402.317 36.6667C403.583 34.5714 404.216 32.2579 404.216 29.7262C404.216 27.1944 403.583 24.881 402.317 22.7857C401.095 20.6905 399.436 19.0317 397.341 17.8095C395.246 16.5873 392.932 15.9762 390.4 15.9762C387.869 15.9762 385.555 16.6091 383.46 17.875C381.408 19.0972 379.749 20.7559 378.484 22.8512C377.261 24.9028 376.65 27.1944 376.65 29.7262C376.65 32.2579 377.261 34.5714 378.484 36.6667C379.749 38.7619 381.43 40.4206 383.525 41.6429C385.621 42.8651 387.912 43.4762 390.4 43.4762Z" fill="currentColor" transform="translate(-358.251,0)"/></g>`;
+const AGENT_DRIVE_ICON_SVG = `<path d="M5 82 26 18h11l21 64H45l-4-14H22l-4 14ZM25 57h13l-7-24ZM49 18h16c20 0 31 12 31 32S85 82 65 82h-1l-4-12h5c12 0 18-7 18-20s-6-20-18-20H53Z" fill="currentColor"/>`;
 
 function generateActorId(): string {
   if (globalThis.crypto?.randomUUID) {

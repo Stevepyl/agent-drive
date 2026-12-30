@@ -1,5 +1,5 @@
 import { App, SuggestModal, Notice, TFile } from "obsidian";
-import { Drive9Client, Drive9Error, sanitizeError } from "./client";
+import { AgentDriveClient, AgentDriveError, sanitizeError } from "./client";
 import { isTextFile } from "./conflict-modal";
 import { t } from "./i18n";
 import type { SearchResult } from "./types";
@@ -10,15 +10,15 @@ const SEARCH_LIMIT = 20;
 const PREVIEW_MAX_CHARS = 200;
 
 /** Sentinel results used to render empty/loading/no-results states. */
-const EMPTY_STATE: SearchResult = { path: "__drive9_empty__", name: "", size_bytes: 0 };
-const LOADING_STATE: SearchResult = { path: "__drive9_loading__", name: "", size_bytes: 0 };
-const NO_RESULTS_STATE: SearchResult = { path: "__drive9_no_results__", name: "", size_bytes: 0 };
+const EMPTY_STATE: SearchResult = { path: "__agent_drive_empty__", name: "", size_bytes: 0 };
+const LOADING_STATE: SearchResult = { path: "__agent_drive_loading__", name: "", size_bytes: 0 };
+const NO_RESULTS_STATE: SearchResult = { path: "__agent_drive_no_results__", name: "", size_bytes: 0 };
 
 function isSentinel(r: SearchResult): boolean {
-  return r.path.startsWith("__drive9_");
+  return r.path.startsWith("__agent_drive_");
 }
 
-export class Drive9SearchModal extends SuggestModal<SearchResult> {
+export class AgentDriveSearchModal extends SuggestModal<SearchResult> {
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
   private lastQuery = "";
   private cachedResults: SearchResult[] = [];
@@ -27,7 +27,7 @@ export class Drive9SearchModal extends SuggestModal<SearchResult> {
 
   constructor(
     app: App,
-    private client: Drive9Client,
+    private client: AgentDriveClient,
   ) {
     super(app);
     this.setPlaceholder(t("search.placeholder"));
@@ -65,7 +65,7 @@ export class Drive9SearchModal extends SuggestModal<SearchResult> {
       } catch (e) {
         this.lastQuery = query;
         this.cachedResults = [];
-        if (e instanceof Drive9Error) {
+        if (e instanceof AgentDriveError) {
           new Notice(t("search.error", { detail: e.message }));
         } else {
           new Notice(t("search.error", { detail: sanitizeError(e instanceof Error ? e.message : String(e)) }));
@@ -81,32 +81,32 @@ export class Drive9SearchModal extends SuggestModal<SearchResult> {
 
   renderSuggestion(result: SearchResult, el: HTMLElement): void {
     if (result === EMPTY_STATE) {
-      el.createDiv({ cls: "drive9-search-state", text: t("search.minChars") });
+      el.createDiv({ cls: "agent-drive-search-state", text: t("search.minChars") });
       el.style.color = "var(--text-muted)";
       el.style.fontStyle = "italic";
       return;
     }
     if (result === LOADING_STATE) {
-      el.createDiv({ cls: "drive9-search-state", text: t("search.searching") });
+      el.createDiv({ cls: "agent-drive-search-state", text: t("search.searching") });
       el.style.color = "var(--text-muted)";
       el.style.fontStyle = "italic";
       return;
     }
     if (result === NO_RESULTS_STATE) {
-      el.createDiv({ cls: "drive9-search-state", text: t("search.noResults") });
+      el.createDiv({ cls: "agent-drive-search-state", text: t("search.noResults") });
       el.style.color = "var(--text-muted)";
       el.style.fontStyle = "italic";
       return;
     }
 
-    const container = el.createDiv({ cls: "drive9-search-result" });
+    const container = el.createDiv({ cls: "agent-drive-search-result" });
 
     container.createDiv({
-      cls: "drive9-search-path",
+      cls: "agent-drive-search-path",
       text: result.path,
     });
 
-    const meta = container.createDiv({ cls: "drive9-search-meta" });
+    const meta = container.createDiv({ cls: "agent-drive-search-meta" });
     meta.style.fontSize = "0.85em";
     meta.style.color = "var(--text-muted)";
 
@@ -123,7 +123,7 @@ export class Drive9SearchModal extends SuggestModal<SearchResult> {
 
     // Lazy preview: fetch snippet for this result
     if (isTextFile(result.path) && result.size_bytes > 0) {
-      const previewEl = container.createDiv({ cls: "drive9-search-preview" });
+      const previewEl = container.createDiv({ cls: "agent-drive-search-preview" });
       previewEl.style.fontSize = "0.8em";
       previewEl.style.color = "var(--text-faint)";
       previewEl.style.marginTop = "2px";
