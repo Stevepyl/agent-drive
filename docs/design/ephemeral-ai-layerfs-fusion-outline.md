@@ -3,25 +3,25 @@
 Date: 2026-12-21
 Status: Draft。方向与优先级已定，各步骤待细化成可执行的计划
 
-本文是把开源项目 LayerFS 的核心机制融合进 drive9 的统一计划。正文是计划本身，背景对照放在附录。
+本文是把开源项目 LayerFS 的核心机制融合进 agent-drive 的统一计划。正文是计划本身，背景对照放在附录。
 
 名词约定：
 
 - **LayerFS** 指 [Ephemeral-AI-Lab/layerfs](https://github.com/Ephemeral-AI-Lab/layerfs)（Rust）。
-- drive9 自己的分层功能写作 **`fs layer`**，对应 [Layered Filesystem V1 Design](./layered-filesystem-v1-design.md) 和 [LayerFS CoW Fork](./layered-filesystem-cow-fork-design.md)。
+- agent-drive 自己的分层功能写作 **`fs layer`**，对应 [Layered Filesystem V1 Design](./layered-filesystem-v1-design.md) 和 [LayerFS CoW Fork](./layered-filesystem-cow-fork-design.md)。
 - **内容根**：一个文件内容的不可变标识，即它的 `ObjectId`。
 - **提交台账**：每次 layer 提交对 main 做了什么的记录，每条路径一行，含提交前后的内容根。
 
 所依据的版本：
 
-- drive9：`beta` 分支的 `1015047`。
+- agent-drive：`beta` 分支的 `1015047`。
 - LayerFS：`main` 分支的 `b79456553`（2026-12-21）。
 
 ---
 
 ## 1. 要做什么
 
-在 drive9 现有的模型上吸收 LayerFS 的四样东西：内容寻址对象、合并规则、提交契约、面向 agent 的接口。目标是让 `fs layer` 成为多个 agent 可以安全并行使用的工作区：
+在 agent-drive 现有的模型上吸收 LayerFS 的四样东西：内容寻址对象、合并规则、提交契约、面向 agent 的接口。目标是让 `fs layer` 成为多个 agent 可以安全并行使用的工作区：
 
 - 提交是原子的，可以撤销，能查到是谁改了什么。
 - 冲突不会毁掉工作，agent 可以自己解决后再次提交。
@@ -40,17 +40,17 @@ Status: Draft。方向与优先级已定，各步骤待细化成可执行的计�
 
 ## 3. 方案
 
-保留 drive9 的模型，即可变的当前态 main 加服务端的 entry 日志 overlay，只把文件内容换成 LayerFS 的不可变对象。
+保留 agent-drive 的模型，即可变的当前态 main 加服务端的 entry 日志 overlay，只把文件内容换成 LayerFS 的不可变对象。
 
 理由是 LayerFS 的优势分两类：
 
 - **来自"文件内容不可变"**：去重、大文件小改、便宜的旧版本引用（可用作合并基准、撤销、历史）、提交时只改指针。
 - **来自"目录树不可变"**：快照隔离、提交成本与改动量无关、整棵树的 fork 和时间旅行。
 
-drive9 的痛点几乎都属于第一类（见附录 B）。文件内容可以不可变，而 main 的命名空间保持可变：`contents` 行不再指向随机 key 的整对象，改为指向一个内容根。
+agent-drive 的痛点几乎都属于第一类（见附录 B）。文件内容可以不可变，而 main 的命名空间保持可变：`contents` 行不再指向随机 key 的整对象，改为指向一个内容根。
 
 ```text
-agent + client                     drive9-server              storage
+agent + client                     agent-drive-server              storage
 +--------------------------+       +----------------------+   +--------------+
 | MCP tools / CLI / FUSE   | HTTP  | main: path rows      |   | TiDB         |
 | layer handler (lazy)     |<----->| layer: entry log     |<->|  main rows   |
@@ -62,7 +62,7 @@ agent + client                     drive9-server              storage
                                                               +--------------+
 ```
 
-放弃的备选是在 drive9 里并行新建一个带版本的子系统，完整采用 LayerFS 的 Branch 和 Commit 模型。它能拿到第二类优势，但两套模型要长期并存，搜索、SSE、quota 都要重新接。详见附录 E。
+放弃的备选是在 agent-drive 里并行新建一个带版本的子系统，完整采用 LayerFS 的 Branch 和 Commit 模型。它能拿到第二类优势，但两套模型要长期并存，搜索、SSE、quota 都要重新接。详见附录 E。
 
 ## 4. 已定的决策
 
@@ -114,10 +114,10 @@ agent + client                     drive9-server              storage
   - 输出有界：冲突只列前 20 条，命令输出只回末尾。
   - 每个工作区只有一个写者。
 - 落点：
-  - 新增 `drive9 mcp` 子命令，走 stdio，用官方的 `modelcontextprotocol/go-sdk`，包装现有的 layer 和文件 API。仓库里目前没有 MCP 代码。
-  - caller 取自 scoped token 的身份。LayerFS 的 caller 只是标签，drive9 可以校验。
+  - 新增 `agent-drive mcp` 子命令，走 stdio，用官方的 `modelcontextprotocol/go-sdk`，包装现有的 layer 和文件 API。仓库里目前没有 MCP 代码。
+  - caller 取自 scoped token 的身份。LayerFS 的 caller 只是标签，agent-drive 可以校验。
   - 变更类调用带幂等键。`fs_layer_events.idempotency_key` 列已经存在，但没有使用。
-  - `docs/skills/drive9.md` 增加 layer 工作流的规则。
+  - `docs/skills/agent-drive.md` 增加 layer 工作流的规则。
   - 后面每一步新增的能力都同步进这套接口。
 - 完成标志：
   - 一个现成的 agent harness 只靠这套工具就能完成"建 layer、改文件、打 checkpoint、提交"。
@@ -297,7 +297,7 @@ agent + client                     drive9-server              storage
 
 | 步骤 | 命令与接口 | schema | 依赖 |
 | --- | --- | --- | --- |
-| 1 | 新增 `drive9 mcp` 子命令；更新 `docs/skills/drive9.md` | 无，使用已有的 `idempotency_key` 列 | 新增 `modelcontextprotocol/go-sdk` |
+| 1 | 新增 `agent-drive mcp` 子命令；更新 `docs/skills/agent-drive.md` | 无，使用已有的 `idempotency_key` 列 | 新增 `modelcontextprotocol/go-sdk` |
 | 2 | `examples/` 下新增实验 | 无 | 无 |
 | 3 | 无 | 无 | `zeebo/blake3` 从间接依赖变成直接依赖 |
 | 4 | HTTP 新增对象的批量查缺、写入、读取 | 新增对象表；`content_layout` 新增一个取值 | 无 |
@@ -308,7 +308,7 @@ agent + client                     drive9-server              storage
 | 9 | 新增回收 worker | quota 记账增加物理字节 | 无 |
 | 10 | pack 清单升一个格式版本 | 无 | 无 |
 
-步骤 4、5、6、9 会改动 `drive9-server schema dump-init-sql` 的 golden 输出，届时外部的 schema 定义需要同步更新。
+步骤 4、5、6、9 会改动 `agent-drive-server schema dump-init-sql` 的 golden 输出，届时外部的 schema 定义需要同步更新。
 
 ## 8. 验证方式
 
@@ -338,7 +338,7 @@ agent + client                     drive9-server              storage
 
 | 事项 | 建议 | 什么情况下改主意 | 何时定 |
 | --- | --- | --- | --- |
-| 实测用哪个 agent harness | 用支持 MCP 的现成 harness，这样测的是 drive9 的接口 | 如果需要展示自己写的 agent 循环，再加一个自研的最小 harness | 步骤 2 |
+| 实测用哪个 agent harness | 用支持 MCP 的现成 harness，这样测的是 agent-drive 的接口 | 如果需要展示自己写的 agent 循环，再加一个自研的最小 harness | 步骤 2 |
 | MCP 默认暴露哪些工具 | 默认只给 layer 和文件工具，挂载和租户管理放 admin 档 | 如果实测里 agent 需要自己挂载，再放开 | 步骤 1 |
 | 小对象放哪 | 小对象放租户库，大对象放 S3 | 如果库的容量成本比读延迟更要紧，全部放 S3 | 步骤 4 |
 | 新布局的启用范围 | 先按 profile 或挂载参数启用，再考虑设为默认 | 如果想让所有文件都去重，要给存量文件设计转换 | 步骤 4 |
@@ -351,7 +351,7 @@ agent + client                     drive9-server              storage
 
 两个项目的词汇很像（layer、fork、checkpoint、commit、冲突检测），底层模型却相反。
 
-| 维度 | LayerFS | drive9 现状 |
+| 维度 | LayerFS | agent-drive 现状 |
 | --- | --- | --- |
 | 历史 | Commit 不可变；Branch 是指向 Commit 的指针；fork 只写一行 | main 原地更新，旧对象 7 天后回收，commit 不可撤销 |
 | 内容存储 | BLAKE3 内容寻址；128 KiB 以上用 CDC 切成 8–32 KiB 的块；zstd 加前缀增量 | 随机 key 的整对象；没有内容哈希和去重 |
@@ -362,7 +362,7 @@ agent + client                     drive9-server              storage
 | agent 接口 | 一张调用表，CLI、Node、MCP 共用；拒绝时附带修复命令；无认证 | CLI、HTTP、多语言 SDK；有 scoped token；没有 MCP |
 | 部署形态 | 无服务端，调用方直接打开 SQLite 或 PostgreSQL | 多租户服务端，每租户一个库 |
 
-## 附录 B：drive9 的痛点与解法
+## 附录 B：agent-drive 的痛点与解法
 
 | 痛点 | 根因 | 解法 | 步骤 |
 | --- | --- | --- | --- |
@@ -382,7 +382,7 @@ agent + client                     drive9-server              storage
 
 | LayerFS 的设计 | 在本计划里的形态 | 步骤 |
 | --- | --- | --- |
-| 一张调用表、MCP、work 和 admin 两档 | `drive9 mcp` 包装现有 API | 1 |
+| 一张调用表、MCP、work 和 admin 两档 | `agent-drive mcp` 包装现有 API | 1 |
 | 拒绝附带修复命令、输出有界 | 原样 | 1 |
 | caller | 取自 scoped token，可以校验 | 1 |
 | 多 agent 实测的指标与教训 | 同一个实验反复复测 | 2 |
@@ -397,7 +397,7 @@ agent + client                     drive9-server              storage
 | `.lww` | 原样 | 7 |
 | 冲突时什么都不写，标记装进工作区 | layer 留在 `active`，标记写成 entry | 7 |
 | 每一步都是可以回去的点 | 每次变更类调用后打 checkpoint，可回滚 | 8 |
-| 从存活根出发的回收，意图阻止回收 | 根集合换成 drive9 的四类引用 | 9 |
+| 从存活根出发的回收，意图阻止回收 | 根集合换成 agent-drive 的四类引用 | 9 |
 | 不可变目录树与按 ID 剪枝的 diff | 只用于 pack 快照 | 10 |
 | 依赖随挂载而来 | 增量 pack 代替整树提交 | 10 |
 | CDC 切块、extent 树、局部编辑、不 copy-up | 原样 | 11 |
@@ -434,7 +434,7 @@ agent + client                     drive9-server              storage
 
 ## 附录 E：备选，并行的带版本子系统
 
-在 drive9 里并行新建一个带版本的存储子系统，完整采用 LayerFS 的 Project、Branch、Commit 模型，现有的平盘和 `fs layer` 不动。
+在 agent-drive 里并行新建一个带版本的存储子系统，完整采用 LayerFS 的 Project、Branch、Commit 模型，现有的平盘和 `fs layer` 不动。
 
 什么情况下选它：
 

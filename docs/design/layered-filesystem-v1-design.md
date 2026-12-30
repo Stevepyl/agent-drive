@@ -1,19 +1,19 @@
-# Drive9 Layer FS V1 Design
+# Agent Drive Layer FS V1 Design
 
 Date: 2026-06-03
 
-This document defines the Drive9 Layer FS V1 design. V1 follows the foundational direction that the industry is converging on: read-only base, one writable overlay, copy-up, whiteout, and explicit checkpoint/commit/rollback. This document does not adopt DeltaFS/DeltaBox-style multi-segment stack optimizations in V1; DeltaFS ideas remain a future direction for high-frequency checkpoint/rollback.
+This document defines the Agent Drive Layer FS V1 design. V1 follows the foundational direction that the industry is converging on: read-only base, one writable overlay, copy-up, whiteout, and explicit checkpoint/commit/rollback. This document does not adopt DeltaFS/DeltaBox-style multi-segment stack optimizations in V1; DeltaFS ideas remain a future direction for high-frequency checkpoint/rollback.
 
-The goal of V1 is to provide an agent/sandbox-friendly layered filesystem on Drive9 without breaking existing Drive9 capabilities or performance. When no layer is used, existing `/v1/fs`, FUSE, Git workspace, S3 multipart, semantic search, and tenant fork behavior must remain unchanged.
+The goal of V1 is to provide an agent/sandbox-friendly layered filesystem on Agent Drive without breaking existing Agent Drive capabilities or performance. When no layer is used, existing `/v1/fs`, FUSE, Git workspace, S3 multipart, semantic search, and tenant fork behavior must remain unchanged.
 
 ## User Journey
 
 ### 1. Start an Agent Work Session
 
-The user creates a layer from an existing Drive9 path:
+The user creates a layer from an existing Agent Drive path:
 
 ```bash
-drive9 fs layer create :/repo --name fix-auth-bug --tag task=auth --tag env=dev --durability=restore-safe
+agent-drive fs layer create :/repo --name fix-auth-bug --tag task=auth --tag env=dev --durability=restore-safe
 ```
 
 Response:
@@ -28,16 +28,16 @@ durability: restore-safe
 Then the user mounts the layer:
 
 ```bash
-drive9 mount :/repo ./repo --layer lyr_abc --profile=coding-agent
+agent-drive mount :/repo ./repo --layer lyr_abc --profile=coding-agent
 ```
 
 Any place that needs a layer can use any of these references:
 
 ```bash
-drive9 mount :/repo ./repo --layer lyr_abc
-drive9 mount :/repo ./repo --layer fix-auth-bug
-drive9 mount :/repo ./repo --layer task=auth
-drive9 mount :/repo ./repo --layer tag:task=auth
+agent-drive mount :/repo ./repo --layer lyr_abc
+agent-drive mount :/repo ./repo --layer fix-auth-bug
+agent-drive mount :/repo ./repo --layer task=auth
+agent-drive mount :/repo ./repo --layer tag:task=auth
 ```
 
 Resolution order is `layer_id -> name -> tag`. If `name` or `tag` matches multiple layers, the command must return a conflict and prompt the user to use `layer_id` or a more specific tag. It must not choose randomly.
@@ -60,21 +60,21 @@ go test ./pkg/server
 npm install
 ```
 
-The interaction does not require the user to understand Drive9 internals:
+The interaction does not require the user to understand Agent Drive internals:
 
 - Durable files such as source code, docs, and config enter the layer.
 - `node_modules` and `.venv` prefer the existing local-only overlay unconditionally; `target` when the repository ignores it; `.git` when the path belongs to a Git workspace. Other build/cache output and `.hg`/`.svn` stay remote-managed unless the profile opts them in.
 - File `close`, `fsync`, checkpoint, and unmount advance the durable layer to the backend.
-- Regular Drive9 mount behavior remains unchanged when no layer is used.
+- Regular Agent Drive mount behavior remains unchanged when no layer is used.
 
 ### 3. Inspect Status and Diff
 
 The user can inspect layer status at any time:
 
 ```bash
-drive9 fs layer status lyr_abc
-drive9 fs layer status fix-auth-bug
-drive9 fs layer status task=auth
+agent-drive fs layer status lyr_abc
+agent-drive fs layer status fix-auth-bug
+agent-drive fs layer status task=auth
 ```
 
 Example output:
@@ -94,7 +94,7 @@ L node_modules/        local-only, rebuildable
 Inspect the diff:
 
 ```bash
-drive9 fs layer diff lyr_abc
+agent-drive fs layer diff lyr_abc
 ```
 
 The diff should look like Git diff, while explicitly showing base revision, layer revision, and local-only items.
@@ -104,8 +104,8 @@ The diff should look like Git diff, while explicitly showing base revision, laye
 Before sandbox replacement, at long-task intermediate points, or before risky operations, the user or orchestrator runs:
 
 ```bash
-drive9 fs layer checkpoint lyr_abc --wait --label before-refactor
-drive9 fs layer checkpoint fix-auth-bug --wait --label before-refactor
+agent-drive fs layer checkpoint lyr_abc --wait --label before-refactor
+agent-drive fs layer checkpoint fix-auth-bug --wait --label before-refactor
 ```
 
 Response:
@@ -118,7 +118,7 @@ restore_safe: true
 
 Meaning:
 
-- All durable file changes before the checkpoint have been written to the Drive9 backend.
+- All durable file changes before the checkpoint have been written to the Agent Drive backend.
 - A new sandbox can restore from this checkpoint.
 - Open dirty handles that were not closed, fsynced, or checkpointed are not guaranteed to survive cross-sandbox restore.
 
@@ -127,8 +127,8 @@ Meaning:
 After a new sandbox starts:
 
 ```bash
-drive9 mount :/repo ./repo --layer lyr_abc --checkpoint cp_before_refactor --profile=coding-agent
-drive9 mount :/repo ./repo --layer fix-auth-bug --checkpoint cp_before_refactor --profile=coding-agent
+agent-drive mount :/repo ./repo --layer lyr_abc --checkpoint cp_before_refactor --profile=coding-agent
+agent-drive mount :/repo ./repo --layer fix-auth-bug --checkpoint cp_before_refactor --profile=coding-agent
 ```
 
 The user sees:
@@ -143,8 +143,8 @@ The user sees:
 When satisfied, commit:
 
 ```bash
-drive9 fs layer commit lyr_abc
-drive9 fs layer commit fix-auth-bug
+agent-drive fs layer commit lyr_abc
+agent-drive fs layer commit fix-auth-bug
 ```
 
 Commit is all-or-nothing. On success:
@@ -157,8 +157,8 @@ layer lyr_abc committed
 When not satisfied, roll back:
 
 ```bash
-drive9 fs layer rollback lyr_abc
-drive9 fs layer rollback task=auth
+agent-drive fs layer rollback lyr_abc
+agent-drive fs layer rollback task=auth
 ```
 
 Base remains completely unchanged. The layer moves to `abandoned` and is later GCed according to retention.
@@ -201,15 +201,15 @@ The V1 visible tree has three layers:
 ```text
 visible tree
   local runtime overlay      # FUSE hot path, local shadow/writeback/WAL
-  durable fs layer           # Drive9 backend authoritative overlay
-  base Drive9 namespace      # existing file_nodes / inodes / contents / semantic
+  durable fs layer           # Agent Drive backend authoritative overlay
+  base Agent Drive namespace      # existing file_nodes / inodes / contents / semantic
 ```
 
 Read order:
 
 1. Local dirty/pending data.
 2. Backend durable layer entry.
-3. Base Drive9 file.
+3. Base Agent Drive file.
 
 Write order:
 
@@ -221,7 +221,7 @@ Path classification order:
 
 1. `local-only` policy: `node_modules`/`.venv`, gitignore-confirmed `target`, and workspace-local `.git` continue using the existing local overlay.
 2. `git_workspace`: the existing Git fast workspace continues handling clean tree + Git overlay.
-3. `fs_layer`: regular Drive9 files under layer mount/API use the generic layer resolver.
+3. `fs_layer`: regular Agent Drive files under layer mount/API use the generic layer resolver.
 4. `remote_persistent`: when there is no layer or the layer misses, use the existing base path.
 
 ## Data Model
@@ -419,19 +419,19 @@ GET  /v1/layer-checkpoints/{checkpoint-id}
 V1 keeps the existing `/v1/fs` API code path unchanged. Layer mounts write layer entries through explicit `/v1/layers/{layer-ref}/entries`; when there is no `--layer` or layer API call, old clients still use the original `/v1/fs` read/write path and performance path.
 
 ```text
-drive9 mount :/repo ./repo --layer <layer-ref>
+agent-drive mount :/repo ./repo --layer <layer-ref>
 ```
 
 CLI:
 
 ```bash
-drive9 fs layer create :/repo --name task --durability=restore-safe
-drive9 fs layer status <layer-ref>
-drive9 fs layer diff <layer-ref>
-drive9 fs layer checkpoint <layer-ref> --wait
-drive9 fs layer commit <layer-ref>
-drive9 fs layer rollback <layer-ref>
-drive9 mount :/repo ./repo --layer <layer-ref>
+agent-drive fs layer create :/repo --name task --durability=restore-safe
+agent-drive fs layer status <layer-ref>
+agent-drive fs layer diff <layer-ref>
+agent-drive fs layer checkpoint <layer-ref> --wait
+agent-drive fs layer commit <layer-ref>
+agent-drive fs layer rollback <layer-ref>
+agent-drive mount :/repo ./repo --layer <layer-ref>
 ```
 
 FUSE mount options:

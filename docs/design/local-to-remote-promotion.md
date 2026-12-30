@@ -6,7 +6,7 @@ Date: 2026-09-18
 
 ## Summary
 
-Drive9 currently classifies every path as `local-only`, `git_workspace`,
+Agent Drive currently classifies every path as `local-only`, `git_workspace`,
 `fs_layer`, or `remote_persistent`. A rename between `local-only` and a remote
 layer returns `EXDEV`, even when both paths are in the same FUSE mount.
 
@@ -29,7 +29,7 @@ matrix, the default cross-layer rename behavior remains `EXDEV`.
 The first P0 storage implementation is intentionally narrower than the full
 protocol: it accepts only trees whose regular-file payloads fit the existing
 DB9 inline-content policy. The current production S3-compatible adapter cannot
-prove a finite latest side-effect time, even when Drive9 proxies the request,
+prove a finite latest side-effect time, even when Agent Drive proxies the request,
 so object-backed promotion fails closed until a provider-specific contract is
 implemented and enabled.
 
@@ -103,7 +103,7 @@ would require a separate data-loss contract.
 
 ### Capability levels
 
-Drive9 exposes three capability levels while the implementation matures:
+Agent Drive exposes three capability levels while the implementation matures:
 
 1. `promote/persist`: an explicit API or CLI operation with documented
    restrictions.
@@ -128,7 +128,7 @@ The write and fsync must affect `site/a` through the same inode identity.
 
 Before remote commit, the source remains local-only and retains its existing
 failure model. Permanent loss of the host or local disk may lose the source;
-Drive9 does not claim cross-host recovery for local-only data. A replacement
+Agent Drive does not claim cross-host recovery for local-only data. A replacement
 host may garbage collect an abandoned remote stage but cannot reconstruct the
 local source.
 
@@ -175,7 +175,7 @@ The first version preserves:
 Unsupported ownership, ACL, xattr, hard-link, sparse-file, or special-file
 semantics cause the operation to fail before remote side effects.
 
-The sole xattr exception is Drive9's exact reserved source-incarnation key on
+The sole xattr exception is Agent Drive's exact reserved source-incarnation key on
 the source root. It is private coordinator metadata: traversal filters it from
 the manifest, checksum, destination metadata, and unsupported-xattr result.
 The same key on a descendant is corrupt state, and every other xattr remains
@@ -218,14 +218,14 @@ mount closed, but it must not guess or expose both paths.
 
 Promotion requires both source mutation and destination creation authority.
 Owning the single-writer local root is not source authorization. The real
-`Dat9FS.Rename` handler may classify the two paths only to recognize a possible
+`AgentDriveFS.Rename` handler may classify the two paths only to recognize a possible
 cross-layer operation; it must not return from an early cross-layer branch or
 create promotion state until it performs the same daemon-side POSIX preflight
 as an ordinary rename using `RenameIn.Owner`:
 source existence, both parents' write plus search permission, sticky-directory
 ownership rules for source and destination, parent/type/symlink validity,
 self-subtree rejection, target type compatibility, and target-directory
-emptiness. Drive9 cannot rely on kernel `default_permissions`: it is not enabled
+emptiness. Agent Drive cannot rely on kernel `default_permissions`: it is not enabled
 for every mount/profile (shared mounts arm it on Linux and macOS, private macOS
 mounts defer to the daemon). The validation portion of `renamePreflight` must therefore be extracted
 or reused as one side-effect-free check; overlay-parent pruning or other cleanup
@@ -295,7 +295,7 @@ normal active, terminal, or `import_id_retired` semantics are exposed.
 Server-owned work is deliberately different. Once `CommitImport` wins
 `VERIFIED -> COMMITTING`, or abort/deadline/GC wins the **atomic transition plus
 cleanup-attempt creation** into `ABORTING`, the durable worker runs under
-Drive9's service authority and reaches a real terminal state even if the
+Agent Drive's service authority and reaches a real terminal state even if the
 initiating user token is later revoked. It
 does not re-evaluate mutable caller scope after acceptance; otherwise revocation
 could strand an accepted commit or cleanup. The final transaction still checks
@@ -468,7 +468,7 @@ is the local proof that distinguishes “never sent” from “possibly accepted
 `st_dev` and `st_ino` are diagnostics, not identity: both may be reused after
 unlink. Before writing `PREPARED`, while holding the subtree fence, the
 coordinator opens the source root with no-follow semantics and reads a reserved
-Drive9 source-incarnation xattr. If absent, it creates a cryptographically
+Agent Drive source-incarnation xattr. If absent, it creates a cryptographically
 random 128-bit UUID with create-only xattr semantics, fsyncs the source inode
 and its containing directory, and then persists that UUID in the migration
 record. The reserved xattr is not readable, writable, copied, or removable
@@ -506,7 +506,7 @@ After remote commit, the coordinator atomically renames the physical local
 source into a migration-owned quarantine on the same filesystem:
 
 ```text
-overlay/.drive9-promotions/<migration_id>/source
+overlay/.agent-drive-promotions/<migration_id>/source
 ```
 
 It then fsyncs the old parent and quarantine parent, rewrites
@@ -697,7 +697,7 @@ wall-clock-later but lower position, or an unrelated/forked lineage is
 incomparable and cannot satisfy or advance a floor.
 
 `AuthorizeSourceRelease` is idempotent for the exact committed result and uses
-the recovery token plus current target-scope authorization. Drive9 first proves
+the recovery token plus current target-scope authorization. Agent Drive first proves
 the terminal row/result digest and its bound commit-containment fence, then asks
 the independent restore authority to serialize source release against restore
 fencing. The backup catalog attests a specific ordered restore point whose
@@ -883,7 +883,7 @@ other. A drain lease cannot create an import, accept content, verify, renew/take
 over ownership, or acquire unrelated work.
 
 Source release and restore fencing serialize on the same authority-record CAS.
-While `ACTIVE`, Drive9 may request a certificate for an exact committed result,
+While `ACTIVE`, Agent Drive may request a certificate for an exact committed result,
 its bound commit-containment fence, and local source-identity digest. The backup
 catalog must first attest an ordered usable restore point whose checkpoint
 dominates both that containment fence and the authority's current restore-floor
@@ -1197,7 +1197,7 @@ proxy turns every synchronous object API into a bounded operation:
 
 | Storage path | Production code/API evidence | Durable operation identity and finite latest landing | P0 status |
 | --- | --- | --- | --- |
-| DB9 inline (`content_blob`) | `Dat9Backend.shouldStoreInDB`: enabled only when `smallInDB && size < inlineThreshold`; the default cutoff is `DefaultInlineThreshold` | The content row and its idempotency result are committed by TiDB; there is no external provider side effect | **Supported** for every regular file strictly below the recorded threshold |
+| DB9 inline (`content_blob`) | `AgentDriveBackend.shouldStoreInDB`: enabled only when `smallInDB && size < inlineThreshold`; the default cutoff is `DefaultInlineThreshold` | The content row and its idempotency result are committed by TiDB; there is no external provider side effect | **Supported** for every regular file strictly below the recorded threshold |
 | `LocalS3Client` | `pkg/s3client` identifies it as the testing implementation | The in-process fake can model a bound, but this is not production evidence | **Test/E2E only**; never enables production promotion |
 | Native AWS/Aliyun/Tencent S3-compatible upload | `AWSS3Client.PresignUploadPart`; Aliyun and Tencent construct the same `AWSS3Client` | S3 checks presigned expiry when the HTTP request starts, not when its effect finishes; replay and in-flight parts lack a finite latest-landing proof | **Unsupported** |
 | Proxied AWS/Aliyun/Tencent S3-compatible upload or copy | Synchronous `AWSS3Client.PutObject`, `CompleteMultipartUpload`, and `UploadPartCopy`; the production interface has no proxied `UploadPart` operation | The interface returns no durable provider operation ID or provider-enforced latest-landing time. Context cancellation/timeout is not evidence that S3 cannot finish later | **Unsupported** |
@@ -1208,7 +1208,7 @@ documents that a transfer begun before a presigned URL expires can continue
 after expiry, because expiration is checked when the HTTP request starts
 ([presigned URL expiration](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)). It also documents that in-progress part uploads may still succeed after abort and must be listed/aborted until gone
 ([AbortMultipartUpload](https://docs.aws.amazon.com/AmazonS3/latest/API/API_AbortMultipartUpload.html)), while `CompleteMultipartUpload` may continue processing after its initial response and can report a later embedded error
-([CompleteMultipartUpload](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CompleteMultipartUpload.html)). A Drive9 proxy can bound request acceptance and body receipt, but it cannot add a provider guarantee absent from those APIs.
+([CompleteMultipartUpload](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CompleteMultipartUpload.html)). An Agent Drive proxy can bound request acceptance and body receipt, but it cannot add a provider guarantee absent from those APIs.
 
 `PlanImport` selects `db9_inline` only when inline storage is enabled for the
 tenant, every regular file is strictly smaller than the captured inline
@@ -1301,7 +1301,7 @@ scoped to the exact tenant, migration, content, attempt UUID, unique temporary
 object/upload identity, maximum bytes, and checksum header where supported. It
 cannot write any committed or sealed key.
 
-An eligible future adapter may use a Drive9 upload proxy, but the proxy alone
+An eligible future adapter may use an Agent Drive upload proxy, but the proxy alone
 is insufficient. A proxy grant has separate `accept_before`, `body_complete_before`,
 and `landing_not_after` bounds. The proxy admits the request only before the
 first bound, stops reading and fails it closed unless the complete bounded body
@@ -1344,7 +1344,7 @@ identity, mutation claim, and debt charge.
 Each grant records its three time bounds, exact provider write identity,
 maximum bytes, state, debt charge, and GC status before the capability is
 returned. Multipart grants permit only their numbered part generation;
-completion is an epoch-fenced Drive9 operation over an ordered, unique set of
+completion is an epoch-fenced Agent Drive operation over an ordered, unique set of
 accepted grant IDs and exact ETags/checksums. Reissuing a part number replaces
 the selected generation but does not erase the earlier generation's operation,
 debt, or cleanup obligation. A takeover always allocates a new attempt UUID,
@@ -2187,11 +2187,11 @@ again immediately before `CommitImport`. Any mismatch or symlink swap observed
 at those barriers aborts the import. Coordinator-owned traversal handles are
 marked internal and do not fail the open-handle validation.
 
-Supported mutations enter through Drive9/FUSE and are blocked by the subtree
+Supported mutations enter through Agent Drive/FUSE and are blocked by the subtree
 fence through commit. Raw mutation of the private local root is unsupported and
 cannot be made atomic with a remote transaction; a raw write after the final
 revalidation has begun may be quarantined after a successful commit. P1 is
-enabled only where the overlay root is private to Drive9. This is an explicit
+enabled only where the overlay root is private to Agent Drive. This is an explicit
 support boundary, not a claimed fail-closed guarantee. Closing it would require
 a filesystem snapshot or kernel-enforced external-writer exclusion and is a
 separate capability.
@@ -2408,7 +2408,7 @@ owner.
 
 ### Functional
 
-- the production `Dat9FS.Rename` entry point, with `AllowOther=false` so kernel
+- the production `AgentDriveFS.Rename` entry point, with `AllowOther=false` so kernel
   `default_permissions` is absent, rejects a cross-layer candidate when either
   parent lacks write or search permission, when either applicable sticky-dir
   ownership check fails, when the source is missing, when the destination is
@@ -3068,7 +3068,7 @@ external-object adapter:
 
 Tests must fail when independently deleting:
 
-- the production `Dat9FS.Rename` cross-layer call to the shared daemon-side
+- the production `AgentDriveFS.Rename` cross-layer call to the shared daemon-side
   POSIX preflight, or any required parent write/search, sticky-directory,
   source/target type, self-subtree, or target-emptiness check;
 - the fence manager's idempotent two-prefix resolution on any pre-record error,

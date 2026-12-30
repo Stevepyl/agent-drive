@@ -1,15 +1,12 @@
 ---
-title: Drive9 FUSE S3 Express Append Log Specification
+title: Agent Drive FUSE S3 Express Append Log Specification
 status: accepted-for-implementation
 date: 2026-09-02
 ---
 
 ## 1. Scope
 
-This specification describes the configuration, client, and FUSE changes
-inherited by `Stevepyl/agent-drive` from the upstream Drive9 project.
-Issue numbers in this document refer to the original Drive9 repository
-under `mem9-ai`.
+This specification describes the configuration, client and FUSE changes inherited from the original mem9-ai repository. Issue numbers refer to that repository.
 
 SQLite WAL is the initial workload and the acceptance case for issue #875.
 The client mechanism applies to any path explicitly declared by the mount
@@ -40,7 +37,7 @@ weakening SQLite `synchronous=FULL` durability.
 
 ### Out of scope
 
-1. Drive9 server, TiDB metadata, S3 Express credentials, or object lifecycle.
+1. Agent Drive server, TiDB metadata, S3 Express credentials, or object lifecycle.
 2. Automatic selection or classification of files that do not match an
    operator `--append-log` pattern. The limited SQLite header proof in scope
    is not automatic discovery.
@@ -50,7 +47,7 @@ weakening SQLite `synchronous=FULL` durability.
 5. Multi-writer coordination, direct S3 access, durable append-operation
    idempotency, or multipart rebase.
 
-The baseline Drive9 production estimate is **550-800 net LoC** (tests
+The baseline Agent Drive production estimate is **550-800 net LoC** (tests
 excluded). SQLite WAL generation reset adds **250-350 net LoC** and
 generation-shadow rotation adds **100-180 net LoC**, for a total estimate of
 **900-1,330 net LoC**. The increase accounts for mount
@@ -73,7 +70,7 @@ The FUSE mount accepts a repeatable path-pattern flag:
 The equivalent environment variable is:
 
 ```text
-DRIVE9_MOUNT_APPEND_LOG_PATTERNS
+AGENT_DRIVE_MOUNT_APPEND_LOG_PATTERNS
 ```
 
 The environment value contains one pattern per line. Environment and CLI
@@ -87,7 +84,7 @@ Pattern syntax, validation, and canonical matching reuse the existing
 `--local-only` / `--remote-only` `pathfilter` contract. Patterns match the
 canonical path inside the mounted filesystem, not the host mountpoint or the
 server path after `RemoteRoot` translation. The option is valid only for a
-Drive9-backed FUSE mount, not WebDAV or direct object-store mounts. A match
+Agent Drive-backed FUSE mount, not WebDAV or direct object-store mounts. A match
 does not override local-only, remote-only, layer, or read-only routing; only a
 remote-persistent writable file can use the append-log API.
 
@@ -129,7 +126,7 @@ still uses the layout-aware routing below; if stat reports `append_log`, FUSE
 uses conditional full-body PUT. This remains true after a server capability
 change.
 
-`StatResult` parses `X-Dat9-Content-Layout: single|append_log`. The field is not
+`StatResult` parses `X-Agent-Drive-Content-Layout: single|append_log`. The field is not
 an append eligibility gate: a missing, unknown, or `single` value does not
 override an explicit `--append-log` match for a pure extension. FUSE does not
 add a HEAD during `Open` solely to obtain content layout. Existing stat calls
@@ -154,8 +151,8 @@ AppendLog(ctx, path, tail, tailSize, expectedRevision, expectedSize)
 
 `tail` is an `io.Reader`; the client sets the explicit `Content-Length` from
 `tailSize` and does not buffer the whole request. It sends
-`POST /v1/fs/{path}?append-log`, `X-Dat9-Expected-Revision`, and
-`X-Dat9-Expected-Size`. All three sizes/revisions must be non-negative.
+`POST /v1/fs/{path}?append-log`, `X-Agent-Drive-Expected-Revision`, and
+`X-Agent-Drive-Expected-Size`. All three sizes/revisions must be non-negative.
 For a zero-byte append or conditional PUT, the client sends an explicit
 zero-length, non-chunked body.
 
@@ -179,8 +176,8 @@ WriteServerStreamConditional(ctx, path, body, size, expectedRevision)
     -> (revision, error)
 ```
 
-It sends exactly one ordinary HTTP PUT to the Drive9 server with an explicit
-content length and `X-Dat9-Expected-Revision`. Unlike
+It sends exactly one ordinary HTTP PUT to the Agent Drive server with an explicit
+content length and `X-Agent-Drive-Expected-Revision`. Unlike
 `WriteStreamConditional`, it never selects PATCH, V2 multipart, direct-upload,
 or legacy `POST ?append`, and it never follows an upload-plan fallback. This
 lets FUSE stream a complete immutable snapshot without selecting an upload
@@ -661,7 +658,7 @@ payload to become valid.
 
 ## 6. Reads, caches, and observability
 
-Drive9 continues to use the normal file read API. The server is responsible
+Agent Drive continues to use the normal file read API. The server is responsible
 for bounded S3 Express range reads. Open does not issue a content-layout HEAD
 for configured paths. An on-demand stat is allowed only for full-rewrite or
 generation-reset transport selection, or the explicit rebase retry.

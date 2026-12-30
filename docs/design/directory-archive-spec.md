@@ -1,5 +1,5 @@
 ---
-title: drive9 directory archive (drive9 fs archive)
+title: agent-drive directory archive (agent-drive fs archive)
 ---
 
 Design spec for downloading a remote directory tree as a single compressed
@@ -7,17 +7,17 @@ archive (tar.gz by default, zip optional), with profile-based file filtering.
 
 ## Motivation
 
-Agents and operators frequently need to materialize a remote drive9 tree as a
+Agents and operators frequently need to materialize a remote agent-drive tree as a
 single portable artifact — for handoff to a downstream tool, for offline
 inspection, or for snapshotting a workspace without mounting FUSE. Until now
-the only bulk-download path was `drive9 fs cp -r <remote> <local>`, which
-materializes a directory tree on disk. `drive9 fs archive` produces a single
+the only bulk-download path was `agent-drive fs cp -r <remote> <local>`, which
+materializes a directory tree on disk. `agent-drive fs archive` produces a single
 compressed file instead, streamable to stdout for piping.
 
 ## Command surface
 
 ```
-drive9 fs archive <remote:/dir> [<out>] [flags]
+agent-drive fs archive <remote:/dir> [<out>] [flags]
 ```
 
 | Flag | Default | Description |
@@ -39,12 +39,12 @@ or `--stdout` is given.
 ## Direction
 
 - **Remote → local only.** A remote→remote archive is meaningless (no local
-  artifact); a local→remote archive is the existing `drive9 pack` command's
+  artifact); a local→remote archive is the existing `agent-drive pack` command's
   job. `archive` deliberately does not overlap with `pack`.
 - The server stays purely file-level: there is no server-side tar/zip endpoint.
   The walk (`walkRemoteTreeBFS` via `c.ListCtx`) and per-leaf download
   (`c.ReadStream`) happen client-side, reusing the same primitives as
-  `drive9 fs cp -r` (PR #664). The archive writer is the only net-new glue.
+  `agent-drive fs cp -r` (PR #664). The archive writer is the only net-new glue.
 
 ## Filtering semantics
 
@@ -102,7 +102,7 @@ Character classes follow Go `path.Match` syntax, including non-empty classes
 and well-formed range endpoints. Invalid globs retain literal-equality fallback.
 Star backtracking stays on Unicode code-point boundaries: `*??` requires at least
 two characters. Backslashes are rejected in patterns, including character-class
-escapes, following drive9 path validation.
+escapes, following agent-drive path validation.
 
 ### Directory pruning
 
@@ -145,11 +145,11 @@ for directory entries.
 `archive` shares `walkRemoteTreeBFS` + `parallelTransfer` with `cp -r` but
 diverges at the write step (archive writer vs per-file download). `pack` is
 the inverse direction (local→remote) and uses a different archive layout
-(`drive9.pack.v1` manifest).
+(`agent-drive.pack.v1` manifest).
 
 ## TS SDK
 
-`clients/drive9-js` mirrors the API:
+`clients/agent-drive-js` mirrors the API:
 
 ```ts
 client.archive("/proj", { exclude: ["**/node_modules/**"] })
@@ -166,11 +166,11 @@ matching semantics aligned.
 
 ## Reused primitives
 
-- `walkRemoteTreeBFS` (`cmd/drive9/cli/cp_recursive.go`) — client-driven BFS
+- `walkRemoteTreeBFS` (`cmd/agent-drive/cli/cp_recursive.go`) — client-driven BFS
   tree walk via `c.ListCtx`.
 - `parallelTransfer` — bounded (16) concurrency with sibling-continues-on-
   failure semantics.
-- `loadProfileConfig` / `mergeProfileValues` (`cmd/drive9/cli/profile.go`) —
+- `loadProfileConfig` / `mergeProfileValues` (`cmd/agent-drive/cli/profile.go`) —
   profile loading and dedup-merge.
 - `pkg/pathfilter` (new) — extracted from `pkg/fuse/local_policy.go` so the
   CLI does not depend on `pkg/fuse`. The FUSE `LocalPolicy` is now a thin

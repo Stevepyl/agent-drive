@@ -1,4 +1,4 @@
-# drive9 vault — End-State Interaction Spec
+# agent-drive vault — End-State Interaction Spec
 
 Status: Proposed (four-way review: dev1 author, architect-1 / dev2 / adversary-2 review)
 Scope: End-state CLI is the normative surface (§0–§22 + Appendices). No P0 tactics. The `## Implementation status` section is the single allowed exception to "end-state only": it exists purely so reviewers can audit whether every Appendix A verb is live on `main` and gate the `Proposed → Accepted` flip; the normative spec itself does not describe any transitional shape.
@@ -20,10 +20,10 @@ One principle: authority follows the credential, not the command. Owners and del
 ## 1. Mount
 
 ```bash
-export DRIVE9_SERVER=https://drive9.example.com
-export DRIVE9_API_KEY=<owner-api-key>
+export AGENT_DRIVE_SERVER=https://agent-drive.example.com
+export AGENT_DRIVE_API_KEY=<owner-api-key>
 
-drive9 mount vault /n/vault
+agent-drive mount vault /n/vault
 ```
 
 - `mount <backend> <path>` is the top-level command. `vault` is a backend name (alongside `fs`, `kv`, …).
@@ -38,7 +38,7 @@ printf '%s' 'postgres://db.example.com:5432/app' > ./prod-db.envdir/DB_URL
 printf '%s' 'app_user'                           > ./prod-db.envdir/DB_USER
 printf '%s' 'super-secret-password'              > ./prod-db.envdir/DB_PASSWORD
 
-drive9 vault put /n/vault/prod-db --from ./prod-db.envdir
+agent-drive vault put /n/vault/prod-db --from ./prod-db.envdir
 ```
 
 `put` is defined as **wholesale replace**: the secret's visible key set after the call equals the key set in `<dir>`. Keys that exist server-side but are absent from `<dir>` are deleted; keys present in `<dir>` are written. There is exactly one mode — no merge/upsert flag, no `--prune` flag. Incremental edits use the data-plane (§3 `printf >` / §5 `rm`).
@@ -76,7 +76,7 @@ ls /n/vault/prod-db
 
 ## 4.1 Virtual-File Output Contract (`@env`)
 
-`@env` is a virtual file whose byte contract is normative. Consumers (human pipeline, `drive9 vault with`, CI scripts) MUST be able to parse it with no ambiguity.
+`@env` is a virtual file whose byte contract is normative. Consumers (human pipeline, `agent-drive vault with`, CI scripts) MUST be able to parse it with no ambiguity.
 
 ### 4.1.1 Output format
 
@@ -98,7 +98,7 @@ For each key–value pair visible under the current principal, `cat @env` emits 
 
 ### 4.1.3 Illegal-key handling (fail-fast)
 
-If any visible key violates `[A-Z_][A-Z0-9_]*`, `cat @env` MUST fail with `EACCES` and emit no partial output. The spec does not silently skip illegal keys, and does not coerce them (no lower-to-upper casing, no `-` → `_` substitution). Callers wanting to inject such keys into a child process must materialise them explicitly via `drive9 vault with` (which applies the same rejection) or handle them out of band.
+If any visible key violates `[A-Z_][A-Z0-9_]*`, `cat @env` MUST fail with `EACCES` and emit no partial output. The spec does not silently skip illegal keys, and does not coerce them (no lower-to-upper casing, no `-` → `_` substitution). Callers wanting to inject such keys into a child process must materialise them explicitly via `agent-drive vault with` (which applies the same rejection) or handle them out of band.
 
 If any value contains a control character (`\x00`–`\x1f` except `\t`) the same `EACCES` rule applies; `printf %q` is not defined over unrestricted control bytes and the contract refuses to invent framing.
 
@@ -117,13 +117,13 @@ An owner with a tenant API key (or an owner active context) can read secret valu
 
 ```bash
 # Single field
-drive9 vault get prod-db/DB_URL
+agent-drive vault get prod-db/DB_URL
 
 # Whole secret (all fields)
-drive9 vault get prod-db [--json|--env]
+agent-drive vault get prod-db [--json|--env]
 
 # Inject into child process
-drive9 vault with /n/vault/prod-db -- ./myapp
+agent-drive vault with /n/vault/prod-db -- ./myapp
 ```
 
 When the credential resolver (§14.2) yields `CredentialOwner`, the CLI dispatches to the owner-read server endpoint (below). When it yields `CredentialDelegated`, the CLI dispatches to the existing capability-gated `/v1/vault/read/*` endpoint. The resolver result is the **sole routing decision**; the CLI MUST NOT inspect the credential value to guess its kind.
@@ -169,7 +169,7 @@ Owner-read events use `token_id=owner:<api_key_id>` and `adapter=management-api`
 
 ### FUSE exclusion (deferred)
 
-Owner-read through `drive9 mount vault` is **not part of this increment**. Owner visibility = all secrets (unscoped); delegated visibility = scoped secrets. Mixing these in one mount would require two different `Lookup`/`ReadDir` contracts and would violate the existence-oracle invariant (§11). A future spec increment may introduce an owner-mode mount if needed.
+Owner-read through `agent-drive mount vault` is **not part of this increment**. Owner visibility = all secrets (unscoped); delegated visibility = scoped secrets. Mixing these in one mount would require two different `Lookup`/`ReadDir` contracts and would violate the existence-oracle invariant (§11). A future spec increment may introduce an owner-mode mount if needed.
 
 ## 5. Delete
 
@@ -184,29 +184,29 @@ rm -r /n/vault/prod-db               # delete the whole secret
 
 ### Whole secret, read-only, 1 hour
 ```bash
-drive9 vault grant /n/vault/prod-db --agent alice --perm read --ttl 1h
+agent-drive vault grant /n/vault/prod-db --agent alice --perm read --ttl 1h
 ```
 
 ### Single key, 30 min
 ```bash
-drive9 vault grant /n/vault/prod-db/DB_URL --agent alice --perm read --ttl 30m
+agent-drive vault grant /n/vault/prod-db/DB_URL --agent alice --perm read --ttl 30m
 ```
 
 ### Multiple scopes in one grant
 ```bash
-drive9 vault grant /n/vault/prod-db/DB_URL /n/vault/prod-db/DB_USER \
+agent-drive vault grant /n/vault/prod-db/DB_URL /n/vault/prod-db/DB_USER \
   --agent alice --perm read --ttl 1h
 ```
 
 ### Write permission (e.g. credential rotation)
 ```bash
-drive9 vault grant /n/vault/prod-db/DB_PASSWORD --agent rotator --perm write --ttl 10m
+agent-drive vault grant /n/vault/prod-db/DB_PASSWORD --agent rotator --perm write --ttl 10m
 ```
 
 ### Default output (human)
 
 ```
-drive9 ctx import --from-file -
+agent-drive ctx import --from-file -
 <jwt>
 ---
 grant_id:   grt_7f2a...
@@ -220,8 +220,8 @@ The default human output is **not a stable parse target** — the exact layout (
 ### Machine output
 
 ```bash
-drive9 vault grant ... --token-only       # prints raw JWT to stdout, nothing else
-drive9 vault grant ... --json             # prints {token, grant_id, expires_at, scope[], perm, ttl}
+agent-drive vault grant ... --token-only       # prints raw JWT to stdout, nothing else
+agent-drive vault grant ... --json             # prints {token, grant_id, expires_at, scope[], perm, ttl}
 ```
 
 Rules:
@@ -236,12 +236,12 @@ Rules:
 # Alice receives the grant block from §6, saves the JWT body to a 0600 file
 install -m 600 /dev/null ~/alice-grant.jwt
 $EDITOR ~/alice-grant.jwt                        # paste the JWT line
-drive9 ctx import --from-file ~/alice-grant.jwt  # writes a new delegated context
+agent-drive ctx import --from-file ~/alice-grant.jwt  # writes a new delegated context
 rm ~/alice-grant.jwt
 
-drive9 ctx use alice-prod-db          # activate it
+agent-drive ctx use alice-prod-db          # activate it
 
-drive9 mount vault /n/vault
+agent-drive mount vault /n/vault
 cat /n/vault/prod-db/DB_URL           # OK
 ls  /n/vault/prod-db                  # only scoped-visible keys
 cat /n/vault/prod-db/DB_PASSWORD      # ENOENT (not visible under this grant)
@@ -252,7 +252,7 @@ Authority follows the credential. Owner and delegatee run identical `mount` / `c
 ## 8. Revoke
 
 ```bash
-drive9 vault revoke grt_7f2a
+agent-drive vault revoke grt_7f2a
 ```
 
 Effects:
@@ -263,12 +263,12 @@ Effects:
 ## 9. Inject Secrets into a Child Process
 
 ```bash
-drive9 vault with /n/vault/prod-db -- ./myapp
+agent-drive vault with /n/vault/prod-db -- ./myapp
 ```
 
 Semantics: read `@env`, fork, inject env vars into the child, exec. When the child exits, the env is gone (the parent shell never sees the values).
 
-`vault with` **MUST** strip `DRIVE9_API_KEY`, `DRIVE9_VAULT_TOKEN`, and `DRIVE9_SERVER` from the child's environment before injecting `@env`. Rationale: the parent shell may hold drive9 credentials for a different principal (e.g. the caller is a delegatee in one tenant and an owner in another); inheriting those alongside the injected `@env` would give the child ambient authority beyond the scope of the grant being used. The strip is unconditional — it applies even when the parent's `DRIVE9_*` variables are unset, absent, or identical to the current mount's credential — to keep the child's environment a function of `@env` alone.
+`vault with` **MUST** strip `AGENT_DRIVE_API_KEY`, `AGENT_DRIVE_VAULT_TOKEN`, and `AGENT_DRIVE_SERVER` from the child's environment before injecting `@env`. Rationale: the parent shell may hold agent-drive credentials for a different principal (e.g. the caller is a delegatee in one tenant and an owner in another); inheriting those alongside the injected `@env` would give the child ambient authority beyond the scope of the grant being used. The strip is unconditional — it applies even when the parent's `AGENT_DRIVE_*` variables are unset, absent, or identical to the current mount's credential — to keep the child's environment a function of `@env` alone.
 
 ## 10. Audit
 
@@ -335,14 +335,14 @@ Core rules:
 
 This table is locked. The auth lifecycle (§17) layers **local short-circuits** (e.g. `ctx use` on an expired context refuses client-side) **on top of** the server-side stale-auth case — those short-circuits do not introduce a new errno.
 
-**Annotation convention.** Where example outputs in this spec and the quickstart show errno lines followed by parenthetical guidance (e.g. `cat: Permission denied  (run 'drive9 umount /n/vault && drive9 mount vault /n/vault' after updating the context)`), the parenthetical is a **documentation annotation** intended for the reader, not literal `cat`/`ls` stderr output. The POSIX `cat`/`ls` utilities emit only the errno text; the remount hint is a spec-level explanation of what the user should do next, delivered out-of-band (man page, quickstart). No new verb is introduced to deliver this hint inline.
+**Annotation convention.** Where example outputs in this spec and the quickstart show errno lines followed by parenthetical guidance (e.g. `cat: Permission denied  (run 'agent-drive umount /n/vault && agent-drive mount vault /n/vault' after updating the context)`), the parenthetical is a **documentation annotation** intended for the reader, not literal `cat`/`ls` stderr output. The POSIX `cat`/`ls` utilities emit only the errno text; the remount hint is a spec-level explanation of what the user should do next, delivered out-of-band (man page, quickstart). No new verb is introduced to deliver this hint inline.
 
 ## 12. Recovery After Credential Rotation
 
 ```bash
-drive9 ctx use <new-context>
-drive9 umount /n/vault
-drive9 mount vault /n/vault
+agent-drive ctx use <new-context>
+agent-drive umount /n/vault
+agent-drive mount vault /n/vault
 ```
 
 A mount's credential binding is fixed at mount time (Invariant #3). To rotate to a new context, `umount` the running mount and `mount` again — the new mount picks up the active context on startup. There is no in-process rebind in M1; `vault reauth` is deferred to a post-M1 increment (§17).
@@ -353,7 +353,7 @@ Operator note: `umount` refuses with `EBUSY` while any process holds an open fil
 
 ## 13. Contexts — Primary Credential Binding
 
-Contexts live in `~/.drive9/config`. A context is either an **owner** context (long-lived API key) or a **delegated** context (JWT issued by `vault grant`). Both kinds coexist in the same config; exactly one is active at any moment (Invariant #6).
+Contexts live in `~/.agent-drive/config`. A context is either an **owner** context (long-lived API key) or a **delegated** context (JWT issued by `vault grant`). Both kinds coexist in the same config; exactly one is active at any moment (Invariant #6).
 
 ### 13.1 Context schema
 
@@ -378,23 +378,23 @@ The delegated fields are populated by locally decoding the JWT payload (see §16
 ### 13.2 Context verbs
 
 ```bash
-drive9 ctx add --api-key <key> [--name <n>] [--server <url>]      # add owner context
-drive9 ctx show [--json] [--reveal]                               # show the active context (masked by default in text and JSON)
-drive9 ctx import --from-file <path>                              # add delegated context from a file
-drive9 ctx import [--from-file -]                                 # add delegated context from stdin (default when stdin is a pipe)
-drive9 ctx ls [-l|--json]                                         # list contexts (offline — reads only local config)
-drive9 ctx use <name>                                             # activate a context
-drive9 ctx rm <name>                                              # delete a context
+agent-drive ctx add --api-key <key> [--name <n>] [--server <url>]      # add owner context
+agent-drive ctx show [--json] [--reveal]                               # show the active context (masked by default in text and JSON)
+agent-drive ctx import --from-file <path>                              # add delegated context from a file
+agent-drive ctx import [--from-file -]                                 # add delegated context from stdin (default when stdin is a pipe)
+agent-drive ctx ls [-l|--json]                                         # list contexts (offline — reads only local config)
+agent-drive ctx use <name>                                             # activate a context
+agent-drive ctx rm <name>                                              # delete a context
 ```
 
 Both `ctx import` forms are equivalent in effect. Stdin is read by default when stdin is a pipe (`isatty(0) == false`); the explicit `--from-file -` form is accepted for scripts that want the intent to be unambiguous. When stdin is a TTY and no `--from-file` is supplied, `ctx import` exits with `EINVAL` and prints a one-line help pointing at the two canonical forms (see §13.3).
 
-`ctx show` renders the active context only. Text and JSON output are both masked by default; `--reveal` disables masking for the credential field in either form. `ctx show --json` emits a single JSON value: the active-context object when one exists, or JSON `null` when no context is active. Bare `drive9 ctx` is shorthand for the default text form of `drive9 ctx show`.
+`ctx show` renders the active context only. Text and JSON output are both masked by default; `--reveal` disables masking for the credential field in either form. `ctx show --json` emits a single JSON value: the active-context object when one exists, or JSON `null` when no context is active. Bare `agent-drive ctx` is shorthand for the default text form of `agent-drive ctx show`.
 
-**Canonical pipe handoff.** The default human output of `drive9 vault grant` (see §6) is *not* pipe-safe — it prints `grant_id` and `expires_at` lines in addition to the JWT. To pipe grant output directly into `ctx import`, use `drive9 vault grant ... --token-only`, which prints only the bare JWT. The end-to-end canonical pipeline is:
+**Canonical pipe handoff.** The default human output of `agent-drive vault grant` (see §6) is *not* pipe-safe — it prints `grant_id` and `expires_at` lines in addition to the JWT. To pipe grant output directly into `ctx import`, use `agent-drive vault grant ... --token-only`, which prints only the bare JWT. The end-to-end canonical pipeline is:
 
 ```bash
-drive9 vault grant <scope> --agent <a> --perm <p> --ttl <t> --token-only | drive9 ctx import
+agent-drive vault grant <scope> --agent <a> --perm <p> --ttl <t> --token-only | agent-drive ctx import
 ```
 
 The human default form is intentionally non-parseable; it exists so an owner reading their terminal can eyeball the grant id and expiry, not so it can be piped.
@@ -416,20 +416,20 @@ SCOPE rendering:
 - Single-scope delegated contexts show the full scope path.
 - Multi-scope delegated contexts (§6 allows multiple scopes per grant) show the first scope followed by `+N`, where `N` is the count of remaining scopes.
 - Owner contexts render as `*` (unbounded).
-- To see the full scope list, use `drive9 ctx ls -l` (long form) or `drive9 ctx ls --json`.
+- To see the full scope list, use `agent-drive ctx ls -l` (long form) or `agent-drive ctx ls --json`.
 
 ### 13.3 `ctx import` contract (MUST)
 
 Input modes:
 
-- `drive9 ctx import --from-file <path>` reads the JWT from a file.
-- `drive9 ctx import --from-file -` reads the JWT from stdin explicitly.
-- `drive9 ctx import` (no arguments) reads the JWT from stdin iff stdin is not a TTY. When stdin is a TTY, `ctx import` exits `EINVAL` and prints:
+- `agent-drive ctx import --from-file <path>` reads the JWT from a file.
+- `agent-drive ctx import --from-file -` reads the JWT from stdin explicitly.
+- `agent-drive ctx import` (no arguments) reads the JWT from stdin iff stdin is not a TTY. When stdin is a TTY, `ctx import` exits `EINVAL` and prints:
 
   ```
   error: no JWT on stdin. Use one of:
-    drive9 ctx import --from-file <path>
-    <producer> | drive9 ctx import
+    agent-drive ctx import --from-file <path>
+    <producer> | agent-drive ctx import
   ```
 
 In both modes (file and stdin), the JWT must be a single token with surrounding whitespace trimmed. The JWT **MUST NOT** be passed as a positional argument; that form was removed because a runtime warning cannot unexpose a secret that has already reached shell history and `/proc/<pid>/cmdline`.
@@ -450,74 +450,74 @@ Environment variables are **not** the primary credential channel. They exist as 
 
 ### 14.1 Variables
 
-- `DRIVE9_API_KEY` — owner credential override.
-- `DRIVE9_VAULT_TOKEN` — delegated credential override (JWT).
-- `DRIVE9_SERVER` — server URL override (orthogonal to credentials — see §14.2).
+- `AGENT_DRIVE_API_KEY` — owner credential override.
+- `AGENT_DRIVE_VAULT_TOKEN` — delegated credential override (JWT).
+- `AGENT_DRIVE_SERVER` — server URL override (orthogonal to credentials — see §14.2).
 
-The **dual-principal separation is locked**: there is no single combined variable. `DRIVE9_VAULT_TOKEN` and `DRIVE9_API_KEY` remain distinct knobs; collapsing them is prohibited.
+The **dual-principal separation is locked**: there is no single combined variable. `AGENT_DRIVE_VAULT_TOKEN` and `AGENT_DRIVE_API_KEY` remain distinct knobs; collapsing them is prohibited.
 
 ### 14.2 Priority
 
 Credential resolution (first match wins):
 
 1. Explicit CLI flag (`--api-key`, etc., where the verb accepts one)
-2. `DRIVE9_VAULT_TOKEN` (narrower — delegated)
-3. `DRIVE9_API_KEY` (broader — owner)
-4. Active context in `~/.drive9/config`
+2. `AGENT_DRIVE_VAULT_TOKEN` (narrower — delegated)
+3. `AGENT_DRIVE_API_KEY` (broader — owner)
+4. Active context in `~/.agent-drive/config`
 
 Rules 2 vs 3 implement narrower-wins so that a scoped token never falls back to owner authority within the env channel. Rule 4 means the active context only applies when no flag or env override is present.
 
 **Explicit-empty flag values are rejected at parse time.** `--api-key=""` (or `--server=""`) MUST fail with a client-side error before any credential resolution runs. Treating an explicit empty string as "unset and fall through" would reintroduce the same silent-fallthrough class the set-but-invalid rule below closes — named, empty, and missing are three distinct states, and the only safe handling for "named-but-empty" is to refuse.
 
-A set-but-invalid `DRIVE9_VAULT_TOKEN` (malformed, expired, revoked, or signed by an unknown issuer) fails as `EACCES` via the standard stale-auth path in §11. It **MUST NOT** fall through to `DRIVE9_API_KEY` or to the active context — "first match wins" is token-presence, not token-validity. Users who want the broader owner authority must unset `DRIVE9_VAULT_TOKEN` explicitly.
+A set-but-invalid `AGENT_DRIVE_VAULT_TOKEN` (malformed, expired, revoked, or signed by an unknown issuer) fails as `EACCES` via the standard stale-auth path in §11. It **MUST NOT** fall through to `AGENT_DRIVE_API_KEY` or to the active context — "first match wins" is token-presence, not token-validity. Users who want the broader owner authority must unset `AGENT_DRIVE_VAULT_TOKEN` explicitly.
 
 **Routing invariant (Normative MUST).** CLI verbs that read secret values (`vault get`, `vault with`) MUST route based on `ResolveCredentials().Kind`, not by inspecting raw environment variables:
 
-- `Kind == CredentialDelegated` → capability-read path (`/v1/vault/read/*`). This covers both `DRIVE9_VAULT_TOKEN` env and active delegated contexts from `ctx import`/`ctx use`.
-- `Kind == CredentialOwner` → owner-read path (`/v1/vault/secrets/{name}/value`). This covers both `DRIVE9_API_KEY` env and active owner contexts.
+- `Kind == CredentialDelegated` → capability-read path (`/v1/vault/read/*`). This covers both `AGENT_DRIVE_VAULT_TOKEN` env and active delegated contexts from `ctx import`/`ctx use`.
+- `Kind == CredentialOwner` → owner-read path (`/v1/vault/secrets/{name}/value`). This covers both `AGENT_DRIVE_API_KEY` env and active owner contexts.
 - `Kind == CredentialNone` → error (no credential available).
 
-The unified credential resolver (`ResolveCredentials()`) is the **sole source-of-truth** for this routing decision. Bypassing it (e.g. checking `os.Getenv(DRIVE9_VAULT_TOKEN) != ""` directly) would miss delegated active contexts and break the credential-resolution contract.
+The unified credential resolver (`ResolveCredentials()`) is the **sole source-of-truth** for this routing decision. Bypassing it (e.g. checking `os.Getenv(AGENT_DRIVE_VAULT_TOKEN) != ""` directly) would miss delegated active contexts and break the credential-resolution contract.
 
-**No-fallthrough invariant (Normative MUST).** Once `ResolveCredentials()` yields `CredentialDelegated`, the CLI MUST commit to the token-read path. If the server returns 401 (expired, revoked, malformed token), the CLI MUST surface that error and terminate. It MUST NOT catch the 401 and silently retry via the owner-read path, even if a valid `DRIVE9_API_KEY` is also present in the environment. This prevents a stale delegated token from silently escalating to full owner visibility.
+**No-fallthrough invariant (Normative MUST).** Once `ResolveCredentials()` yields `CredentialDelegated`, the CLI MUST commit to the token-read path. If the server returns 401 (expired, revoked, malformed token), the CLI MUST surface that error and terminate. It MUST NOT catch the 401 and silently retry via the owner-read path, even if a valid `AGENT_DRIVE_API_KEY` is also present in the environment. This prevents a stale delegated token from silently escalating to full owner visibility.
 
 Server URL resolution is **orthogonal** to credential resolution:
 
 1. Explicit `--server` flag
 2. The `server` field of the active context
-3. `DRIVE9_SERVER`
-4. Top-level `server` in `~/.drive9/config`
+3. `AGENT_DRIVE_SERVER`
+4. Top-level `server` in `~/.agent-drive/config`
 5. Compiled-in default
 
-`ctx use` intentionally binds the active context's server before the process environment's `DRIVE9_SERVER`. This prevents a stale shell export from silently routing an active context's credential to the wrong drive9 server after switching contexts. Environment credentials still override context credentials; only server routing prefers the active context's explicit `server` field.
+`ctx use` intentionally binds the active context's server before the process environment's `AGENT_DRIVE_SERVER`. This prevents a stale shell export from silently routing an active context's credential to the wrong agent-drive server after switching contexts. Environment credentials still override context credentials; only server routing prefers the active context's explicit `server` field.
 
-For explicit filesystem context paths (`<ctx>:/path`), the named context's `server` field has the same priority as the active context's server. If the named context omits `server`, fallback is `DRIVE9_SERVER`, then top-level config `server`, then the compiled default.
+For explicit filesystem context paths (`<ctx>:/path`), the named context's `server` field has the same priority as the active context's server. If the named context omits `server`, fallback is `AGENT_DRIVE_SERVER`, then top-level config `server`, then the compiled default.
 
-Migration note: CI jobs, containers, and one-off scripts that previously relied on `DRIVE9_SERVER` to override an active context with its own `server` must either switch to a context whose `server` points at the desired endpoint, clear/replace the active context before invoking drive9, or pass an explicit `--server` flag on commands that support it. If the resulting (server, credential) pair is mismatched (e.g. a JWT signed by a different issuer), the server rejects the request with `EACCES` via the standard stale-auth path (§11). No new error model is introduced.
+Migration note: CI jobs, containers, and one-off scripts that previously relied on `AGENT_DRIVE_SERVER` to override an active context with its own `server` must either switch to a context whose `server` points at the desired endpoint, clear/replace the active context before invoking agent-drive, or pass an explicit `--server` flag on commands that support it. If the resulting (server, credential) pair is mismatched (e.g. a JWT signed by a different issuer), the server rejects the request with `EACCES` via the standard stale-auth path (§11). No new error model is introduced.
 
 ### 14.3 Activation mechanics
 
 At most one credential is bound to a mount. When both env overrides and an active context exist, the env override wins. This is a mechanism detail, not a second authorization layer — the chosen credential is then validated by the server on every request (Invariant #7).
 
-**Unsetenv-after-read (mitigation).** After the credential resolver reads `DRIVE9_VAULT_TOKEN`, `DRIVE9_API_KEY`, and `DRIVE9_SERVER`, it **MUST** unset those variables in the current process before spawning any child (e.g. `secret exec`, subprocesses invoked by CLI verbs). This prevents a drive9 invocation from leaking the caller's credential into a descendant process through `/proc/<pid>/environ` or through `os.Environ()` propagation. Callers that explicitly need a child to see a drive9 credential must re-inject it through the child's declared ingress (a file, a `--token` argument the child accepts, or its own env lookup before spawning drive9). This rule applies even when another credential "won" priority — all three variables are always sunk, regardless of which one was consumed, to avoid stranded leakable values.
+**Unsetenv-after-read (mitigation).** After the credential resolver reads `AGENT_DRIVE_VAULT_TOKEN`, `AGENT_DRIVE_API_KEY`, and `AGENT_DRIVE_SERVER`, it **MUST** unset those variables in the current process before spawning any child (e.g. `secret exec`, subprocesses invoked by CLI verbs). This prevents an agent-drive invocation from leaking the caller's credential into a descendant process through `/proc/<pid>/environ` or through `os.Environ()` propagation. Callers that explicitly need a child to see an agent-drive credential must re-inject it through the child's declared ingress (a file, a `--token` argument the child accepts, or its own env lookup before spawning agent-drive). This rule applies even when another credential "won" priority — all three variables are always sunk, regardless of which one was consumed, to avoid stranded leakable values.
 
 ## 15. Grant → Context Flow (End-to-End)
 
 ### Owner
 
 ```bash
-drive9 ctx use owner-prod
-drive9 mount vault /n/vault
+agent-drive ctx use owner-prod
+agent-drive mount vault /n/vault
 
 mkdir -p ./prod-db.envdir
 printf 'postgres://db.example.com:5432/app' > ./prod-db.envdir/DB_URL
 printf 'app_user'                           > ./prod-db.envdir/DB_USER
 printf 'super-secret-password'              > ./prod-db.envdir/DB_PASSWORD
-drive9 vault put /n/vault/prod-db --from ./prod-db.envdir
+agent-drive vault put /n/vault/prod-db --from ./prod-db.envdir
 
-drive9 vault grant /n/vault/prod-db/DB_URL --agent alice --perm read --ttl 1h
+agent-drive vault grant /n/vault/prod-db/DB_URL --agent alice --perm read --ttl 1h
 # stdout:
-# drive9 ctx import --from-file -
+# agent-drive ctx import --from-file -
 # vt_eyJhbGc...
 # ---
 # grant_id:   grt_7f2a
@@ -531,28 +531,28 @@ Owner sends Alice the whole block through a secure channel (password-manager sha
 ```bash
 install -m 600 /dev/null ~/alice-grant.jwt
 $EDITOR ~/alice-grant.jwt                # paste the JWT body, save
-drive9 ctx import --from-file ~/alice-grant.jwt  # decodes JWT locally, writes delegated context
+agent-drive ctx import --from-file ~/alice-grant.jwt  # decodes JWT locally, writes delegated context
 rm ~/alice-grant.jwt
 
-drive9 ctx use alice-prod-db             # activates it
-drive9 mount vault /n/vault
+agent-drive ctx use alice-prod-db             # activates it
+agent-drive mount vault /n/vault
 
 cat /n/vault/prod-db/DB_URL              # OK
 cat /n/vault/prod-db/DB_PASSWORD         # ENOENT
-drive9 vault with /n/vault/prod-db -- ./alice-tool
+agent-drive vault with /n/vault/prod-db -- ./alice-tool
 ```
 
 ### Owner revokes early
 
 ```bash
-drive9 vault revoke grt_7f2a
+agent-drive vault revoke grt_7f2a
 ```
 
 ### Alice’s next read
 
 ```bash
 cat /n/vault/prod-db/DB_URL
-# cat: Permission denied  (run `drive9 umount /n/vault && drive9 mount vault /n/vault` after updating the context)
+# cat: Permission denied  (run `agent-drive umount /n/vault && agent-drive mount vault /n/vault` after updating the context)
 ```
 
 ## 16. Security Note (Normative MUST)
@@ -587,7 +587,7 @@ This is locked as Invariant #7.
 
 A mount is bound to one credential at mount time and does not silently follow later context changes (Invariant #3). Running `ctx use <other>` after mounting **does not re-bind** the mount. To change a running mount's credential, the owner `umount`s and then `mount`s again; the new mount binds to whatever the active context (or env override) resolves to at startup. This is the intended behaviour — it keeps the authority model predictable for long-running mounts — and is captured in Invariant #6.
 
-**`vault reauth` is deferred.** An in-process rebind verb was considered for M1 and excluded: introducing it requires a second drive9-process control plane (Unix-domain socket listener in the mount process, a CLI-side dialer, a mount-disambiguation identity, and atomic client-pointer swap inside every FUSE op). The `umount + mount` escape hatch covers the same functional contract without expanding the IPC surface. A post-M1 spec increment MAY reintroduce `vault reauth` if operational evidence shows the remount cadence is disruptive; that increment is additive and does not alter the rules below.
+**`vault reauth` is deferred.** An in-process rebind verb was considered for M1 and excluded: introducing it requires a second agent-drive-process control plane (Unix-domain socket listener in the mount process, a CLI-side dialer, a mount-disambiguation identity, and atomic client-pointer swap inside every FUSE op). The `umount + mount` escape hatch covers the same functional contract without expanding the IPC surface. A post-M1 spec increment MAY reintroduce `vault reauth` if operational evidence shows the remount cadence is disruptive; that increment is additive and does not alter the rules below.
 
 Local short-circuits exist to make UX responsive. They are layered **on top of** the normative errno table (§11), not instead of it.
 
@@ -608,7 +608,7 @@ The three local short-circuits (`ctx import` / `ctx ls` / `ctx use`) are client-
 3. **One mount, one principal**: a mount is bound to exactly one credential at mount time; stale/revoked credentials do not silently fall back to any other identity.
 4. **Field names are sensitive metadata**: key names are not disclosed via errno, audit (to the delegatee), or listing unless the principal has permission.
 5. **Grants do not cascade-revoke on `rm`**: removing a key leaves existing grants syntactically intact; holders observe `ENOENT`, and audit records `affected_grants`.
-6. **One active context at a time**: `~/.drive9/config` MAY hold any number of contexts (owner and delegated, mixed); at most one is active. Switching contexts does not silently re-bind an already-mounted mount. To change a running mount's credential, `umount` and `mount` again; the new mount picks up the current active context (or env override) at startup. An in-process rebind (`vault reauth`) is **not** part of M1 (§17) — it MAY be added in a later spec increment without altering this invariant.
+6. **One active context at a time**: `~/.agent-drive/config` MAY hold any number of contexts (owner and delegated, mixed); at most one is active. Switching contexts does not silently re-bind an already-mounted mount. To change a running mount's credential, `umount` and `mount` again; the new mount picks up the current active context (or env override) at startup. An in-process rebind (`vault reauth`) is **not** part of M1 (§17) — it MAY be added in a later spec increment without altering this invariant.
 7. **Client-side JWT decoding is UX-only**: local decode populates `ctx` metadata and enables offline `ctx ls`; it **MUST NOT** substitute for server-side validation. The server **MUST** re-check signature, TTL, and revocation on every request.
 8. **Issuer trust is TOFU (trust-on-first-use) in v0**: `ctx import` populates the context's `server` field from the JWT's `iss` claim with no network round-trip and no allow-list check. Invariant #7 does **not** protect against a malicious `iss` — the server being contacted is itself attacker-controlled and will validate its own signatures. Mitigation is delivery-channel-level (see §13.3 and §16); an issuer allow-list / `--expect-issuer` path is deferred (see §22). Implementations **MUST NOT** add a silent issuer check that only validates shape or reachability; such a check provides false assurance and is prohibited.
 9. **Response schema parity (owner-read ↔ capability-read)**: the owner-read endpoints (`/v1/vault/secrets/{name}/value[/{field}]`) MUST return byte-identical response shape (Content-Type, JSON structure, status codes) as the corresponding capability-read endpoints (`/v1/vault/read/{name}[/{field}]`). Dual-dispatch is a routing concern only; consumers MUST be able to parse either endpoint's output with the same code path. See §4.2 for the full contract.
@@ -627,13 +627,13 @@ The three local short-circuits (`ctx import` / `ctx ls` / `ctx use`) are client-
 
 ## 20. I/O Contracts (CLI Emit Surface, Normative)
 
-§20 defines the I/O framing contract for every `drive9` CLI verb specified at or after this section. It exists to preserve Unix-pipe composability ("reuse POSIX, don't invent new fan-in/fan-out protocols") while keeping credential-material and identifier-material on strictly separated channels.
+§20 defines the I/O framing contract for every `agent-drive` CLI verb specified at or after this section. It exists to preserve Unix-pipe composability ("reuse POSIX, don't invent new fan-in/fan-out protocols") while keeping credential-material and identifier-material on strictly separated channels.
 
 **Scope.** Rules 1–5 apply to **Layer 2 (control-plane emit surface)** and **Layer 3 (state-binding verbs)** of the CLI. They do **not** apply to:
 - **Layer 1** data-plane reads through the mounted FUSE tree (`cat /n/vault/<s>/<k>`, `ls`, `rm`, `printf >`) — the POSIX byte contract governs those, not §20.
-- Verbs specified **before** this spec increment (legacy `drive9 secret get/grant/revoke/exec` etc.) — §20 is **applies-forward** and does not re-spec those surfaces.
+- Verbs specified **before** this spec increment (legacy `agent-drive secret get/grant/revoke/exec` etc.) — §20 is **applies-forward** and does not re-spec those surfaces.
 
-**Identifier Invariant (Normative MUST).** The tokens `grant_id`, context name, and `scope path` are **handles**, not credentials. No verb MUST accept them as authentication input or as a means to re-derive/retrieve a token. They are safe to pass as command-line arguments, to log, and to distribute in-band. Credentials (`DRIVE9_API_KEY`, `DRIVE9_VAULT_TOKEN`, JWT bodies) remain §14 / §16 governed and MUST NOT flow through argv.
+**Identifier Invariant (Normative MUST).** The tokens `grant_id`, context name, and `scope path` are **handles**, not credentials. No verb MUST accept them as authentication input or as a means to re-derive/retrieve a token. They are safe to pass as command-line arguments, to log, and to distribute in-band. Credentials (`AGENT_DRIVE_API_KEY`, `AGENT_DRIVE_VAULT_TOKEN`, JWT bodies) remain §14 / §16 governed and MUST NOT flow through argv.
 
 ### Rule 1 — Emit mode is a three-way mutex
 
@@ -670,16 +670,16 @@ Verbs MUST route input by the **class of payload**, not by convenience:
 **Fan-in example** (class 2):
 
 ```bash
-drive9 vault revoke grt_7f2a grt_9c13 grt_bbaa
+agent-drive vault revoke grt_7f2a grt_9c13 grt_bbaa
 # or via xargs:
-cat ids.txt | xargs drive9 vault revoke
+cat ids.txt | xargs agent-drive vault revoke
 ```
 
 **Continue-on-error semantics for variadic class-2 verbs.** When processing more than one identifier, the verb MUST attempt every identifier, collect per-identifier errors, and exit with the **first** non-zero errno (preserving the semantic of the earliest failure). stderr emits one line per failed identifier. A partial success MUST NOT exit 0.
 
 **Class-2 verbs ignore stdin.** When argv supplies one or more identifiers, stdin is not consumed. Redirecting stdin into a class-2 verb is not an error but the input is discarded — the verb is not a filter.
 
-**Not in scope for Rule 3.** `drive9 ctx rm <name>` remains single-arg per §13 / B1; this increment does not re-spec it as variadic. A future spec increment may extend `ctx rm` if needed.
+**Not in scope for Rule 3.** `agent-drive ctx rm <name>` remains single-arg per §13 / B1; this increment does not re-spec it as variadic. A future spec increment may extend `ctx rm` if needed.
 
 ### Rule 4 — State-binding verbs are not filters
 
@@ -700,7 +700,7 @@ Every verb that documents a pipe or composition pattern (`A | B`, `A | xargs B`)
 ## 21. Non-Goals
 
 - No migration or backward-compatibility surface in this spec; this document is terminal-state only.
-- No single unified credential variable that merges `DRIVE9_API_KEY` and `DRIVE9_VAULT_TOKEN` (the dual-principal separation is a contract, §14.1).
+- No single unified credential variable that merges `AGENT_DRIVE_API_KEY` and `AGENT_DRIVE_VAULT_TOKEN` (the dual-principal separation is a contract, §14.1).
 - No wildcard scopes in v0 (`*` in key/scope is rejected at parse time).
 - No client-side authorization (Invariant #7).
 - No automatic token auto-mint on behalf of the owner; every delegated credential must come from an explicit `vault grant`. (Owner-read, §4.2, is not auto-mint — it uses the owner's existing API key directly, without creating a delegated token.)
@@ -708,14 +708,14 @@ Every verb that documents a pipe or composition pattern (`A | B`, `A | xargs B`)
 
 ## 22. Open Questions (Spec-Level)
 
-- **Issuer trust hardening (TOFU → pinned).** Invariant #8 locks v0 at trust-on-first-use. A follow-up spec should decide between (a) an issuer allow-list pinned at `ctx add --api-key` time, (b) an `--expect-issuer <url>` flag on `ctx import`, or (c) an out-of-band manifest fetched from the owner server during `ctx add`. Each has different forward-compat implications for `/etc/drive9.conf` site-policy files; none are trivially additive once deployed. Resolution target: the release that introduces multi-issuer federation.
+- **Issuer trust hardening (TOFU → pinned).** Invariant #8 locks v0 at trust-on-first-use. A follow-up spec should decide between (a) an issuer allow-list pinned at `ctx add --api-key` time, (b) an `--expect-issuer <url>` flag on `ctx import`, or (c) an out-of-band manifest fetched from the owner server during `ctx add`. Each has different forward-compat implications for `/etc/agent-drive.conf` site-policy files; none are trivially additive once deployed. Resolution target: the release that introduces multi-issuer federation.
 - **Forward-compat of the `iss` claim under server rebranding / domain migration.** If an owner server migrates from `https://d9.old.example` to `https://d9.new.example`, all outstanding delegated contexts hold the old `iss` and will route to the old host. v0 has no in-band way to rotate `iss` across existing grants. A follow-up should specify whether this is handled by (a) explicit re-grant + `ctx import`, (b) a server-signed redirect manifest keyed off the old `iss`, or (c) left as "owner reissues all delegated tokens". Resolution target: the release that introduces `vault reauth --server <new>` or equivalent.
 
 ---
 
 ## Implementation status
 
-The table below tracks whether each Appendix A verb is live on `main`. It is the single source of truth that reviewers use to decide when `Status: Proposed` may flip to `Accepted` (see header): the flip happens only once every row in the `drive9 vault` / `drive9 mount vault` block reads `implemented`. Rows for verbs already shipped by merged PRs are pinned here for auditability; subsequent PRs in the Appendix-A alignment track MUST update this table in the same commit that ships the verb. Verbs explicitly deferred post-M1 (e.g. `drive9 vault reauth`, see §17 and Appendix A tail) are not tracked here; they have no accounting row and do not gate the flip.
+The table below tracks whether each Appendix A verb is live on `main`. It is the single source of truth that reviewers use to decide when `Status: Proposed` may flip to `Accepted` (see header): the flip happens only once every row in the `agent-drive vault` / `agent-drive mount vault` block reads `implemented`. Rows for verbs already shipped by merged PRs are pinned here for auditability; subsequent PRs in the Appendix-A alignment track MUST update this table in the same commit that ships the verb. Verbs explicitly deferred post-M1 (e.g. `agent-drive vault reauth`, see §17 and Appendix A tail) are not tracked here; they have no accounting row and do not gate the flip.
 
 Legend:
 - **implemented** — landed on `main`; verb shape matches the spec row above.
@@ -723,18 +723,18 @@ Legend:
 
 | Verb (Appendix A) | Status | Landed / tracked |
 |---|---|---|
-| `drive9 mount vault <path>` | not-yet | Appendix-A alignment PR track |
-| `drive9 umount <path>` | implemented | pre-M1 |
-| `drive9 ctx add --api-key` | implemented | #284 (PR-B) |
-| `drive9 ctx import --from-file` | implemented | #284 (PR-B) |
-| `drive9 ctx show` / `ls` / `use` / `rm` | implemented | #284 (PR-B) |
-| `drive9 vault put <path> --from <dir>` | implemented | V2d (#307) |
-| `drive9 vault grant <scope>... --agent --perm --ttl` | implemented | Appendix-A alignment PR track |
-| `drive9 vault revoke <grant-id>` | implemented | Appendix-A alignment PR track |
-| `drive9 vault with <path> -- <cmd>` | implemented | Appendix-A alignment PR track |
+| `agent-drive mount vault <path>` | not-yet | Appendix-A alignment PR track |
+| `agent-drive umount <path>` | implemented | pre-M1 |
+| `agent-drive ctx add --api-key` | implemented | #284 (PR-B) |
+| `agent-drive ctx import --from-file` | implemented | #284 (PR-B) |
+| `agent-drive ctx show` / `ls` / `use` / `rm` | implemented | #284 (PR-B) |
+| `agent-drive vault put <path> --from <dir>` | implemented | V2d (#307) |
+| `agent-drive vault grant <scope>... --agent --perm --ttl` | implemented | Appendix-A alignment PR track |
+| `agent-drive vault revoke <grant-id>` | implemented | Appendix-A alignment PR track |
+| `agent-drive vault with <path> -- <cmd>` | implemented | Appendix-A alignment PR track |
 | Data-plane `cat / ls / rm / printf >` on `/n/vault/**` | implemented | pre-M1 |
 
-Rows record the **final user-visible verb**. Interim steps (for example, fixing the legacy `drive9 secret grant` call path to hit `/v1/vault/grants` with `--perm` before the `vault` verb lands) do **not** flip `drive9 vault grant` to `implemented` — that row only flips when the `drive9 vault grant` CLI surface itself is live on `main`.
+Rows record the **final user-visible verb**. Interim steps (for example, fixing the legacy `agent-drive secret grant` call path to hit `/v1/vault/grants` with `--perm` before the `vault` verb lands) do **not** flip `agent-drive vault grant` to `implemented` — that row only flips when the `agent-drive vault grant` CLI surface itself is live on `main`.
 
 ---
 
@@ -742,19 +742,19 @@ Appendix A — Command surface at a glance:
 
 | Command | Role |
 |---|---|
-| `drive9 mount vault <path>` | Mount the vault namespace under `<path>`. |
-| `drive9 umount <path>` | Unmount. |
-| `drive9 ctx add --api-key <k>` | Register an owner context. |
-| `drive9 ctx import --from-file <path>` | Register a delegated context from a grant JWT file (primary UX). |
-| `drive9 ctx import [--from-file -]` | Same, reading the JWT from stdin (default when stdin is a pipe). |
-| `drive9 ctx show / ls / use / rm` | Inspect and manage contexts (offline). |
-| `drive9 vault put <path> --from <dir>` | Atomic wholesale-replace batch write (§2). |
-| `drive9 vault grant <scope>... --agent --perm --ttl` | Issue a scoped JWT. |
-| `drive9 vault revoke <grant-id>` | Revoke a grant. |
-| `drive9 vault get <name[/field]> [--json\|--env]` | Read secret value (owner or delegated; §4.2). |
-| `drive9 vault with <path> -- <cmd>` | Exec child with `@env` injected (owner or delegated; §4.2). |
+| `agent-drive mount vault <path>` | Mount the vault namespace under `<path>`. |
+| `agent-drive umount <path>` | Unmount. |
+| `agent-drive ctx add --api-key <k>` | Register an owner context. |
+| `agent-drive ctx import --from-file <path>` | Register a delegated context from a grant JWT file (primary UX). |
+| `agent-drive ctx import [--from-file -]` | Same, reading the JWT from stdin (default when stdin is a pipe). |
+| `agent-drive ctx show / ls / use / rm` | Inspect and manage contexts (offline). |
+| `agent-drive vault put <path> --from <dir>` | Atomic wholesale-replace batch write (§2). |
+| `agent-drive vault grant <scope>... --agent --perm --ttl` | Issue a scoped JWT. |
+| `agent-drive vault revoke <grant-id>` | Revoke a grant. |
+| `agent-drive vault get <name[/field]> [--json\|--env]` | Read secret value (owner or delegated; §4.2). |
+| `agent-drive vault with <path> -- <cmd>` | Exec child with `@env` injected (owner or delegated; §4.2). |
 | `cat / ls / rm / printf >` on `/n/vault/**` | Data plane. |
 
-Deferred post-M1 (tracked as a follow-up increment, see §17): `drive9 vault reauth <mountpoint>` — rebind a running mount to the current context without `umount`.
+Deferred post-M1 (tracked as a follow-up increment, see §17): `agent-drive vault reauth <mountpoint>` — rebind a running mount to the current context without `umount`.
 
 Appendix B — Canonical history: §0–§12 absorb `89603ee6`; §13–§17 are the v2 context-unified credential increment over that canonical; Invariants #1–#5 derive from `89603ee6`; Invariants #6–#7 are new.

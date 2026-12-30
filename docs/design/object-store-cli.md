@@ -1,15 +1,15 @@
-# Object-store access from the drive9 CLI
+# Object-store access from the agent-drive CLI
 
 **Status:** implemented
 **Date:** 2026-08-26
-**Audience:** operators and users of `drive9 fs` / `drive9 mount`
+**Audience:** operators and users of `agent-drive fs` / `agent-drive mount`
 
 ---
 
 ## What you can do
 
-`drive9 fs` and `drive9 mount` can talk to an object store the same way they talk
-to drive9. Point them at a URI; the CLI chooses the backend.
+`agent-drive fs` and `agent-drive mount` can talk to an object store the same way they talk
+to agent-drive. Point them at a URI; the CLI chooses the backend.
 
 Supported URI schemes:
 
@@ -25,15 +25,15 @@ Supported URI schemes:
 Examples:
 
 ```bash
-drive9 fs ls s3://bucket/prefix/
-drive9 fs cat s3://bucket/prefix/readme.txt
-drive9 fs cp ./local.txt s3://bucket/prefix/local.txt
-drive9 fs cp s3://bucket/a.txt :/dst.txt
-drive9 fs rm s3://bucket/prefix/local.txt
-drive9 mount s3://bucket/prefix/ ./mnt
+agent-drive fs ls s3://bucket/prefix/
+agent-drive fs cat s3://bucket/prefix/readme.txt
+agent-drive fs cp ./local.txt s3://bucket/prefix/local.txt
+agent-drive fs cp s3://bucket/a.txt :/dst.txt
+agent-drive fs rm s3://bucket/prefix/local.txt
+agent-drive mount s3://bucket/prefix/ ./mnt
 ```
 
-`:/path` and `drive9://…` stay on the drive9 filesystem. Local paths stay local.
+`:/path` and `agent-drive://…` stay on the agent-drive filesystem. Local paths stay local.
 An `s3://` URI is never treated as a local filename.
 
 Object-store directories are prefixes. Listing, copy, and mount emulate a
@@ -48,16 +48,16 @@ There are two modes. **Server mint is the default.**
 
 ### Default: `--auth=server` (omit the flag)
 
-The CLI asks drive9-server for short-lived credentials, then the **laptop talks
-to the object store directly**. File bytes do not pass through drive9-server.
+The CLI asks agent-drive-server for short-lived credentials, then the **laptop talks
+to the object store directly**. File bytes do not pass through agent-drive-server.
 AWS / TOS / COS environment variables already on the laptop are ignored.
 
 That only works after an org admin has configured:
 
-1. An **object backend** for the bucket — the high-privilege identity Drive9
+1. An **object backend** for the bucket — the high-privilege identity Agent Drive
    uses to mint.
 2. An **object namespace** for this tenant — the customer’s own prefix id,
-   not the Drive9 tenant id.
+   not the Agent Drive tenant id.
 
 If either is missing, the command fails closed. A tenant API key cannot change
 the mapping; it can only request a minted session. Scoped (workspace-zone)
@@ -84,18 +84,18 @@ on the **same** rclone remote, so copy/rename inside the bucket stay
 server-side.
 
 Admin commands use **TiDB Cloud public/private keys**, the same identity as
-`drive9 admin tenant create` and `extract-config`. They sit next to `tenant`
+`agent-drive admin tenant create` and `extract-config`. They sit next to `tenant`
 and `pool`, not under a tenant API key. Tenant users then use a normal tenant
-API key with `drive9 fs` / `drive9 mount`.
+API key with `agent-drive fs` / `agent-drive mount`.
 
 The common workflow:
 
-1. In the cloud console, create a bucket and an identity Drive9 can use to
+1. In the cloud console, create a bucket and an identity Agent Drive can use to
    mint (see the S3 / COS / TOS sections below).
 2. Register that identity as an object backend. Secrets are stored encrypted;
    `ls` / `get` never print them. `update --id` rotates a key in place.
-3. Bind each drive9 tenant to a prefix id
-   (`drive9 admin tenant object-namespace set`). Distinct ids isolate
+3. Bind each agent-drive tenant to a prefix id
+   (`agent-drive admin tenant object-namespace set`). Distinct ids isolate
    tenants; the same id is allowed and means they share that prefix.
    Empty namespace (the default, or `object-namespace clear`) means mint is
    refused.
@@ -103,7 +103,7 @@ The common workflow:
    long-lived cloud keys on the laptop.
 
 ```bash
-drive9 admin object-backend add \
+agent-drive admin object-backend add \
   --scheme s3 --bucket example \
   --region us-east-1 \
   --credential-kind static \
@@ -112,16 +112,16 @@ drive9 admin object-backend add \
   --tidbcloud-public-key <public-key> \
   --tidbcloud-private-key <private-key>
 
-drive9 admin tenant object-namespace set \
+agent-drive admin tenant object-namespace set \
   --tenant-id tnt_xxx \
   --namespace-id acme-prod \
   --tidbcloud-public-key <public-key> \
   --tidbcloud-private-key <private-key>
 
 # tenant API key from here on — omit --auth, or pass --auth=server
-drive9 fs ls s3://example/acme-prod/
-drive9 fs cp ./report.pdf s3://example/acme-prod/report.pdf --force
-drive9 mount s3://example/acme-prod/ ./mnt   # macOS: --mode=fuse
+agent-drive fs ls s3://example/acme-prod/
+agent-drive fs cp ./report.pdf s3://example/acme-prod/report.pdf --force
+agent-drive mount s3://example/acme-prod/ ./mnt   # macOS: --mode=fuse
 ```
 
 Optional backend flags: `--name`, `--sts-endpoint`, `--account-id`,
@@ -140,13 +140,13 @@ OSS, GCS, and Azure also mint; see [Other schemes](#other-schemes-oss-gcs-azure)
 
 ### Amazon S3 (`s3://`)
 
-Drive9 mints an AWS STS session and downscopes it to this tenant’s prefix.
+Agent Drive mints an AWS STS session and downscopes it to this tenant’s prefix.
 Static keys use `GetFederationToken`. A role uses `AssumeRole`.
 
 **What to prepare in AWS**
 
 1. Create a dedicated bucket (or a prefix you will isolate per tenant).
-2. Create an IAM user (recommended for hosted Drive9) whose keys Drive9 will
+2. Create an IAM user (recommended for hosted Agent Drive) whose keys Agent Drive will
    hold. Do **not** hand those keys to tenant users.
 3. Attach a policy that already allows every S3 action the minted session
    will need on this bucket, plus `sts:GetFederationToken`. STS can only
@@ -185,7 +185,7 @@ Static keys use `GetFederationToken`. A role uses `AssumeRole`.
 **Register the backend**
 
 ```bash
-drive9 admin object-backend add \
+agent-drive admin object-backend add \
   --scheme s3 --bucket example \
   --region ap-southeast-1 \
   --credential-kind static \
@@ -196,9 +196,9 @@ drive9 admin object-backend add \
 ```
 
 To mint via a role instead: create a role with the S3 permissions above, let
-the IAM user (or Drive9’s own instance role, self-hosted only) assume it, and
+the IAM user (or Agent Drive’s own instance role, self-hosted only) assume it, and
 register `--credential-kind role --role-arn arn:aws:iam::ACCOUNT:role/NAME`.
-Hosted Drive9 still needs `--access-key-id` / `--secret-access-key` of a
+Hosted Agent Drive still needs `--access-key-id` / `--secret-access-key` of a
 caller that can assume that role. `--external-id` is supported when the role
 trust policy requires it.
 
@@ -208,15 +208,15 @@ S3-compatible endpoints (MinIO and similar): set `--endpoint` and
 **Bind the tenant and use it**
 
 ```bash
-drive9 admin tenant object-namespace set \
+agent-drive admin tenant object-namespace set \
   --tenant-id tnt_xxx --namespace-id acme-prod \
   --tidbcloud-public-key <public-key> \
   --tidbcloud-private-key <private-key>
 
-drive9 fs ls s3://example/acme-prod/
-drive9 fs cat s3://example/acme-prod/readme.txt
-drive9 fs cp ./file s3://example/acme-prod/file --force
-drive9 mount s3://example/acme-prod/ ./mnt
+agent-drive fs ls s3://example/acme-prod/
+agent-drive fs cat s3://example/acme-prod/readme.txt
+agent-drive fs cp ./file s3://example/acme-prod/file --force
+agent-drive mount s3://example/acme-prod/ ./mnt
 ```
 
 A tenant URI outside `acme-prod/` is refused at mint time. A minted session
@@ -227,14 +227,14 @@ AWS `GetFederationToken` requires a session of at least 15 minutes; leave
 
 ### Tencent COS (`cos://`)
 
-Drive9 mints a Tencent CAM STS session. Static keys use `GetFederationToken`.
+Agent Drive mints a Tencent CAM STS session. Static keys use `GetFederationToken`.
 A role uses `AssumeRole`. Region and APPID are required for mint.
 
 **What to prepare in Tencent Cloud**
 
 1. Create a COS bucket. The bucket name includes the APPID, for example
    `example-1250000000`.
-2. Create a CAM user whose SecretId / SecretKey Drive9 will hold. Do **not**
+2. Create a CAM user whose SecretId / SecretKey Agent Drive will hold. Do **not**
    hand those keys to tenant users.
 3. Grant that user `name/sts:GetFederationToken` (or `name/sts:AssumeRole`
    if you will register a role) **and** COS object/bucket actions on this
@@ -283,7 +283,7 @@ user.
 **Register the backend**
 
 ```bash
-drive9 admin object-backend add \
+agent-drive admin object-backend add \
   --scheme cos --bucket example-1250000000 \
   --region ap-beijing \
   --account-id 1250000000 \
@@ -295,7 +295,7 @@ drive9 admin object-backend add \
 ```
 
 `--region` is required (the COS region, for example `ap-beijing` or
-`ap-guangzhou`). `--account-id` is the numeric APPID; if you omit it, Drive9
+`ap-guangzhou`). `--account-id` is the numeric APPID; if you omit it, Agent Drive
 takes it from a `bucket-appid` name. You do not need `--endpoint` for public
 COS: when region is set, the CLI uses `https://cos.<region>.myqcloud.com`.
 
@@ -305,14 +305,14 @@ plus the CAM user’s SecretId / SecretKey (COS mint always needs those keys).
 **Bind the tenant and use it**
 
 ```bash
-drive9 admin tenant object-namespace set \
+agent-drive admin tenant object-namespace set \
   --tenant-id tnt_xxx --namespace-id acme-prod \
   --tidbcloud-public-key <public-key> \
   --tidbcloud-private-key <private-key>
 
-drive9 fs ls cos://example-1250000000/acme-prod/
-drive9 fs cp ./file cos://example-1250000000/acme-prod/file --force
-drive9 mount cos://example-1250000000/acme-prod/ ./mnt
+agent-drive fs ls cos://example-1250000000/acme-prod/
+agent-drive fs cp ./file cos://example-1250000000/acme-prod/file --force
+agent-drive mount cos://example-1250000000/acme-prod/ ./mnt
 ```
 
 Use the `cos://` scheme, not `s3://`, even though the wire protocol is
@@ -321,7 +321,7 @@ on the tenant prefix (so `acme-prod/` cannot list `acme-prod-evil/`).
 
 ### Volcengine TOS (`tos://`)
 
-Volcengine has no AWS-style federation token. Drive9 **always** mints with
+Volcengine has no AWS-style federation token. Agent Drive **always** mints with
 `AssumeRole`. You must register both a **RoleTrn** and the permanent Access
 Key of an IAM user that is allowed to assume that role.
 
@@ -332,18 +332,18 @@ Key of an IAM user that is allowed to assume that role.
    (`tos:GetObject`, `tos:PutObject`, `tos:DeleteObject`, `tos:ListBucket`,
    and the multipart actions). Note the RoleTrn:
    `trn:iam::<account-id>:role/<role-name>`.
-3. Create an IAM user whose access key Drive9 will hold. Allow that user to
+3. Create an IAM user whose access key Agent Drive will hold. Allow that user to
    `sts:AssumeRole` on the role (the role’s trust policy must accept this
    user). Do **not** hand those keys to tenant users.
 
 **Register the backend**
 
 ```bash
-drive9 admin object-backend add \
+agent-drive admin object-backend add \
   --scheme tos --bucket example \
   --region cn-beijing \
   --credential-kind role \
-  --role-arn trn:iam::2100000000:role/drive9-object \
+  --role-arn trn:iam::2100000000:role/agent-drive-object \
   --access-key-id AKLT... \
   --secret-access-key ... \
   --tidbcloud-public-key <public-key> \
@@ -362,14 +362,14 @@ trust policy requires it.
 **Bind the tenant and use it**
 
 ```bash
-drive9 admin tenant object-namespace set \
+agent-drive admin tenant object-namespace set \
   --tenant-id tnt_xxx --namespace-id acme-prod \
   --tidbcloud-public-key <public-key> \
   --tidbcloud-private-key <private-key>
 
-drive9 fs ls tos://example/acme-prod/
-drive9 fs cp ./file tos://example/acme-prod/file --force
-drive9 mount tos://example/acme-prod/ ./mnt
+agent-drive fs ls tos://example/acme-prod/
+agent-drive fs cp ./file tos://example/acme-prod/file --force
+agent-drive mount tos://example/acme-prod/ ./mnt
 ```
 
 Use the `tos://` scheme. After mint, region and endpoint come from the
@@ -396,13 +396,13 @@ These mint as well; first-wave customer storage is S3 / COS / TOS.
 ### Escape hatch: `--auth=local`
 
 Use the cloud’s native credential chain on this machine (environment variables,
-shared config, instance role, gcloud/Azure CLI, and so on). drive9-server is
+shared config, instance role, gcloud/Azure CLI, and so on). agent-drive-server is
 not involved.
 
 ```bash
-drive9 fs ls --auth=local s3://bucket/prefix/
+agent-drive fs ls --auth=local s3://bucket/prefix/
 AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... \
-  drive9 fs cp --auth=local ./file 's3://minio-bucket/file?endpoint=http://127.0.0.1:9000&forcePathStyle=true'
+  agent-drive fs cp --auth=local ./file 's3://minio-bucket/file?endpoint=http://127.0.0.1:9000&forcePathStyle=true'
 ```
 
 Local auth is for laptops, CI against MinIO, and stores that are not wired up
@@ -417,11 +417,11 @@ virtual-host addressing, which the CLI sets for `tos://`).
 
 ## Copy and overwrite
 
-Object overwrite is **irreversible**. Unlike drive9, there is no versioning or
+Object overwrite is **irreversible**. Unlike agent-drive, there is no versioning or
 soft-delete in this CLI path.
 
 - Copy onto an existing object is refused unless you pass `-f` / `--force`.
-- drive9 and local destinations keep their previous overwrite behavior.
+- agent-drive and local destinations keep their previous overwrite behavior.
 - Recursive copy that stops mid-way leaves already-copied keys in place and
   says so.
 - Symlinks and `..` path segments are refused on recursive copy.
@@ -431,15 +431,15 @@ soft-delete in this CLI path.
 ## Mounts
 
 ```bash
-drive9 mount s3://bucket/prefix/ ./mnt
-drive9 mount --auth=local s3://bucket/prefix/ ./mnt
-drive9 umount ./mnt
+agent-drive mount s3://bucket/prefix/ ./mnt
+agent-drive mount --auth=local s3://bucket/prefix/ ./mnt
+agent-drive umount ./mnt
 ```
 
 - Unix only (macOS needs `--mode=fuse`). Windows object mounts are not
   supported.
 - The VFS root is the URI prefix, not the whole bucket.
-- Default write-back cache is under `~/.cache/drive9/object`, namespaced per
+- Default write-back cache is under `~/.cache/agent-drive/object`, namespaced per
   URI. Two mounts of the same URI cannot share one cache directory.
   Dirty data is uploaded on write-handle `Flush`/`Fsync` (`WriteBack=0` so
   rclone Close is a synchronous PUT). The handle is then reopened so later
@@ -456,7 +456,7 @@ drive9 umount ./mnt
   FUSE return bound). `--allow-other` enables kernel `default_permissions`.
 - Umount waits briefly for in-flight uploads and does **not** wipe a dirty
   cache, so a remount of the same URI can resume.
-- `mount drain` is drive9-only; object mounts reject it.
+- `mount drain` is agent-drive-only; object mounts reject it.
 - Server-minted mounts keep themselves valid. Each STS/SAS/OAuth session is
   still short-lived (`--max-session-ttl`, default 1 hour; GCS tokens are
   typically ~1 hour), but the mount process remints before expiry and
@@ -476,7 +476,7 @@ Admin (TiDB Cloud AK/SK)
   │  register bucket + high-priv key/role
   │  bind tenant → customer prefix id
   ▼
-drive9-server (control plane)
+agent-drive-server (control plane)
   │  mints a short-lived session (prefix-scoped on S3/COS/TOS)
   ▼
 CLI / mount on the laptop
@@ -485,7 +485,7 @@ CLI / mount on the laptop
 Object store (data plane)
 ```
 
-drive9-server never proxies object bytes and does not import the object-store
+agent-drive-server never proxies object bytes and does not import the object-store
 I/O stack. Isolation is the minted session, not a rewrite of `/v1/fs`.
 
 ---
@@ -506,7 +506,7 @@ the plaintext. `update` rotates the secret in place.
 **`tenant_object_namespaces`** — one row per tenant. `namespace_id` is the
 customer prefix id. It is **not unique**: the operator decides whether two
 tenants share a prefix. Empty means “object mint not allowed”. This is not a
-user ACL table and is not the drive9 `tenant_id`. Shared tenants keep
+user ACL table and is not the agent-drive `tenant_id`. Shared tenants keep
 namespace here; they never write `tenant_tidbcloud_org_bindings`.
 
 Existing databases pick up the new tables through the usual meta schema
@@ -529,8 +529,8 @@ self-repair (add column / create table only).
 - Scoped (workspace-zone) tokens cannot mint object credentials.
 - No `?profile=` and no rclone remote names. Credentials are either minted or
   the process-native chain.
-- `chmod`, `find`, `grep`, `symlink`, and `hardlink` stay drive9-only.
-- Cross-scheme `mv` (object ↔ local/drive9) is rejected; copy then delete
+- `chmod`, `find`, `grep`, `symlink`, and `hardlink` stay agent-drive-only.
+- Cross-scheme `mv` (object ↔ local/agent-drive) is rejected; copy then delete
   yourself.
 - Object `stat` does not yet surface ETag / Content-Type.
-- This is not a replacement for drive9’s own S3 used for large tenant files.
+- This is not a replacement for agent-drive’s own S3 used for large tenant files.

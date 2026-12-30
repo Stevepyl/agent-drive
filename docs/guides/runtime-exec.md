@@ -1,13 +1,13 @@
 # Remote exec
 
-`drive9 exec` runs a command remotely against your Drive9 drive at `/workspace`.
+`agent-drive exec` runs a command remotely against your Agent Drive drive at `/workspace`.
 The server selects a lightweight executor or a sandbox before starting. You do
 not create, mount, or clean up a sandbox yourself.
 
 ```bash
-cd ~/drive9/repo/web && drive9 exec npm test   # inside a local drive9 mount
-drive9 exec -w repo 'npm ci && npm test'         # anywhere
-drive9 exec -e CI=1 -e GITHUB_TOKEN -t 20m -- make -j8 test
+cd ~/agent-drive/repo/web && agent-drive exec npm test   # inside a local agent-drive mount
+agent-drive exec -w repo 'npm ci && npm test'         # anywhere
+agent-drive exec -e CI=1 -e GITHUB_TOKEN -t 20m -- make -j8 test
 ```
 
 The server must have remote exec enabled. Otherwise the command reports
@@ -16,7 +16,7 @@ The server must have remote exec enabled. Otherwise the command reports
 ## What to expect
 
 - **Where it runs.** Your whole drive is at `/workspace`. Inside a local
-  drive9 mount, the command runs in the matching directory, after your pending
+  agent-drive mount, the command runs in the matching directory, after your pending
   local changes are uploaded so it sees exactly your files. Elsewhere, `-w`
   picks the directory (`repo`, `/repo`, and `:/repo` all work, giving
   `/workspace/repo`; default: the drive root). `-C` picks a subdirectory.
@@ -26,7 +26,7 @@ The server must have remote exec enabled. Otherwise the command reports
 - **Who it runs as in a sandbox.** A normal user, `agent`, with `HOME=/home/agent`, so git,
   pip, npm, and go work as usual. It can edit any workspace file but cannot
   become root.
-- **What persists.** Files under `/workspace` are in Drive9 when the command
+- **What persists.** Files under `/workspace` are in Agent Drive when the command
   exits. Everything else in the sandbox is disposable.
 - **Warm sandboxes.** Commands using a sandbox (same API key) can reuse one
   sandbox for a while, whichever directory they run in (10 minutes idle by
@@ -39,7 +39,7 @@ The server must have remote exec enabled. Otherwise the command reports
   `starting command…`; the line disappears as soon as the command runs.
   Colors are kept when your output is a terminal (`NO_COLOR` is respected).
 - **Output.** stdout and stderr stream live to your terminal, separately.
-- **Exit status.** `drive9 exec` exits with the command's status and adds no
+- **Exit status.** `agent-drive exec` exits with the command's status and adds no
   message of its own. Other outcomes use shell conventions:
 
   | Status | Meaning |
@@ -81,7 +81,7 @@ command that can modify files.
 
 | Flag | Meaning |
 | --- | --- |
-| `-w, --workspace PATH` | Drive9 directory to run in (default: where you are in a local mount, else the drive root) |
+| `-w, --workspace PATH` | Agent Drive directory to run in (default: where you are in a local mount, else the drive root) |
 | `-C, --cwd DIR` | subdirectory of the workspace to run in |
 | `-e, --env KEY[=VALUE]` | set a variable; `KEY` alone copies it from your environment; repeatable |
 | `-t, --timeout DURATION` | stop the command after this long (the server may cap it) |
@@ -91,7 +91,7 @@ command that can modify files.
 | `-v, --verbose` | show the executor, working directory, and duration |
 
 A single argument that contains spaces or shell syntax runs through
-`/bin/sh -c`: `drive9 exec 'cd web && npm test'`. Anything else runs as-is,
+`/bin/sh -c`: `agent-drive exec 'cd web && npm test'`. Anything else runs as-is,
 with or without `--`.
 
 ## Go SDK
@@ -130,6 +130,6 @@ command.
 ## Credentials
 
 When a sandbox is used, the server mounts the workspace with your API key via
-`drive9 mount --no-persist-credentials`. The key lives only in the mount
+`agent-drive mount --no-persist-credentials`. The key lives only in the mount
 process's memory. It is not written to disk and is never visible to your
 command or its environment.

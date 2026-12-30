@@ -1,5 +1,5 @@
 ---
-title: Drive9 Migration V1 Design
+title: Agent Drive Migration V1 Design
 status: accepted
 source_status: accepted
 audience: implementation-agents
@@ -9,18 +9,18 @@ scope_class: large
 production_net_loc: "2480-3820"
 repository_amendment: memory-only-worker-state-no-multipart-resume
 implementation_plans:
-  - .sisyphus/plans/drive9-migration-server-v1.md
-  - .sisyphus/plans/drive9-migration-cli-v1.md
+  - .sisyphus/plans/agent-drive-migration-server-v1.md
+  - .sisyphus/plans/agent-drive-migration-cli-v1.md
 ---
 
-This document is the repository implementation design for Drive9 Migration V1.
+This document is the repository implementation design for Agent Drive Migration V1.
 It distills the accepted Feishu design at revision 1517 into normative contracts
 for implementation agents.
 
 The repository amendment recorded in this file supersedes the local SQLite and
 Multipart Resume details from that source revision. V1 keeps operational
 working state in memory, restarts from a complete deep recovery round, and
-stores only non-regressible Job control state in Drive9.
+stores only non-regressible Job control state in Agent Drive.
 
 Local SQLite remains a possible opt-in durability enhancement for a later
 iteration. It is not required, implemented, or accepted as part of the initial
@@ -44,24 +44,24 @@ Implementation reading map:
 
 ## 1. Required outcome
 
-Deliver an independent foreground binary, `drive9-migration`, that copies the
-current visible namespace of an EBS filesystem into Drive9, keeps it converged
+Deliver an independent foreground binary, `agent-drive-migration`, that copies the
+current visible namespace of an EBS filesystem into Agent Drive, keeps it converged
 while EBS is authoritative, repairs safe Create/Update differences during the
 business dual-write rollout, performs a full per-Job verification, and
 establishes an irreversible no-more-Migration-writes fence before the business
-switches to Drive9-only writes.
+switches to Agent Drive-only writes.
 
 ### 1.1 In scope
 
 | Area | V1 contract |
 | --- | --- |
 | Source | One EBS filesystem already mounted as a local directory on an eligible EKS node |
-| Job | One configured EBS subpath Source Root to one Drive9 `(Space, Prefix)` |
+| Job | One configured EBS subpath Source Root to one Agent Drive `(Space, Prefix)` |
 | Parallelism | Multiple independent Jobs may run concurrently |
 | Target layouts | One EBS per Space, or multiple EBS Jobs in one Space under disjoint Prefixes |
 | Synchronization | Repeated full namespace rounds, incremental convergence, complete deep recovery after restart, and fresh conditional uploads |
 | Handoff | `SYNCING -> DUAL_WRITE_REPAIRING -> CUTOVER_READY` |
-| Verification | EBS-to-Drive9 one-way coverage using whole-file SHA-256 and supported metadata |
+| Verification | EBS-to-Agent Drive one-way coverage using whole-file SHA-256 and supported metadata |
 | Runtime control | Startup configuration plus local single-Job Unix socket commands |
 | Deployment assumption | Existing Kubernetes operations manage a DaemonSet; one eligible node, one EBS, one Worker process, multiple independent Jobs |
 | CSI | Reuse the existing CSI driver and its Secret/`remote-root`/RWX behavior without code changes |
@@ -71,7 +71,7 @@ switches to Drive9-only writes.
 1. Non-EBS sources, including generic Local, S3-compatible, GCS, and Azure.
 2. EBS snapshots, deleted-file history, or data outside the configured Source
    Root.
-3. A `drive9` migration subcommand, central Migration Service, network control
+3. A `agent-drive` migration subcommand, central Migration Service, network control
    API, Web UI, Operator, CRD, Kubernetes Condition, or additional RBAC.
 4. DaemonSet, Helm, IAM, EBS attach/mount, CSI Secret/PVC creation, or other
    deployment automation.
@@ -86,13 +86,13 @@ switches to Drive9-only writes.
 9. Stable Resource/Dentry identity CAS or elimination of the accepted
    Revision-only ABA risk.
 10. Event persistence, history queries, automatic alerting, or event retry
-    workers in Drive9 Server.
+    workers in Agent Drive Server.
 11. Automatic cleanup of Migration control data.
 12. Local SQLite, PVC-backed Worker state, persisted per-file state, and
     Multipart upload-session recovery in the initial V1 path. SQLite may be
     reconsidered later as an opt-in durability enhancement.
 13. A new checksum-aware Multipart Resume contract. Existing generic
-    `drive9 cp` Resume behavior remains unchanged but is not used by Migration.
+    `agent-drive cp` Resume behavior remains unchanged but is not used by Migration.
 
 ### 1.3 Effort boundary
 
@@ -104,7 +104,7 @@ Production Net LoC counts additions and modifications to production code only.
 | Independent Migration CLI and Worker | 2300-3580 |
 | Total in this repository | 2480-3820 |
 
-The Drive9 Server Wire Contract is implemented in the external Server
+The Agent Drive Server Wire Contract is implemented in the external Server
 repository and is not part of this repository's Production Net LoC.
 
 A new source type, state, control plane, persistent Server schema, watcher,
@@ -121,16 +121,16 @@ Delete/Rename primitive is scope expansion.
 | `INV-04` | EBS remains Migration's authority through T2. The business remains EBS-primary for reads until the cutover fence is complete for every Job. |
 | `INV-05` | The only V1 phases are `SYNCING`, `DUAL_WRITE_REPAIRING`, and `CUTOVER_READY`. T1 is not a phase. |
 | `INV-06` | Phase requests are explicit. A startup `CUTOVER_READY` request runs verification and the fence protocol; conditions never advance a phase by themselves. |
-| `INV-07` | From T0 onward, Migration never calls Drive9 Delete or Rename. |
+| `INV-07` | From T0 onward, Migration never calls Agent Drive Delete or Rename. |
 | `INV-08` | Create uses Must-Not-Exist/expected Revision 0. Update uses the exact observed positive Revision. A conflict never falls back to an unconditional write. |
 | `INV-09` | An incomplete source scan never implies deletion and never produces Delete work. |
 | `INV-10` | Immutable Job identity, highest applied phase, fence intent, and the final fence survive restart through one conditionally updated remote Checkpoint. Round state, `repair_mtime_floor`, findings, verification state, and upload state do not survive restart. |
 | `INV-11` | API keys and file contents never enter ConfigMap, argv, environment, memory snapshots, Checkpoints, status, or ordinary logs. |
-| `INV-12` | `status`, `diff`, `verify-full`, and `prepare-drive9-cutover` control one local Job through a mode-0600 Unix socket. |
+| `INV-12` | `status`, `diff`, `verify-full`, and `prepare-agent-drive-cutover` control one local Job through a mode-0600 Unix socket. |
 | `INV-13` | Diff event reporting is asynchronous and non-blocking. Reporter failure cannot change scan, repair, phase, verification, or fence behavior. |
-| `INV-14` | Post-T0 verification is one-way coverage: every current EBS path must match Drive9; target-only residue is a warning, not a failure by itself. |
+| `INV-14` | Post-T0 verification is one-way coverage: every current EBS path must match Agent Drive; target-only residue is a warning, not a failure by itself. |
 | `INV-15` | Jobs are independent. Partial batch progress never rolls back a successful Job. |
-| `INV-16` | Migration reuses `pkg/client` transfer, fresh Multipart, filesystem, and CAS code. It never resumes or adopts a prior Multipart session, shells out to `drive9 cp`, or reimplements the upload protocol. |
+| `INV-16` | Migration reuses `pkg/client` transfer, fresh Multipart, filesystem, and CAS code. It never resumes or adopts a prior Multipart session, shells out to `agent-drive cp`, or reimplements the upload protocol. |
 | `INV-17` | Before Worker fan-out, every configured credential resolves an authenticated `tenant_id`; target Prefix overlap is evaluated by that actual Tenant/Space identity. |
 
 ## 3. Domain model and target mapping
@@ -145,14 +145,14 @@ Delete/Rename primitive is scope expansion.
 | EBS Root | The mounted EBS directory selected for one Worker process |
 | Subpath | Absolute logical path beneath EBS Root; configured subpaths are disjoint |
 | Source Root | The mounted EBS directory included in the migration |
-| Space | Configuration reference to one Drive9 Tenant filesystem |
+| Space | Configuration reference to one Agent Drive Tenant filesystem |
 | Prefix | The Job-owned business path inside a Space; not an authorization boundary |
 | Source Version Token | EBS identity/change tuple: device, inode, type, size, nanosecond mtime, nanosecond ctime, and mode |
 | Sync Round | One complete source scan, diff, allowed apply, target reread, and in-memory result commit |
-| Checkpoint | Minimal durable record for immutable identity and non-regressible Job control state in Drive9 |
+| Checkpoint | Minimal durable record for immutable identity and non-regressible Job control state in Agent Drive |
 | T0 | Start of the dual-write rollout procedure |
 | T1 | External confirmation that every business Pod runs the dual-write version |
-| T2 | External decision to fence Migration and switch the business to Drive9-only writes |
+| T2 | External decision to fence Migration and switch the business to Agent Drive-only writes |
 
 ### 3.2 Path mapping
 
@@ -178,7 +178,7 @@ The Source Root directory name itself is not copied. For example:
 
 Prefix rules:
 
-1. Paths MUST use Drive9 absolute, UTF-8, NFC-normalized path semantics.
+1. Paths MUST use Agent Drive absolute, UTF-8, NFC-normalized path semantics.
 2. Backslashes, `.`, and `..` segments are invalid.
 3. Two Jobs whose credentials authenticate to one Space MUST NOT use equal or
    ancestor/descendant Prefixes, even when their `credential_ref` values differ.
@@ -186,11 +186,11 @@ Prefix rules:
 5. A first run requires an absent or empty business Target Prefix. A restart
    may continue only when the remote Checkpoint identifies the same Job and
    immutable Source/Target configuration.
-6. `/.drive9-migration/` is reserved control space. A non-root Target Prefix
+6. `/.agent-drive-migration/` is reserved control space. A non-root Target Prefix
    may not equal or descend from it.
 7. A source relative path that maps into the reserved control Prefix is a
    blocker; Migration MUST NOT rename it automatically.
-8. A root Target Prefix uses `/.drive9-migration/` as an explicit carve-out
+8. A root Target Prefix uses `/.agent-drive-migration/` as an explicit carve-out
    from business scanning, mutation, and verification.
 9. Pre-T0, the Target Prefix is exclusive to Migration. From T0 through T2,
    only this Job and the designated business writer may mutate it.
@@ -207,7 +207,7 @@ Operator-managed Kubernetes
   ConfigMap snapshot + Secret Volume + DaemonSet rollout + optional kubectl exec
                                    |
                                    v
-                         drive9-migration
+                         agent-drive-migration
   +----------------+----------------+----------------+----------------+
   | config / Job   | EBS scanner    | in-memory Job  | local UDS      |
   | resolver       | and token      | state/rounds   | control        |
@@ -220,14 +220,14 @@ Operator-managed Kubernetes
        conditional upload / fresh Multipart / fs operations / events
                                    |
                                    v
-                            Drive9 Server
+                            Agent Drive Server
 ~~~
 
 Runtime boundaries:
 
-1. `drive9-migration run` is a foreground Worker process.
+1. `agent-drive-migration run` is a foreground Worker process.
 2. A Worker process selects exactly one declared EBS Source using
-   `DRIVE9_MIGRATION_NODE_NAME`, populated from `spec.nodeName` through the
+   `AGENT_DRIVE_MIGRATION_NODE_NAME`, populated from `spec.nodeName` through the
    Downward API, then starts every nested subpath Job. `job_id` is the stable
    Job identity; `volume_id` groups Jobs by EBS.
 3. The Worker does not call the Kubernetes API and needs no Migration-specific
@@ -249,24 +249,24 @@ Runtime boundaries:
 ### 5.1 Commands
 
 ~~~bash
-drive9-migration plan -f /etc/drive9-migration/config.yaml
-drive9-migration run -f /etc/drive9-migration/config.yaml
-drive9-migration status [--job-id <id>] --output json
-drive9-migration diff --job-id <id> [--type <type>] [--limit <n>] --output jsonl
-drive9-migration verify-full --job-id <id>
-drive9-migration prepare-drive9-cutover --job-id <id>
+agent-drive-migration plan -f /etc/agent-drive-migration/config.yaml
+agent-drive-migration run -f /etc/agent-drive-migration/config.yaml
+agent-drive-migration status [--job-id <id>] --output json
+agent-drive-migration diff --job-id <id> [--type <type>] [--limit <n>] --output jsonl
+agent-drive-migration verify-full --job-id <id>
+agent-drive-migration prepare-agent-drive-cutover --job-id <id>
 ~~~
 
 | Command | Contract |
 | --- | --- |
-| `plan` | Read-only static validation plus sequential dynamic preflight for every Job in the selected EBS; no Drive9 business-data mutation |
+| `plan` | Read-only static validation plus sequential dynamic preflight for every Job in the selected EBS; no Agent Drive business-data mutation |
 | `run` | Start one foreground process supervising every Job in the selected EBS |
 | `status` | Query all current local Job states or filter one Job; differences still return success |
 | `diff` | Stream detailed findings as JSONL |
 | `verify-full` | Run one in-memory full verification inside `DUAL_WRITE_REPAIRING`; phase does not change |
-| `prepare-drive9-cutover` | Execute the irreversible per-Job fence protocol |
+| `prepare-agent-drive-cutover` | Execute the irreversible per-Job fence protocol |
 
-Job-specific `diff`, `verify-full`, and `prepare-drive9-cutover` require an exact
+Job-specific `diff`, `verify-full`, and `prepare-agent-drive-cutover` require an exact
 `job_id`. `status` accepts an optional Job filter. No mutation-all command exists.
 
 ### 5.2 Exit codes
@@ -286,13 +286,13 @@ Job-specific `diff`, `verify-full`, and `prepare-drive9-cutover` require an exac
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: drive9-migration
+  name: agent-drive-migration
 data:
   phase: SYNCING
   config.yaml: |
     version: v4
-    drive9:
-      endpoint: https://drive9.example.com
+    agent_drive:
+      endpoint: https://agent-drive.example.com
     job_defaults:
       sync:
         grace_period: 60s
@@ -326,9 +326,9 @@ Configuration rules:
    `CUTOVER_READY` is a startup request, not proof that the actual phase has
    changed. It requires an existing `DUAL_WRITE_REPAIRING` Checkpoint and runs a
    new deep recovery, full verification, and the same fence protocol used by
-   `prepare-drive9-cutover`.
+   `prepare-agent-drive-cutover`.
 3. By default, phase is read from the file named `phase` beside the `-f`
-   configuration file. `DRIVE9_MIGRATION_PHASE` MAY replace that file at
+   configuration file. `AGENT_DRIVE_MIGRATION_PHASE` MAY replace that file at
    startup. Supplying both sources, or neither source, is an error. API keys
    MUST NOT use environment variables.
 4. All Jobs use the same `job_defaults`. V1 rejects per-Job overrides.
@@ -357,7 +357,7 @@ Configuration rules:
 The ConfigMap stores only `credential_ref`. The API key is read from:
 
 ~~~text
-/var/run/secrets/drive9-migration/<credential_ref>
+/var/run/secrets/agent-drive-migration/<credential_ref>
 ~~~
 
 Rules:
@@ -385,7 +385,7 @@ Job:
 
 1. Strictly decode schema version v4 and reject v3, unknown fields, duplicate
    IDs, malformed `volume_id` or `job_id` values, and per-Job default overrides.
-2. Resolve exactly one EBS Source for `DRIVE9_MIGRATION_NODE_NAME`, then resolve
+2. Resolve exactly one EBS Source for `AGENT_DRIVE_MIGRATION_NODE_NAME`, then resolve
    every nested Job and reject duplicate Job identity or overlapping subpaths.
 3. Normalize and validate every subpath and Space/Prefix mapping, including
    definite same-credential overlap and the control Prefix carve-out.
@@ -405,7 +405,7 @@ runs them sequentially; `run` initializes and retries them independently:
 1. Validate Source Root existence, traversal, and read access.
 2. Verify EBS serial or `/dev/disk/by-id` against `volume_id` when available.
    Otherwise report `volume_identity_verified=false`.
-3. Validate the selected credential file and Drive9 authentication without
+3. Validate the selected credential file and Agent Drive authentication without
    exposing the key.
 4. Verify all required Server capabilities before business-data mutation.
    Event ingestion capability is optional and non-blocking.
@@ -432,7 +432,7 @@ startup
   +-- configured CUTOVER_READY --------------------+ startup recovery +
                                                    | verify-full + fence
                                                    |
-                                                   | or prepare-drive9-cutover
+                                                   | or prepare-agent-drive-cutover
                                                    v
                                              CUTOVER_READY
 ~~~
@@ -455,7 +455,7 @@ resume a writable phase.
 | --- | --- | --- |
 | `SYNCING` | Conditional Create/Update plus exclusive Delete; Rename converges as create-new then delete-old | Exact convergence of the exclusive business Prefix |
 | `DUAL_WRITE_REPAIRING` | Conditional Create/Update only | EBS one-way coverage; Delete skipped, Rename not inferred, target-only paths warned |
-| `CUTOVER_READY` | No Migration mutation of Drive9 | Read-only inspection and reporting only |
+| `CUTOVER_READY` | No Migration mutation of Agent Drive | Read-only inspection and reporting only |
 
 EBS is authoritative for Migration in the first two phases.
 
@@ -488,10 +488,10 @@ Condition rules:
 | --- | --- | --- | --- |
 | Before T0 | EBS primary read/write | Run repeated `SYNCING` rounds; optionally use `ReadyForRollout` as a Runbook signal | Full rounds, exact exclusive convergence |
 | T0 | Prepare business dual-write rollout | Set ConfigMap phase to `DUAL_WRITE_REPAIRING`; rollout restart the Migration DaemonSet; wait until every new Worker reports the actual phase; only then roll out business Pods | Persist the higher phase, run a complete deep recovery round, derive the in-memory floor, and start repair |
-| T0-T1 | Old Pods write EBS; new Pods write EBS and Drive9; EBS remains read authority | Complete the rolling business deployment | Fast rounds, grace, stable-source checks, conditional Create/Update; no Delete/Rename |
+| T0-T1 | Old Pods write EBS; new Pods write EBS and Agent Drive; EBS remains read authority | Complete the rolling business deployment | Fast rounds, grace, stable-source checks, conditional Create/Update; no Delete/Rename |
 | T1 | Every business Pod is externally confirmed dual-write | Record T1 outside Migration; invoke `verify-full` once per Job | Phase remains `DUAL_WRITE_REPAIRING`; serialize a full verification after the current fast Round |
-| T1-T2 | Business remains EBS-primary and dual-writes Drive9 | Observe per-Job status and diff; the external operator chooses duration and T2 | Continue fast repair after full verification |
-| T2 | Prepare Drive9-only writes | Set ConfigMap phase to `CUTOVER_READY` and rollout restart the Migration DaemonSet, or invoke `prepare-drive9-cutover` per Job; use the external kube plugin to wait until all Jobs are actually `CUTOVER_READY` with `fence_complete=true`; then switch the business | Run fresh startup recovery and verification for the ConfigMap path, then permanently fence Migration writes |
+| T1-T2 | Business remains EBS-primary and dual-writes Agent Drive | Observe per-Job status and diff; the external operator chooses duration and T2 | Continue fast repair after full verification |
+| T2 | Prepare Agent Drive-only writes | Set ConfigMap phase to `CUTOVER_READY` and rollout restart the Migration DaemonSet, or invoke `prepare-agent-drive-cutover` per Job; use the external kube plugin to wait until all Jobs are actually `CUTOVER_READY` with `fence_complete=true`; then switch the business | Run fresh startup recovery and verification for the ConfigMap path, then permanently fence Migration writes |
 
 Migration cannot detect whether all business Pods are dual-write, cannot select
 T1 or T2, and cannot aggregate a batch decision. DaemonSet rollout and per-Job
@@ -499,7 +499,7 @@ fencing are not atomic. A partial result pauses the external Runbook; successful
 Jobs retain their progress.
 
 The business writer owns retry and error handling when an application operation
-succeeds on only one of the EBS or Drive9 directories. Migration does not
+succeeds on only one of the EBS or Agent Drive directories. Migration does not
 participate in application request success; it relies on EBS remaining
 authoritative and performs later repair.
 
@@ -637,7 +637,7 @@ starting fast rounds.
 ### 9.3 Fast-Round candidate selection
 
 Every fast Round still performs complete namespace traversal and `lstat` on
-every entry. Deep processing—content read, SHA-256, Drive9 lookup, and possible
+every entry. Deep processing—content read, SHA-256, Agent Drive lookup, and possible
 repair—runs only when at least one condition holds:
 
 1. `mtime >= repair_mtime_floor`.
@@ -649,7 +649,7 @@ repair—runs only when at least one condition holds:
 6. The path is queued after a CAS conflict.
 
 A token-changed path stays pending across ordinary scans until successful deep
-work in the current process. Fast rounds reduce source reads, hashing, and Drive9 calls;
+work in the current process. Fast rounds reduce source reads, hashing, and Agent Drive calls;
 they do not reduce namespace `readdir/lstat` cost.
 
 ### 9.4 Grace period
@@ -663,20 +663,20 @@ A candidate key is:
 The first stable mismatch records `first_seen_at` and enters one Job-wide
 delayed queue. Do not create one goroutine per file.
 
-Only a Source Version Token change restarts the full grace interval. A Drive9
+Only a Source Version Token change restarts the full grace interval. An Agent Drive
 Revision change does not restart it:
 
-1. If Drive9 now matches EBS, clear the candidate.
-2. If Drive9 still differs, update target evidence and retain
+1. If Agent Drive now matches EBS, clear the candidate.
+2. If Agent Drive still differs, update target evidence and retain
    `first_seen_at`.
 
 At expiry:
 
-1. Reread current EBS token, Drive9 Revision, type, and checksum.
+1. Reread current EBS token, Agent Drive Revision, type, and checksum.
 2. If the EBS token changed, create a new candidate with a new grace interval.
-3. If Drive9 matches, clear the candidate and advance the in-memory reconciled
+3. If Agent Drive matches, clear the candidate and advance the in-memory reconciled
    baseline.
-4. If the EBS token is stable and Drive9 still differs, perform one safe
+4. If the EBS token is stable and Agent Drive still differs, perform one safe
    conditional repair.
 5. If EBS disappeared, clear the Create/Update candidate. In
    `DUAL_WRITE_REPAIRING`, report any remaining target path as target-only.
@@ -690,7 +690,7 @@ business observation period, retry budget, or proof that EBS stopped changing.
 For each stable mismatch:
 
 1. Reread the current EBS token and expected content/metadata.
-2. Read Drive9 type, diagnostic Resource ID, Revision, and checksum.
+2. Read Agent Drive type, diagnostic Resource ID, Revision, and checksum.
 3. If target content and supported semantics already match, adopt the target
    result without writing.
 4. If target is absent, create with Must-Not-Exist/expected Revision 0.
@@ -716,22 +716,22 @@ In `DUAL_WRITE_REPAIRING`:
 1. EBS Delete is skipped.
 2. Rename is not inferred.
 3. A renamed path still present in EBS is treated as a new Create/Update path.
-4. Its former Drive9 path may remain readable and consume space.
+4. Its former Agent Drive path may remain readable and consume space.
 5. Target-only residue is reported as a warning and does not block one-way
    coverage or convergence by itself.
 6. A conflicting object type or otherwise unsafe target remains a blocker.
 
-No Drive9 Server or Client conditional Delete/Rename API is added in V1.
+No Agent Drive Server or Client conditional Delete/Rename API is added in V1.
 
 ## 10. Checksum and Multipart contract
 
 1. Migration computes whole-file SHA-256 for every deeply processed regular
    file.
-2. Small-file writes continue to let Drive9 Server compute SHA-256.
+2. Small-file writes continue to let Agent Drive Server compute SHA-256.
 3. Multipart Parts continue to use CRC32C for transport integrity.
 4. V1 and V2 Multipart Complete accept an optional worker-supplied
    `checksum_sha256` and persist it atomically with the committed file Revision.
-5. The trusted Worker supplies the whole checksum; Drive9 does not reread the
+5. The trusted Worker supplies the whole checksum; Agent Drive does not reread the
    completed object to prove it independently.
    Only an Owner-authenticated caller may submit a non-empty whole checksum;
    scoped tokens receive 403 and retain existing behavior when the field is omitted.
@@ -765,7 +765,7 @@ Preconditions:
 
 1. Current phase is `DUAL_WRITE_REPAIRING`.
 2. No full verification is already running.
-3. Source, credential, and Drive9 query capabilities are available.
+3. Source, credential, and Agent Drive query capabilities are available.
 
 Execution:
 
@@ -773,7 +773,7 @@ Execution:
 2. Wait for the current fast Round to finish; never overlap both scans.
 3. Traverse the full Source Root without the mtime filter.
 4. Hash every current EBS regular file and compare every current business path
-   with Drive9.
+   with Agent Drive.
 5. Repair only safe Create/Update mismatches through the same stable-source,
    grace, and CAS rules.
 6. Require matching type, whole-file SHA-256, `mode & 0777`, and link semantics
@@ -792,11 +792,11 @@ request runs a fresh verification automatically after deep recovery.
 A passed result covers data only through its completion time. It does not prove
 T1, encode an observation interval, or choose T2.
 
-### 11.2 `prepare-drive9-cutover`
+### 11.2 `prepare-agent-drive-cutover`
 
 The fence protocol has two triggers:
 
-1. `prepare-drive9-cutover` explicitly invokes it against the running Worker.
+1. `prepare-agent-drive-cutover` explicitly invokes it against the running Worker.
 2. A rollout with startup phase `CUTOVER_READY` first completes deep recovery
    and a fresh full verification, then invokes the same protocol internally.
 
@@ -862,7 +862,7 @@ Rules:
 Each Job owns one conditionally updated control record beneath:
 
 ~~~text
-/.drive9-migration/jobs/<job-id>/
+/.agent-drive-migration/jobs/<job-id>/
 ~~~
 
 The strict checkpoint schema is v2; checkpoint v1 is rejected. It contains only:
@@ -913,11 +913,11 @@ Control data is retained after `CUTOVER_READY`. V1 has no TTL or cleanup
 command. Manual cleanup is allowed only after recovery data is no longer needed
 and must target the exact per-Job control directory.
 
-## 13. Drive9 Server and Go Client prerequisites
+## 13. Agent Drive Server and Go Client prerequisites
 
-The Drive9 Server Wire Contract is available from the external Server
+The Agent Drive Server Wire Contract is available from the external Server
 repository. This repository implements and accepts the matching Go Client
-Migration adapter before any Worker task consumes Drive9 APIs.
+Migration adapter before any Worker task consumes Agent Drive APIs.
 
 | Contract | Required behavior |
 | --- | --- |
@@ -989,7 +989,7 @@ Required diagnostic fields:
 | Event | `event_id`, `emitted_at`, `phase`, `round_id`, `cas_attempt`, `first_seen_at`, `grace_seconds` |
 | Job/runtime | `job_id`, `volume_id`, `node_name`, `pod_name`, `space_id` |
 | Source | `source_path`, `target_path`, `source_version_token`, `size`, `mtime`, `source_checksum_sha256` |
-| Target | diagnostic `resource_id`, `revision`, `drive9_checksum_sha256`, `expected_revision` |
+| Target | diagnostic `resource_id`, `revision`, `agent_drive_checksum_sha256`, `expected_revision` |
 | Result | `operation`, `result`, `error_class`, `latency_ms` |
 
 The V1 wire schema is closed: all 26 fields above are required and unknown
@@ -1031,7 +1031,7 @@ volume, node, Pod, tenant, and Space MUST NOT be metric labels.
 
 1. EBS access is read-only and confined to the configured Source Root. Nested
    device changes follow the block-or-explicit-exclude rule in section 7.2.
-2. Drive9 API keys enter the process only through read-only Secret files.
+2. Agent Drive API keys enter the process only through read-only Secret files.
 3. Redact keys from errors, logs, UDS responses, in-memory diagnostic output,
    Checkpoints, events, and metrics.
 4. File content is never written to control state, logs, status, or events.
@@ -1079,8 +1079,8 @@ volume, node, Pod, tenant, and Space MUST NOT be metric labels.
 | Full verification | Covers every current EBS path through completion | Does not cover later changes and does not prove T1 |
 | CAS | Detects ordinary Revision conflicts and some observed identity/type changes | Revision reuse after delete/recreate can produce undetected ABA overwrite |
 | Batch | Independent per-Job phase/fence progress and external all-Job gate | No cross-Job transaction; partial success is possible, and restart loses in-memory working progress |
-| Cutover | Durable irreversible no-more-Migration-writes boundary | No unfence, rollback, or Drive9-to-EBS synchronization |
-| Checksum | End-to-end worker-computed SHA-256 persisted by Drive9 | No independent Server reread proof for Multipart content |
+| Cutover | Durable irreversible no-more-Migration-writes boundary | No unfence, rollback, or Agent Drive-to-EBS synchronization |
+| Checksum | End-to-end worker-computed SHA-256 persisted by Agent Drive | No independent Server reread proof for Multipart content |
 | Credentials | Secret-file handling and redaction | Owner key is not Prefix-scoped and batch Secret is not per-node isolated |
 | Metadata | Supported paths, links, and `mode & 0777` | No UID/GID, timestamps, xattr, ACL, special bits, or sparse layout |
 
@@ -1104,7 +1104,7 @@ acceptance must prove the following behavior.
 5. Revision 0 and positive-Revision conflicts retain current semantics.
 6. Event ingestion enforces Owner auth, bounded payload, redaction, and
    low-cardinality metrics without persistence.
-7. Existing generic Server, Client, upload, Resume, and `drive9 cp` behavior
+7. Existing generic Server, Client, upload, Resume, and `agent-drive cp` behavior
    remains compatible; Migration adds no checksum-aware Resume contract.
 8. Required capability preflight populates the Client transfer limits used by
    the immediately following upload, including the small-file threshold.
@@ -1119,7 +1119,7 @@ acceptance must prove the following behavior.
 1. Strict v4 config parsing, one-EBS node selection, nested Job resolution,
    phase-source exclusivity, phase rollback rejection, and Secret rotation are
    tested.
-2. Preflight is read-only and rejects every invalid mapping before Drive9
+2. Preflight is read-only and rejects every invalid mapping before Agent Drive
    business mutation.
 3. EBS fixtures cover all supported and blocked object/metadata cases.
 4. Scan interruption never generates Delete.
@@ -1138,7 +1138,7 @@ acceptance must prove the following behavior.
     process; restart forces a complete deep baseline.
 12. Grace reset, expiry, target Revision changes, CAS conflicts, and restart
     semantics match this design.
-13. No post-T0 Delete/Rename reaches Drive9; target-only residue alone remains
+13. No post-T0 Delete/Rename reaches Agent Drive; target-only residue alone remains
     non-blocking.
 14. The residual ABA case is a documented negative test, not a safety claim.
 15. Event endpoint hang/failure/full-queue behavior does not affect repair or
@@ -1158,7 +1158,7 @@ acceptance must prove the following behavior.
 21. Job-specific controls require an exact `job_id`, and no mutation-all command
     is exposed.
 22. Keys and file contents are absent from every forbidden sink.
-23. Existing binaries build unchanged; `drive9-migration` builds with
+23. Existing binaries build unchanged; `agent-drive-migration` builds with
     `CGO_ENABLED=0` for Linux AMD64 and ARM64.
 24. Different credential references resolving to one `tenant_id` reject equal
     or ancestor/descendant Prefixes before Worker fan-out; disjoint Prefixes in
@@ -1173,11 +1173,11 @@ undetectable-ABA safety, automatic rollback, or cross-Job atomicity.
 
 The delivery is split across repositories and plans:
 
-1. Server Wire Contract: external Drive9 Server repository.
+1. Server Wire Contract: external Agent Drive Server repository.
 2. Go Client Migration adapter:
-   `.sisyphus/plans/drive9-migration-cli-v1.md`.
+   `.sisyphus/plans/agent-drive-migration-cli-v1.md`.
 3. Migration binary and Worker:
-   `.sisyphus/plans/drive9-migration-cli-v1.md`.
+   `.sisyphus/plans/agent-drive-migration-cli-v1.md`.
 
 | Surface | Current anchor | Ownership |
 | --- | --- | --- |
@@ -1188,7 +1188,7 @@ The delivery is split across repositories and plans:
 | Conditional writes | `pkg/client/transfer.go:354`, `pkg/client/transfer.go:361` | CLI/Worker plan, matching external contract |
 | Multipart Complete | `pkg/client/transfer.go:821`, `pkg/client/transfer.go:1171` | CLI/Worker plan, matching external contract |
 | Existing generic Part Resume | `pkg/client/transfer.go:1650` | Compatibility only; Migration MUST NOT call or extend it |
-| New binary | `cmd/drive9-migration` | CLI plan |
+| New binary | `cmd/agent-drive-migration` | CLI plan |
 | New implementation packages | `internal/migration` | CLI plan |
 | Build targets | `Makefile:109`, `Makefile:136` | CLI plan |
 | Existing UDS pattern | `pkg/mountcontrol/control.go:85`, `pkg/fuse/mount_control_unix.go:31` | Pattern reuse only |
@@ -1218,7 +1218,7 @@ the V1 implementation contract:
 5. Whether EBS serial/by-id is readable in the Worker environment.
 6. Operator Runbook integration for ConfigMap updates at T0 and T2, DaemonSet
    restart, per-Job status, external T1 recording, `verify-full`, optional
-   `prepare-drive9-cutover`, and the kube plugin's all-Job T2 gate.
+   `prepare-agent-drive-cutover`, and the kube plugin's all-Job T2 gate.
 7. Validation that the business writer normally changes at least one mtime or
    Source Version Token field for Create, Update, metadata change, atomic
    replace, and Rename.

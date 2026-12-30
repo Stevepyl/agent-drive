@@ -25,11 +25,11 @@ PR-E is the sub-PR that reaches terminal state per `docs/specs/vault-interaction
 - Delete the `capabilityAuthMiddleware` (or equivalent named middleware) that routes tokens via peek.
 
 ### CLI
-- Delete `cmd/drive9/cli/secret.go` in full.
-- Delete `cmd/drive9/cli/secret_test.go` in full.
-- Delete `cmd/drive9/cli/secret_commands_test.go` in full.
-- Remove the `Secret` command dispatch entry in `cmd/drive9/main.go`.
-- Sweep `--cap-token` / `DRIVE9_CAP_TOKEN` references in CLI — delete or replace with `--vault-token` / `DRIVE9_VAULT_TOKEN` per §14.
+- Delete `cmd/agent-drive/cli/secret.go` in full.
+- Delete `cmd/agent-drive/cli/secret_test.go` in full.
+- Delete `cmd/agent-drive/cli/secret_commands_test.go` in full.
+- Remove the `Secret` command dispatch entry in `cmd/agent-drive/main.go`.
+- Sweep `--cap-token` / `AGENT_DRIVE_CAP_TOKEN` references in CLI — delete or replace with `--vault-token` / `AGENT_DRIVE_VAULT_TOKEN` per §14.
 
 ### Client package
 - Delete `IssueVaultToken`, `RevokeVaultToken`, `ListReadableVaultSecrets`, `ReadVaultSecret`, `ReadVaultSecretField`, `VaultTokenIssueResponse` in `pkg/client/vault.go`.
@@ -37,13 +37,13 @@ PR-E is the sub-PR that reaches terminal state per `docs/specs/vault-interaction
 - Audit: PR-E's final diff on `pkg/client/vault.go` must have strictly fewer exported symbols than current main.
 
 ### SDKs (separate sub-PR is acceptable, but must land in the same release cycle)
-- `clients/drive9-rs/src/vault.rs` + `clients/drive9-rs/examples/vault.rs` — delete old methods and examples.
-- `clients/drive9-py/drive9/client.py` — delete `vault.*_token` / `vault.read_*` methods; `clients/drive9-py/tests/test_vault.py` — delete corresponding tests.
-- `clients/drive9-js/tests/client.test.ts` — delete corresponding tests.
-- `clients/drive9-rs/README.md` — remove mention of the old API.
+- `clients/agent-drive-rs/src/vault.rs` + `clients/agent-drive-rs/examples/vault.rs` — delete old methods and examples.
+- `clients/agent-drive-py/agent_drive/client.py` — delete `vault.*_token` / `vault.read_*` methods; `clients/agent-drive-py/tests/test_vault.py` — delete corresponding tests.
+- `clients/agent-drive-js/tests/client.test.ts` — delete corresponding tests.
+- `clients/agent-drive-rs/README.md` — remove mention of the old API.
 
 ### Documentation
-- `docs/guides/vault-quickstart.md` — remove any "legacy `drive9 secret`" disclaimer language.
+- `docs/guides/vault-quickstart.md` — remove any "legacy `agent-drive secret`" disclaimer language.
 - CHANGELOG — the first entry announcing the new ctx/vault flow MUST be in the PR-E commit, not before.
 
 ## Forbidden in PR-E

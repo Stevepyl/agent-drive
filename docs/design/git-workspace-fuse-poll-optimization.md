@@ -2,7 +2,7 @@
 
 **Status:** Final design
 **Date:** 2026-08-09
-**Scope:** FUSE-side git-workspace discovery and refresh; eliminate idle `/v1/git-workspaces*` traffic when the user never ran `drive9 git --fast`
+**Scope:** FUSE-side git-workspace discovery and refresh; eliminate idle `/v1/git-workspaces*` traffic when the user never ran `agent-drive git --fast`
 **Non-goals:** Overlay write path, checkpoint, and hydrate protocol semantics
 **Related:** [git-fast-clone-workspace.md](./git-fast-clone-workspace.md), [pack-unpack-profile-spec.md](./pack-unpack-profile-spec.md)
 
@@ -12,7 +12,7 @@
 
 Today, overlay-profile mounts set `LocalRoot`, which enables `EnableGitWorkspaces=true`. Almost every Lookup enters `gitWorkspaceForPath` → `ensureGitWorkspaces` and calls `ListGitWorkspaces` on a **1s TTL**. Even when the list is always empty, any filesystem activity keeps hitting the backend.
 
-User expectation: **if the user never registered a workspace with `drive9 git --fast`, produce zero `/v1/git-workspaces*` requests**, while still supporting same-machine live registration and cross-sandbox remount restore.
+User expectation: **if the user never registered a workspace with `agent-drive git --fast`, produce zero `/v1/git-workspaces*` requests**, while still supporting same-machine live registration and cross-sandbox remount restore.
 
 ---
 
@@ -33,8 +33,8 @@ User expectation: **if the user never registered a workspace with `drive9 git --
 - Do not disable future `--fast` capability by default (default is DORMANT, armable).
 - Do not promise: after mount-time index 404 confirmation, a first `--fast` from another machine becomes visible **without remount** (see §6 product boundaries).
 - Do not treat the remote index as the runtime source of truth (no index-only tree/overlay load).
-- Do not add forced hiding for `/.drive9/` (same class as packs: dotdir convention).
-- Do not ship a `drive9 git reindex` user command.
+- Do not add forced hiding for `/.agent-drive/` (same class as packs: dotdir convention).
+- Do not ship a `agent-drive git reindex` user command.
 
 ---
 
@@ -82,15 +82,15 @@ DORMANT
 
 ### 5.1 Remote index (cross-sandbox)
 
-**Path (tenant-absolute, same shape as `/.drive9/packs`):**
+**Path (tenant-absolute, same shape as `/.agent-drive/packs`):**
 
 ```text
-/.drive9/git-workspaces/index.json
+/.agent-drive/git-workspaces/index.json
 ```
 
 - Read/write with client absolute remote paths (`StatCtx` / `ReadStream` / `WriteCtxConditionalWithRevision`). **Do not** re-join through FUSE `remotePath`.
 - Entry `root_path` values are tenant-absolute; the mount filters by its own `RemoteRoot`.
-- **fs_scoped** credentials that cannot read tenant-root `/.drive9/`: cannot arm via index; use `--git-workspaces=on` or widen scope.
+- **fs_scoped** credentials that cannot read tenant-root `/.agent-drive/`: cannot arm via index; use `--git-workspaces=on` or widen scope.
 
 **Schema (existence only; keep fields small):**
 
@@ -178,7 +178,7 @@ discoverable” over “discoverable but incomplete”.
 | **2** Remote index CAS | Conflict exhausted / network | Workspace exists in DB; index missing or stale for this id; no local markers; same-LocalRoot live mount not armed; cross-sandbox remount not discovered via index | Fail the command. Client CAS already retries (~4×). Re-run the command so index is rewritten. Index is only an arming *hint*; `ListGitWorkspaces` remains runtime authority once armed. |
 | **3** Local armed / refresh markers | Local FS error | Remote registration + index OK (remount discovery works); **this** LocalRoot may stay dormant until remount / another arm event | Fail the command. Re-run (marker writes are rewrites) or remount / use another LocalRoot that reads the index. |
 | **4** Print success | — | Discovery contract met for this host | Users may use the FS immediately. |
-| **5** hydrate | Timeout / network (sync may exit non-zero *after* success line; background start may warn) | Registration and discovery intact; objects may be incomplete | Re-run `drive9 git hydrate` or open paths that trigger on-demand hydrate. Never rolls back steps 1–3. |
+| **5** hydrate | Timeout / network (sync may exit non-zero *after* success line; background start may warn) | Registration and discovery intact; objects may be incomplete | Re-run `agent-drive git hydrate` or open paths that trigger on-demand hydrate. Never rolls back steps 1–3. |
 
 Crash between steps 1–3 is recovered by re-running the command (existing
 checkout is reused). Step 1 is **not**
@@ -229,7 +229,7 @@ Local arm marker scans are throttled (250ms) in both dormant and armed states so
 2. **404 / empty / no entries for this mount after filter** → `dormantConfirmed`; zero git-workspace APIs until local arm.
 3. **Relevant entries** → `armed`, then `ListGitWorkspaces` to build runtime.
 4. **Network / 5xx / parse errors** → do not confirm dormant; exponential backoff Stat retries (cap ~30s).
-5. **401 / 403** → treat as permanently unreadable; confirm dormant and stop the probe loop (401: static credential invalid for this mount client; 403: fs_scoped cannot read `/.drive9/`).
+5. **401 / 403** → treat as permanently unreadable; confirm dormant and stop the probe loop (401: static credential invalid for this mount client; 403: fs_scoped cannot read `/.agent-drive/`).
 
 ### 6.3 Refresh while ARMED
 
@@ -275,7 +275,7 @@ No `reindex` user command. If the DB already has workspaces but no index yet:
 | --- | --- | --- |
 | 1 | Default poll? | No; DORMANT |
 | 2 | Mount-time index read? | Yes; async ≤1 FS Stat |
-| 3 | Index path | Tenant-absolute `/.drive9/git-workspaces/index.json` |
+| 3 | Index path | Tenant-absolute `/.agent-drive/git-workspaces/index.json` |
 | 4 | Index role | Existence only; runtime only via List/Get |
 | 5 | Same-machine arm | Directory-level signals; not loaded-id-only scans |
 | 6 | CLI index/local write failure | Fail the whole command |
@@ -284,7 +284,7 @@ No `reindex` user command. If the DB already has workspaces but no index yet:
 | 9 | ARMED cross-host freshness | 60s throttled Stat and/or SSE on index |
 | 10 | After dormantConfirmed, remote first register | Requires remount (or same-LocalRoot local signal) |
 | 11 | Default-path delivery | Ship discovery, index, CLI order, and SSE wiring together so “dormant without index writes” cannot break remount |
-| 12 | `/.drive9` hiding | No forced hide; same as packs |
+| 12 | `/.agent-drive` hiding | No forced hide; same as packs |
 | 13 | Legacy | No reindex command; write paths / `--git-workspaces=on` / server maintenance |
 
 ---
@@ -299,7 +299,7 @@ No `reindex` user command. If the DB already has workspaces but no index yet:
 6. Workspace delete soft-deletes the row, wipes subresources in the same TX, and best-effort CAS-updates the remote index (index failure logged, DELETE still 200). Subresource APIs require a live row (writes `FOR UPDATE`). Armed mounts GET-by-id to drop stale runtimes. Clients dual-write Remove. DELETE is idempotent so index cleanup can converge on retry.
 7. List/arm singleflight + failure backoff; force does not bypass the backoff gate—use sticky re-issue.
 8. While DORMANT, `.git` paths must not force-list.
-9. No forced hiding of `/.drive9/`.
+9. No forced hiding of `/.agent-drive/`.
 
 ---
 
@@ -310,7 +310,7 @@ No `reindex` user command. If the DB already has workspaces but no index yet:
 | State machine / arm / list | `pkg/fuse/git_workspace.go` |
 | Local arm signals | `pkg/gitcache/arm.go` (plus existing refresh/deleted markers) |
 | Remote index | `pkg/client/git_workspace_index.go` |
-| CLI write order | `cmd/drive9/cli/git.go` |
+| CLI write order | `cmd/agent-drive/cli/git.go` |
 | Mount probe | `pkg/fuse/mount.go` (async after SSE start) |
 | SSE index | `pkg/fuse/sse.go` |
 | FUSE workspace delete | workspace-root delete path in `pkg/fuse` |
@@ -349,7 +349,7 @@ No `reindex` user command. If the DB already has workspaces but no index yet:
 | Ship dormant-only without index writes → remount loses discovery | Deliver DORMANT + index + CLI order in one release |
 | Index drifts from DB | List is authoritative; server-maintained index; `--git-workspaces=on` escape |
 | Concurrent index writers | Revision CAS + bounded retries |
-| fs_scoped cannot read `/.drive9/` | Document; stop probe on 403; `--git-workspaces=on` |
+| fs_scoped cannot read `/.agent-drive/` | Document; stop probe on 403; `--git-workspaces=on` |
 | Forged index | After arm, validate via List; index omits sensitive full fields |
 | After dormantConfirmed, remote first `--fast` invisible | Product boundary: remount; document clearly |
 
@@ -368,6 +368,6 @@ These do not block the default path described above.
 
 ## 14. Open items (non-blocking)
 
-1. Long-term: whether fs_scoped must include `/.drive9/` in scope, or get a RemoteRoot-mirrored index path.
+1. Long-term: whether fs_scoped must include `/.agent-drive/` in scope, or get a RemoteRoot-mirrored index path.
 2. Schedule for server-side index maintenance.
 3. Whether to keep a debug `poll` mode (default remains auto/on-demand).

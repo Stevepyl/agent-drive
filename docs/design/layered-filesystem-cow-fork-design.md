@@ -3,7 +3,7 @@
 Date: 2026-08-13
 Status: Canonical
 
-This specification adds **zero-copy layer fork** and **server-side chain reads** to Drive9 LayerFS. Product surface stays **layer** (`fs layer`, `/v1/layers`, `mount --layer`). Checkpoint, commit, and rollback keep their V1 names and meanings.
+This specification adds **zero-copy layer fork** and **server-side chain reads** to Agent Drive LayerFS. Product surface stays **layer** (`fs layer`, `/v1/layers`, `mount --layer`). Checkpoint, commit, and rollback keep their V1 names and meanings.
 
 Minimize break: without `--layer` (and without a layer binding), `/v1/fs` and classic mount stay identical to today.
 
@@ -119,14 +119,14 @@ Forbidden:
 ## 4. Mechanics
 
 ```text
-drive9 fs layer create :/ --name exp-a
+agent-drive fs layer create :/ --name exp-a
   ≈  INSERT fs_layers(..., parent_layer_id='', depth=0, root_layer_id=self)
 
-drive9 mount --layer exp-a :/ ./m
+agent-drive mount --layer exp-a :/ ./m
   read:  local dirty → Resolve(exp-a) chain → main
   write: only exp-a (copy-up / whiteout, §5.7)
 
-drive9 fs layer fork exp-a --name exp-b
+agent-drive fs layer fork exp-a --name exp-b
   in one transaction:
     SELECT parent FOR UPDATE
     require parent.state ∈ {active, sealed}
@@ -384,23 +384,23 @@ Never delete an **active** layer's post-fork writes because `entry_seq > pin_seq
 ### 7.1 Commands
 
 ```bash
-drive9 fs layer create :/ --name exp-a
+agent-drive fs layer create :/ --name exp-a
 
-drive9 fs layer fork exp-a --name exp-b
-drive9 fs layer fork exp-a --name exp-b --checkpoint <cp>
+agent-drive fs layer fork exp-a --name exp-b
+agent-drive fs layer fork exp-a --name exp-b --checkpoint <cp>
 
-drive9 mount --mode=fuse --layer exp-b :/ ./work
+agent-drive mount --mode=fuse --layer exp-b :/ ./work
 
-drive9 fs layer status exp-b
-drive9 fs layer diff exp-b
-drive9 fs layer checkpoint exp-b -m "wip"
-drive9 fs layer commit exp-b
-drive9 fs layer commit exp-a                 # allowed even with children
+agent-drive fs layer status exp-b
+agent-drive fs layer diff exp-b
+agent-drive fs layer checkpoint exp-b -m "wip"
+agent-drive fs layer commit exp-b
+agent-drive fs layer commit exp-a                 # allowed even with children
 
-drive9 fs layer rollback exp-b
-drive9 fs layer delete exp-b
-drive9 fs layer delete exp-a --cascade
-drive9 fs layer chain exp-b
+agent-drive fs layer rollback exp-b
+agent-drive fs layer delete exp-b
+agent-drive fs layer delete exp-a --cascade
+agent-drive fs layer chain exp-b
 ```
 
 ### 7.2 create vs fork

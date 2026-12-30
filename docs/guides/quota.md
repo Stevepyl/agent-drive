@@ -1,21 +1,21 @@
-# drive9 quota guide
+# agent-drive quota guide
 
 Last verified: 2026-08-25.
 
-This guide shows how to read and update Drive9 tenant quota from the CLI and
+This guide shows how to read and update Agent Drive tenant quota from the CLI and
 HTTP API in TiDBCloud Mode.
 
 ## What quota tracks
 
-Drive9 exposes these user-settable quota settings:
+Agent Drive exposes these user-settable quota settings:
 
 | Field | Meaning |
 | --- | --- |
-| `max_storage_size` | Maximum confirmed plus reserved file storage size, in Mi. Stored in Drive9. |
-| `max_file_size` | Maximum single file size, in Mi. Stored in Drive9. Must not exceed the server `DRIVE9_MAX_UPLOAD_BYTES` limit. |
-| `max_file_count` | Maximum file count. Stored in Drive9. `0` means unlimited. |
-| `max_media_llm_files` | Maximum number of media (image/audio) LLM extraction files admitted for the tenant. Stored in Drive9. `0` means unlimited. Omitting the field leaves the current value unchanged. Updating it requires the tenant-specific media extract config to be enabled. |
-| `max_video_llm_files` | Maximum number of video LLM extraction tasks admitted for the tenant. Stored in Drive9. `0` means unlimited. Omitting the field leaves the current value unchanged. Updating it requires the tenant-specific video extract config to be enabled. |
+| `max_storage_size` | Maximum confirmed plus reserved file storage size, in Mi. Stored in Agent Drive. |
+| `max_file_size` | Maximum single file size, in Mi. Stored in Agent Drive. Must not exceed the server `AGENT_DRIVE_MAX_UPLOAD_BYTES` limit. |
+| `max_file_count` | Maximum file count. Stored in Agent Drive. `0` means unlimited. |
+| `max_media_llm_files` | Maximum number of media (image/audio) LLM extraction files admitted for the tenant. Stored in Agent Drive. `0` means unlimited. Omitting the field leaves the current value unchanged. Updating it requires the tenant-specific media extract config to be enabled. |
+| `max_video_llm_files` | Maximum number of video LLM extraction tasks admitted for the tenant. Stored in Agent Drive. `0` means unlimited. Omitting the field leaves the current value unchanged. Updating it requires the tenant-specific video extract config to be enabled. |
 | `tidbcloud_spending_limit` | TiDB Cloud Cluster Spending Limit for dedicated native tenants. Shared tenants omit this response field and ignore it when supplied. `0` remains a valid explicit input for dedicated compatibility. See the [TiDB Cloud Spending Limit guide](https://docs.pingcap.com/tidbcloud/manage-serverless-spend-limit). |
 
 Quota responses include these storage usage counters:
@@ -30,7 +30,7 @@ Quota responses include these storage usage counters:
 
 ## Permissions and supported modes
 
-Tenant list/get and quota update require TiDB Cloud API keys. A Drive9 tenant
+Tenant list/get and quota update require TiDB Cloud API keys. An Agent Drive tenant
 API key is not accepted for these admin operations.
 Server-side default TiDB Cloud credentials configured for tenant provision or
 deprovision are not used as a fallback by quota read or update. Callers must
@@ -41,21 +41,21 @@ the same keys as the server defaults when passed explicitly.
 through this API. Other tenant providers use their configured defaults.
 
 Tenant list/get validates that the supplied TiDB Cloud API key can access the
-tenant's cluster. Drive9 caches successful API-key-to-cluster authorization in
+tenant's cluster. Agent Drive caches successful API-key-to-cluster authorization in
 process for up to one hour to avoid calling the TiDB Cloud OpenAPI on every
 read. Empty managed-cluster list results are not retained, and successful tenant
 create/delete paths invalidate the full-list cache for the submitted
-credentials. The quota response itself is assembled from Drive9's local tenant,
+credentials. The quota response itself is assembled from Agent Drive's local tenant,
 quota config, and usage tables after authorization succeeds.
 
 For a dedicated `tidb_cloud_native` tenant, quota update validates TiDB Cloud
 cluster write permission, patches `tidbcloud_spending_limit` when present, and
-then writes the Drive9-stored quota fields. The effective dedicated spending
+then writes the Agent Drive-stored quota fields. The effective dedicated spending
 limit is returned by the provisioner and persisted locally. For a
 `tidb_cloud_native_shared` tenant, quota update authorizes the shared physical
-pool and writes the Drive9-stored quota fields; any supplied spending-limit
+pool and writes the Agent Drive-stored quota fields; any supplied spending-limit
 value, including `0`, is accepted and ignored. Quota GET responses are
-assembled from Drive9's local tenant, quota config, and usage tables after
+assembled from Agent Drive's local tenant, quota config, and usage tables after
 authorization.
 
 ## CLI
@@ -63,16 +63,16 @@ authorization.
 Use TiDB Cloud credentials to list TiDBCloud Mode tenants with quota:
 
 ```bash
-drive9 admin tenant list \
+agent-drive admin tenant list \
   --region-code aws-ap-southeast-1 \
   --tidbcloud-public-key <tidbcloud-public-key> \
   --tidbcloud-private-key <tidbcloud-private-key>
 ```
 
-Use tenant get when you already have the Drive9 tenant id:
+Use tenant get when you already have the Agent Drive tenant id:
 
 ```bash
-drive9 admin tenant get \
+agent-drive admin tenant get \
   --region-code aws-ap-southeast-1 \
   --tenant-id tnt_abc123 \
   --tidbcloud-public-key <tidbcloud-public-key> \
@@ -86,7 +86,7 @@ TENANT_ID   STATUS  KIND  MAX_STORAGE  MAX_FILE_SIZE  MAX_FILE_COUNT  MAX_MEDIA_
 tnt_abc123  active  live  102400 Mi    1024 Mi        100000          400                  50                   10000           1.0 MiB       0 B       12          20                3
 ```
 
-Set quota with `drive9 admin tenant set-quota`. Pass at least one of
+Set quota with `agent-drive admin tenant set-quota`. Pass at least one of
 `--max-storage-size`, `--max-file-size`, `--max-file-count`,
 `--max-media-llm-files`, `--max-video-llm-files`, or
 `--tidbcloud-spending-limit`. The two LLM quota fields can be modified only
@@ -97,7 +97,7 @@ unchanged. The extract config, rather than a nonzero quota, enables or disables
 extraction.
 
 ```bash
-drive9 admin tenant set-quota \
+agent-drive admin tenant set-quota \
   --region-code aws-ap-southeast-1 \
   --tenant-id tnt_abc123 \
   --tidbcloud-public-key <tidbcloud-public-key> \
@@ -110,20 +110,20 @@ drive9 admin tenant set-quota \
   --tidbcloud-spending-limit 10000
 ```
 
-Use `--server` instead of `--region-code` when targeting a known Drive9 server
+Use `--server` instead of `--region-code` when targeting a known Agent Drive server
 URL directly. If both are present, `--server` wins.
 
 Validation rules:
 
 - `--max-storage-size` must be positive.
 - `--max-file-size` must be positive and no larger than the server
-  `DRIVE9_MAX_UPLOAD_BYTES` limit.
+  `AGENT_DRIVE_MAX_UPLOAD_BYTES` limit.
 - `--max-file-count` must be non-negative. `0` means unlimited.
 - `--max-media-llm-files` and `--max-video-llm-files` must be non-negative.
   `0` means unlimited, and omitting a flag leaves its current value unchanged.
   Updating either limit requires the corresponding tenant-specific extract
   config on the server; the extract config enables or disables extraction.
-- `--tidbcloud-spending-limit` must be a non-negative 32-bit integer. Drive9
+- `--tidbcloud-spending-limit` must be a non-negative 32-bit integer. Agent Drive
   passes it through for dedicated tenants. Shared tenants accept and ignore
   this field.
 
@@ -166,7 +166,7 @@ response should include quota for each tenant.
 curl -sS \
   -H "X-TiDBCloud-Public-Key: <tidbcloud-public-key>" \
   -H "X-TiDBCloud-Private-Key: <tidbcloud-private-key>" \
-  "https://drive9.example.com/v1/admin/tenants?page=1&page_size=10&include_quota=true"
+  "https://agent-drive.example.com/v1/admin/tenants?page=1&page_size=10&include_quota=true"
 ```
 
 ### GET /v1/admin/tenants/{tenant-id}
@@ -177,7 +177,7 @@ Get a single authorized TiDBCloud Mode tenant. The response includes quota.
 curl -sS \
   -H "X-TiDBCloud-Public-Key: <tidbcloud-public-key>" \
   -H "X-TiDBCloud-Private-Key: <tidbcloud-private-key>" \
-  "https://drive9.example.com/v1/admin/tenants/tnt_abc123"
+  "https://agent-drive.example.com/v1/admin/tenants/tnt_abc123"
 ```
 
 ### POST /v1/admin/tenants/{tenant-id}/quota
@@ -188,7 +188,7 @@ TiDB Cloud credentials.
 ```bash
 curl -sS \
   -H "Content-Type: application/json" \
-  -X POST https://drive9.example.com/v1/admin/tenants/tnt_abc123/quota \
+  -X POST https://agent-drive.example.com/v1/admin/tenants/tnt_abc123/quota \
   -d '{
     "public_key": "<tidbcloud-public-key>",
     "private_key": "<tidbcloud-private-key>",
@@ -204,7 +204,7 @@ curl -sS \
 At least one of `max_storage_size`, `max_file_size`, `max_file_count`,
 `max_media_llm_files`, `max_video_llm_files`, or `tidbcloud_spending_limit` is
 required. `max_storage_size` and `max_file_size` are in Mi;
-`max_file_size` must not exceed the server `DRIVE9_MAX_UPLOAD_BYTES` limit.
+`max_file_size` must not exceed the server `AGENT_DRIVE_MAX_UPLOAD_BYTES` limit.
 `max_file_count`, `max_media_llm_files`, and `max_video_llm_files` must be
 non-negative, and `0` means unlimited for the corresponding limit. LLM quota
 updates require the matching tenant-specific extract config. Omitting a field
@@ -221,7 +221,7 @@ The quota API returns JSON errors through the standard server error shape.
 | --- | --- |
 | `400 Bad Request` | Invalid JSON, missing tenant id where required, missing or partial TiDB Cloud credentials, missing all settable quota fields in a set request, or an invalid quota value. |
 | `403 Forbidden` | TiDB Cloud returns unauthorized or forbidden for the supplied API key. |
-| `404 Not Found` | The Drive9 tenant does not exist, quota is not enabled on this server, or TiDB Cloud cannot find the backend cluster. For the backend-cluster case, check the TiDB Cloud starter/native cluster status. |
+| `404 Not Found` | The Agent Drive tenant does not exist, quota is not enabled on this server, or TiDB Cloud cannot find the backend cluster. For the backend-cluster case, check the TiDB Cloud starter/native cluster status. |
 | `409 Conflict` | The tenant provider does not support quota updates. |
 | `502 Bad Gateway` | TiDB Cloud returned another upstream error while listing managed clusters, updating quota labels, or updating Spending Limit. |
 
@@ -241,10 +241,10 @@ The quota API returns JSON errors through the standard server error shape.
 - Multipart uploads use a stricter reserve-first path before writing tenant
   upload state.
 - TiDB Cloud quota reads expose low-cardinality observability counters:
-  `drive9_tidbcloud_rbac_cache_requests_total`,
-  `drive9_tidbcloud_openapi_requests_total`,
-  `drive9_tidbcloud_spending_limit_sync_total`, and
-  `drive9_tidbcloud_spending_limit_missing_total`. These metrics intentionally
+  `agent_drive_tidbcloud_rbac_cache_requests_total`,
+  `agent_drive_tidbcloud_openapi_requests_total`,
+  `agent_drive_tidbcloud_spending_limit_sync_total`, and
+  `agent_drive_tidbcloud_spending_limit_missing_total`. These metrics intentionally
   do not include `tenant_id`.
 - Do not alert on cache misses, spending-limit backfills, or missing local
   spending-limit observations being greater than zero. Those are normal during

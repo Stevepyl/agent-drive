@@ -1,29 +1,29 @@
-# Just Bash with Drive9
+# Just Bash with Agent Drive
 
-`Drive9Fs` adapts the Drive9 TypeScript SDK to Just Bash's `IFileSystem`.
+`AgentDriveFs` adapts the Agent Drive TypeScript SDK to Just Bash's `IFileSystem`.
 Commands run in Just Bash; file operations under the mount go over HTTP to
-Drive9. Writes are persisted before the adapter's promise resolves. Files outside
+Agent Drive. Writes are persisted before the adapter's promise resolves. Files outside
 the mount, such as `/tmp`, can remain in Just Bash's in-memory filesystem.
 
-The implementation is in `clients/drive9-js/src/just-bash.ts`, exported as
-`drive9/just-bash`. This entry point is included when building the SDK from this
+The implementation is in `clients/agent-drive-js/src/just-bash.ts`, exported as
+`agent-drive/just-bash`. This entry point is included when building the SDK from this
 checkout. Just Bash is an optional peer dependency, so ordinary SDK consumers do
 not need the interpreter. The integration is tested with Just Bash 3.6.0 and
 requires Node.js >=20.19; the core SDK retains its existing Node.js support.
 
 ## Run the example
 
-Start a local Drive9 server or use a provisioned tenant, then:
+Start a local Agent Drive server or use a provisioned tenant, then:
 
 ```bash
-cd clients/drive9-js
+cd clients/agent-drive-js
 npm install
-export DRIVE9_SERVER=http://127.0.0.1:9009
-export DRIVE9_API_KEY='<provisioned tenant token>'
+export AGENT_DRIVE_SERVER=http://127.0.0.1:9009
+export AGENT_DRIVE_API_KEY='<provisioned tenant token>'
 npm run example:just-bash -- --cleanup
 ```
 
-The example also accepts the SDK's usual `~/.drive9/config` configuration.
+The example also accepts the SDK's usual `~/.agent-drive/config` configuration.
 It creates a unique `/just-bash-example-<uuid>/` directory, demonstrates
 redirects, append, pipes, grep, copy, rename and relative symlinks, and reconnects
 with a fresh runtime to check persistence. A scratch file under `/tmp` does not
@@ -41,21 +41,19 @@ Remote directory removed: /just-bash-example-...
 
 ### Use TiDB Cloud Filesystem
 
-Set `DRIVE9_SERVER` to the endpoint for your filesystem's region and
-`DRIVE9_API_KEY` to its **filesystem token**. For example, for `aws-us-east-1`:
+Set `AGENT_DRIVE_SERVER` to the endpoint for your filesystem's region and
+`AGENT_DRIVE_API_KEY` to its **filesystem token**. Use the HTTPS endpoint of your deployment.
 
 ```bash
-export DRIVE9_SERVER=https://aws-us-east-1.drive9.ai
-export DRIVE9_API_KEY='<filesystem owner token>'
+export AGENT_DRIVE_SERVER=https://agent-drive.example.com
+export AGENT_DRIVE_API_KEY='<filesystem owner token>'
 npm run example:just-bash -- --cleanup
-DRIVE9_INTEGRATION=1 npx vitest run tests/just-bash.integration.test.ts
+AGENT_DRIVE_INTEGRATION=1 npx vitest run tests/just-bash.integration.test.ts
 ```
 
 The SDK does not automatically read credentials saved by `ti`. TiDB Cloud API
 public/private keys are for managing filesystem resources; they are not
-filesystem tokens. Use the [official region endpoint table](https://docs.pingcap.com/tidbcloud-filesystem/filesystem-sdks/)
-when choosing a server URL. The SDK's default `https://api.drive9.ai` is a
-different service and does not accept TiDB Cloud Filesystem tokens.
+filesystem tokens. The SDK defaults to `http://127.0.0.1:9009` for local development.
 
 The live suite needs an owner token to create and revoke its temporary scoped
 token. Both the suite and the example create unique directories and clean up
@@ -67,11 +65,11 @@ its quotas; the largest test file is 9 MiB, within the
 
 ```typescript
 import { Bash, InMemoryFs, MountableFs } from "just-bash";
-import { Client } from "drive9";
-import { Drive9Fs } from "drive9/just-bash";
+import { Client } from "agent-drive";
+import { AgentDriveFs } from "agent-drive/just-bash";
 
 const client = new Client(serverURL, scopedToken);
-const remote = new Drive9Fs(client, {
+const remote = new AgentDriveFs(client, {
   root: "/agent-work", // existing directory; defaults to tenant root "/"
   readOnly: false,
 });
@@ -97,7 +95,7 @@ adapter does not turn off those guards or enable guest `curl`/network access.
 Keep the client and its token in host code. Use a server-issued scoped token
 with the necessary `read`, `list`, `write` and `delete` operations for the remote
 directory. `readOnly: true` rejects every adapter mutation, but does not replace
-server authorization. Drive9 restricts `chmod` to owner credentials; permission
+server authorization. Agent Drive restricts `chmod` to owner credentials; permission
 changes, including copies that need to preserve a nondefault mode, can fail
 with `EACCES` when using a scoped token. Just Bash also invokes `chmod` for
 cross-mount copies, so those can require owner credentials even for default modes.
@@ -115,7 +113,7 @@ cross-mount copies, so those can require owner credentials even for default mode
 | Absolute symlinks | `ENOTSUP` on creation or dereference. Just Bash's mount layer forwards absolute targets unchanged, making mount paths and tenant paths ambiguous. `readlink` can inspect an existing absolute target. |
 | Timestamps | `utimes` returns `ENOTSUP`; touching an existing file or preserving explicit timestamps is unsupported. No silent success or content rewrite is used to simulate timestamps. |
 | Exclusive private creation | Not implemented because the HTTP API cannot atomically create a file with a requested mode. Use the in-memory `/tmp` for `mktemp`. |
-| Errors | `Drive9FsError` exposes a Node-style `code` and message prefix. Missing paths, permission failures, conflicts, and transport failures remain distinct; `exists` and `rm -f` do not hide permission/transport errors. |
+| Errors | `AgentDriveFsError` exposes a Node-style `code` and message prefix. Missing paths, permission failures, conflicts, and transport failures remain distinct; `exists` and `rm -f` do not hide permission/transport errors. |
 | Enumeration | Async `readdir`/`readdirWithFileTypes` support shell traversal and globbing. Synchronous `getAllPaths()` returns `[]`. |
 
 This is a network filesystem adapter, not a transaction or snapshot. A shell
@@ -124,7 +122,7 @@ Ordinary writes use the SDK's overwrite behavior; append uses revision checks.
 The adapter performs no caching, so fresh reads observe server changes. Reading
 and copying a file buffers its content in the host process. Recursive shell
 searches can issue many HTTP requests; large search workloads should use
-Drive9's server-side search APIs.
+Agent Drive's server-side search APIs.
 
 The current SDK does not propagate a shell cancellation signal to every HTTP
 request. An in-flight mutation may finish after a shell execution is cancelled.
@@ -133,7 +131,7 @@ No automatic retry is added for writes or revision conflicts.
 ## Tests
 
 ```bash
-cd clients/drive9-js
+cd clients/agent-drive-js
 npm run lint
 npm test
 npm run build
@@ -150,8 +148,8 @@ Live-server tests are included in the TypeScript portion of
 provisioned test tenant:
 
 ```bash
-DRIVE9_INTEGRATION=1 npx vitest run tests/just-bash.integration.test.ts
+AGENT_DRIVE_INTEGRATION=1 npx vitest run tests/just-bash.integration.test.ts
 ```
 
-Set `DRIVE9_SERVER` and `DRIVE9_API_KEY` first. The suite creates unique remote
+Set `AGENT_DRIVE_SERVER` and `AGENT_DRIVE_API_KEY` first. The suite creates unique remote
 directories, checks scoped-token behavior, and cleans up its files and grants.

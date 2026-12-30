@@ -1,7 +1,7 @@
-# drive9 TypeScript SDK integration guide
+# agent-drive TypeScript SDK integration guide
 
-This guide shows how to integrate the drive9 TypeScript SDK from a Node.js
-program, how to test the SDK locally, and which SDK calls map to common drive9
+This guide shows how to integrate the agent-drive TypeScript SDK from a Node.js
+program, how to test the SDK locally, and which SDK calls map to common agent-drive
 filesystem workflows.
 
 For the Go SDK reference point, see
@@ -11,10 +11,10 @@ For the Go SDK reference point, see
 ## Prerequisites
 
 - Node.js 18 or newer.
-- A reachable drive9 server URL.
+- A reachable agent-drive server URL.
 - A tenant owner API key or an `fs_scoped` API key for filesystem operations.
-- Either set `DRIVE9_SERVER` or `DRIVE9_BASE` with `DRIVE9_API_KEY`, or use an
-  owner/fs_scoped current context in `~/.drive9/config`.
+- Either set `AGENT_DRIVE_SERVER` or `AGENT_DRIVE_BASE` with `AGENT_DRIVE_API_KEY`, or use an
+  owner/fs_scoped current context in `~/.agent-drive/config`.
 
 The package is designed for Node.js. Browser use is not a supported target
 today because large-file transfer helpers and config loading depend on Node
@@ -22,26 +22,29 @@ runtime APIs.
 
 ## Install
 
-In an external TypeScript project:
+From your application directory, with this checkout at `../agent-drive`, build and install the local package.
 
 ```bash
-npm install drive9
+sdk=../agent-drive/clients/agent-drive-js
+npm --prefix "$sdk" install
+npm --prefix "$sdk" run build
+npm install "$sdk"
 ```
 
 Import the SDK:
 
 ```typescript
-import { Client } from "drive9";
+import { Client } from "agent-drive";
 ```
 
 ## Create a client
 
-Use an explicit server URL and API key when embedding drive9 into services:
+Use an explicit server URL and API key when embedding agent-drive into services:
 
 ```typescript
-import { Client } from "drive9";
+import { Client } from "agent-drive";
 
-const client = new Client(process.env.DRIVE9_SERVER, process.env.DRIVE9_API_KEY);
+const client = new Client(process.env.AGENT_DRIVE_SERVER, process.env.AGENT_DRIVE_API_KEY);
 await client.warm();
 ```
 
@@ -53,26 +56,26 @@ const client = Client.defaultClient();
 
 Credential resolution order:
 
-- `DRIVE9_SERVER`, then `DRIVE9_BASE`, overrides the server URL.
-- `DRIVE9_API_KEY` overrides the API key.
-- `DRIVE9_CONFIG` overrides the config file path.
-- Otherwise the SDK reads `~/.drive9/config`.
+- `AGENT_DRIVE_SERVER`, then `AGENT_DRIVE_BASE`, overrides the server URL.
+- `AGENT_DRIVE_API_KEY` overrides the API key.
+- `AGENT_DRIVE_CONFIG` overrides the config file path.
+- Otherwise the SDK reads `~/.agent-drive/config`.
 - From the config, the current owner or `fs_scoped` context is preferred. If the
   current context is delegated or unusable, the SDK falls back to the first
   usable owner/fs_scoped context by sorted name.
-- If no server is found, the SDK falls back to `https://api.drive9.ai`.
+- If no server is found, the SDK falls back to `http://127.0.0.1:9009`.
 
 Supported config shape:
 
 ```json
 {
-  "server": "https://api.drive9.ai",
+  "server": "http://127.0.0.1:9009",
   "current_context": "default",
   "contexts": {
     "default": {
       "type": "owner",
-      "server": "https://api.drive9.ai",
-      "api_key": "drive9_..."
+      "server": "http://127.0.0.1:9009",
+      "api_key": "agent_drive_..."
     }
   }
 }
@@ -83,21 +86,21 @@ Supported config shape:
 From this repository:
 
 ```bash
-cd clients/drive9-js
+cd clients/agent-drive-js
 npm install
 npm run lint
 npm test
 npm run build
 ```
 
-The unit tests use MSW and do not require a live drive9 server. The cookbook
+The unit tests use MSW and do not require a live agent-drive server. The cookbook
 coverage test compares `Client.prototype` and `StreamWriter.prototype` against
-`clients/drive9-js/examples/cookbook.ts`, so adding a public SDK method without
+`clients/agent-drive-js/examples/cookbook.ts`, so adding a public SDK method without
 adding cookbook coverage fails tests.
 
 ## Paths
 
-drive9 paths are absolute UTF-8 paths.
+agent-drive paths are absolute UTF-8 paths.
 
 - Directories end with `/`.
 - Files do not end with `/`.
@@ -117,7 +120,7 @@ await client.warm();
 
 await client.mkdir("/agents/run-42/");
 
-await client.write("/agents/run-42/README.md", new TextEncoder().encode("hello drive9\n"));
+await client.write("/agents/run-42/README.md", new TextEncoder().encode("hello agent-drive\n"));
 
 const data = await client.read("/agents/run-42/README.md");
 const entries = await client.list("/agents/run-42/");
@@ -153,7 +156,7 @@ For production uploads, use `writeStreamWithSummary` so the same call works for
 direct PUT and multipart uploads:
 
 ```typescript
-const payload = new TextEncoder().encode("drive9 sdk upload\n");
+const payload = new TextEncoder().encode("agent-drive sdk upload\n");
 const summary = await client.writeStreamWithSummary(
   "/agents/run-42/payload.txt",
   payload,
@@ -522,8 +525,8 @@ Typed SDK coverage includes:
 
 Out of scope for the SDK:
 
-- `drive9 mount`, `umount`, FUSE/WebDAV lifecycle, and local mount state files.
-- `drive9 doctor`, `drive9 update`, CLI output formatting, and profile parsing.
+- `agent-drive mount`, `umount`, FUSE/WebDAV lifecycle, and local mount state files.
+- `agent-drive doctor`, `agent-drive update`, CLI output formatting, and profile parsing.
 - Local recursive copy orchestration for every local/remote matrix.
 - `vault with` child-process environment injection.
 - One-shot `git clone --fast` local workflow orchestration.
@@ -534,7 +537,7 @@ Out of scope for the SDK:
   server-advertised inline threshold.
 - Keep API keys out of logs and command arguments. Prefer environment variables
   or a secret manager.
-- Cross-host read redirects are followed without forwarding drive9 credentials.
+- Cross-host read redirects are followed without forwarding agent-drive credentials.
 - Use scoped filesystem tokens for agent workloads that only need a prefix.
-- The SDK keeps wire-compatible names such as `X-Dat9-*` headers for protocol
+- The SDK keeps wire-compatible names such as `X-Agent-Drive-*` headers for protocol
   compatibility.

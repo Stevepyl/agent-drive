@@ -2,7 +2,7 @@
 
 ## Context
 
-The drive9 FUSE mount optimizes by default for interactive latency. Ordinary
+The agent-drive FUSE mount optimizes by default for interactive latency. Ordinary
 writes are buffered locally, close may hand remote upload to the write-back
 cache or commit queue, and explicit fsync may choose a local-durable path when
 the mount is far from the server.
@@ -24,11 +24,11 @@ avoiding two overlapping user-facing knobs.
 ## CLI
 
 ```bash
-drive9 mount --durability=auto        :/ /mnt/drive9
-drive9 mount --durability=interactive :/ /mnt/drive9
-drive9 mount --durability=fsync       :/ /mnt/drive9
-drive9 mount --durability=close-sync  :/ /mnt/drive9
-drive9 mount --durability=write-sync  :/ /mnt/drive9
+agent-drive mount --durability=auto        :/ /mnt/agent-drive
+agent-drive mount --durability=interactive :/ /mnt/agent-drive
+agent-drive mount --durability=fsync       :/ /mnt/agent-drive
+agent-drive mount --durability=close-sync  :/ /mnt/agent-drive
+agent-drive mount --durability=write-sync  :/ /mnt/agent-drive
 ```
 
 Valid values:
@@ -75,7 +75,7 @@ an explicit fsync should not be weaker.
 - `SyncInteractive`: fsync stages dirty data into the local shadow store,
   records pending metadata, and fsyncs the journal. Remote commit happens
   asynchronously through the commit queue or uploader.
-- `SyncStrict`: fsync uploads to the drive9 server before returning success.
+- `SyncStrict`: fsync uploads to the agent-drive server before returning success.
 - `SyncAuto`: mount-time RTT detection chooses one of the above.
 
 The large-file Flush path is keyed on the write policy, not the sync mode. On
@@ -83,7 +83,7 @@ The large-file Flush path is keyed on the write policy, not the sync mode. On
 returns in both the interactive and fsync tiers: close/drop/open flows still
 see the file, and the remote upload happens asynchronously. `SyncMode` only
 decides what an explicit fsync means — in the fsync tier, `fsync(2)` remains
-the remote-durable pay-up moment and uploads to the drive9 server before
+the remote-durable pay-up moment and uploads to the agent-drive server before
 returning success.
 
 Earlier revisions uploaded synchronously on a strict large Flush to avoid

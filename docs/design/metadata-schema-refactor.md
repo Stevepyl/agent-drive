@@ -1,8 +1,8 @@
-# drive9 Metadata Schema Refactor: Dentry / Inode / Content / Semantic Split
+# agent-drive Metadata Schema Refactor: Dentry / Inode / Content / Semantic Split
 
 ## 1. Motivation
 
-drive9's current `files` table is a monolith that mixes three unrelated concerns:
+agent-drive's current `files` table is a monolith that mixes three unrelated concerns:
 
 1. **POSIX inode metadata** — `size_bytes`, `revision`, `status`, timestamps
 2. **Storage blob metadata** — `storage_type`, `storage_ref`, `content_blob`, `checksum`
@@ -10,7 +10,7 @@ drive9's current `files` table is a monolith that mixes three unrelated concerns
 
 This causes three problems:
 
-- **Hardlink semantics are broken**. drive9 already supports copy-on-write hardlinks (`CopyFile` creates multiple `file_nodes` rows pointing to the same `file_id`). In POSIX, all hardlinks share the same inode and therefore the same `mode`, `size`, `mtime`. If these attributes live in `file_nodes` (the dentry table), two hardlinks could have different modes — violating POSIX.
+- **Hardlink semantics are broken**. agent-drive already supports copy-on-write hardlinks (`CopyFile` creates multiple `file_nodes` rows pointing to the same `file_id`). In POSIX, all hardlinks share the same inode and therefore the same `mode`, `size`, `mtime`. If these attributes live in `file_nodes` (the dentry table), two hardlinks could have different modes — violating POSIX.
 - **Listing performance is poor**. `ls` / `ReadDir` currently fetches the entire `files` row, including `content_blob` and embedding vectors. There is an explicit TODO(#110) about this.
 - **Future extensibility is blocked**. The semantic layer (embeddings, full-text search) cannot be moved to a dedicated vector database because it is locked inside the core file table.
 
@@ -191,7 +191,7 @@ This section describes how `mode` fits into the inode-level architecture.
 ### 3.2 What's In Scope (Phase 1)
 
 - **Only `mode`** — no `uid/gid`, no `chown`
-- drive9 uses API Key / Capability Token auth, not Unix UID/GID authentication. Per-file owner fields have no enforcement value and add pure cross-layer cost.
+- agent-drive uses API Key / Capability Token auth, not Unix UID/GID authentication. Per-file owner fields have no enforcement value and add pure cross-layer cost.
 - No ACL / `setfacl` / `getfacl`
 - `sticky bit` / `setuid` / `setgid` bits are stored but not semantically enforced
 
@@ -203,11 +203,11 @@ This section describes how `mode` fits into the inode-level architecture.
 | Existing directories (migration) | `0755` (decimal `493`) |
 | New file (FUSE Create) | `0666 & ~umask` |
 | New directory (FUSE Mkdir) | `0777 & ~umask` |
-| New file (HTTP API/CLI) | `0644` unless `X-Dat9-Mode` header overrides |
+| New file (HTTP API/CLI) | `0644` unless `X-Agent-Drive-Mode` header overrides |
 
 ### 3.4 FUSE Pending-Create State Machine
 
-drive9's FUSE layer has a write-back / pending-index architecture for new files:
+agent-drive's FUSE layer has a write-back / pending-index architecture for new files:
 
 1. **`Create`** — captures `CreateIn.Mode` into `InodeEntry.Mode`
 2. **`SetAttr(FATTR_MODE)`** on a pending file:
@@ -215,7 +215,7 @@ drive9's FUSE layer has a write-back / pending-index architecture for new files:
    - Does **not** send a remote RPC (server does not know the file yet)
    - Triggers `notifyInode(entry.Ino)` + `notifyEntry(parentIno, name)` for kernel cache invalidation
 3. **`Flush` / `Release`** — mode travels with the data via `WriteBackMeta.Mode`
-4. **`CommitQueue`** — upload carries mode atomically (via `X-Dat9-Mode` header) or calls `ChmodCtx` post-commit
+4. **`CommitQueue`** — upload carries mode atomically (via `X-Agent-Drive-Mode` header) or calls `ChmodCtx` post-commit
 
 `WriteBackMeta` (used by `PendingIndex` for crash recovery) gains a `Mode uint32` field:
 
@@ -242,7 +242,7 @@ type WriteBackMeta struct {
 
 To avoid `create + chmod` double RPC:
 
-- **HTTP API**: `POST /v1/fs/{path}` upload/initiate accepts `X-Dat9-Mode` header
+- **HTTP API**: `POST /v1/fs/{path}` upload/initiate accepts `X-Agent-Drive-Mode` header
 - **Go SDK**: `CreateFileCtx(path, mode, data)` includes mode in creation
 - **Server**: persists mode into `inodes` row at file creation time
 
@@ -270,7 +270,7 @@ To avoid `create + chmod` double RPC:
 
 | File | Change |
 |------|--------|
-| `pkg/backend/dat9.go` | `MkdirCtx`: create `inodes` row for directory before `file_nodes`. `EnsureParentDirs`: create `inodes` row for each auto-created parent directory. `CopyFileCtx`: lock `inodes` row (`SELECT ... FOR UPDATE`) before inserting new `file_nodes` dentry, to prevent delete-vs-hardlink race (see §5.1). `Stat`/`ReadDir`: read mode from `inodes`. `Chmod`: `UPDATE inodes SET mode=?`. |
+| `pkg/backend/agent_drive.go` | `MkdirCtx`: create `inodes` row for directory before `file_nodes`. `EnsureParentDirs`: create `inodes` row for each auto-created parent directory. `CopyFileCtx`: lock `inodes` row (`SELECT ... FOR UPDATE`) before inserting new `file_nodes` dentry, to prevent delete-vs-hardlink race (see §5.1). `Stat`/`ReadDir`: read mode from `inodes`. `Chmod`: `UPDATE inodes SET mode=?`. |
 | `pkg/backend/upload.go` | Finalize touches `inodes` (size, revision) + `contents` (storage_ref). |
 | `pkg/backend/semantic_tasks.go` | Workers read/write `semantic` table. |
 
@@ -278,7 +278,7 @@ To avoid `create + chmod` double RPC:
 
 | File | Change |
 |------|--------|
-| `pkg/server/server.go` | Stat returns `X-Dat9-Mode`. Upload accepts `X-Dat9-Mode`. `POST /v1/fs/{path}?action=chmod` endpoint (same `/v1/` versioning as existing endpoints). No `chown`. |
+| `pkg/server/server.go` | Stat returns `X-Agent-Drive-Mode`. Upload accepts `X-Agent-Drive-Mode`. `POST /v1/fs/{path}?action=chmod` endpoint (same `/v1/` versioning as existing endpoints). No `chown`. |
 
 ### 4.5 Go SDK
 
@@ -290,7 +290,7 @@ To avoid `create + chmod` double RPC:
 
 | File | Change |
 |------|--------|
-| `pkg/fuse/dat9fs.go` | `fillAttr` uses `InodeEntry.Mode`. `Create` captures mode. `SetAttr(FATTR_MODE)` with pending-state awareness. `Mkdir` forwards mode. |
+| `pkg/fuse/agentdrivefs.go` | `fillAttr` uses `InodeEntry.Mode`. `Create` captures mode. `SetAttr(FATTR_MODE)` with pending-state awareness. `Mkdir` forwards mode. |
 | `pkg/fuse/inode.go` | Add `Mode uint32` to `InodeEntry`. |
 | `pkg/fuse/writeback.go` | Add `Mode uint32` to `WriteBackMeta`. |
 | `pkg/fuse/commit_queue.go` | Upload carries mode or calls `ChmodCtx` post-commit. |
@@ -576,7 +576,7 @@ LIMIT 10;
 | 2 | Datastore: `Inode`/`Content`/`Semantic` structs; rewrite all JOINs | `pkg/datastore/store.go` |
 | 3 | Datastore: multi-table transactions | `pkg/datastore/file_tx.go` |
 | 4 | Datastore: search JOINs | `pkg/datastore/search.go` |
-| 5 | Backend: directory inode creation, Stat mode, Chmod | `pkg/backend/dat9.go` |
+| 5 | Backend: directory inode creation, Stat mode, Chmod | `pkg/backend/agent_drive.go` |
 | 6 | Backend: upload finalize | `pkg/backend/upload.go` |
 | 7 | Backend: semantic workers | `pkg/backend/semantic_tasks.go` |
 | 8 | Server: mode headers, chmod endpoint | `pkg/server/server.go` |
@@ -584,7 +584,7 @@ LIMIT 10;
 | 10 | FUSE: `InodeEntry.Mode`, pending-create state machine, cache invalidation | `pkg/fuse/*.go` |
 | 11 | WebDAV | `pkg/webdav/fs.go` |
 | 12 | Tests: schema helpers + assertions | See §7.1 for detailed test file list |
-| 13 | Schema dump | `drive9-server schema dump-init-sql` |
+| 13 | Schema dump | `agent-drive-server schema dump-init-sql` |
 | 14 | Schema contraction: rename `file_id`→`inode_id` in shared tables, drop old `files` | Migration scripts (§6 Phase B) |
 
 ### 7.1 Affected Test Files
@@ -598,10 +598,10 @@ LIMIT 10;
 | `pkg/datastore` | `embedding_writeback_test.go` | Queries target `semantic` instead of `files` |
 | `pkg/datastore` | `execsql_test.go` | Whitelist table names updated |
 | `pkg/backend` | `schema_test_helper.go` | Test schema strings updated |
-| `pkg/backend` | `dat9_test.go` | `Mkdir`, `CopyFile`, `Stat`, `Chmod` assertions updated |
+| `pkg/backend` | `agent_drive_test.go` | `Mkdir`, `CopyFile`, `Stat`, `Chmod` assertions updated |
 | `pkg/backend` | `upload_test.go` | Upload finalize touches `inodes` + `contents` |
 | `pkg/server` | `server_test.go` | Stat response includes `mode`; chmod endpoint tests |
-| `pkg/fuse` | `dat9fs_test.go` | `fillAttr` returns real mode; pending-create mode tests |
+| `pkg/fuse` | `agentdrivefs_test.go` | `fillAttr` returns real mode; pending-create mode tests |
 | `pkg/client` | `client_test.go` | `StatResult.Mode` field tested |
 | `pkg/tenant` | `pool_test.go` | Test schema includes new tables |
 | `pkg/tenant` | `tidb_auto_test.go` | Schema diff tests expect `semantic` table instead of `files` |

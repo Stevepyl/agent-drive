@@ -32,7 +32,7 @@ This spec describes the **target architecture** for P1 cache implementation. The
 **API prerequisites** (NOT in scope of this spec, tracked as separate issues):
 
 - **chmod SSE event**: `handleChmod` (server.go:2033-2069) does NOT call `publishEvent`. Remote chmod changes are invisible to other mounts until TTL expiry. Needs server fix.
-- **Directory revision**: `handleStat` only returns `X-Dat9-Revision` when `nf.File != nil` (server.go:1865-1866). Directories have no revision exposed. Until this is fixed, directory cache validity relies on SSE invalidation + TTL only (no revision-based lazy revalidation for directories).
+- **Directory revision**: `handleStat` only returns `X-Agent-Drive-Revision` when `nf.File != nil` (server.go:1865-1866). Directories have no revision exposed. Until this is fixed, directory cache validity relies on SSE invalidation + TTL only (no revision-based lazy revalidation for directories).
 
 ## 2. Definitions
 
@@ -187,7 +187,7 @@ When the SSE connection drops:
 1. Mark all caches as "unverified" (set a flag, do NOT delete entries).
 2. Continue serving cached data.
 3. On next cache hit for an unverified entry:
-   - For **files**: Issue a lightweight HTTP HEAD to the server (`handleStat`, which returns `X-Dat9-Revision`). Compare revision. If match: re-verify the entry, clear "unverified" flag. If mismatch: invalidate and re-fetch.
+   - For **files**: Issue a lightweight HTTP HEAD to the server (`handleStat`, which returns `X-Agent-Drive-Revision`). Compare revision. If match: re-verify the entry, clear "unverified" flag. If mismatch: invalidate and re-fetch.
    - For **directories**: Directory revision is not exposed by the current API (see §1.1). During SSE disconnect, directory cache entries fall back to TTL-only validity. After TTL expires, the next readdir fetches from server.
 4. When SSE reconnects:
    - The client reconnects with its last seen sequence number (`WatchEvents` in `pkg/client/events.go:50`).
@@ -313,7 +313,7 @@ Each scenario MUST have a corresponding test before the cache implementation is 
 
 | Parameter | Default | Description |
 |---|---|---|
-| `--cache-dir` | `~/.cache/drive9` | Root for mount-specific disk caches |
+| `--cache-dir` | `~/.cache/agent-drive` | Root for mount-specific disk caches |
 | `--cache-size` | 128 MiB | In-memory read cache size |
 | `--disk-read-cache-size-mb` | 1024 MiB | Disk-backed read cache size |
 | `--disk-read-cache-free-ratio` | 0.10 | Minimum filesystem free-space ratio before disk read cache eviction |

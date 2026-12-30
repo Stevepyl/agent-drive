@@ -69,7 +69,7 @@ is optimistic and may temporarily over-admit until replay converges.
 
 ## Removed Runtime Dependencies
 
-- `DRIVE9_QUOTA_SOURCE` is retired. Central quota is active when a meta quota
+- `AGENT_DRIVE_QUOTA_SOURCE` is retired. Central quota is active when a meta quota
   store is wired into the backend.
 - The tenant `quota_outbox` worker and datastore helpers have been removed from
   the runtime.
@@ -82,7 +82,7 @@ is optimistic and may temporarily over-admit until replay converges.
 Existing tenant databases may still contain historical `quota_outbox` rows from
 pre-cutover deployments. They are not drained by runtime code. The one-time
 central quota reconciliation has already been completed, so the
-`drive9-server backfill-quota` command has been removed. Use this order for any
+`agent-drive-server backfill-quota` command has been removed. Use this order for any
 remaining historical table cleanup:
 
 1. Deploy the meta-quota runtime everywhere and confirm old pods are gone.
@@ -96,9 +96,9 @@ remaining historical table cleanup:
 
 Watch the meta pipeline instead of tenant outbox health:
 
-- `drive9_service_gauge{component="mutation_replay",name="pending_mutations"}`
+- `agent_drive_service_gauge{component="mutation_replay",name="pending_mutations"}`
   for `quota_mutation_log` pending backlog by tenant.
-- `drive9_service_gauge{component="mutation_replay",name="oldest_pending_age_seconds"}`
+- `agent_drive_service_gauge{component="mutation_replay",name="oldest_pending_age_seconds"}`
   for oldest pending mutation age by tenant.
 - The replay backlog gauges reflect the last observation from a live
   `mutation_replay` worker. A fatal worker exit intentionally leaves the last

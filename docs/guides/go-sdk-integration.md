@@ -1,6 +1,6 @@
-# drive9 Go SDK integration guide
+# agent-drive Go SDK integration guide
 
-This guide shows how to integrate the drive9 Go SDK from another Go program,
+This guide shows how to integrate the agent-drive Go SDK from another Go program,
 how to run a local SDK smoke test, and which SDK calls to use for common
 filesystem workflows.
 
@@ -12,22 +12,20 @@ For quota CLI and HTTP API usage, see
 The Go module path is `github.com/Stevepyl/agent-drive`, so Go imports use
 `github.com/Stevepyl/agent-drive/pkg/client`.
 
-## Module path compatibility
+## Module and protocol
 
-If you are switching from upstream Drive9, update all Drive9 imports together.
-Go treats packages with different import paths as distinct packages, even when
-their source files are identical. You can keep the `drive9` import alias.
+Use the same Go module path for every import. The examples use the `agentdrive` alias.
 
-The module rename leaves the wire protocol and internal identifiers unchanged,
-including `X-Dat9-*` headers, `dat9_*` token compatibility names and `Dat9Backend`.
+Use a matching Agent Drive server and SDK. Both use `X-Agent-Drive-*` headers
+and tenant API keys beginning with `agent_drive_`.
 
 ## Prerequisites
 
 - Go 1.27.5 or newer.
-- A reachable drive9 server URL.
+- A reachable agent-drive server URL.
 - A tenant owner API key or an `fs_scoped` API key for filesystem operations.
-- Either set `DRIVE9_SERVER`/`DRIVE9_API_KEY`, or have a usable owner/fs_scoped
-  current context in `~/.drive9/config`.
+- Either set `AGENT_DRIVE_SERVER`/`AGENT_DRIVE_API_KEY`, or have a usable owner/fs_scoped
+  current context in `~/.agent-drive/config`.
 - For large-file uploads, the source reader must be seekable (`io.ReaderAt`).
   `*bytes.Reader`, `*strings.Reader`, and `*os.File` all satisfy this.
 
@@ -51,7 +49,7 @@ If your application already belongs to a workspace, run
 Import the SDK package with an alias that matches the product name:
 
 ```go
-import drive9 "github.com/Stevepyl/agent-drive/pkg/client"
+import agentdrive "github.com/Stevepyl/agent-drive/pkg/client"
 ```
 
 ## Create a client
@@ -66,14 +64,14 @@ import (
 	"os"
 	"time"
 
-	drive9 "github.com/Stevepyl/agent-drive/pkg/client"
+	agentdrive "github.com/Stevepyl/agent-drive/pkg/client"
 )
 
 func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	c := drive9.New(os.Getenv("DRIVE9_SERVER"), os.Getenv("DRIVE9_API_KEY"))
+	c := agentdrive.New(os.Getenv("AGENT_DRIVE_SERVER"), os.Getenv("AGENT_DRIVE_API_KEY"))
 
 	// Optional, but recommended before uploads. This fetches /v1/status once
 	// so the SDK knows the server's inline-vs-multipart threshold.
@@ -93,7 +91,7 @@ The SDK exposes typed admin tenant and quota helpers in `pkg/client`. See
 Get a `tidb_cloud_native` or `tidb_cloud_native_shared` tenant with quota:
 
 ```go
-tenant, err := drive9.New(serverURL, "").AdminGetTenant(ctx, drive9.QuotaRequest{
+tenant, err := agentdrive.New(serverURL, "").AdminGetTenant(ctx, agentdrive.QuotaRequest{
 	TenantID:   "tnt_abc123",
 	PublicKey:  tidbCloudPublicKey,
 	PrivateKey: tidbCloudPrivateKey,
@@ -115,7 +113,7 @@ _ = quota.Usage.VideoFileCount
 
 Set quota for a `tidb_cloud_native` or `tidb_cloud_native_shared` tenant with
 TiDB Cloud credentials. `MaxStorageSize` and `MaxFileSize` are in Mi.
-`MaxFileSize` must be no larger than the server `DRIVE9_MAX_UPLOAD_BYTES` limit.
+`MaxFileSize` must be no larger than the server `AGENT_DRIVE_MAX_UPLOAD_BYTES` limit.
 `MaxFileCount`, `MaxMediaLLMFiles`, and `MaxVideoLLMFiles` use `0` for
 unlimited. A nil pointer omits that request field and leaves the current value
 unchanged. `MaxMediaLLMFiles` and `MaxVideoLLMFiles` require the corresponding
@@ -132,7 +130,7 @@ mediaLLMFiles := int64(400)
 videoLLMFiles := int64(50)
 spendingLimit := int64(10000)
 
-quota, err := drive9.New(serverURL, "").AdminSetTenantQuota(ctx, drive9.QuotaSetRequest{
+quota, err := agentdrive.New(serverURL, "").AdminSetTenantQuota(ctx, agentdrive.QuotaSetRequest{
 	TenantID:               "tnt_abc123",
 	PublicKey:              tidbCloudPublicKey,
 	PrivateKey:             tidbCloudPrivateKey,
@@ -149,8 +147,8 @@ if err != nil {
 _ = quota
 ```
 
-Quota query and update require TiDB Cloud API keys and a Drive9 tenant id. A
-Drive9 tenant API key cannot authorize quota operations for its own tenant.
+Quota query and update require TiDB Cloud API keys and an Agent Drive tenant id. A
+Agent Drive tenant API key cannot authorize quota operations for its own tenant.
 
 ## Admin Tenant Pool API
 
@@ -162,7 +160,7 @@ The SDK exposes tenant pool helpers for `tidb_cloud_native` organizations:
 - `AdminDeleteTenantPool`
 
 Tenant pool operations are authorized with TiDB Cloud API keys. Use
-`drive9.New(serverURL, "")`; a Drive9 tenant API key is not used for these
+`agentdrive.New(serverURL, "")`; an Agent Drive tenant API key is not used for these
 admin pool calls.
 
 Create a pool with a target free size:
@@ -170,7 +168,7 @@ Create a pool with a target free size:
 ```go
 poolSize := 20
 
-pool, err := drive9.New(serverURL, "").AdminCreateTenantPool(ctx, drive9.AdminTenantPoolRequest{
+pool, err := agentdrive.New(serverURL, "").AdminCreateTenantPool(ctx, agentdrive.AdminTenantPoolRequest{
 	PublicKey:  tidbCloudPublicKey,
 	PrivateKey: tidbCloudPrivateKey,
 	PoolSize:   &poolSize,
@@ -188,7 +186,7 @@ _ = pool.Status
 Get the current pool state:
 
 ```go
-pool, err := drive9.New(serverURL, "").AdminGetTenantPool(ctx, drive9.AdminTenantPoolRequest{
+pool, err := agentdrive.New(serverURL, "").AdminGetTenantPool(ctx, agentdrive.AdminTenantPoolRequest{
 	PublicKey:  tidbCloudPublicKey,
 	PrivateKey: tidbCloudPrivateKey,
 })
@@ -207,7 +205,7 @@ Update the target pool size:
 ```go
 poolSize = 30
 
-pool, err = drive9.New(serverURL, "").AdminUpdateTenantPool(ctx, drive9.AdminTenantPoolRequest{
+pool, err = agentdrive.New(serverURL, "").AdminUpdateTenantPool(ctx, agentdrive.AdminTenantPoolRequest{
 	PublicKey:  tidbCloudPublicKey,
 	PrivateKey: tidbCloudPrivateKey,
 	PoolSize:   &poolSize,
@@ -221,7 +219,7 @@ _ = pool
 Delete the pool and its remaining free tenants:
 
 ```go
-pool, err = drive9.New(serverURL, "").AdminDeleteTenantPool(ctx, drive9.AdminTenantPoolRequest{
+pool, err = agentdrive.New(serverURL, "").AdminDeleteTenantPool(ctx, agentdrive.AdminTenantPoolRequest{
 	PublicKey:  tidbCloudPublicKey,
 	PrivateKey: tidbCloudPrivateKey,
 })
@@ -234,7 +232,7 @@ _ = pool.Status
 After a pool exists, tenant creation automatically tries to claim an active free
 tenant from the pool before falling back to normal TiDB Cloud cluster creation.
 This applies to `AdminCreateTenant` and to the public `/v1/provision` path used
-by `drive9 create`. Pool tenants are claimed only by create/provision flows,
+by `agent-drive create`. Pool tenants are claimed only by create/provision flows,
 not by pool get/update/delete calls.
 
 ## Run the included smoke test
@@ -248,7 +246,7 @@ It covers every exported `*client.Client` method and every exported
 is added without an example coverage entry.
 
 Compile and run its local SDK smoke test. This uses `httptest`; it does not
-need a live drive9 server.
+need a live agent-drive server.
 
 ```bash
 go test ./examples/go-sdk-basic
@@ -258,28 +256,28 @@ go test ./examples/go-sdk-cookbook
 Run the same example against a live server:
 
 ```bash
-export DRIVE9_SERVER=https://drive9.example.com
-export DRIVE9_API_KEY=...
+export AGENT_DRIVE_SERVER=https://agent-drive.example.com
+export AGENT_DRIVE_API_KEY=...
 
 go run ./examples/go-sdk-basic
 ```
 
 If those environment variables are unset, `go-sdk-basic` reads the current
-owner or `fs_scoped` context from `~/.drive9/config`. `DRIVE9_CONFIG` can point
+owner or `fs_scoped` context from `~/.agent-drive/config`. `AGENT_DRIVE_CONFIG` can point
 at an alternate config file for tests.
 
 Optional:
 
 ```bash
-export DRIVE9_SDK_ROOT=/sdk-go-basic-manual/
+export AGENT_DRIVE_SDK_ROOT=/sdk-go-basic-manual/
 ```
 
-If `DRIVE9_SDK_ROOT` is omitted, the example creates a unique scratch
+If `AGENT_DRIVE_SDK_ROOT` is omitted, the example creates a unique scratch
 directory and removes it before exit.
 
 ## Paths
 
-drive9 paths are absolute UTF-8 paths.
+agent-drive paths are absolute UTF-8 paths.
 
 - Directories end with `/`.
 - Files do not end with `/`.
@@ -298,14 +296,14 @@ readme := root + "README.md"
 ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 defer cancel()
 
-c := drive9.New(serverURL, apiKey)
+c := agentdrive.New(serverURL, apiKey)
 c.Warm(ctx)
 
 if err := c.MkdirCtx(ctx, "/agents/run-42/", 0o755); err != nil {
 	return err
 }
 
-if err := c.WriteCtx(ctx, "/agents/run-42/README.md", []byte("hello drive9\n")); err != nil {
+if err := c.WriteCtx(ctx, "/agents/run-42/README.md", []byte("hello agent-drive\n")); err != nil {
 	return err
 }
 
@@ -336,7 +334,7 @@ paths, prefer `WriteStreamWithSummary` because it works for direct PUT and
 multipart uploads and returns timing details.
 
 ```go
-payload := []byte("drive9 sdk upload\n")
+payload := []byte("agent-drive sdk upload\n")
 summary, err := c.WriteStreamWithSummary(
 	ctx,
 	"/agents/run-42/payload.txt",
@@ -345,11 +343,11 @@ summary, err := c.WriteStreamWithSummary(
 	func(part, total int, uploaded int64) {
 		// Called after each multipart part. Direct PUT uploads may not call it.
 	},
-	drive9.WithTags(map[string]string{
+	agentdrive.WithTags(map[string]string{
 		"owner": "agent-a",
 		"kind":  "note",
 	}),
-	drive9.WithDescription("agent handoff note"),
+	agentdrive.WithDescription("agent handoff note"),
 )
 if err != nil {
 	return err
@@ -424,7 +422,7 @@ if err != nil {
 
 part, err := c.ReadObjectRange(ctx, target, 0, 8<<20)
 if err != nil {
-	if drive9.IsPresignExpired(err) {
+	if agentdrive.IsPresignExpired(err) {
 		target, err = c.ResolveReadTarget(ctx, "/artifacts/large.bin")
 	}
 }
@@ -540,7 +538,7 @@ if err != nil {
 
 err = c.WriteCtxConditional(ctx, "/agents/run-42/state.json", nextState, stat.Revision)
 if err != nil {
-	if errors.Is(err, drive9.ErrConflict) {
+	if errors.Is(err, agentdrive.ErrConflict) {
 		// Re-read, merge, and retry.
 	}
 	return err
@@ -591,12 +589,12 @@ The SDK returns `*client.StatusError` for HTTP API errors.
 ```go
 _, err := c.ReadCtx(ctx, "/missing.txt")
 if err != nil {
-	if drive9.IsNotFound(err) {
+	if agentdrive.IsNotFound(err) {
 		// Handle 404.
 		return nil
 	}
 
-	var statusErr *drive9.StatusError
+	var statusErr *agentdrive.StatusError
 	if errors.As(err, &statusErr) {
 		switch statusErr.StatusCode {
 		case http.StatusUnauthorized:
@@ -611,17 +609,17 @@ if err != nil {
 }
 ```
 
-`errors.Is(err, drive9.ErrConflict)` also matches HTTP 409 status errors.
+`errors.Is(err, agentdrive.ErrConflict)` also matches HTTP 409 status errors.
 
 ## Scoped filesystem tokens
 
 Owner clients can issue narrower filesystem-scoped tokens:
 
 ```go
-issued, err := c.IssueScopedToken(ctx, drive9.IssueScopedTokenRequest{
+issued, err := c.IssueScopedToken(ctx, agentdrive.IssueScopedTokenRequest{
 	Subject:    "agent-a",
 	TTLSeconds: int64((30 * time.Minute).Seconds()),
-	Scopes: []drive9.FSScopeGrant{
+	Scopes: []agentdrive.FSScopeGrant{
 		{Prefix: "/agents/run-42/", Ops: []string{"read", "write"}},
 	},
 })
@@ -629,7 +627,7 @@ if err != nil {
 	return err
 }
 
-agentClient := drive9.New(serverURL, issued.Token)
+agentClient := agentdrive.New(serverURL, issued.Token)
 ```
 
 Revoke by token id:
@@ -667,7 +665,7 @@ _ = fields
 Delegated vault JWTs should use `NewWithToken`:
 
 ```go
-vaultClient := drive9.NewWithToken(serverURL, delegatedJWT)
+vaultClient := agentdrive.NewWithToken(serverURL, delegatedJWT)
 value, err := vaultClient.ReadVaultSecretField(ctx, "prod-db", "DB_URL")
 ```
 
@@ -680,14 +678,14 @@ changes. Cancel the context to stop the watcher.
 ctx, cancel := context.WithCancel(context.Background())
 defer cancel()
 
-go c.WatchEventsWithLifecycle(ctx, "agent-a", func(change *drive9.ChangeEvent, reset *drive9.ResetEvent) {
+go c.WatchEventsWithLifecycle(ctx, "agent-a", func(change *agentdrive.ChangeEvent, reset *agentdrive.ResetEvent) {
 	if change != nil {
 		// change.Path, change.Op, change.Seq
 	}
 	if reset != nil {
 		// Drop local caches and resync.
 	}
-}, drive9.EventLifecycle{
+}, agentdrive.EventLifecycle{
 	OnCurrent: func(seq uint64) {
 		// Stream has caught up through seq.
 	},
@@ -717,8 +715,8 @@ go test ./examples/go-sdk-basic
 For live smoke testing:
 
 ```bash
-DRIVE9_SERVER=https://drive9.example.com \
-DRIVE9_API_KEY=... \
+AGENT_DRIVE_SERVER=https://agent-drive.example.com \
+AGENT_DRIVE_API_KEY=... \
 go run ./examples/go-sdk-basic
 ```
 

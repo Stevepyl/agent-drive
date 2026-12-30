@@ -1,12 +1,12 @@
-# Drive9 Grafana dashboards
+# Agent Drive Grafana dashboards
 
-Drive9 maintains exactly three core Grafana dashboards. Import the three JSON
+Agent Drive maintains exactly three core Grafana dashboards. Import the three JSON
 files into the same Grafana folder and select the Prometheus datasource when
 prompted.
 
-## Drive9 Server Overview
+## Agent Drive Server Overview
 
-Import `drive9-server-overview-dashboard.json` for server-wide incident triage.
+Import `agent-drive-server-overview-dashboard.json` for server-wide incident triage.
 It has only the Prometheus datasource variable and does not require an
 organization or tenant selection.
 
@@ -26,11 +26,11 @@ Tenant usage, quota, SSE, and tenant database details do not belong in Server
 Overview. They are shown in Organization Overview or Tenant Overview at the
 scope where their labels are valid.
 
-## Drive9 Organization Overview
+## Agent Drive Organization Overview
 
-Import `drive9-organization-overview-dashboard.json` to inspect one TiDB Cloud
+Import `agent-drive-organization-overview-dashboard.json` to inspect one TiDB Cloud
 organization. It has a query-backed, single-select **TiDB Cloud Org ID**
-dropdown populated from `drive9_tenant_pool_bindings`; it is not a textbox and
+dropdown populated from `agent_drive_tenant_pool_bindings`; it is not a textbox and
 it excludes the synthetic `guest` organization.
 
 An organization has one logical tenant pool, so there is no pool variable. The
@@ -61,9 +61,9 @@ Organization Overview does not return unbounded series grouped by
 low-cardinality dimensions such as `surface`, `direction`, `reason`, `state`,
 or `operation`. Exact tenant detail belongs in Tenant Overview.
 
-## Drive9 Tenant Overview
+## Agent Drive Tenant Overview
 
-Import `drive9-tenant-overview-dashboard.json` for one exact tenant. Select the
+Import `agent-drive-tenant-overview-dashboard.json` for one exact tenant. Select the
 organization first, then replace the `select-a-tenant` placeholder in the
 **Tenant ID** textbox with the exact tenant ID. Panels intentionally stay empty
 while the placeholder is present. The textbox does not run a tenant-inventory
@@ -91,18 +91,18 @@ Every tenant-scoped PromQL expression uses both
 
 ### Organization tenant count and change
 
-`drive9_tenant_pool_bindings` is a gauge with labels `pool_id`,
+`agent_drive_tenant_pool_bindings` is a gauge with labels `pool_id`,
 `tidbcloud_org_id`, and `status`. Current used tenants for an organization are:
 
-The dashboards intentionally do not display `drive9_tenant_count`. That metric
+The dashboards intentionally do not display `agent_drive_tenant_count`. That metric
 has only a server-global `status` label, so it cannot answer an organization
 question. It is also written by the current leader without being cleared when
 leadership is lost, so multi-replica `sum` or `max` aggregation can preserve an
 overlapping or stale snapshot. Organization Overview therefore uses
-`drive9_tenant_pool_bindings` for organization-scoped tenant counts.
+`agent_drive_tenant_pool_bindings` for organization-scoped tenant counts.
 
 ```promql
-sum(drive9_tenant_pool_bindings{tidbcloud_org_id="$org",status="used"})
+sum(agent_drive_tenant_pool_bindings{tidbcloud_org_id="$org",status="used"})
 ```
 
 The dashboard calculates **Net Used Tenant Change** with `delta()` over the
@@ -111,7 +111,7 @@ negative result may represent tenant release, deletion, or reconciliation.
 
 ### Pool reserve depletion
 
-`drive9_tenant_pool_capacity` has labels `pool_id`, `organization_id`, and
+`agent_drive_tenant_pool_capacity` has labels `pool_id`, `organization_id`, and
 `state`. `state="size"` is the configured target number of free reserve slots;
 it is not the maximum number of tenants the organization may own. This gauge is
 an event-driven snapshot refreshed by pool admin/replenish activity rather than
@@ -126,9 +126,9 @@ dashboards instead use:
 clamp_max(
   clamp_min(
     1
-    - sum(drive9_tenant_pool_capacity{organization_id="$org",state="free"})
+    - sum(agent_drive_tenant_pool_capacity{organization_id="$org",state="free"})
       / clamp_min(
-          sum(drive9_tenant_pool_capacity{organization_id="$org",state="size"}),
+          sum(agent_drive_tenant_pool_capacity{organization_id="$org",state="size"}),
           1
         ),
     0
@@ -137,7 +137,7 @@ clamp_max(
 )
 and
 (
-  sum(drive9_tenant_pool_capacity{organization_id="$org",state="size"}) > 0
+  sum(agent_drive_tenant_pool_capacity{organization_id="$org",state="size"}) > 0
 )
 ```
 
@@ -146,15 +146,15 @@ shows no data when no positive reserve target exists.
 
 ### Scope limitations
 
-- `drive9_tenant_request_duration_seconds` intentionally has no organization or
+- `agent_drive_tenant_request_duration_seconds` intentionally has no organization or
   tenant labels, so Organization and Tenant Overview do not pretend to provide
-  scoped request latency. `drive9_tenant_requests_total` always carries
+  scoped request latency. `agent_drive_tenant_requests_total` always carries
   `tidbcloud_org_id`; data-plane requests and control-plane 4xx/5xx responses
   additionally carry `tenant_id`. Organization request panels therefore cover
   all organization-attributed requests, while Tenant Overview intentionally
   excludes successful control-plane requests that have no tenant label.
-- `drive9_db_operations_total` and
-  `drive9_db_operation_duration_seconds` have role/operation/result labels but
+- `agent_drive_db_operations_total` and
+  `agent_drive_db_operation_duration_seconds` have role/operation/result labels but
   no organization or tenant identity. Exact tenant DB connection statistics
   come from the DB pool metrics; tenant-specific DB operation latency is not
   available.
@@ -171,9 +171,9 @@ baseline commands from the repository root:
 jq empty docs/grafana/*.json
 
 expected="$(printf '%s\n' \
-  docs/grafana/drive9-organization-overview-dashboard.json \
-  docs/grafana/drive9-server-overview-dashboard.json \
-  docs/grafana/drive9-tenant-overview-dashboard.json)"
+  docs/grafana/agent-drive-organization-overview-dashboard.json \
+  docs/grafana/agent-drive-server-overview-dashboard.json \
+  docs/grafana/agent-drive-tenant-overview-dashboard.json)"
 actual="$(rg --files docs/grafana -g '*.json' | sort)"
 test "$actual" = "$expected"
 
@@ -187,8 +187,8 @@ for dashboard in docs/grafana/*.json; do
   ' "$dashboard"
 done
 
-rg -o --no-filename 'drive9_[A-Za-z0-9_]+' docs/grafana/*.json | sort -u
-rg -n 'drive9_[A-Za-z0-9_]+' pkg/metrics
+rg -o --no-filename 'agent_drive_[A-Za-z0-9_]+' docs/grafana/*.json | sort -u
+rg -n 'agent_drive_[A-Za-z0-9_]+' pkg/metrics
 git diff --check -- docs/grafana
 ```
 
@@ -201,4 +201,4 @@ files remain. Do not assume these checks run automatically.
 
 These static checks do not prove that a deployed Prometheus currently has
 samples for every metric. After import, select the datasource and a time range
-that includes recent Drive9 activity.
+that includes recent Agent Drive activity.

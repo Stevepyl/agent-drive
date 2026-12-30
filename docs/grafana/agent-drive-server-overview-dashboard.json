@@ -29,7 +29,7 @@
       "targetBlank": false,
       "title": "Organization Overview",
       "type": "link",
-      "url": "/d/drive9-organization-overview"
+      "url": "/d/agent-drive-organization-overview"
     }
   ],
   "liveNow": false,
@@ -91,7 +91,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(rate(drive9_http_requests_total[$__rate_interval]))",
+          "expr": "sum(rate(agent_drive_http_requests_total[$__rate_interval]))",
           "legendFormat": "requests/s",
           "range": true,
           "refId": "A"
@@ -144,7 +144,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(drive9_http_request_duration_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(agent_drive_http_request_duration_seconds_bucket[$__rate_interval])))",
           "legendFormat": "p95",
           "range": true,
           "refId": "A"
@@ -197,7 +197,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(rate(drive9_http_requests_total{status=~\"5..\"}[$__rate_interval])) / clamp_min(sum(rate(drive9_http_requests_total[$__rate_interval])), 0.000001)",
+          "expr": "sum(rate(agent_drive_http_requests_total{status=~\"5..\"}[$__rate_interval])) / clamp_min(sum(rate(agent_drive_http_requests_total[$__rate_interval])), 0.000001)",
           "legendFormat": "5xx ratio",
           "range": true,
           "refId": "A"
@@ -250,7 +250,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(drive9_http_inflight_requests{route=\"\"})",
+          "expr": "sum(agent_drive_http_inflight_requests{route=\"\"})",
           "legendFormat": "in-flight",
           "range": true,
           "refId": "A"
@@ -303,7 +303,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "topk(20, sum by (route, method) (rate(drive9_http_requests_total[$__rate_interval])))",
+          "expr": "topk(20, sum by (route, method) (rate(agent_drive_http_requests_total[$__rate_interval])))",
           "legendFormat": "{{method}} {{route}}",
           "range": true,
           "refId": "A"
@@ -356,7 +356,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "topk(15, histogram_quantile(0.95, sum by (le, route, method) (rate(drive9_http_request_duration_seconds_bucket[$__rate_interval]))))",
+          "expr": "topk(15, histogram_quantile(0.95, sum by (le, route, method) (rate(agent_drive_http_request_duration_seconds_bucket[$__rate_interval]))))",
           "legendFormat": "{{method}} {{route}} p95",
           "range": true,
           "refId": "A"
@@ -367,7 +367,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "topk(15, histogram_quantile(0.99, sum by (le, route, method) (rate(drive9_http_request_duration_seconds_bucket[$__rate_interval]))))",
+          "expr": "topk(15, histogram_quantile(0.99, sum by (le, route, method) (rate(agent_drive_http_request_duration_seconds_bucket[$__rate_interval]))))",
           "legendFormat": "{{method}} {{route}} p99",
           "range": true,
           "refId": "B"
@@ -420,7 +420,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (status) (rate(drive9_http_requests_total[$__rate_interval]))",
+          "expr": "sum by (status) (rate(agent_drive_http_requests_total[$__rate_interval]))",
           "legendFormat": "status={{status}}",
           "range": true,
           "refId": "A"
@@ -473,7 +473,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le, route, body_size_bucket) (rate(drive9_http_request_body_read_duration_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, route, body_size_bucket) (rate(agent_drive_http_request_body_read_duration_seconds_bucket[$__rate_interval])))",
           "legendFormat": "{{route}} {{body_size_bucket}}",
           "range": true,
           "refId": "A"
@@ -539,7 +539,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "count(drive9_module_up == 0) or on() (0 * count(drive9_module_up))",
+          "expr": "count(agent_drive_module_up == 0) or on() (0 * count(agent_drive_module_up))",
           "legendFormat": "down",
           "range": true,
           "refId": "A"
@@ -592,7 +592,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(drive9_mutation_dispatcher_queue_depth)",
+          "expr": "sum(agent_drive_mutation_dispatcher_queue_depth)",
           "legendFormat": "queued",
           "range": true,
           "refId": "A"
@@ -645,7 +645,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "drive9_tenant_outbox_backlog_oldest_age_seconds",
+          "expr": "agent_drive_tenant_outbox_backlog_oldest_age_seconds",
           "legendFormat": "oldest",
           "range": true,
           "refId": "A"
@@ -698,7 +698,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "drive9_notify_coalescer_pending",
+          "expr": "agent_drive_notify_coalescer_pending",
           "legendFormat": "pending",
           "range": true,
           "refId": "A"
@@ -751,7 +751,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "drive9_module_up",
+          "expr": "agent_drive_module_up",
           "legendFormat": "{{module}}",
           "range": true,
           "refId": "A"
@@ -804,7 +804,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (name) (drive9_service_gauge{tenant_id=\"\",component=\"semantic_worker\",name=~\"inflight|queued|processing|dead_lettered\"})",
+          "expr": "sum by (name) (agent_drive_service_gauge{tenant_id=\"\",component=\"semantic_worker\",name=~\"inflight|queued|processing|dead_lettered\"})",
           "legendFormat": "{{name}}",
           "range": true,
           "refId": "A"
@@ -857,7 +857,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "drive9_mutation_dispatcher_queue_depth",
+          "expr": "agent_drive_mutation_dispatcher_queue_depth",
           "legendFormat": "shard={{shard}} depth",
           "range": true,
           "refId": "A"
@@ -868,7 +868,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "drive9_mutation_dispatcher_queue_capacity",
+          "expr": "agent_drive_mutation_dispatcher_queue_capacity",
           "legendFormat": "shard={{shard}} capacity",
           "range": true,
           "refId": "B"
@@ -921,7 +921,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (operation, result) (rate(drive9_fuse_remote_operations_total{result!=\"ok\"}[$__rate_interval]))",
+          "expr": "sum by (operation, result) (rate(agent_drive_fuse_remote_operations_total{result!=\"ok\"}[$__rate_interval]))",
           "legendFormat": "{{operation}} / {{result}}",
           "range": true,
           "refId": "A"
@@ -974,7 +974,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(drive9_fuse_remote_operation_duration_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(agent_drive_fuse_remote_operation_duration_seconds_bucket[$__rate_interval])))",
           "legendFormat": "{{operation}}",
           "range": true,
           "refId": "A"
@@ -1027,7 +1027,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "topk(20, sum by (component, operation, result) (rate(drive9_service_operations_total{result=~\"error|.*_error|failed|bad_conn|deadline_exceeded|fail_open|busy_fail_open|runtime_not_configured|handler_missing|unsupported|lease_lost|dead_lettered\"}[$__rate_interval])))",
+          "expr": "topk(20, sum by (component, operation, result) (rate(agent_drive_service_operations_total{result=~\"error|.*_error|failed|bad_conn|deadline_exceeded|fail_open|busy_fail_open|runtime_not_configured|handler_missing|unsupported|lease_lost|dead_lettered\"}[$__rate_interval])))",
           "legendFormat": "{{component}} / {{operation}} / {{result}}",
           "range": true,
           "refId": "A"
@@ -1080,7 +1080,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (operation, result) (rate(drive9_service_operations_total{component=\"s3client\"}[$__rate_interval]))",
+          "expr": "sum by (operation, result) (rate(agent_drive_service_operations_total{component=\"s3client\"}[$__rate_interval]))",
           "legendFormat": "{{operation}} / {{result}}",
           "range": true,
           "refId": "A"
@@ -1133,7 +1133,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(drive9_service_operation_duration_seconds_bucket{component=\"s3client\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(agent_drive_service_operation_duration_seconds_bucket{component=\"s3client\"}[$__rate_interval])))",
           "legendFormat": "{{operation}}",
           "range": true,
           "refId": "A"
@@ -1199,7 +1199,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max(drive9_db_up{role=\"meta\"})",
+          "expr": "max(agent_drive_db_up{role=\"meta\"})",
           "legendFormat": "meta up",
           "range": true,
           "refId": "A"
@@ -1252,7 +1252,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(drive9_db_operation_duration_seconds_bucket{role=\"meta\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(agent_drive_db_operation_duration_seconds_bucket{role=\"meta\"}[$__rate_interval])))",
           "legendFormat": "meta p95",
           "range": true,
           "refId": "A"
@@ -1305,7 +1305,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(drive9_db_unreachable_pools{role=\"meta\"})",
+          "expr": "sum(agent_drive_db_unreachable_pools{role=\"meta\"})",
           "legendFormat": "meta unreachable",
           "range": true,
           "refId": "A"
@@ -1358,7 +1358,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "(sum(drive9_db_pool_connections{role=\"meta\",state=\"in_use\"}) / sum(drive9_db_pool_connections{role=\"meta\",state=\"max_open\"})) and (sum(drive9_db_pool_connections{role=\"meta\",state=\"max_open\"}) > 0)",
+          "expr": "(sum(agent_drive_db_pool_connections{role=\"meta\",state=\"in_use\"}) / sum(agent_drive_db_pool_connections{role=\"meta\",state=\"max_open\"})) and (sum(agent_drive_db_pool_connections{role=\"meta\",state=\"max_open\"}) > 0)",
           "legendFormat": "meta utilization",
           "range": true,
           "refId": "A"
@@ -1411,7 +1411,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (operation, result) (rate(drive9_db_operations_total{role=\"meta\"}[$__rate_interval]))",
+          "expr": "sum by (operation, result) (rate(agent_drive_db_operations_total{role=\"meta\"}[$__rate_interval]))",
           "legendFormat": "{{operation}} / {{result}}",
           "range": true,
           "refId": "A"
@@ -1464,7 +1464,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(drive9_db_operation_duration_seconds_bucket{role=\"meta\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(agent_drive_db_operation_duration_seconds_bucket{role=\"meta\"}[$__rate_interval])))",
           "legendFormat": "{{operation}} p95",
           "range": true,
           "refId": "A"
@@ -1475,7 +1475,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.99, sum by (le, operation) (rate(drive9_db_operation_duration_seconds_bucket{role=\"meta\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.99, sum by (le, operation) (rate(agent_drive_db_operation_duration_seconds_bucket{role=\"meta\"}[$__rate_interval])))",
           "legendFormat": "{{operation}} p99",
           "range": true,
           "refId": "B"
@@ -1528,7 +1528,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (state) (drive9_db_pool_connections{role=\"meta\"})",
+          "expr": "sum by (state) (agent_drive_db_pool_connections{role=\"meta\"})",
           "legendFormat": "{{state}}",
           "range": true,
           "refId": "A"
@@ -1581,7 +1581,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(rate(drive9_db_pool_wait_count_total{role=\"meta\"}[$__rate_interval]))",
+          "expr": "sum(rate(agent_drive_db_pool_wait_count_total{role=\"meta\"}[$__rate_interval]))",
           "legendFormat": "waits/s",
           "range": true,
           "refId": "A"
@@ -1592,7 +1592,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(rate(drive9_db_pool_wait_duration_seconds_total{role=\"meta\"}[$__rate_interval]))",
+          "expr": "sum(rate(agent_drive_db_pool_wait_duration_seconds_total{role=\"meta\"}[$__rate_interval]))",
           "legendFormat": "wait seconds/s",
           "range": true,
           "refId": "B"
@@ -1645,7 +1645,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (reason) (rate(drive9_db_pool_closes_total{role=\"meta\"}[$__rate_interval]))",
+          "expr": "sum by (reason) (rate(agent_drive_db_pool_closes_total{role=\"meta\"}[$__rate_interval]))",
           "legendFormat": "{{reason}}",
           "range": true,
           "refId": "A"
@@ -1698,7 +1698,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(drive9_db_pool_registered{role=\"meta\"})",
+          "expr": "sum(agent_drive_db_pool_registered{role=\"meta\"})",
           "legendFormat": "meta pools",
           "range": true,
           "refId": "A"
@@ -1764,7 +1764,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(rate(drive9_tidbcloud_rbac_cache_requests_total{result=\"miss\"}[$__rate_interval]))",
+          "expr": "sum(rate(agent_drive_tidbcloud_rbac_cache_requests_total{result=\"miss\"}[$__rate_interval]))",
           "legendFormat": "misses/s",
           "range": true,
           "refId": "A"
@@ -1817,7 +1817,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(rate(drive9_tidbcloud_openapi_requests_total{result!=\"ok\"}[$__rate_interval]))",
+          "expr": "sum(rate(agent_drive_tidbcloud_openapi_requests_total{result!=\"ok\"}[$__rate_interval]))",
           "legendFormat": "errors/s",
           "range": true,
           "refId": "A"
@@ -1870,7 +1870,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(drive9_tenant_pool_metadata_resume_wait_duration_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(agent_drive_tenant_pool_metadata_resume_wait_duration_seconds_bucket[$__rate_interval])))",
           "legendFormat": "p95",
           "range": true,
           "refId": "A"
@@ -1923,7 +1923,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (path, scope, result) (rate(drive9_tidbcloud_rbac_cache_requests_total[$__rate_interval]))",
+          "expr": "sum by (path, scope, result) (rate(agent_drive_tidbcloud_rbac_cache_requests_total[$__rate_interval]))",
           "legendFormat": "{{path}} / {{scope}} / {{result}}",
           "range": true,
           "refId": "A"
@@ -1976,7 +1976,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (api, operation, result) (rate(drive9_tidbcloud_openapi_requests_total[$__rate_interval]))",
+          "expr": "sum by (api, operation, result) (rate(agent_drive_tidbcloud_openapi_requests_total[$__rate_interval]))",
           "legendFormat": "{{api}} / {{operation}} / {{result}}",
           "range": true,
           "refId": "A"
@@ -2029,7 +2029,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (event, provider, result) (rate(drive9_business_events_total{event=~\"tenant_provision|tenant_schema_init|tenant_status\"}[$__rate_interval]))",
+          "expr": "sum by (event, provider, result) (rate(agent_drive_business_events_total{event=~\"tenant_provision|tenant_schema_init|tenant_status\"}[$__rate_interval]))",
           "legendFormat": "{{event}} / {{provider}} / {{result}}",
           "range": true,
           "refId": "A"
@@ -2082,7 +2082,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (organization_id, pool_id, scope, result) (rate(drive9_tenant_pool_metadata_resume_wait_total[$__rate_interval]))",
+          "expr": "sum by (organization_id, pool_id, scope, result) (rate(agent_drive_tenant_pool_metadata_resume_wait_total[$__rate_interval]))",
           "legendFormat": "org={{organization_id}} pool={{pool_id}} {{scope}} / {{result}}",
           "range": true,
           "refId": "A"
@@ -2095,7 +2095,7 @@
   "refresh": "30s",
   "schemaVersion": 41,
   "tags": [
-    "drive9",
+    "agent-drive",
     "prometheus",
     "core"
   ],
@@ -2126,8 +2126,8 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "Drive9 Server Overview",
-  "uid": "drive9-server-overview",
+  "title": "Agent Drive Server Overview",
+  "uid": "agent-drive-server-overview",
   "version": 1,
   "weekStart": ""
 }

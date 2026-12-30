@@ -1,7 +1,7 @@
-# drive9 SSE notifications guide
+# agent-drive SSE notifications guide
 
 This guide shows how to receive real-time filesystem change notifications from
-a drive9 server over Server-Sent Events (SSE). It is intended for external
+an agent-drive server over Server-Sent Events (SSE). It is intended for external
 clients — integrations, sync agents, UIs, and non-Go SDK consumers — that need
 to react to file changes without polling.
 
@@ -17,7 +17,7 @@ mutation as it commits: writes, uploads, creates, symlinks, hardlinks, renames,
 deletes, mkdirs, and copies. The server assigns a monotonic `seq` to each event
 so clients can resume after a disconnect without missing events.
 
-SSE is the lowest-latency notification channel drive9 exposes. There is no
+SSE is the lowest-latency notification channel agent-drive exposes. There is no
 webhook, no message queue, and no per-path subscription — the stream is
 per-tenant and carries every path event for that tenant. Clients filter
 client-side.
@@ -28,7 +28,7 @@ client-side.
 GET /v1/events?since=<uint64>
 Accept: text/event-stream
 Authorization: Bearer <api_key>
-X-Dat9-Actor: <unique_client_id>   (optional, recommended)
+X-Agent-Drive-Actor: <unique_client_id>   (optional, recommended)
 ```
 
 - `since` is a `uint64` event sequence cursor. `since=0` means "initial
@@ -38,7 +38,7 @@ X-Dat9-Actor: <unique_client_id>   (optional, recommended)
 - `Authorization` is the same tenant API key used for filesystem calls. The key
   must be an owner key or an `fs_scoped` key with read access. Scoped keys with
   no read permission are rejected.
-- `X-Dat9-Actor` is a client-chosen identifier (mount id, host id, agent id).
+- `X-Agent-Drive-Actor` is a client-chosen identifier (mount id, host id, agent id).
   When set, the client uses it to self-filter events it produced locally, so a
   client that both writes and watches does not double-process its own writes.
   **Each client instance must use a unique actor id** — two clients sharing an
@@ -68,7 +68,7 @@ Fields:
 | `seq` | uint64 | Server-assigned monotonic event sequence. Use as the resume cursor. |
 | `path` | string | Absolute tenant path of the changed file. Always starts with `/`. |
 | `op` | string | Operation that produced the event. See the routing table below. |
-| `actor` | string | The `X-Dat9-Actor` header value of the client that performed the op. Empty for server-internal ops. Omitted from JSON when empty. |
+| `actor` | string | The `X-Agent-Drive-Actor` header value of the client that performed the op. Empty for server-internal ops. Omitted from JSON when empty. |
 | `ts` | int64 | Server-side timestamp in milliseconds since epoch. |
 
 `op` values delivered as `file_changed`: `write`, `upload_complete`, `create`,
@@ -195,10 +195,10 @@ maintain a path → metadata cache, drop every entry. If you cache file content,
 drop every blob. Set your cursor to `reset.seq` and wait for the post-reset
 `heartbeat` before trusting the stream again.
 
-### 4. Set a unique `X-Dat9-Actor` and self-filter
+### 4. Set a unique `X-Agent-Drive-Actor` and self-filter
 
 If your client also writes to the filesystem (not just watches), set
-`X-Dat9-Actor` to a stable unique id per client instance. When you receive a
+`X-Agent-Drive-Actor` to a stable unique id per client instance. When you receive a
 `file_changed` whose `actor` equals your own id, you may skip cache
 invalidation for that path — you already invalidated it when you performed the
 write locally. This prevents double-processing.
@@ -228,7 +228,7 @@ staleness is bounded: once reconnected, either replay or full reset eliminates
 it. Clients that cannot tolerate any staleness should re-stat on every read
 while disconnected rather than trusting cached state.
 
-The retention window for `fs_events` is controlled server-side and is operator-configurable via the `DRIVE9_FS_EVENTS_RETENTION` env var (Go duration string, default `1h`; the intended production value is `168h` = 7 days). Rows older than the retention are pruned lazily — the sweep rides the write path and runs at most once per hour per active tenant, plus a throttled backstop in the tenant worker — so over-retention can occur: a tenant that goes idle simply keeps its last rows until it becomes active again, and a consumer whose cursor is older than the retention may still get a longer replay. Never rely on data older than the configured retention being present. The longer your client stays disconnected, the higher the chance of a `seq_too_old` reset. Reconnect promptly.
+The retention window for `fs_events` is controlled server-side and is operator-configurable via the `AGENT_DRIVE_FS_EVENTS_RETENTION` env var (Go duration string, default `1h`; the intended production value is `168h` = 7 days). Rows older than the retention are pruned lazily — the sweep rides the write path and runs at most once per hour per active tenant, plus a throttled backstop in the tenant worker — so over-retention can occur: a tenant that goes idle simply keeps its last rows until it becomes active again, and a consumer whose cursor is older than the retention may still get a longer replay. Never rely on data older than the configured retention being present. The longer your client stays disconnected, the higher the chance of a `seq_too_old` reset. Reconnect promptly.
 
 ## Multi-client isolation
 
@@ -250,14 +250,14 @@ Two edge cases to design for:
 
 ## Deployment: sticky routing
 
-The drive9 event bus is **per-process**. In a multi-pod deployment, each pod
+The agent-drive event bus is **per-process**. In a multi-pod deployment, each pod
 owns the SSE connections it serves and fans out events to other pods via a
 shared notification table in the central meta DB (polled at ~200 ms). This
 works, but the lowest-latency and most reliable
 configuration is **tenant-sticky routing**: ensure the load balancer routes
 all of a tenant's SSE connections (and ideally its writes) to the same pod.
 
-If you deploy multiple drive9-server instances behind a non-sticky load
+If you deploy multiple agent-drive-server instances behind a non-sticky load
 balancer, SSE still works, but cross-pod event delivery adds latency and
 depends on the inter-pod notification path. For production notification
 workloads, configure tenant-sticky routing at the ingress layer.
@@ -268,15 +268,15 @@ If your client is in Go, use the SDK directly — it handles the cursor,
 reconnect, backoff, and event dispatch for you.
 
 ```go
-import drive9 "github.com/Stevepyl/agent-drive/pkg/client"
+import agentdrive "github.com/Stevepyl/agent-drive/pkg/client"
 
-c := drive9.New("<server-url>", "<api-key>")
+c := agentdrive.New("<server-url>", "<api-key>")
 c.SetActor("my-sync-agent-01") // unique per client instance
 
 ctx, cancel := context.WithCancel(context.Background())
 defer cancel()
 
-c.WatchEvents(ctx, "my-sync-agent-01", func(change *drive9.ChangeEvent, reset *drive9.ResetEvent) {
+c.WatchEvents(ctx, "my-sync-agent-01", func(change *agentdrive.ChangeEvent, reset *agentdrive.ResetEvent) {
     if change != nil {
         fmt.Printf("changed: %s op=%s seq=%d\n", change.Path, change.Op, change.Seq)
         // invalidate cache for change.Path
@@ -293,7 +293,7 @@ lifecycle hooks (disconnect notification, current-seq callbacks), use
 `WatchEventsWithLifecycle`:
 
 ```go
-c.WatchEventsWithLifecycle(ctx, "my-sync-agent-01", handler, drive9.EventLifecycle{
+c.WatchEventsWithLifecycle(ctx, "my-sync-agent-01", handler, agentdrive.EventLifecycle{
     OnDisconnected: func(err error) { log.Printf("sse disconnected: %v", err) },
     OnCurrent:      func(seq uint64) { log.Printf("caught up to seq=%d", seq) },
 })
@@ -344,7 +344,7 @@ unknown `reason` as a full reset).
   delivered in `seq` order. There is no cross-tenant ordering.
 - **`seq` is a persistence order, not a causal order.** `seq` is assigned when the event row is durably inserted; an event whose insert transiently failed is retried in the background and sequenced at flush time, so consumers can observe bounded reorder around transient insert failures (e.g. B-then-A where A's mutation happened first). Treat events as idempotent hints: on any ambiguity (a `create` for a path you thought existed, a `write` before its `mkdir`), re-fetch the current state with `GET`/`HEAD /v1/fs/<path>` instead of applying events as a strict ordered change log. Use `ts` only for loose ordering, and expect holes in `seq` (AUTO_INCREMENT ids burned by rolled-back inserts).
 - **No per-consumer acks, and no webhook/MQ channel.** The server never tracks which consumer saw which event, and SSE is the only push channel — there is no webhook or message-queue delivery. A consumer that falls behind past the retention window receives `reset(seq_too_old)` on reconnect; the official recovery path is a full re-listing of the filesystem followed by a fresh stream from the new cursor. Customers that must survive week-long consumer process outages need a separate mechanism, not this stream.
-- **A signal-plane outage stalls online clients by default.** Events stay durable in `fs_events`, but if the meta DB is down long enough that wake-up signals are never written (or the outbox poller stalls), a connected client is simply never woken and new events sit undelivered until the next successful signal or a reconnect; operators who need connected clients to self-heal during such outages can set `DRIVE9_SSE_LIVENESS_POLL_INTERVAL` (default off), which trades a bounded poll against the DBs of tenants with live SSE connections.
+- **A signal-plane outage stalls online clients by default.** Events stay durable in `fs_events`, but if the meta DB is down long enough that wake-up signals are never written (or the outbox poller stalls), a connected client is simply never woken and new events sit undelivered until the next successful signal or a reconnect; operators who need connected clients to self-heal during such outages can set `AGENT_DRIVE_SSE_LIVENESS_POLL_INTERVAL` (default off), which trades a bounded poll against the DBs of tenants with live SSE connections.
 - **Event payload is metadata only.** `file_changed` tells you a path changed;
   it does not include the new content, size, or revision. To get the new state,
   issue a `GET /v1/fs/<path>` or `HEAD /v1/fs/<path>` after invalidating.

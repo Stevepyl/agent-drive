@@ -4,7 +4,7 @@ Status: implemented on branch `feat/sse-event-log-retention` (P0–P2; structura
 
 ## Context
 
-drive9 delivers filesystem change notifications over SSE (`GET /v1/events`). Each mutation writes one durable row into the tenant's `fs_events` table; a lightweight pointer in the central `tenant_notify_outbox` table wakes peer pods so cross-pod subscribers can fetch the row without polling every tenant database.
+agent-drive delivers filesystem change notifications over SSE (`GET /v1/events`). Each mutation writes one durable row into the tenant's `fs_events` table; a lightweight pointer in the central `tenant_notify_outbox` table wakes peer pods so cross-pod subscribers can fetch the row without polling every tenant database.
 
 Today `fs_events` rows are retained for **1 hour** (hard-coded `fsEventsRetention` at `pkg/server/server.go:1178`). Two new requirements motivate a redesign of the retention and durability behavior:
 
@@ -87,9 +87,9 @@ Who touches a tenant DB, and when:
 
 ### 1. Configurable `fs_events` retention (P0)
 
-- Replace `const fsEventsRetention = 1 * time.Hour` (`pkg/server/server.go:1178`) with a `Config` field wired to a new env var `DRIVE9_FS_EVENTS_RETENTION` (default `1h`; production sets `168h`).
+- Replace `const fsEventsRetention = 1 * time.Hour` (`pkg/server/server.go:1178`) with a `Config` field wired to a new env var `AGENT_DRIVE_FS_EVENTS_RETENTION` (default `1h`; production sets `168h`).
 - Both sweep paths must read the same Config value: the new lazy write-path sweep (primary) **and** the existing `piggybackMaintenance` sweep in the tenant worker (secondary backstop) — the worker currently references the package-level constant directly, so the value must be plumbed through `tenantWorkerOpts`. "Unchanged" is not an option.
-- **Do not** change `DRIVE9_SSE_NOTIFY_RETENTION`; the outbox stays at 1h. Update the coupling comment at `pkg/server/server.go:1180-1182`.
+- **Do not** change `AGENT_DRIVE_SSE_NOTIFY_RETENTION`; the outbox stays at 1h. Update the coupling comment at `pkg/server/server.go:1180-1182`.
 - Log the effective retention at startup and add it to the production deploy checklist, so a missing env var never silently reverts to 1h.
 
 ### 2. Lazy retention sweep on the write path, batched (P0)
@@ -132,7 +132,7 @@ Rename/delete/mkdir/copy currently surface only as `reset(structural_change)` (`
 
 ### 8. Retire the legacy push endpoint (P2)
 
-`/v1/internal/sse-notify` was superseded by the outbox poller and retained only for sub-10 ms cross-pod latency. **Resolved (implemented): removed entirely** — handler, request type, route registration, `PodNotifySecret` config, and `DRIVE9_POD_NOTIFY_SECRET` env — after a repo-wide search confirmed no active sender ever existed.
+`/v1/internal/sse-notify` was superseded by the outbox poller and retained only for sub-10 ms cross-pod latency. **Resolved (implemented): removed entirely** — handler, request type, route registration, `PodNotifySecret` config, and `AGENT_DRIVE_POD_NOTIFY_SECRET` env — after a repo-wide search confirmed no active sender ever existed.
 
 ## Durability SLIs (what "99.99%" means operationally)
 
@@ -141,7 +141,7 @@ Rename/delete/mkdir/copy currently surface only as `reset(structural_change)` (`
 | `insert_success / insert_attempt` | Hot-path insert success ratio | High; dips feed retry buffer |
 | `retry_flush_success` | Buffer salvage rate | ~100%; sustained failure = tenant DB outage |
 | `buffer_drop_oldest` (per tenant; `reason` ∈ `tenant_cap`, `global_cap`, `expired`, `stopped`, `shutdown`, `tenant_gone`) | Hard loss (buffer overflow, entry aged past the retry max age = fs_events retention clamped to [1h, 24h], enqueue after shutdown stop, leftover after the shutdown flush budget, or tenant deleted before flush) | ≈ 0; page on non-zero |
-| `drive9_sse_reset_sent_total{reason="seq_too_old"}` | Consumer pushed outside the window | ≈ 0; the only consumer-visible loss signal |
+| `agent_drive_sse_reset_sent_total{reason="seq_too_old"}` | Consumer pushed outside the window | ≈ 0; the only consumer-visible loss signal |
 | outbox oldest-row age (from poller `oldestAge`) | Signal-plane pruning health | < 2× retention; catch stalled-pod pinning |
 | crashes/year, events/s, buffer residency | Inputs to the loss-budget formula | Recompute budget on material change |
 
@@ -159,10 +159,10 @@ The target is "drops ≈ 0, transient insert failures recovered by the buffer, c
 
 ## Deployment and observability
 
-- Config: set `DRIVE9_FS_EVENTS_RETENTION=168h`. Leave `DRIVE9_SSE_NOTIFY_RETENTION` at its 1h default. Startup logs the effective retention; production checklist verifies it.
+- Config: set `AGENT_DRIVE_FS_EVENTS_RETENTION=168h`. Leave `AGENT_DRIVE_SSE_NOTIFY_RETENTION` at its 1h default. Startup logs the effective retention; production checklist verifies it.
 - Pre-production checklist: run the cursor-upsert freshness test (`TestUpsertTenantOutboxCursorRefreshesUpdatedAt`, pkg/meta) against real TiDB before enabling the freshness-bound prune floor — the `ON DUPLICATE KEY UPDATE` assignment-order semantics it depends on are covered on MySQL 8.0 only.
 - Rollback: 1h → 7d needs no catch-up delete; 7d → 1h triggers a one-time large purge drained by the batched sweeper over multiple cycles (or run the manual operator sweep).
-- Alerts: the SLIs above, plus per-tenant `drive9_fs_events_rows` for capacity tracking.
+- Alerts: the SLIs above, plus per-tenant `agent_drive_fs_events_rows` for capacity tracking.
 - Capacity: size tenant DB storage at peak write rate × 168 h per tenant.
 
 ## Consumer contract

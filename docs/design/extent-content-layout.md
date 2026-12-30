@@ -1,5 +1,5 @@
 ---
-title: Extent Content Layout - JuiceFS Data Plane and Meta Engine inside drive9
+title: Extent Content Layout - JuiceFS Data Plane and Meta Engine inside agent-drive
 status: design
 date: 2026-09-09
 ---
@@ -23,7 +23,7 @@ specific protocol is introduced.
 
 ## 1.1 Three content layouts
 
-drive9 stores file content under one of three `content_layout` values. The layout is a property of the file's inode, chosen when the file is created, and it determines both where the bytes live and which write path the FUSE client uses.
+agent-drive stores file content under one of three `content_layout` values. The layout is a property of the file's inode, chosen when the file is created, and it determines both where the bytes live and which write path the FUSE client uses.
 
 | Layout | Bytes live in | Write model | Optimized for |
 |---|---|---|---|
@@ -52,7 +52,7 @@ Metadata (inode attributes, directory entries, and the chunk -> slice mapping) l
 
 ## 1.3 Compatibility contract
 
-An extent file is an ordinary drive9 file. `ls`, `rm`, `rm -r`, `mv` (file and directory), search, tags, descriptions, the HTTP API, and the FUSE tree all keep working through the `file_nodes` projection (§6). The only differences a user observes are:
+An extent file is an ordinary agent-drive file. `ls`, `rm`, `rm -r`, `mv` (file and directory), search, tags, descriptions, the HTTP API, and the FUSE tree all keep working through the `file_nodes` projection (§6). The only differences a user observes are:
 
 - where the bytes are stored, and therefore which write path is used;
 - that layout is decided at create time by a mount profile or the `--extent` flag (§2);
@@ -60,8 +60,8 @@ An extent file is an ordinary drive9 file. `ls`, `rm`, `rm -r`, `mv` (file and d
 
 ## 1.4 Non-goals
 
-- Replacing the drive9 namespace: `file_nodes` remains the tree that `ls`, search, and the HTTP API read. JuiceFS meta is the source of truth only for extent names/inodes/lengths and slice lists.
-- Importing the JuiceFS FUSE frontend: `Dat9FS` stays the kernel frontend (§4).
+- Replacing the agent-drive namespace: `file_nodes` remains the tree that `ls`, search, and the HTTP API read. JuiceFS meta is the source of truth only for extent names/inodes/lengths and slice lists.
+- Importing the JuiceFS FUSE frontend: `AgentDriveFS` stays the kernel frontend (§4).
 - Client-side encryption of extent blocks. Compaction is normally executed by the client that holds the data, but the design also executes it on the server as a fallback when no mount is doing so (§7.2), and that path reads block bytes through the server's own object-storage client. Client-side encryption would therefore require either dropping the fallback compactor or handing the keys to the server, which defeats its purpose. GC is not the constraint: it only deletes object keys and never reads block content.
 - Layers/fork copy-on-write of extent inodes: layer whiteouts apply to the projection only.
 
@@ -84,11 +84,11 @@ Directories are never extent objects. Patterns are matched against the **basenam
 
 ## 2.2 Built-in profiles
 
-`drive9 mount --profile <name>` selects a built-in profile or a profile file (§2.3).
+`agent-drive mount --profile <name>` selects a built-in profile or a profile file (§2.3).
 
 | Profile | Contents | Use |
 |---|---|---|
-| `coding-agent` (default) | `[local]` overlay patterns (`node_modules`, `.venv`), gitignore-aware `[local-gitignore-aware]` patterns (`target`), and workspace-routed `.git` + `[append-log] **/*-wal` | agent workspaces on a normal drive9 tree |
+| `coding-agent` (default) | `[local]` overlay patterns (`node_modules`, `.venv`), gitignore-aware `[local-gitignore-aware]` patterns (`target`), and workspace-routed `.git` + `[append-log] **/*-wal` | agent workspaces on a normal agent-drive tree |
 | `coding-agent-extent` | `coding-agent` **plus** `[extent] *` | the SQLite/product gate: every file on the mount is `extent` |
 | `extent` | `[extent] *` only | a pure extent volume, no overlay rules |
 | `portable` | local-only patterns + `[pack] /` | pack/unpack archives |
@@ -99,10 +99,10 @@ Directories are never extent objects. Patterns are matched against the **basenam
 
 ## 2.3 Custom profiles
 
-A profile is a small INI-like file under `~/.drive9/profiles/<name>` (the name is what `--profile` takes). Sections are `[local]`, `[remote]`, `[pack]`, `[append-log]`, and `[extent]`; each line in a section is one pattern.
+A profile is a small INI-like file under `~/.agent-drive/profiles/<name>` (the name is what `--profile` takes). Sections are `[local]`, `[remote]`, `[pack]`, `[append-log]`, and `[extent]`; each line in a section is one pattern.
 
 ```ini
-# ~/.drive9/profiles/sqlite-extent
+# ~/.agent-drive/profiles/sqlite-extent
 [local]
 **/.git/**
 **/node_modules/**
@@ -115,8 +115,8 @@ A profile is a small INI-like file under `~/.drive9/profiles/<name>` (the name i
 ```
 
 ```bash
-drive9 profile show sqlite-extent   # print the resolved profile without contacting the server
-drive9 mount --profile sqlite-extent :/workspace ./mnt
+agent-drive profile show sqlite-extent   # print the resolved profile without contacting the server
+agent-drive mount --profile sqlite-extent :/workspace ./mnt
 ```
 
 Only the matching basenames become extent files; `notes.md` or `Makefile` in the same directory stay `single`. This is the recommended shape for mixed trees: databases and their journals are extent, everything else keeps the classic write path.
@@ -126,11 +126,11 @@ Only the matching basenames become extent files; `notes.md` or `Makefile` in the
 Patterns can also be supplied per mount, without a profile file:
 
 ```bash
-drive9 mount --extent '*.db' --extent '*.db-wal' :/workspace ./mnt
-DRIVE9_MOUNT_EXTENT_PATTERNS=$'*.db\n*.db-wal' drive9 mount :/workspace ./mnt
+agent-drive mount --extent '*.db' --extent '*.db-wal' :/workspace ./mnt
+AGENT_DRIVE_MOUNT_EXTENT_PATTERNS=$'*.db\n*.db-wal' agent-drive mount :/workspace ./mnt
 ```
 
-- `--extent PATTERN` is repeatable; `DRIVE9_MOUNT_EXTENT_PATTERNS` is newline-delimited.
+- `--extent PATTERN` is repeatable; `AGENT_DRIVE_MOUNT_EXTENT_PATTERNS` is newline-delimited.
 - Rules are combined in **profile, then environment, then flag** order and deduplicated.
 - Invalid patterns are configuration errors; `--extent` is rejected for object-store mounts and for non-FUSE modes.
 - The resolved rules are snapshotted into the supervised worker's argv, so restarts and `mount ensure` keep the original contract.
@@ -139,9 +139,9 @@ DRIVE9_MOUNT_EXTENT_PATTERNS=$'*.db\n*.db-wal' drive9 mount :/workspace ./mnt
 
 ## 2.5 Observability
 
-- `drive9 fs stat`, `ls -l`, and any in-mount `stat` behave normally. Inside the mount, extent files are ordinary files: `cat`, `dd`, `sqlite3`, `mmap` all work.
-- The stat contract exposes the layout to clients and operators: `X-Dat9-Content-Layout: extent` and `X-Dat9-Extent-Ino: <juicefs inode>` are returned for extent files; the FUSE client uses them to route reads/writes and to detect layout changes.
-- `curl -sI -H "Authorization: Bearer $DRIVE9_API_KEY" "$DRIVE9_BASE/v1/fs/path/to/app.db"` is the quickest operator check of a file's layout.
+- `agent-drive fs stat`, `ls -l`, and any in-mount `stat` behave normally. Inside the mount, extent files are ordinary files: `cat`, `dd`, `sqlite3`, `mmap` all work.
+- The stat contract exposes the layout to clients and operators: `X-Agent-Drive-Content-Layout: extent` and `X-Agent-Drive-Extent-Ino: <juicefs inode>` are returned for extent files; the FUSE client uses them to route reads/writes and to detect layout changes.
+- `curl -sI -H "Authorization: Bearer $AGENT_DRIVE_API_KEY" "$AGENT_DRIVE_BASE/v1/fs/path/to/app.db"` is the quickest operator check of a file's layout.
 - Server-side, `file_nodes.content_layout` / `file_nodes.extent_ino` are the projection columns (§6.2); the JuiceFS tables carry the authoritative inode, edge, and chunk rows (§6.1).
 
 ## 2.6 Lifecycle rules
@@ -163,19 +163,19 @@ DRIVE9_MOUNT_EXTENT_PATTERNS=$'*.db\n*.db-wal' drive9 mount :/workspace ./mnt
 
 ```bash
 # mount an all-extent volume
-drive9 mount --profile extent :/data ./mnt
+agent-drive mount --profile extent :/data ./mnt
 
 # mixed tree: only databases are extent
-drive9 mount --extent '*.db' --extent '*.db-*' :/workspace ./mnt
+agent-drive mount --extent '*.db' --extent '*.db-*' :/workspace ./mnt
 
 # inspect the resolved profile
-drive9 profile show coding-agent-extent
+agent-drive profile show coding-agent-extent
 
 # operate on files exactly as before
-drive9 fs ls /workspace
-drive9 fs cp app.db :/workspace/app.db
-drive9 fs mv :/workspace/app.db :/workspace/app-v2.db
-drive9 fs rm -r :/workspace/scratch
+agent-drive fs ls /workspace
+agent-drive fs cp app.db :/workspace/app.db
+agent-drive fs mv :/workspace/app.db :/workspace/app-v2.db
+agent-drive fs rm -r :/workspace/scratch
 ```
 
 ---
@@ -186,22 +186,22 @@ drive9 fs rm -r :/workspace/scratch
 
 `meta.Meta` cannot be implemented from outside the JuiceFS module: the interface contains unexported methods (`getBase() *baseMeta`, `chroot(Ino)`). A custom meta driver therefore has to live inside `pkg/meta`. The fork adds exactly two additive files inside `pkg/meta`:
 
-- `pkg/meta/drive9.go` - the driver glue: `NewDrive9Meta(conf, transport)`, the `Drive9Transport` interface, the op-name constants, the path/opened context keys, and the inode writer.
-- `pkg/meta/drive9_engine.go` - the `engine` method set, each one a single HTTP RPC.
+- `pkg/meta/agent_drive.go` - the driver glue: `NewAgentDriveMeta(conf, transport)`, the `AgentDriveTransport` interface, the op-name constants, the path/opened context keys, and the inode writer.
+- `pkg/meta/agent_drive_engine.go` - the `engine` method set, each one a single HTTP RPC.
 
 Everything else (baseMeta, VFS, chunk store, object backends) stays upstream, which is the point: slice bookkeeping, CAS, and read consistency are upstream code rather than a reimplementation.
 
-The fork is pinned in `go.mod` as `replace github.com/juicedata/juicefs => github.com/mornyx/juicefs <pseudo-version>`. The replacement keeps the upstream module path in its own `go.mod`, which is what a `replace` requires; only the repository location changes. It is currently hosted under a personal account and should move to an org-owned repository (`mem9-ai/juicefs`) so the two files this design depends on can be administered and rebased by more than one person; doing so is a `replace` + `go.sum` update with no code change, because the pinned pseudo-version identifies the same commit.
+The Agent Drive metadata engine lives on the agent-drive branch of [Stevepyl/juicefs](https://github.com/Stevepyl/juicefs/tree/agent-drive). The main module pins the fork by commit and keeps the upstream JuiceFS module path.
 
 ## 3.2 Driver shape
 
 ```go
-type Drive9Transport interface {
+type AgentDriveTransport interface {
     Call(ctx Context, op string, req, resp any) syscall.Errno
 }
 ```
 
-The driver is stateless. `baseMeta` keeps doing what it always does - in-memory attr/entry caches, chunk caching, slice-list parsing, compaction decisions, session heartbeat - and calls into the engine for anything persistent. Each engine method marshals a small request and issues one RPC; the drive9-server handler executes it inside one tenant TiDB transaction.
+The driver is stateless. `baseMeta` keeps doing what it always does - in-memory attr/entry caches, chunk caching, slice-list parsing, compaction decisions, session heartbeat - and calls into the engine for anything persistent. Each engine method marshals a small request and issues one RPC; the agent-drive-server handler executes it inside one tenant TiDB transaction.
 
 Op set:
 
@@ -212,22 +212,22 @@ Op set:
 | Namespace | `lookup`, `getattr`, `setattr`, `mknod`, `unlink`, `rmdir`, `rename`, `readdir` |
 | Data | `read`, `write`, `truncate`, `compact`, `delete_slice`, `delete_sustained` |
 | Locks | `flock`, `getlk`, `setlk` |
-| drive9 extensions | `claim_compact`, `requeue_compact` (pull-model compaction, §7.2) |
+| agent-drive extensions | `claim_compact`, `requeue_compact` (pull-model compaction, §7.2) |
 
-Two context values carry drive9 semantics across the interface without changing JuiceFS:
+Two context values carry agent-drive semantics across the interface without changing JuiceFS:
 
-- `Drive9PathKey` - the drive9 projection path for `Create`/`Unlink`/`Mkdir`/`Rename`, so the server can dual-write the projection in the same transaction (§6.2);
-- `Drive9OpenedKey` - set by the FUSE frontend when the unlinking client still holds the file open, so the server records a sustained row instead of dropping the inode.
+- `AgentDrivePathKey` - the agent-drive projection path for `Create`/`Unlink`/`Mkdir`/`Rename`, so the server can dual-write the projection in the same transaction (§6.2);
+- `AgentDriveOpenedKey` - set by the FUSE frontend when the unlinking client still holds the file open, so the server records a sustained row instead of dropping the inode.
 
 ## 3.3 What is deliberately disabled
 
 `pkg/extent/runtime.go` configures the driver with:
 
-- `NoBGJob = true` - no per-client `cleanupDeletedFiles`, `cleanupSlices`, `cleanupTrash`, or symlink scans. Those jobs exist to let *some* client do the work; in drive9 they run on the server (§7.4), so N mounts do not become N background scanners.
+- `NoBGJob = true` - no per-client `cleanupDeletedFiles`, `cleanupSlices`, `cleanupTrash`, or symlink scans. Those jobs exist to let *some* client do the work; in agent-drive they run on the server (§7.4), so N mounts do not become N background scanners.
 - `MaxDeletes = 10` - the client runs JuiceFS's per-client slice deletion, which is the only path that hands a dead slice to the server's `delete_slice` op (block GC); with `0`, the CAS loser of a compaction and every truncate/overwrite would leak the blob it wrote. `NoBGJob` still keeps `cleanupDeletedFiles`/`cleanupSlices`/`cleanupTrash` off, so those drains stay server-side.
 - `OnMsg(DeleteSlice)` is a no-op, and `OnMsg(CompactChunk)` uploads the merged blob through the local chunk store (`vfs.Compact`) before the meta CAS commits it (§7.2).
 - `TrashDays = 0` - no recycle bin; unlink reclaims through GC directly.
-- A rename that replaces an extent file this mount has open keeps the replaced inode alive until the last handle closes, like the unlink op: `Dat9FS.extentRename` marks the destination's handles unlinked and sends `dst_opened`/`sid` with the rename, and `jfsRenameTx` then routes the destination removal through `jfsUnlinkTx`'s opened branch (`jfs_sustained`, `nlink = 0`, no block GC yet). The HTTP/CLI rename paths have no handle knowledge and pass `false`, so a rename issued by another client still reclaims the replaced file at rename time — the same cross-client limit upstream's `doRename` has. The sustained row is reclaimed when the owning session ends: the fork's client issues `delete_sustained` on fd close only for inodes it recorded in `removedFiles`, which drive9's engine never populates, so a clean unmount (or the server-side stale-session sweep after a crash) is what drains it. That is a superset of POSIX's "data survives until the last close", and it is the same lifetime the unlink path has always had.
+- A rename that replaces an extent file this mount has open keeps the replaced inode alive until the last handle closes, like the unlink op: `AgentDriveFS.extentRename` marks the destination's handles unlinked and sends `dst_opened`/`sid` with the rename, and `jfsRenameTx` then routes the destination removal through `jfsUnlinkTx`'s opened branch (`jfs_sustained`, `nlink = 0`, no block GC yet). The HTTP/CLI rename paths have no handle knowledge and pass `false`, so a rename issued by another client still reclaims the replaced file at rename time — the same cross-client limit upstream's `doRename` has. The sustained row is reclaimed when the owning session ends: the fork's client issues `delete_sustained` on fd close only for inodes it recorded in `removedFiles`, which agent-drive's engine never populates, so a clean unmount (or the server-side stale-session sweep after a crash) is what drains it. That is a superset of POSIX's "data survives until the last close", and it is the same lifetime the unlink path has always had.
 
 ## 3.4 Dependency and maintenance cost
 
@@ -237,7 +237,7 @@ Two context values carry drive9 semantics across the interface without changing 
 
 ---
 
-# 4. Grafting the drive9 FUSE frontend onto JuiceFS VFS
+# 4. Grafting the agent-drive FUSE frontend onto JuiceFS VFS
 
 ## 4.1 Component layout
 
@@ -245,26 +245,26 @@ Two context values carry drive9 semantics across the interface without changing 
 kernel FUSE
    │
    ▼
-Dat9FS (drive9 frontend: namespace, dir cache, write-back, layers, git workspaces)
+AgentDriveFS (agent-drive frontend: namespace, dir cache, write-back, layers, git workspaces)
    │
    ├─ layout routing: profile/--extent glob at create, ContentLayout from stat afterwards
    │
-   ├─ single / append_log / directories → existing drive9 paths (unchanged)
+   ├─ single / append_log / directories → existing agent-drive paths (unchanged)
    │
    └─ extent files
-        ├─ name ops  → meta.Meta "drive9" driver  → drive9-server /v1/extent/meta (one RPC)
+        ├─ name ops  → meta.Meta "agent-drive" driver  → agent-drive-server /v1/extent/meta (one RPC)
         └─ data ops  → vfs.DataReader / vfs.DataWriter → chunk.ChunkStore → S3
                                                           ▲
                                                    object storage (STS-scoped)
 ```
 
-`Dat9FS` remains the only kernel frontend. It owns path resolution, inode/entry caching, the directory cache, write-back staging, layers, git workspaces, and SSE-driven invalidation. JuiceFS is used as a library, never as a second FUSE mount.
+`AgentDriveFS` remains the only kernel frontend. It owns path resolution, inode/entry caching, the directory cache, write-back staging, layers, git workspaces, and SSE-driven invalidation. JuiceFS is used as a library, never as a second FUSE mount.
 
 ## 4.2 Runtime construction
 
 `extent.NewRuntime` builds one runtime per process (lazily, on the first extent operation):
 
-1. `meta.NewDrive9Meta(conf, transport)` with the config from §3.3, then `Init`/`Load`/`NewSession`;
+1. `meta.NewAgentDriveMeta(conf, transport)` with the config from §3.3, then `Init`/`Load`/`NewSession`;
 2. a `chunk.ChunkStore` over the credential-scoped object store (§8), with a read block cache under `<cache-dir>/jfs` when a cache directory is configured, and an in-memory one otherwise;
 3. `vfs.NewDataReader` / `vfs.NewDataWriter` over that meta and store;
 4. a `vfs.VFS` built with an isolated `_FUSE_STATE_PATH`, so a stale `/tmp/state<pid>.json` from an unrelated mount can never be adopted;
@@ -274,24 +274,24 @@ Dat9FS (drive9 frontend: namespace, dir cache, write-back, layers, git workspace
 
 ## 4.3 Operation dispatch
 
-| Kernel operation | drive9 handling for an extent file |
+| Kernel operation | agent-drive handling for an extent file |
 |---|---|
 | `Create` / `Mknod` / `Symlink` | profile glob decides extent; `v.Create`/`Mknod`/`Symlink` issues one RPC that also writes the projection; the handle records `extentIno` |
 | `Lookup` / `GetAttr` | projection stat first; layout comes from `ContentLayout`; extent attr/length refreshed from `v.GetAttr` and `v.UpdateLength` |
-| `Open` | `v.Open` for a data handle; `extentFh` stored on the drive9 file handle |
-| `Read` | `v.Read` through `DataReader`; kernel page cache policy stays drive9's |
+| `Open` | `v.Open` for a data handle; `extentFh` stored on the agent-drive file handle |
+| `Read` | `v.Read` through `DataReader`; kernel page cache policy stays agent-drive's |
 | `Write` | `v.Write` through `DataWriter`; O_APPEND offset fixed up from the committed length |
 | `Flush` / `Fsync` | `v.Flush` / `v.Fsync`; the chunk store does not stage writes, so fsync returns only after the block is in object storage and the slice commit has landed |
 | `Truncate` / `SetAttr` | `v.SetAttr(SetAttrSize/…)`; length, mode, uid/gid, times go to the JuiceFS inode |
 | `Unlink` | `v.Unlink` (edge + `nlink--` + projection in one txn); open handles are marked unlinked and, when the last one closes, the inode is released |
 | `Rename` (file) | `v.Rename` in one transaction (edge move + projection move) |
-| `Rename` (dir) | drive9 subtree update plus one JuiceFS edge move in the same transaction (§6.5) |
-| `Rmdir` / `rm -r` | drive9 emptiness/recursion rules, with the JuiceFS directory node/edges maintained in the same transaction (§6.6-§6.7) |
-| `Readdir` | drive9 lists the projection, then overlays the JuiceFS length for each entry by name |
+| `Rename` (dir) | agent-drive subtree update plus one JuiceFS edge move in the same transaction (§6.5) |
+| `Rmdir` / `rm -r` | agent-drive emptiness/recursion rules, with the JuiceFS directory node/edges maintained in the same transaction (§6.6-§6.7) |
+| `Readdir` | agent-drive lists the projection, then overlays the JuiceFS length for each entry by name |
 | `Flock` / `Setlk` / `Getlk` | JuiceFS meta locks on the extent inode (SQLite needs them on the inode, not on a path) |
 | `Release` | releases the VFS handle; unlinked-but-open files are released only after the last close |
 
-Routing an existing path never costs an extra RPC on a mount that did not opt into extent. A mount with no `--extent` glob (and no initialised extent runtime) takes the layout from whatever the server already returned — `X-Dat9-Content-Layout` / `X-Dat9-Extent-Ino` on a stat or lookup reply — and otherwise treats the path as non-extent. Only a mount that opted in (`--extent`, the `extent` profile, or an already-initialised runtime) may probe for a JuiceFS inode it has not seen yet. Without that split, every `GetAttr` would pay a data-credential request plus a JuiceFS lookup and every `Open`/`Unlink`/`Rename`/`SetAttr` a stat HEAD on ordinary mounts, which breaks the standard path's remote-call budget that `--durability` and the perf gates are defined against.
+Routing an existing path never costs an extra RPC on a mount that did not opt into extent. A mount with no `--extent` glob (and no initialised extent runtime) takes the layout from whatever the server already returned — `X-Agent-Drive-Content-Layout` / `X-Agent-Drive-Extent-Ino` on a stat or lookup reply — and otherwise treats the path as non-extent. Only a mount that opted in (`--extent`, the `extent` profile, or an already-initialised runtime) may probe for a JuiceFS inode it has not seen yet. Without that split, every `GetAttr` would pay a data-credential request plus a JuiceFS lookup and every `Open`/`Unlink`/`Rename`/`SetAttr` a stat HEAD on ordinary mounts, which breaks the standard path's remote-call budget that `--durability` and the perf gates are defined against.
 
 ## 4.4 Length and attribute contract
 
@@ -300,27 +300,27 @@ JuiceFS distinguishes the *meta* length (`GetAttr`) from the *writer* length (di
 - on every `GetAttr`, `Readdir`, and `Lookup`, the returned attr is fed back with `UpdateLength`, so the data reader and the kernel see the committed length;
 - `extentApplyWriterLength` lets an in-memory writer length win over a stale attr, but never synthesizes a zero length (a synthetic zero would truncate the reader and turn a flushed file into EOF);
 - the projection's `size_bytes`/`mtime` are updated by truncate only; the write path deliberately leaves them alone (it measured +40-50% on `extent_write`), so readers take the length from `jfs_node` — attr overlays for stat/readdirplus, a LEFT JOIN for search (§6.2);
-- hardlink aliases keep `nlink` from the drive9 inode; JuiceFS attr refreshes never clobber it.
+- hardlink aliases keep `nlink` from the agent-drive inode; JuiceFS attr refreshes never clobber it.
 
 ## 4.5 Caching policy
 
 - Kernel attr/entry TTL for extent files is one second (`juiceFSAttrTimeout`), matching JuiceFS's `--attr-cache`/`--entry-cache` default; hardlinked or multi-path inodes get TTL 0 so a rename cannot leave a stale alias.
-- drive9's own dir cache, negative cache, read cache, and disk cache are unchanged; remote SSE events still invalidate kernel state.
-- The chunk store's slice cache is invalidated by JuiceFS on write. Cross-mount coherence relies on JuiceFS's close-to-open slice refresh plus the drive9 SSE path notifying the kernel inode; there is deliberately no parallel drive9-side extent reader cache.
+- agent-drive's own dir cache, negative cache, read cache, and disk cache are unchanged; remote SSE events still invalidate kernel state.
+- The chunk store's slice cache is invalidated by JuiceFS on write. Cross-mount coherence relies on JuiceFS's close-to-open slice refresh plus the agent-drive SSE path notifying the kernel inode; there is deliberately no parallel agent-drive-side extent reader cache.
 - Dirty data is never staged locally: `Writeback` is off, so a block is PUT to the object store and its slice committed to metadata before Flush/Fsync return (scope invariant 3). The cache directory only holds blocks already durable in object storage.
 
 ---
 
 # 5. Remote meta store: keeping the RPC count flat
 
-JuiceFS assumes the metadata engine is next to the client (local SQL, Redis, or TiKV on the same network): its design tolerates a meta round trip per operation because that round trip is cheap. drive9's meta engine is TiDB behind an HTTP API, so every unnecessary call is a real latency and load cost. The graft is therefore built around one rule: **the client must not make a meta call it could have derived, cached, or batched.**
+JuiceFS assumes the metadata engine is next to the client (local SQL, Redis, or TiKV on the same network): its design tolerates a meta round trip per operation because that round trip is cheap. agent-drive's meta engine is TiDB behind an HTTP API, so every unnecessary call is a real latency and load cost. The graft is therefore built around one rule: **the client must not make a meta call it could have derived, cached, or batched.**
 
 | Mechanism | What it avoids |
 |---|---|
 | One RPC per name operation, with the projection written in the same transaction | the old "create via HTTP, then create in JuiceFS" two-call pattern and its conflict window |
 | Parent inode taken from the kernel's parent (`input.NodeId`) instead of walking the path | a Lookup per path component on every create/unlink/rename |
 | Lazily mirrored parent directories with an in-process `path -> juicefs ino` binding | repeated parent lookups, and the name-based re-mirroring that a remount would otherwise need |
-| Projection-driven `ls`/`readdir`: the drive9 projection is the entry source, and the JuiceFS tree is consulted only to overlay lengths | listing correctness depending on the JuiceFS directory tree, and a second namespace to reconcile |
+| Projection-driven `ls`/`readdir`: the agent-drive projection is the entry source, and the JuiceFS tree is consulted only to overlay lengths | listing correctness depending on the JuiceFS directory tree, and a second namespace to reconcile |
 | `open-cache` (1s, 10k entries) and one-second attr/entry TTLs | repeated `GetAttr` on the same inode during a burst of syscalls |
 | Chunk slice-list caching in the chunk store, invalidated on write | a meta `Read` per 4 KiB read |
 | Batched `NewSlice` (4096 ids per call) | one counter RPC per slice |
@@ -335,11 +335,11 @@ The projection is not only a compatibility device; it is also a cache. Reads tha
 
 ---
 
-# 6. Schema: JuiceFS tables inside the drive9 tenant schema
+# 6. Schema: JuiceFS tables inside the agent-drive tenant schema
 
 ## 6.1 Tables
 
-The tenant schema (created by the tenant provisioner and exported by `drive9-server schema dump-init-sql --provider …`) contains the JuiceFS tables alongside the drive9 tables:
+The tenant schema (created by the tenant provisioner and exported by `agent-drive-server schema dump-init-sql --provider …`) contains the JuiceFS tables alongside the agent-drive tables:
 
 | Table | Role |
 |---|---|
@@ -350,10 +350,10 @@ The tenant schema (created by the tenant provisioner and exported by `drive9-ser
 | `jfs_symlink`, `jfs_flock`, `jfs_plock`, `jfs_sustained`, `jfs_session2` | symlink targets, locks, open-unlinked files, sessions |
 | `jfs_delfile`, `jfs_delslices` | file deletion queue; upstream's delayed-slice queue (unused here, since `TrashDays = 0`) |
 | `jfs_counter`, `jfs_setting` | inode/slice counters and the persisted format |
-| `slice_compact_tasks`, `block_gc_tasks` | drive9-side work queues (§7) |
+| `slice_compact_tasks`, `block_gc_tasks` | agent-drive-side work queues (§7) |
 
 `jfs_dir_stats` and JuiceFS's `usedSpace`/`totalInodes` counters are not part of the
-schema on purpose: drive9 never maintains them, so extent quota is enforced by
+schema on purpose: agent-drive never maintains them, so extent quota is enforced by
 `datastore.ExtentQuotaLimit` inside the meta transaction (see
 `pkg/server/extent_meta.go` for the limit the RPC carries and
 `pkg/datastore/jfs_meta.go`'s `admit` for the check) rather than by JuiceFS's
@@ -362,13 +362,13 @@ reading. The usage side is a tenant-side sum of `jfs_node.length` over distinct
 extent files, reported to the central counters by the tenant worker; see
 `docs/extent-todos.md` §5's quota row.
 
-Plus two projection columns on the drive9 side: `file_nodes.content_layout` and `file_nodes.extent_ino`.
+Plus two projection columns on the agent-drive side: `file_nodes.content_layout` and `file_nodes.extent_ino`.
 
 ## 6.2 The projection invariant
 
 Every namespace mutation is **one RPC, one transaction** that writes both trees:
 
-| Operation | JuiceFS side | drive9 side |
+| Operation | JuiceFS side | agent-drive side |
 |---|---|---|
 | create file | `node` + `edge(parent, name)` | `file_nodes(path, content_layout=extent, extent_ino)` + `inodes`/`contents` rows |
 | unlink file | delete `edge`, `nlink--` (or sustained if open) | delete the `file_nodes` row |
@@ -384,9 +384,9 @@ Because the two writes share a transaction, a crash cannot leave a file visible 
 JuiceFS `Create(parent, name)` needs a parent directory inode. Directories are not extent objects; they are mirrored into JuiceFS only when needed:
 
 - **lazy mirror** (mixed profile such as `*.db`): the first extent create under `/a/b/x.db` ensures JuiceFS dir inodes for `/` and `/a/`/`/a/b/`, then creates the file. The mirror is cached in process (`path -> ino`) and the directory's `extent_ino` is written back to its `file_nodes` row;
-- **full mirror** (`coding-agent-extent` / `extent`, where every file matches): the JuiceFS directory tree is 1:1 with the drive9 directory tree.
+- **full mirror** (`coding-agent-extent` / `extent`, where every file matches): the JuiceFS directory tree is 1:1 with the agent-drive directory tree.
 
-`ls` always reads the drive9 projection; the JuiceFS directory tree exists so that name operations have a parent to attach to.
+`ls` always reads the agent-drive projection; the JuiceFS directory tree exists so that name operations have a parent to attach to.
 
 ## 6.4 Create, unlink, rename (files)
 
@@ -399,7 +399,7 @@ JuiceFS `Create(parent, name)` needs a parent directory inode. Directories are n
 
 A directory rename touches two trees at once, in one transaction:
 
-1. the drive9 subtree update (`file_nodes.path/parent_path/name` for the directory and every descendant) - this is what `ls` reads;
+1. the agent-drive subtree update (`file_nodes.path/parent_path/name` for the directory and every descendant) - this is what `ls` reads;
 2. a single JuiceFS edge move for the directory itself. Children are keyed by *parent inode*, not by path, so they do not need to be rewritten.
 
 Because the directory's `extent_ino` is stored on its projection row (§6.2), the JuiceFS edge can be moved by inode rather than by re-walking the path, and a rename performed through any channel (FUSE, CLI, HTTP, SDK) keeps the two trees in step.
@@ -410,7 +410,7 @@ Because the directory's `extent_ino` is stored on its projection row (§6.2), th
 
 ## 6.7 Recursive remove
 
-`rm -r` (FUSE or `drive9 fs rm -r`) walks the projection and, for every `content_layout=extent` descendant, performs the same single-transaction unlink as §6.4: delete the edge, decrement `nlink`, delete the projection, and enqueue the file's blocks for GC. Directory edges/nodes are removed as the walk unwinds. The result is that after `rm -r`:
+`rm -r` (FUSE or `agent-drive fs rm -r`) walks the projection and, for every `content_layout=extent` descendant, performs the same single-transaction unlink as §6.4: delete the edge, decrement `nlink`, delete the projection, and enqueue the file's blocks for GC. Directory edges/nodes are removed as the walk unwinds. The result is that after `rm -r`:
 
 - `ls` of the removed path fails;
 - the JuiceFS tree has no leftover edges for the subtree (so re-creating the same names works, and a later `rmdir` of a re-created empty directory succeeds);
@@ -418,7 +418,7 @@ Because the directory's `extent_ino` is stored on its projection row (§6.2), th
 
 ## 6.8 Other namespace operations
 
-- **Symlink / mknod / special files** follow the same pattern: a JuiceFS node/edge plus the drive9 projection row, with `content_layout=extent` when the profile matches.
+- **Symlink / mknod / special files** follow the same pattern: a JuiceFS node/edge plus the agent-drive projection row, with `content_layout=extent` when the profile matches.
 - **Hardlink**: the second edge is created and `nlink` incremented in the same transaction that inserts the second `file_nodes` row, so both names share one `extent_ino`.
 - **Layers**: layer whiteouts and layer-local files apply to the projection only; writing extent files *inside* a layer is out of scope (it needs copy-on-write of the extent inode).
 - **Forks**: a fork is a new tenant - its own database and therefore its own JuiceFS tables and its own object prefix (§8).
@@ -438,7 +438,7 @@ The JuiceFS tables are part of the tenant init schema, so a tenant is fully init
 - Every slice has a reference count (`jfs_chunk_ref`). When a slice is superseded, its count drops; at zero the block objects are unreferenced and can be deleted.
 - Upstream runs compaction from the client that is writing/reading, and runs the deletion queues in per-client background jobs.
 
-## 7.2 Compaction in drive9
+## 7.2 Compaction in agent-drive
 
 **Triggers.** The write/read triggers run in the client, because only the client has the chunk cache; the pull queue can be executed by any mount or by the server worker.
 
@@ -453,7 +453,7 @@ The pull queue is **self-feeding**: a claim first takes a pending or expired-lea
 
 **Execution**: read the chunk's slices (one RPC), merge (`skipSome` + overlay), allocate a slice id, upload the merged blob with the local chunk store (`vfs.Compact`), then CAS-commit through the `compact` op. The server compares the caller's `origin` slice list with the current one inside one `FOR UPDATE` transaction, writes the new slice list, decrements the superseded slices' reference counts, and marks the task complete. A loser of the CAS (another client compacted the same chunk first) releases the blob it uploaded back to the GC queue, so a lost race costs one upload, not a leak. Merged chunks are capped at `maxCompactSlices` (1000) per compaction, like upstream.
 
-## 7.3 GC in drive9
+## 7.3 GC in agent-drive
 
 | Step | Where | Detail |
 |---|---|---|
@@ -468,7 +468,7 @@ The grace period (`available_at`) protects readers on other mounts and readers w
 
 ## 7.4 Differences from upstream JuiceFS
 
-| Aspect | Upstream JuiceFS | drive9 |
+| Aspect | Upstream JuiceFS | agent-drive |
 |---|---|---|
 | Who runs compaction | the writing/reading client (per-operation triggers) | the same client triggers, plus a leased pull queue executed by any mount **or** by the server worker as a fallback |
 | Background jobs | each client runs `cleanupDeletedFiles` / `cleanupSlices` / trash | disabled in the client (`NoBGJob`); the server runs GC, the deletion drain, the session sweep, and the compaction fallback |
@@ -497,8 +497,8 @@ The extent data plane instead issues a **tenant-prefix-scoped, medium-lived S3 s
 
 ```
 POST /v1/data-credential          (tenant API key; scoped tokens rejected)
-  → AssumeRole(RoleArn = DRIVE9_S3_ROLE_ARN,
-               RoleSessionName = "drive9-extent-<tenant>",
+  → AssumeRole(RoleArn = AGENT_DRIVE_S3_ROLE_ARN,
+               RoleSessionName = "agent-drive-extent-<tenant>",
                DurationSeconds = 3600,
                Policy = inline session policy)
 ```
@@ -516,7 +516,7 @@ The inline session policy is what makes the grant safe:
   "Condition":{"StringLike":{"s3:prefix":["<prefix>*"]}}}]}
 ```
 
-where `<prefix>` is the server's configured bucket prefix plus `t/<tenantID>/`. A tenant is one drive9 filesystem (a fork is a new tenant), so the grant is per-filesystem: a mount can read and write its own blocks and nothing else, even though all tenants share one bucket. The policy also grants the multipart actions the S3 backend may need (`AbortMultipartUpload`, `ListMultipartUploadParts`, `ListBucketMultipartUploads`); today's block uploads are single `PUT`s.
+where `<prefix>` is the server's configured bucket prefix plus `t/<tenantID>/`. A tenant is one agent-drive filesystem (a fork is a new tenant), so the grant is per-filesystem: a mount can read and write its own blocks and nothing else, even though all tenants share one bucket. The policy also grants the multipart actions the S3 backend may need (`AbortMultipartUpload`, `ListMultipartUploadParts`, `ListBucketMultipartUploads`); today's block uploads are single `PUT`s.
 
 Fallbacks, for deployments without STS:
 
@@ -531,7 +531,7 @@ Fallbacks, for deployments without STS:
 2. wrap it with the tenant prefix, so every key the chunk store generates lands under `[serverPrefix]t/<tenant>/chunks/…`;
 3. wrap that in a refreshing store: on every read/write/delete/head, if the credential is within two minutes of expiry it re-mints (`POST /v1/data-credential`) and rebuilds the backend. Refresh is lazy and per-operation, so an idle mount makes no credential calls, and a mount that is actively writing simply continues when the session rotates.
 
-Blocks are never proxied through drive9-server: the client talks to S3 directly. The server keeps its own credentials for the work it performs itself (GC object deletes, the compaction fallback).
+Blocks are never proxied through agent-drive-server: the client talks to S3 directly. The server keeps its own credentials for the work it performs itself (GC object deletes, the compaction fallback).
 
 ## 8.4 What this replaces
 
@@ -555,7 +555,7 @@ The extent path is covered by the existing correctness suites plus extent-specif
 | `e2e/extent-rename-mixed-dir.sh` | layout stickiness across rename, mixed-directory `ls`/rename/`rm -r`, unlink+create inode identity, directory operations performed by another channel |
 
 ```bash
-# local: TiDB + drive9-server (provider=local) + FUSE
+# local: TiDB + agent-drive-server (provider=local) + FUSE
 FUSE_PROFILE=coding-agent-extent make e2e-local
 
 # full extent sweep: the same suites with every optional workload enabled
@@ -565,10 +565,10 @@ FUSE_PROFILE=coding-agent-extent RUN_FUSE_ALL_WORKLOADS=1 \
 
 # blackbox SQLite gate under the extent profile
 FUSE_PROFILE=coding-agent-extent python3 blackbox/run.py --module community.sqlite \
-  --server-mode local --bin ./bin/drive9 --local-server ./bin/drive9-server
+  --server-mode local --bin ./bin/agent-drive --local-server ./bin/agent-drive-server
 
 # extent-specific e2e
-DRIVE9_BASE=http://127.0.0.1:9009 bash e2e/extent-rename-mixed-dir.sh
+AGENT_DRIVE_BASE=http://127.0.0.1:9009 bash e2e/extent-rename-mixed-dir.sh
 ```
 
 ---
@@ -579,14 +579,14 @@ DRIVE9_BASE=http://127.0.0.1:9009 bash e2e/extent-rename-mixed-dir.sh
 
 | Concern | Location |
 |---|---|
-| Profile/flag plumbing | `cmd/drive9/cli/profile.go`, `cmd/drive9/cli/mount.go` |
+| Profile/flag plumbing | `cmd/agent-drive/cli/profile.go`, `cmd/agent-drive/cli/mount.go` |
 | FUSE routing and extent operations | `pkg/fuse/extent.go`, `pkg/fuse/extent_ops.go`, `pkg/fuse/extent_jfs.go` |
 | Data-plane runtime | `pkg/extent/runtime.go`, `storage.go`, `compact.go`, `s3wrap.go` |
 | Meta RPC client | `pkg/client/extent_meta.go` |
 | Meta server handlers and tenant transactions | `pkg/server/extent_meta.go`, `pkg/datastore/jfs.go` |
 | Tenant schema | `pkg/tenant/schema/extent.go` |
 | Credentials | `pkg/server/extent_meta.go`, `pkg/s3client/aws.go` |
-| JuiceFS fork | `pkg/meta/drive9.go`, `pkg/meta/drive9_engine.go` in the pinned fork |
+| JuiceFS fork | `pkg/meta/agent_drive.go`, `pkg/meta/agent_drive_engine.go` in the pinned fork |
 
 ## 10.2 Glossary
 
@@ -594,6 +594,6 @@ DRIVE9_BASE=http://127.0.0.1:9009 bash e2e/extent-rename-mixed-dir.sh
 - **slice** - a range inside a block; the unit of writes and reference counting.
 - **block** - 4 MiB immutable object; the unit of object-storage reads, writes, and GC.
 - **extent_ino** - the JuiceFS inode that backs an extent file; recorded on `file_nodes`.
-- **projection** - the drive9 `file_nodes` row for an extent file, written in the same transaction as the JuiceFS node/edge.
+- **projection** - the agent-drive `file_nodes` row for an extent file, written in the same transaction as the JuiceFS node/edge.
 - **sustained** - a JuiceFS row that keeps an unlinked-but-open inode alive until the last close.
 - **data credential** - the tenant-prefix-scoped S3 session from `POST /v1/data-credential`.

@@ -18,18 +18,18 @@ audience: engineer or agent picking up the remaining work
 # 1. Architecture in 30 seconds
 
 ```
-kernel FUSE ──> Dat9FS (drive9's FUSE frontend)
-                  ├─ non-extent files → existing drive9 paths (single / append_log)
+kernel FUSE ──> AgentDriveFS (agent-drive's FUSE frontend)
+                  ├─ non-extent files → existing agent-drive paths (single / append_log)
                   └─ extent files (basename matches a profile [extent] glob)
                         ├─ Create/Unlink/Lookup/Rename/Locks → JuiceFS meta driver (one RPC)
                         └─ Read/Write/Flush/Fsync/Truncate → vfs.DataReader/DataWriter
                                                       │
                                         ┌─────────────┴───────────────┐
                                   meta.Meta HTTP client        chunk.ChunkStore
-                                  (mornyx/juicefs fork)              │
+                                  (Stevepyl/juicefs fork)              │
                                         │                      object.ObjectStorage
-                                        ▼                      "drive9s3" (STS/static/file mock)
-                              drive9-server /v1/extent/meta           │
+                                        ▼                      "agent-drive-s3" (STS/static/file mock)
+                              agent-drive-server /v1/extent/meta           │
                               one TiDB transaction:                   ▼
                                 jfs_node/jfs_edge/jfs_chunk    S3 [serverPrefix]t/<tenant>/chunks/...
                                 + file_nodes projection
@@ -85,7 +85,7 @@ Native JuiceFS 1.4.1 against the same local TiDB + MinIO fails the same test wit
 1. **Same-transaction dual write**: extent Create/Unlink/Rename must stay "one RPC, one TiDB transaction" that writes both the jfs tables and the `file_nodes` projection. Do not turn the FUSE side into two HTTP calls, and do not add a second FUSE-side jfs mutation after a server-side rename.
 2. **Layout stickiness**: rename not converting `content_layout` is intentional (invariant 2). Do not re-evaluate layout from the new name.
 3. **CAS prefix comparison**: `jfsCompactTx`'s `cur[:len(origin)]` prefix comparison matches upstream `doCompactChunk` (fork `sql.go:3864-3874`) and is deliberate (it allows concurrent appends). Do not change it to a full comparison.
-4. **Blocks never go through drive9-server**: the extent data plane talks to S3 directly (`pkg/extent/storage.go` rejects `scheme=drive9`). Do not proxy blocks through the server.
+4. **Blocks never go through agent-drive-server**: the extent data plane talks to S3 directly (`pkg/extent/storage.go` rejects `scheme=agent-drive`). Do not proxy blocks through the server.
 5. **No extra queries on the write transaction**: the comment in `jfsWritePartsTx` explains why the projection size is not maintained there (measured +40–50 % on `extent_write`; sqlite's `--wait all` budget is 10 s). Readers take the length from `jfs_node` (attr overlays for stat/readdirplus, `extentSizeSelect`/`extentSizeJoin` for search, `ExtentUnreportedUsageBytes` for quota), and the quota total must stay a count of distinct extent *files* (see §5's quota row).
 6. **Do not bind by name**: Open/Lookup must decide the data plane from `content_layout`/`extent_ino`. The profile glob is only for create paths.
 7. **A new path that deletes `file_nodes` rows directly must clean the jfs side too.** The live sites do: `DeleteEmptyDir` and `DeleteDirRecursive` drop the directory's subtree, unlink and rename go through the meta engine, and the orphan-projection cleanups release the entity and hand the inode to the drain. `DeleteNodesByPrefix` and `Store.DeleteNode` have **no callers** and do no jfs cleanup at all, so they are the ones to watch when something starts using them (or when a new `DELETE FROM file_nodes` appears): audit with `grep -rn "DELETE FROM file_nodes"` and check that each reachable site owns its extent cleanup.
@@ -114,9 +114,9 @@ FUSE_PROFILE=coding-agent-extent RUN_FUSE_ALL_WORKLOADS=1 \
   make e2e-local
 ```
 
-Local unit tests need TiDB (`DRIVE9_TEST_TIDB_DSN`). Running several packages in parallel against **one** database produces `Error 8028 information schema is changed ... DDL ran in parallel`; use `-p 1` and a fresh database per run.
+Local unit tests need TiDB (`AGENT_DRIVE_TEST_TIDB_DSN`). Running several packages in parallel against **one** database produces `Error 8028 information schema is changed ... DDL ran in parallel`; use `-p 1` and a fresh database per run.
 
-Deployment notes: STS deployments can run extent anywhere; a static-key MinIO deployment additionally needs `DRIVE9_EXTENT_ALLOW_STATIC_CREDENTIALS=1`; a deployment whose resolved object-encryption policy needs a per-object SSE header cannot run the extent data plane at all (JuiceFS's S3 backend cannot set those headers — use bucket-default encryption).
+Deployment notes: STS deployments can run extent anywhere; a static-key MinIO deployment additionally needs `AGENT_DRIVE_EXTENT_ALLOW_STATIC_CREDENTIALS=1`; a deployment whose resolved object-encryption policy needs a per-object SSE header cannot run the extent data plane at all (JuiceFS's S3 backend cannot set those headers — use bucket-default encryption).
 
 ---
 
@@ -142,4 +142,4 @@ Deployment notes: STS deployments can run extent anywhere; a static-key MinIO de
 | FUSE dispatch | `pkg/extensions/extent/extent.go` (`Do`, `statIno`, `resolveIno`), `ops.go` (stat/create), `mutations.go` (rename/unlink), `runtime.go` (`compactLoop` and shutdown) |
 | FUSE extent implementation | `pkg/extensions/extent/jfs.go` (file handle reads, writes, flush, fsync and locks) |
 | Data-plane runtime | `pkg/extent/runtime.go`, `storage.go`, `compact.go`, `s3wrap.go`, `read.go` (context-aware reads) |
-| JuiceFS fork | `github.com/juicedata/juicefs` replaced in `go.mod` (fork `mornyx/juicefs`), `pkg/meta/{drive9.go,drive9_engine.go}`, `pkg/vfs/{vfs.go,writer.go}` |
+| JuiceFS fork | `github.com/juicedata/juicefs` replaced in `go.mod` (fork `Stevepyl/juicefs`), `pkg/meta/{agent_drive.go,agent_drive_engine.go}`, `pkg/vfs/{vfs.go,writer.go}` |

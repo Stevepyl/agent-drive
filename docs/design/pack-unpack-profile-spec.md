@@ -1,16 +1,16 @@
-# Drive9 Pack and Unpack Profile Spec
+# Agent Drive Pack and Unpack Profile Spec
 
 ## Overview
 
-Drive9 mounts can split a workspace into two kinds of state:
+Agent Drive mounts can split a workspace into two kinds of state:
 
-- **Remote-managed state** lives in Drive9 and is available from every mount.
+- **Remote-managed state** lives in Agent Drive and is available from every mount.
 - **Local overlay state** lives under the mount's `local-root` on the current
   machine. This is used for files that are expensive, noisy, or tool-specific,
   such as `.git`, `node_modules`, build outputs, and language caches.
 
-`drive9 pack` and `drive9 unpack` make selected local overlay state portable.
-A pack is a compressed archive stored as an ordinary Drive9 file. It lets a
+`agent-drive pack` and `agent-drive unpack` make selected local overlay state portable.
+A pack is a compressed archive stored as an ordinary Agent Drive file. It lets a
 later mount on another machine restore the local overlay before the filesystem
 is exposed to tools.
 
@@ -22,7 +22,7 @@ replacement.
 
 ### Local Root
 
-Overlay profiles use a `local-root` directory. Drive9 stores local-only files
+Overlay profiles use a `local-root` directory. Agent Drive stores local-only files
 under:
 
 ```text
@@ -49,14 +49,14 @@ A pack archive contains:
 - directories;
 - symlinks, with their original link target preserved.
 
-The archive is uploaded to Drive9. It is not stored inside the local root.
+The archive is uploaded to Agent Drive. It is not stored inside the local root.
 
 ### Profiles
 
 A profile controls four things:
 
 - `[local]`: paths that should live in the local overlay;
-- `[remote]`: overrides that force paths back to Drive9-managed remote storage;
+- `[remote]`: overrides that force paths back to Agent Drive-managed remote storage;
 - `[pack]`: local overlay paths that should be included when packing.
 - `[append-log]`: remote-persistent file patterns eligible for append-log sync optimization.
 
@@ -87,7 +87,7 @@ append-log rules. These patterns enable the existing synchronization optimizatio
 they do not change local/remote routing, durability, or flush timing. Local-only
 files, Git workspaces, and layer mounts retain their existing exclusions.
 
-For Drive9 FUSE mounts, the CLI checks the backend's `append_log_v1` capability
+For Agent Drive FUSE mounts, the CLI checks the backend's `append_log_v1` capability
 before starting the mount, with a five-second timeout. When the capability is
 false, missing, or cannot be confirmed, it ignores the profile's append-log rules
 and prints one warning to the caller's stderr, including before background
@@ -95,17 +95,17 @@ mounts detach. Ordinary mount startup continues. Supervised workers check again
 on startup without repeating the warning. No probe is made for empty profile rules.
 
 When supported, rules are combined in profile, environment, then flag order and
-deduplicated. Explicit `DRIVE9_MOUNT_APPEND_LOG_PATTERNS` and `--append-log` rules
+deduplicated. Explicit `AGENT_DRIVE_MOUNT_APPEND_LOG_PATTERNS` and `--append-log` rules
 retain their existing behavior and FUSE capability guards even if profile rules
 are ignored. Invalid patterns remain configuration errors. Disabling this
 optimization does not change how existing append-log file layouts are handled.
 
-`drive9 profile show` includes `[append-log]` without contacting the server.
+`agent-drive profile show` includes `[append-log]` without contacting the server.
 To customize a profile for Verdent, for example:
 
 ```bash
-mkdir -p ~/.drive9/profiles
-drive9 profile show coding-agent > ~/.drive9/profiles/verdent
+mkdir -p ~/.agent-drive/profiles
+agent-drive profile show coding-agent > ~/.agent-drive/profiles/verdent
 ```
 
 Edit the exported file's `[append-log]` section and mount with `--profile verdent`.
@@ -116,10 +116,10 @@ profile defaults. Profiles do not inherit from each other.
 
 ## Default Archive Location
 
-When no archive path is specified, Drive9 uses a hidden archive path under:
+When no archive path is specified, Agent Drive uses a hidden archive path under:
 
 ```text
-/.drive9/packs/
+/.agent-drive/packs/
 ```
 
 The concrete filename is derived from:
@@ -128,7 +128,7 @@ The concrete filename is derived from:
 - the profile name, such as `portable`;
 - a stable hash.
 
-This means the same profile mounted at the same Drive9 remote root can find the
+This means the same profile mounted at the same Agent Drive remote root can find the
 same default pack archive on the next mount, even if the mountpoint or
 `local-root` changes.
 
@@ -143,7 +143,7 @@ paths. Today this means `portable` and any custom profile with a non-empty
 
 ### Mount
 
-On mount, Drive9 does this before starting the FUSE filesystem:
+On mount, Agent Drive does this before starting the FUSE filesystem:
 
 1. Resolve the profile.
 2. Resolve or create the `local-root`.
@@ -155,12 +155,12 @@ On mount, Drive9 does this before starting the FUSE filesystem:
 Use `--no-auto-unpack` to disable this behavior:
 
 ```bash
-drive9 mount --profile=portable --no-auto-unpack :/workspace /mnt/workspace
+agent-drive mount --profile=portable --no-auto-unpack :/workspace /mnt/workspace
 ```
 
 ### Unmount
 
-On unmount, Drive9 does this:
+On unmount, Agent Drive does this:
 
 1. Ask the operating system/FUSE layer to unmount the filesystem.
 2. Wait for the mount process to exit, subject to the `--timeout` value.
@@ -169,17 +169,17 @@ On unmount, Drive9 does this:
 
 The pack happens after unmount because the unmount operation is what gives FUSE
 the chance to flush and close active filesystem state. The pack upload is a
-normal Drive9 client write to the hidden archive path, so it does not require
+normal Agent Drive client write to the hidden archive path, so it does not require
 the old FUSE mount to be flushed again.
 
 Use `--no-auto-pack` to disable automatic packing:
 
 ```bash
-drive9 umount --no-auto-pack /mnt/workspace
+agent-drive umount --no-auto-pack /mnt/workspace
 ```
 
 If unmount fails, automatic pack does not run. Fix the busy mount and unmount
-again, or run `drive9 pack` explicitly after the mount is clean.
+again, or run `agent-drive pack` explicitly after the mount is clean.
 
 ## Common Usage
 
@@ -188,25 +188,25 @@ again, or run `drive9 pack` explicitly after the mount is clean.
 Use `portable` when local overlay state should follow the workspace:
 
 ```bash
-drive9 mount --mode=fuse --profile=portable :/workspace /mnt/workspace
+agent-drive mount --mode=fuse --profile=portable :/workspace /mnt/workspace
 cd /mnt/workspace
 git clone <repo-url> repo
 cd repo
 npm install
 make build
-drive9 umount /mnt/workspace
+agent-drive umount /mnt/workspace
 ```
 
 On another machine:
 
 ```bash
-drive9 mount --mode=fuse --profile=portable :/workspace /mnt/workspace
+agent-drive mount --mode=fuse --profile=portable :/workspace /mnt/workspace
 cd /mnt/workspace/repo
 git status
 ```
 
 The second mount automatically restores the saved local overlay before exposing
-the filesystem. Files that were remote-managed are read from Drive9 as usual.
+the filesystem. Files that were remote-managed are read from Agent Drive as usual.
 Files that were local-only, such as `.git` or `node_modules`, are restored from
 the pack archive.
 
@@ -215,7 +215,7 @@ the pack archive.
 Without an explicit profile, FUSE mounts use `coding-agent`:
 
 ```bash
-drive9 mount --mode=fuse :/workspace /mnt/workspace
+agent-drive mount --mode=fuse :/workspace /mnt/workspace
 ```
 
 This keeps common heavy paths local, but it does not automatically pack them.
@@ -227,20 +227,20 @@ user explicitly packed them.
 You can pack a mounted workspace using mount metadata:
 
 ```bash
-drive9 pack --mount /mnt/workspace
+agent-drive pack --mount /mnt/workspace
 ```
 
 To restore outside the automatic mount flow, provide the local root and remote
 root directly:
 
 ```bash
-drive9 pack \
-  --local-root /var/lib/drive9/workspace-local \
+agent-drive pack \
+  --local-root /var/lib/agent-drive/workspace-local \
   --remote-root /workspace \
   --profile portable
 
-drive9 unpack \
-  --local-root /var/lib/drive9/new-workspace-local \
+agent-drive unpack \
+  --local-root /var/lib/agent-drive/new-workspace-local \
   --remote-root /workspace \
   --profile portable
 ```
@@ -248,8 +248,8 @@ drive9 unpack \
 To use a custom archive path:
 
 ```bash
-drive9 pack --mount /mnt/workspace :/packs/workspace-snapshot.tar.gz
-drive9 unpack --local-root /tmp/restore :/packs/workspace-snapshot.tar.gz
+agent-drive pack --mount /mnt/workspace :/packs/workspace-snapshot.tar.gz
+agent-drive unpack --local-root /tmp/restore :/packs/workspace-snapshot.tar.gz
 ```
 
 Automatic mount restore only looks at the default archive path for the selected
@@ -257,7 +257,7 @@ profile and remote root. To restore a custom archive during mount, pass it
 explicitly:
 
 ```bash
-drive9 mount \
+agent-drive mount \
   --profile=portable \
   --unpack :/packs/workspace-snapshot.tar.gz \
   :/workspace /mnt/workspace
@@ -271,8 +271,8 @@ Pack always reads from:
 <local-root>/overlay/
 ```
 
-It does not fetch, copy, or duplicate files that are already Drive9-managed.
-Those files already live in Drive9 and do not need to be packed.
+It does not fetch, copy, or duplicate files that are already Agent Drive-managed.
+Those files already live in Agent Drive and do not need to be packed.
 
 For `portable`, `[pack] /` means:
 
@@ -296,15 +296,15 @@ not included in the pack.
 Custom profiles live under:
 
 ```text
-~/.drive9/profiles/<profile-name>
+~/.agent-drive/profiles/<profile-name>
 ```
 
-The file name is the profile name. Use `drive9 profile show` to inspect the
+The file name is the profile name. Use `agent-drive profile show` to inspect the
 effective config:
 
 ```bash
-drive9 profile show portable
-drive9 profile show my-profile
+agent-drive profile show portable
+agent-drive profile show my-profile
 ```
 
 Example:
@@ -340,7 +340,7 @@ dist
 
 Unpack is replacement-oriented by default.
 
-Before installing archive content, Drive9 removes the paths recorded in the
+Before installing archive content, Agent Drive removes the paths recorded in the
 pack manifest as replacement roots. This keeps deletes accurate. For example,
 if `node_modules` was present in an older pack but was removed before the next
 pack, a later unpack should not leave the old `node_modules` behind.
@@ -349,7 +349,7 @@ Use `--no-replace` to merge archive content into the local overlay without first
 removing recorded replacement roots:
 
 ```bash
-drive9 unpack --no-replace --local-root /tmp/restore --profile portable
+agent-drive unpack --no-replace --local-root /tmp/restore --profile portable
 ```
 
 The default replacement behavior is usually what users want for restoring a
@@ -357,7 +357,7 @@ workspace into a fresh or disposable local root.
 
 ## Safety and Validation
 
-Drive9 unpacks into a temporary staging directory first. It validates the
+Agent Drive unpacks into a temporary staging directory first. It validates the
 archive manifest and entry paths before installing content into the real
 `local-root/overlay`.
 
@@ -403,8 +403,8 @@ the earlier default archive.
 Use explicit archive paths if you need multiple snapshots:
 
 ```bash
-drive9 pack --mount /mnt/workspace :/packs/workspace-before-upgrade.tar.gz
-drive9 pack --mount /mnt/workspace :/packs/workspace-after-upgrade.tar.gz
+agent-drive pack --mount /mnt/workspace :/packs/workspace-before-upgrade.tar.gz
+agent-drive pack --mount /mnt/workspace :/packs/workspace-after-upgrade.tar.gz
 ```
 
 ## Design Limits
@@ -417,8 +417,8 @@ In particular:
 - remote-managed files are not packed;
 - automatic restore only finds the default archive for the selected profile and
   remote root;
-- custom archive paths must be restored explicitly with `drive9 unpack` or
-  `drive9 mount --unpack`;
+- custom archive paths must be restored explicitly with `agent-drive unpack` or
+  `agent-drive mount --unpack`;
 - local overlay content can be large, so `portable` may add noticeable time to
   unmount and first mount on a new machine;
 - a broken or incompatible archive causes mount-time auto-unpack to fail rather
