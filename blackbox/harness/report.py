@@ -310,7 +310,7 @@ def render_suite_report(
 ) -> str:
     summary = _status_counts(records)
     lines = [
-        f"# Drive9 {suite.upper()} Blackbox Suite Report",
+        f"# Agent Drive {suite.upper()} Blackbox Suite Report",
         "",
         f"- Suite: `{suite}`",
         f"- Session: `{ctx.session}`",
@@ -365,7 +365,7 @@ def render_overall_report(
     suite_summaries: list[dict[str, Any]],
 ) -> str:
     lines = [
-        "# Drive9 Blackbox Overall Report",
+        "# Agent Drive Blackbox Overall Report",
         "",
         f"- Timestamp: `{utc_ts()}`",
         f"- Work dir: `{work_dir}`",

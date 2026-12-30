@@ -20,7 +20,7 @@ def ensure_git_source(ctx: Context) -> Path:
     root_dir = ctx.deps.ensure_git_clone("git", "https://github.com/git/git.git", ref)
     _ensure_git_test_build(ctx, root_dir)
     write_json(
-        root_dir / ".drive9-blackbox-dependency.json",
+        root_dir / ".agent-drive-blackbox-dependency.json",
         {"name": "git", "source": "https://github.com/git/git", "ref": ref, "license": "GPL-2.0-only"},
     )
     return root_dir

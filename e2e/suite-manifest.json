@@ -1,5 +1,5 @@
 {
-  "_comment": "Product metadata for drive9 e2e suites, keyed by the local-e2e.yml step id. Consumed by cmd/e2e-aggregate to turn raw step outcomes into a product-quality report (owner routing, failure signatures, Feishu notifications). Suites that adopt the structured summary contract (e2e/reports/summary/<suite>.json) override these defaults. Keep in sync when adding suites to .github/workflows/local-e2e.yml.",
+  "_comment": "Product metadata for agent-drive e2e suites, keyed by the local-e2e.yml step id. Consumed by cmd/e2e-aggregate to turn raw step outcomes into a product-quality report (owner routing, failure signatures, Feishu notifications). Suites that adopt the structured summary contract (e2e/reports/summary/<suite>.json) override these defaults. Keep in sync when adding suites to .github/workflows/local-e2e.yml.",
   "suites": {
     "api-smoke": {
       "title": "API smoke",
@@ -11,7 +11,7 @@
     "cli-smoke": {
       "title": "CLI smoke",
       "product_area": "cli",
-      "product_promise": "drive9 CLI works end to end",
+      "product_promise": "agent-drive CLI works end to end",
       "owner_hint": "cli",
       "failure_class": "correctness"
     },
@@ -53,7 +53,7 @@
     "git-ops-smoke": {
       "title": "Git operations smoke",
       "product_area": "git",
-      "product_promise": "core git operations work on drive9",
+      "product_promise": "core git operations work on agent-drive",
       "owner_hint": "git",
       "failure_class": "correctness"
     },
@@ -130,7 +130,7 @@
     "git-feature-smoke": {
       "title": "Git feature smoke",
       "product_area": "git",
-      "product_promise": "Drive9 Git clone/ops/restore features work on FUSE",
+      "product_promise": "Agent Drive Git clone/ops/restore features work on FUSE",
       "owner_hint": "git",
       "failure_class": "correctness"
     },

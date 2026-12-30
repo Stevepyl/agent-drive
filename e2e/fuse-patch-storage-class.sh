@@ -3,7 +3,7 @@
 # (server-side patch_unsupported_target) reproduction and fix verification.
 #
 # Construction (no DB surgery): the server is first started with a HIGH
-# DRIVE9_INLINE_THRESHOLD so a 200KB seed file is stored inline (db9). The
+# AGENT_DRIVE_INLINE_THRESHOLD so a 200KB seed file is stored inline (db9). The
 # server is then restarted against the same database with a LOW threshold, so
 # a freshly mounted client caches a threshold below the file size while the
 # object remains db9-stored. A partial overwrite at the same size then makes
@@ -14,14 +14,14 @@
 #   repro    — pre-fix expectation: the mounted write/fsync fails with EINVAL,
 #              remote content is never committed, and every flush attempt logs
 #              patch_unsupported_target (use with main-built binaries).
-#   fallback — fixed client + OLD server (no X-Dat9-Storage-Type header):
+#   fallback — fixed client + OLD server (no X-Agent-Drive-Storage-Type header):
 #              exactly one PATCH attempt, then a full-upload fallback commits
 #              the data and heals the object to S3.
 #   fixed    — fixed client + fixed server: the stat header seeds the storage
 #              class, so PATCH is never attempted and the write succeeds.
 #
-# Binaries default to the repo builds (bin/drive9-server, bin/drive9);
-# override with DRIVE9_SERVER_BIN / DRIVE9_CLI_BIN for cross-version runs.
+# Binaries default to the repo builds (bin/agent-drive-server, bin/agent-drive);
+# override with AGENT_DRIVE_SERVER_BIN / AGENT_DRIVE_CLI_BIN for cross-version runs.
 # This suite ignores FUSE_PROFILE: it needs a single-blob PATCH path.
 
 set -euo pipefail
@@ -30,8 +30,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 SCENARIO="${SCENARIO:-fixed}"
-SERVER_BIN="${DRIVE9_SERVER_BIN:-$ROOT_DIR/bin/drive9-server}"
-CLI_BIN="${DRIVE9_CLI_BIN:-$ROOT_DIR/bin/drive9}"
+SERVER_BIN="${AGENT_DRIVE_SERVER_BIN:-$ROOT_DIR/bin/agent-drive-server}"
+CLI_BIN="${AGENT_DRIVE_CLI_BIN:-$ROOT_DIR/bin/agent-drive}"
 
 SEED_THRESHOLD="${SEED_THRESHOLD:-262144}"   # 256 KiB: seed file lands inline
 PATCH_THRESHOLD="${PATCH_THRESHOLD:-51200}"  # 50 KiB: below seed size
@@ -39,8 +39,8 @@ SEED_SIZE="${SEED_SIZE:-204800}"             # 200 KiB
 WRITE_OFFSET="${WRITE_OFFSET:-65536}"
 WRITE_BYTES="${WRITE_BYTES:-4096}"
 
-DEFAULT_LOCAL_DSN="root@tcp(127.0.0.1:4000)/drive9_local?parseTime=true"
-LOCAL_API_KEY="${DRIVE9_LOCAL_API_KEY:-}"
+DEFAULT_LOCAL_DSN="root@tcp(127.0.0.1:4000)/agent_drive_local?parseTime=true"
+LOCAL_API_KEY="${AGENT_DRIVE_LOCAL_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-90}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-1}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-20}"
@@ -65,7 +65,7 @@ check() { # check <label> <expected> <actual>
 cleanup() {
   local rc=$?
   if [ -n "$MOUNT_POINT" ]; then
-    env HOME="$E2E_HOME" DRIVE9_SERVER="${PUBLIC_URL:-}" DRIVE9_API_KEY="$LOCAL_API_KEY" \
+    env HOME="$E2E_HOME" AGENT_DRIVE_SERVER="${PUBLIC_URL:-}" AGENT_DRIVE_API_KEY="$LOCAL_API_KEY" \
       "$CLI_BIN" umount "$MOUNT_POINT" >/dev/null 2>&1 || umount "$MOUNT_POINT" >/dev/null 2>&1 || true
   fi
   if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" >/dev/null 2>&1; then
@@ -97,14 +97,14 @@ PY
 }
 
 ensure_tidb() {
-  : "${DRIVE9_LOCAL_DSN:=$DEFAULT_LOCAL_DSN}"
-  export DRIVE9_LOCAL_DSN
+  : "${AGENT_DRIVE_LOCAL_DSN:=$DEFAULT_LOCAL_DSN}"
+  export AGENT_DRIVE_LOCAL_DSN
   local host port db deadline
-  host="$(python3 -c 'import re,sys; m=re.search(r"@tcp\(([^:]+):(\d+)\)/([^?]*)", sys.argv[1]); print(m.group(1) if m else "")' "$DRIVE9_LOCAL_DSN")"
-  port="$(python3 -c 'import re,sys; m=re.search(r"@tcp\(([^:]+):(\d+)\)/([^?]*)", sys.argv[1]); print(m.group(2) if m else "")' "$DRIVE9_LOCAL_DSN")"
-  db="$(python3 -c 'import re,sys; m=re.search(r"@tcp\(([^:]+):(\d+)\)/([^?]*)", sys.argv[1]); print(m.group(3) if m else "drive9_local")' "$DRIVE9_LOCAL_DSN")"
+  host="$(python3 -c 'import re,sys; m=re.search(r"@tcp\(([^:]+):(\d+)\)/([^?]*)", sys.argv[1]); print(m.group(1) if m else "")' "$AGENT_DRIVE_LOCAL_DSN")"
+  port="$(python3 -c 'import re,sys; m=re.search(r"@tcp\(([^:]+):(\d+)\)/([^?]*)", sys.argv[1]); print(m.group(2) if m else "")' "$AGENT_DRIVE_LOCAL_DSN")"
+  db="$(python3 -c 'import re,sys; m=re.search(r"@tcp\(([^:]+):(\d+)\)/([^?]*)", sys.argv[1]); print(m.group(3) if m else "agent_drive_local")' "$AGENT_DRIVE_LOCAL_DSN")"
   if [ -z "$host" ] || [ -z "$port" ]; then
-    echo "cannot parse host/port from DRIVE9_LOCAL_DSN=$DRIVE9_LOCAL_DSN" >&2
+    echo "cannot parse host/port from AGENT_DRIVE_LOCAL_DSN=$AGENT_DRIVE_LOCAL_DSN" >&2
     exit 1
   fi
   echo "Using TiDB at $host:$port (database $db)"
@@ -122,7 +122,7 @@ PY
       break
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
-      echo "timed out waiting for TiDB at $host:$port (start playground or set DRIVE9_LOCAL_DSN)" >&2
+      echo "timed out waiting for TiDB at $host:$port (start playground or set AGENT_DRIVE_LOCAL_DSN)" >&2
       exit 1
     fi
     sleep "$POLL_INTERVAL_S"
@@ -145,7 +145,7 @@ wait_server() {
       return
     fi
     if ! kill -0 "$SERVER_PID" >/dev/null 2>&1; then
-      echo "drive9-server exited early; log tail:" >&2
+      echo "agent-drive-server exited early; log tail:" >&2
       tail -50 "$SERVER_LOG" >&2 || true
       exit 1
     fi
@@ -187,21 +187,21 @@ start_server() { # start_server <threshold>
     kill "$SERVER_PID" >/dev/null 2>&1 || true
     wait "$SERVER_PID" 2>/dev/null || true
   fi
-  # DRIVE9_METRICS_LISTEN is forced off: this harness starts its own
+  # AGENT_DRIVE_METRICS_LISTEN is forced off: this harness starts its own
   # short-lived server on a random API port, and the metrics listener has a fixed
-  # default port that a concurrently running drive9-server already holds, so an
+  # default port that a concurrently running agent-drive-server already holds, so an
   # unset value would fail the bind and abort startup.
   env \
-    DRIVE9_LISTEN_ADDR="$LISTEN_ADDR" \
-    DRIVE9_PUBLIC_URL="$PUBLIC_URL" \
-    DRIVE9_METRICS_LISTEN="${DRIVE9_METRICS_LISTEN:-off}" \
-    DRIVE9_TENANT_PROVIDER="${DRIVE9_TENANT_PROVIDER:-local}" \
-    DRIVE9_LOCAL_DSN="$DRIVE9_LOCAL_DSN" \
-    DRIVE9_META_DSN="${DRIVE9_META_DSN:-$DRIVE9_LOCAL_DSN}" \
-    DRIVE9_LOCAL_MYSQL_DSN="${DRIVE9_LOCAL_MYSQL_DSN:-$DRIVE9_LOCAL_DSN}" \
-    DRIVE9_LOCAL_EMBEDDING_MODE="${DRIVE9_LOCAL_EMBEDDING_MODE:-app}" \
-    DRIVE9_INLINE_THRESHOLD="$1" \
-    DRIVE9_LOG_LEVEL=warn \
+    AGENT_DRIVE_LISTEN_ADDR="$LISTEN_ADDR" \
+    AGENT_DRIVE_PUBLIC_URL="$PUBLIC_URL" \
+    AGENT_DRIVE_METRICS_LISTEN="${AGENT_DRIVE_METRICS_LISTEN:-off}" \
+    AGENT_DRIVE_TENANT_PROVIDER="${AGENT_DRIVE_TENANT_PROVIDER:-local}" \
+    AGENT_DRIVE_LOCAL_DSN="$AGENT_DRIVE_LOCAL_DSN" \
+    AGENT_DRIVE_META_DSN="${AGENT_DRIVE_META_DSN:-$AGENT_DRIVE_LOCAL_DSN}" \
+    AGENT_DRIVE_LOCAL_MYSQL_DSN="${AGENT_DRIVE_LOCAL_MYSQL_DSN:-$AGENT_DRIVE_LOCAL_DSN}" \
+    AGENT_DRIVE_LOCAL_EMBEDDING_MODE="${AGENT_DRIVE_LOCAL_EMBEDDING_MODE:-app}" \
+    AGENT_DRIVE_INLINE_THRESHOLD="$1" \
+    AGENT_DRIVE_LOG_LEVEL=warn \
     "$SERVER_BIN" >>"$SERVER_LOG" 2>&1 &
   SERVER_PID=$!
   wait_server
@@ -236,12 +236,12 @@ need_cmd shasum
 
 # CI convenience: build the default binaries when absent. Explicitly overridden
 # binary paths must already exist.
-if [ -z "${DRIVE9_SERVER_BIN:-}" ] && [ ! -x "$SERVER_BIN" ]; then
-  echo "Building drive9-server"
+if [ -z "${AGENT_DRIVE_SERVER_BIN:-}" ] && [ ! -x "$SERVER_BIN" ]; then
+  echo "Building agent-drive-server"
   make build-server
 fi
-if [ -z "${DRIVE9_CLI_BIN:-}" ] && [ ! -x "$CLI_BIN" ]; then
-  echo "Building drive9 CLI"
+if [ -z "${AGENT_DRIVE_CLI_BIN:-}" ] && [ ! -x "$CLI_BIN" ]; then
+  echo "Building agent-drive CLI"
   make build-cli
 fi
 need_cmd "$SERVER_BIN"
@@ -251,9 +251,9 @@ E2E_HOME="$TMP_DIR/home"
 mkdir -p "$E2E_HOME"
 
 ensure_tidb
-if [ -z "${DRIVE9_S3_BUCKET:-}" ]; then
-  : "${DRIVE9_S3_DIR:=$TMP_DIR/s3}"
-  export DRIVE9_S3_DIR
+if [ -z "${AGENT_DRIVE_S3_BUCKET:-}" ]; then
+  : "${AGENT_DRIVE_S3_DIR:=$TMP_DIR/s3}"
+  export AGENT_DRIVE_S3_DIR
 fi
 eval "$(bash "$ROOT_DIR/scripts/local-object-store.sh" apply)"
 
@@ -281,10 +281,10 @@ PY
 
 echo "=== phase 1: seed 200KB file with inline threshold $SEED_THRESHOLD (db9-stored)"
 start_server "$SEED_THRESHOLD"
-if [ -z "${DRIVE9_API_KEY:-}" ]; then
+if [ -z "${AGENT_DRIVE_API_KEY:-}" ]; then
   LOCAL_API_KEY="$(provision_owner_key "$PUBLIC_URL")"
 else
-  LOCAL_API_KEY="$DRIVE9_API_KEY"
+  LOCAL_API_KEY="$AGENT_DRIVE_API_KEY"
 fi
 code=$(curl -sS -o /dev/null -w '%{http_code}' -X PUT \
   -H "Authorization: Bearer $LOCAL_API_KEY" \
@@ -293,11 +293,11 @@ code=$(curl -sS -o /dev/null -w '%{http_code}' -X PUT \
 check "seed PUT accepted" "200" "$code"
 
 seed_head=$(curl -sS -I -H "Authorization: Bearer $LOCAL_API_KEY" "$PUBLIC_URL/v1/fs$REMOTE_PATH")
-seed_storage=$(echo "$seed_head" | tr -d '\r' | grep -i '^x-dat9-storage-type:' | awk '{print $2}')
+seed_storage=$(echo "$seed_head" | tr -d '\r' | grep -i '^x-agent-drive-storage-type:' | awk '{print $2}')
 if [ -n "$seed_storage" ]; then
   check "seed file storage type advertised as db9" "db9" "$seed_storage"
 else
-  echo "INFO: server does not advertise X-Dat9-Storage-Type (old server binary)"
+  echo "INFO: server does not advertise X-Agent-Drive-Storage-Type (old server binary)"
 fi
 
 echo "=== phase 2: restart server with inline threshold $PATCH_THRESHOLD"
@@ -307,7 +307,7 @@ PATCH_LOG_MARK=$(wc -l <"$SERVER_LOG" | tr -d ' ')
 echo "=== phase 3: mount with $(basename "$CLI_BIN") (durability=write-sync)"
 MOUNT_POINT="$TMP_DIR/mnt"
 mkdir -p "$MOUNT_POINT"
-env HOME="$E2E_HOME" DRIVE9_SERVER="$PUBLIC_URL" DRIVE9_API_KEY="$LOCAL_API_KEY" \
+env HOME="$E2E_HOME" AGENT_DRIVE_SERVER="$PUBLIC_URL" AGENT_DRIVE_API_KEY="$LOCAL_API_KEY" \
   "$CLI_BIN" mount --mode=fuse --durability write-sync "$MOUNT_POINT" >"$TMP_DIR/mount.log" 2>&1 &
 wait_mount
 
@@ -382,7 +382,7 @@ PY
   # The fallback uploaded 200KB >= the active threshold, healing the object to
   # S3 when the server advertises storage type.
   head_after=$(curl -sS -I -H "Authorization: Bearer $LOCAL_API_KEY" "$PUBLIC_URL/v1/fs$REMOTE_PATH")
-  storage_after=$(echo "$head_after" | tr -d '\r' | grep -i '^x-dat9-storage-type:' | awk '{print $2}')
+  storage_after=$(echo "$head_after" | tr -d '\r' | grep -i '^x-agent-drive-storage-type:' | awk '{print $2}')
   if [ -n "$storage_after" ]; then
     check "post-write storage type healed to s3" "s3" "$storage_after"
   fi

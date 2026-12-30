@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Deterministic Node.js fs smoke workload for a Drive9 FUSE mount.
+// Deterministic Node.js fs smoke workload for an Agent Drive FUSE mount.
 //
 // Modes:
 //   create <workDir> <manifestOut>   Build the fixture tree through the Node
@@ -88,13 +88,13 @@ async function streamRead(filePath, highWaterMark) {
 
 async function runCreate(workDir, manifestPath) {
   const largeBytes = Number(process.env.FUSE_NODEFS_LARGE_BYTES || 9 * 1024 * 1024);
-  const large = payload('drive9-nodefs-large', largeBytes);
-  const small = payload('drive9-nodefs-small', 64 * 1024);
+  const large = payload('agent-drive-nodefs-large', largeBytes);
+  const small = payload('agent-drive-nodefs-small', 64 * 1024);
 
   // --- basic sync roundtrip (the sync binding is the thing under test) ----
-  fs.writeFileSync(path.join(workDir, 'roundtrip.txt'), 'drive9 node fs smoke\n', 'utf8');
+  fs.writeFileSync(path.join(workDir, 'roundtrip.txt'), 'agent-drive node fs smoke\n', 'utf8');
   eq('writeFileSync/readFileSync utf8 roundtrip',
-     fs.readFileSync(path.join(workDir, 'roundtrip.txt'), 'utf8'), 'drive9 node fs smoke\n');
+     fs.readFileSync(path.join(workDir, 'roundtrip.txt'), 'utf8'), 'agent-drive node fs smoke\n');
   await fsp.appendFile(path.join(workDir, 'roundtrip.txt'), 'appended\n', 'utf8');
   eq('appendFile appends', (await fsp.readFile(path.join(workDir, 'roundtrip.txt'), 'utf8')).endsWith('appended\n'), true);
 
@@ -111,9 +111,9 @@ async function runCreate(workDir, manifestPath) {
   const handlePath = path.join(workDir, 'handle.bin');
   const handle = await fsp.open(handlePath, 'w+');
   try {
-    await handle.write(payload('drive9-nodefs-head', 4096), 0, 4096, 0);
+    await handle.write(payload('agent-drive-nodefs-head', 4096), 0, 4096, 0);
     const sparseOffset = 1024 * 1024;
-    const tailPayload = payload('drive9-nodefs-tail', 4096);
+    const tailPayload = payload('agent-drive-nodefs-tail', 4096);
     await handle.write(tailPayload, 0, 4096, sparseOffset);
     const statAfterSparse = await handle.stat();
     eq('positional sparse write grows size', statAfterSparse.size, sparseOffset + 4096);
@@ -176,13 +176,13 @@ async function runCreate(workDir, manifestPath) {
   eq('lstat sees symlink', (await fsp.lstat(path.join(nested, 'leaf-link'))).isSymbolicLink(), true);
   eq('stat follows symlink', (await fsp.stat(path.join(nested, 'leaf-link'))).isFile(), true);
   const hardTarget = path.join(workDir, 'hard-origin.bin');
-  await fsp.writeFile(hardTarget, payload('drive9-nodefs-hard', 8192));
+  await fsp.writeFile(hardTarget, payload('agent-drive-nodefs-hard', 8192));
   const hardLink = path.join(workDir, 'hard-link.bin');
   await fsp.link(hardTarget, hardLink);
   eq('hardlink nlink is 2', (await fsp.stat(hardTarget)).nlink, 2);
-  eq('hardlink content parity', sha256(await fsp.readFile(hardLink)), sha256(payload('drive9-nodefs-hard', 8192)));
+  eq('hardlink content parity', sha256(await fsp.readFile(hardLink)), sha256(payload('agent-drive-nodefs-hard', 8192)));
   await fsp.unlink(hardTarget);
-  eq('hardlink survives unlink of origin', sha256(await fsp.readFile(hardLink)), sha256(payload('drive9-nodefs-hard', 8192)));
+  eq('hardlink survives unlink of origin', sha256(await fsp.readFile(hardLink)), sha256(payload('agent-drive-nodefs-hard', 8192)));
 
   // --- stat family ----------------------------------------------------------
   const statPath = path.join(workDir, 'stat-target.txt');
@@ -237,7 +237,7 @@ async function runCreate(workDir, manifestPath) {
   eq('readFile directory -> EISDIR', await errorCode(() => fsp.readFile(path.join(workDir, 'tree'))), 'EISDIR');
 
   // --- cross-channel fixture written by Node, read back by the CLI -----------
-  const crossContent = `drive9-nodefs-cross-${process.pid}-${Date.now()}\n`;
+  const crossContent = `agent-drive-nodefs-cross-${process.pid}-${Date.now()}\n`;
   await fsp.mkdir(path.join(workDir, 'cross-channel'));
   await fsp.writeFile(path.join(workDir, 'cross-channel', 'node-written.txt'), crossContent, 'utf8');
 
@@ -274,7 +274,7 @@ async function runCreate(workDir, manifestPath) {
     large_sha256: sha256(large),
     large_size: large.length,
     small_sha256: sha256(small),
-    hard_sha256: sha256(payload('drive9-nodefs-hard', 8192)),
+    hard_sha256: sha256(payload('agent-drive-nodefs-hard', 8192)),
     cross_content: crossContent,
     entries,
     symlink: 'tree/a/b/leaf-link',

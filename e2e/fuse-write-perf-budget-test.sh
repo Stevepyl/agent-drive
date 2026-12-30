@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# drive9 FUSE write-path performance-regression gate.
+# agent-drive FUSE write-path performance-regression gate.
 #
 # Runs a deterministic fsync-heavy write workload (creates + overwrites +
 # renames + one medium file) through an interactive-durability mount with
@@ -20,10 +20,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/durability-contract.sh"
-drive9_e2e_init_durability "interactive"
+agent_drive_e2e_init_durability "interactive"
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-20}"
@@ -146,15 +146,15 @@ wait_mount_state() {
 
 start_mount() {
   {
-    echo "=== drive9 write-perf mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive write-perf mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
     echo "cache_dir=$CACHE_DIR"
     echo "remote_root=$ROOT_REMOTE"
   } >>"$MOUNT_LOG"
   # --foreground keeps the daemon as our child so its stderr (the perf
-  # summary) lands in MOUNT_LOG; plain `drive9 mount` daemonizes.
+  # summary) lands in MOUNT_LOG; plain `agent-drive mount` daemonizes.
   local perf_dir="$RUN_ROOT/perf"
   local mount_args=(mount --mode=fuse --foreground --cache-dir "$CACHE_DIR"
-    --durability "$DRIVE9_E2E_EFFECTIVE_DURABILITY")
+    --durability "$AGENT_DRIVE_E2E_EFFECTIVE_DURABILITY")
   if [ -n "${FUSE_PROFILE:-}" ]; then
     mount_args+=(--profile "$FUSE_PROFILE")
   fi
@@ -168,8 +168,8 @@ start_mount() {
     --perf-max-profile-files 1
     ":$ROOT_REMOTE" "$MOUNT_POINT"
   )
-  drive9_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}" | tee -a "$MOUNT_LOG"
-  drive9 "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1 &
+  agent_drive_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}" | tee -a "$MOUNT_LOG"
+  agent-drive "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1 &
   MOUNT_PID="$!"
   if wait_mount_state mounted; then
     return 0
@@ -195,7 +195,7 @@ force_unmount_stale() {
 stop_mount() {
   set +e
   if [ -n "${MOUNT_POINT:-}" ] && is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
   fi
   if [ -n "${MOUNT_PID:-}" ] && kill -0 "$MOUNT_PID" >/dev/null 2>&1; then
@@ -208,7 +208,7 @@ stop_mount() {
 
 unmount_mount() {
   if is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
   fi
   wait_mount_state unmounted
   if [ -n "${MOUNT_PID:-}" ]; then
@@ -329,11 +329,11 @@ PY
 }
 
 # wait_remote_converged polls until every manifest entry is readable remotely
-# with the exact expected sha256 (via drive9 fs cat).
+# with the exact expected sha256 (via agent-drive fs cat).
 wait_remote_converged() {
   local deadline=$(( $(date +%s) + WRITE_PERF_CONVERGE_TIMEOUT_S ))
   while :; do
-    if DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" HOME="$CTX_HOME" \
+    if AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" HOME="$CTX_HOME" \
       python3 - "$CLI_BIN" "$WORK_REMOTE" "$EXPECTED_MANIFEST" <<'PY'
 import hashlib
 import json
@@ -404,21 +404,21 @@ fuse = {}
 commit = None
 with open(log_path, "r", errors="replace") as handle:
     for line in handle:
-        m = re.search(r"drive9: FUSE perf summary uptime=(\S+)", line)
+        m = re.search(r"agent-drive: FUSE perf summary uptime=(\S+)", line)
         if m:
             uptime = parse_duration(m.group(1))
             remote.clear()
             fuse.clear()
             commit = None
             continue
-        m = re.search(r"drive9: perf (remote|fuse) (\S+) count=(\d+) errors=(\d+) bytes=(\d+) avg=(\S+)", line)
+        m = re.search(r"agent-drive: perf (remote|fuse) (\S+) count=(\d+) errors=(\d+) bytes=(\d+) avg=(\S+)", line)
         if m:
             group, name = m.group(1), m.group(2)
             stats = {"count": int(m.group(3)), "errors": int(m.group(4)),
                      "avg_s": parse_duration(m.group(6))}
             (remote if group == "remote" else fuse)[name] = stats
             continue
-        m = re.search(r"drive9: perf commit enqueue=(\d+) enqueue_errors=(\d+) retries=(\d+) success=(\d+) failure=(\d+)", line)
+        m = re.search(r"agent-drive: perf commit enqueue=(\d+) enqueue_errors=(\d+) retries=(\d+) success=(\d+) failure=(\d+)", line)
         if m:
             commit = {"enqueue": int(m.group(1)), "enqueue_errors": int(m.group(2)),
                       "retries": int(m.group(3)), "success": int(m.group(4)),
@@ -476,7 +476,7 @@ PY
   fi
 }
 
-echo "=== drive9 FUSE write-path perf budget test ==="
+echo "=== agent-drive FUSE write-path perf budget test ==="
 echo "BASE=$BASE"
 echo "WRITE_PERF_FILES=$WRITE_PERF_FILES WRITE_PERF_FILE_KB=$WRITE_PERF_FILE_KB WRITE_PERF_OVERWRITES=$WRITE_PERF_OVERWRITES WRITE_PERF_RENAMES=$WRITE_PERF_RENAMES WRITE_PERF_MEDIUM_MB=$WRITE_PERF_MEDIUM_MB"
 
@@ -499,9 +499,9 @@ if [ "$(uname -s)" = "Linux" ]; then
 fi
 
 echo "[1] provision tenant"
-if [ -n "$DRIVE9_API_KEY" ]; then
-  API_KEY="$DRIVE9_API_KEY"
-  check_eq "use provided DRIVE9_API_KEY" "true" "true"
+if [ -n "$AGENT_DRIVE_API_KEY" ]; then
+  API_KEY="$AGENT_DRIVE_API_KEY"
+  check_eq "use provided AGENT_DRIVE_API_KEY" "true" "true"
 else
   resp=$(curl_body_code POST "$BASE/v1/provision")
   code=$(http_code "$resp")
@@ -530,18 +530,18 @@ while :; do
 done
 check_eq "tenant becomes active" "$state" "active"
 
-echo "[3] prepare drive9 cli"
+echo "[3] prepare agent-drive cli"
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
-# HOME is overridden so a pre-existing ~/.drive9 context cannot shadow
-# DRIVE9_SERVER (context server takes precedence over the env var).
-drive9() {
-  HOME="$CTX_HOME" DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" "$CLI_BIN" "$@"
+# HOME is overridden so a pre-existing ~/.agent-drive context cannot shadow
+# AGENT_DRIVE_SERVER (context server takes precedence over the env var).
+agent-drive() {
+  HOME="$CTX_HOME" AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" "$CLI_BIN" "$@"
 }
 
 TS="$(date +%s)"
-RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/drive9-fuse-write-perf-${TS}.XXXXXX")"
+RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/agent-drive-fuse-write-perf-${TS}.XXXXXX")"
 RUN_ID="$(basename "$RUN_ROOT")"
 MOUNT_POINT="$RUN_ROOT/mount"
 MOUNT_LOG="$RUN_ROOT/mount.log"
@@ -577,8 +577,8 @@ cleanup() {
 trap cleanup EXIT
 
 echo "[4] create remote root"
-drive9 fs mkdir "$ROOT_REMOTE" >/dev/null
-drive9 fs mkdir "$WORK_REMOTE" >/dev/null
+agent-drive fs mkdir "$ROOT_REMOTE" >/dev/null
+agent-drive fs mkdir "$WORK_REMOTE" >/dev/null
 check_eq "remote write-perf root" "$ROOT_REMOTE" "$ROOT_REMOTE"
 
 echo "[5] mount (interactive durability, perf dir)"
@@ -605,7 +605,7 @@ echo "[9] enforce write-path perf budgets"
 check_write_perf_budgets "$MOUNT_LOG"
 
 echo "[10] cleanup remote fixture"
-drive9 fs rm -r "$ROOT_REMOTE" >/dev/null 2>&1 || true
+agent-drive fs rm -r "$ROOT_REMOTE" >/dev/null 2>&1 || true
 
 echo "RESULT: $PASS/$TOTAL passed, $FAIL failed"
 exit "$FAIL"

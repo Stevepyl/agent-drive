@@ -46,7 +46,7 @@ def ensure_sqlite_tools(ctx: Context) -> SqliteTools:
             tools = _resolve_tools(source_root)
         _validate_tools(tools)
         write_json(
-            source_root / ".drive9-blackbox-dependency.json",
+            source_root / ".agent-drive-blackbox-dependency.json",
             {
                 "name": "sqlite",
                 "source": SQLITE_SOURCE,

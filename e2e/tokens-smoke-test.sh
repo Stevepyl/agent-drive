@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# drive9 API key management smoke test (server HTTP only).
+# agent-drive API key management smoke test (server HTTP only).
 #
 # Covers the /v1/tokens surface added by the API key management design:
 #   - Credential dispatcher (Bearer vs control-plane; ambiguous → 400; neither → 401)
@@ -12,26 +12,26 @@
 #
 # Tenant mode:
 #   - Fresh (default): POST /v1/provision, then run the suite with the returned owner key.
-#   - Existing (DRIVE9_API_KEY set): reuse that owner key (must be a real drive9 JWT when
+#   - Existing (AGENT_DRIVE_API_KEY set): reuse that owner key (must be a real agent-drive JWT when
 #     token management is enabled).
 #
 # Opt-in (not part of the default smoke-all / local-e2e PR set):
 #   RUN_TOKENS_SMOKE=1 bash e2e/smoke-all.sh
-#   export DRIVE9_BASE=http://127.0.0.1:9009
+#   export AGENT_DRIVE_BASE=http://127.0.0.1:9009
 #   bash e2e/tokens-smoke-test.sh
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-API_KEY="${DRIVE9_API_KEY:-}"
-CP_PUBLIC="${DRIVE9_TOKENS_CP_PUBLIC_KEY:-local-public}"
-CP_PRIVATE="${DRIVE9_TOKENS_CP_PRIVATE_KEY:-local-private}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+API_KEY="${AGENT_DRIVE_API_KEY:-}"
+CP_PUBLIC="${AGENT_DRIVE_TOKENS_CP_PUBLIC_KEY:-local-public}"
+CP_PRIVATE="${AGENT_DRIVE_TOKENS_CP_PRIVATE_KEY:-local-private}"
 REQUEST_MAX_RETRIES="${REQUEST_MAX_RETRIES:-6}"
 REQUEST_RETRY_SLEEP_S="${REQUEST_RETRY_SLEEP_S:-1}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-2}"
 # Local bootstrap uses tenant_id "local" and org "local-org".
-LOCAL_TENANT_ID="${DRIVE9_TOKENS_LOCAL_TENANT_ID:-local}"
+LOCAL_TENANT_ID="${AGENT_DRIVE_TOKENS_LOCAL_TENANT_ID:-local}"
 
 PASS=0
 FAIL=0
@@ -129,7 +129,7 @@ cp_hdr() {
   fi
 }
 
-echo "=== drive9 tokens API smoke test ==="
+echo "=== agent-drive tokens API smoke test ==="
 echo "BASE=$BASE"
 
 check_cmd "jq is available" bash -c 'command -v jq >/dev/null'
@@ -150,8 +150,8 @@ if [ -z "$API_KEY" ]; then
   check_cmd "provision returns tenant_id" test -n "$TENANT_ID"
 else
   TENANT_ID="$LOCAL_TENANT_ID"
-  skip_check "provision (DRIVE9_API_KEY set; tenant_id default=$TENANT_ID)"
-  ok "using existing DRIVE9_API_KEY"
+  skip_check "provision (AGENT_DRIVE_API_KEY set; tenant_id default=$TENANT_ID)"
+  ok "using existing AGENT_DRIVE_API_KEY"
 fi
 
 # Fresh provision returns 202 while the tenant is still provisioning. Token

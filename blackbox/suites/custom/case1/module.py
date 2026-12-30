@@ -24,7 +24,7 @@ from harness.module_base import BaseModule, module_config
 
 class CustomCase1(BaseModule):
     description = "Case1 sandbox workspace benchmark: namespace scale, small files, fsync, visibility, remount persistence, and same-host mounts."
-    labels = ("drive9", "custom", "case1", "performance", "fuse")
+    labels = ("agent-drive", "custom", "case1", "performance", "fuse")
     timeout = 3600
     report_profile = "customer"
     # Cached report markdown from the last run(), used by render_report().
@@ -282,7 +282,7 @@ class CustomCase1(BaseModule):
             "mount_ms": mount_ms,
         }
         try:
-            manifest = handle.mountpoint / ".drive9-case1-dataset.json"
+            manifest = handle.mountpoint / ".agent-drive-case1-dataset.json"
             expected = {"scale": scale_id, "layout": layout, "bytes": int(scale["bytes"]), "files": int(scale["files"])}
             if cfg["reuse_datasets"] and manifest.exists():
                 try:
@@ -1653,7 +1653,7 @@ class CustomCase1(BaseModule):
         persistence_rows = [row for row in rows if row.get("section") == "persistence"]
         mount_rows = [row for row in rows if row.get("section") == "same_host_multi_mount"]
         lines = [
-            "# Drive9 Case1 Workspace Performance Report",
+            "# Agent Drive Case1 Workspace Performance Report",
             "",
             f"- Session: `{ctx.session}`",
             f"- Result dir: `{ctx.result_dir}`",
@@ -1863,7 +1863,7 @@ class CustomCase1(BaseModule):
             "free": ["bash", "-lc", "free -h 2>/dev/null || vm_stat 2>/dev/null || true"],
             "df": ["df", "-h"],
             "dev_fuse": ["bash", "-lc", "ls -l /dev/fuse 2>/dev/null || true"],
-            "drive9_version": [str(ctx.target.cli), "--version"],
+            "agent_drive_version": [str(ctx.target.cli), "--version"],
         }
         out: dict[str, str] = {}
         for name, command in commands.items():
@@ -1880,8 +1880,8 @@ class CustomCase1(BaseModule):
                 out[name] = proc.stdout
             except Exception as exc:
                 out[name] = str(exc)
-        out["drive9_server_url"] = getattr(ctx.target, "server_url", "")
-        out["drive9_server_probe"] = json.dumps(
+        out["agent_drive_server_url"] = getattr(ctx.target, "server_url", "")
+        out["agent_drive_server_probe"] = json.dumps(
             self.server_probe(getattr(ctx.target, "server_url", "")), sort_keys=True
         )
         write_json(artifact / "environment.json", out)

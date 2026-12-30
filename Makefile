@@ -10,10 +10,10 @@ HOST_GOARCH ?= $(shell $(GO) env GOARCH)
 GOOS ?= $(HOST_GOOS)
 GOARCH ?= $(HOST_GOARCH)
 
-APP_NAME ?= drive9-server
-CLI_NAME ?= drive9
-MIGRATION_NAME ?= drive9-migration
-KUBE_PLUGIN_NAME ?= kubectl-drive9-migration
+APP_NAME ?= agent-drive-server
+CLI_NAME ?= agent-drive
+MIGRATION_NAME ?= agent-drive-migration
+KUBE_PLUGIN_NAME ?= kubectl-agent_drive-migration
 
 BIN_DIR ?= bin
 SERVER_BIN ?= $(BIN_DIR)/$(APP_NAME)
@@ -51,10 +51,10 @@ GITLEAKS_RANGE = $(if $(GITLEAKS_LOG_OPTS),$(GITLEAKS_LOG_OPTS),HEAD)
 #                               scan a range containing one instead of reporting a pass.
 GITLEAKS_DIFF_OPTS ?= --text --diff-merges=remerge
 
-IMAGE_REPO ?= drive9-server
+IMAGE_REPO ?= agent-drive-server
 IMAGE_TAG ?= latest
 IMAGE ?= $(IMAGE_REPO):$(IMAGE_TAG)
-MIGRATION_IMAGE ?= ghcr.io/drive9-ai/drive9-migration:local
+MIGRATION_IMAGE ?= ghcr.io/stevepyl/agent-drive-migration:local
 MIGRATION_PLATFORM ?= linux/$(HOST_GOARCH)
 MIGRATION_PLATFORMS ?= linux/amd64,linux/arm64
 LINT_TIMEOUT ?= 10m
@@ -64,7 +64,7 @@ TEST_RUN ?=
 TEST_PKGS ?= ./...
 FUZZ_TIME ?= 30s
 
-# Trim JuiceFS object-store and meta-engine SDKs we do not use. The drive9
+# Trim JuiceFS object-store and meta-engine SDKs we do not use. The agent-drive
 # meta driver always compiles (no build tag). Keep this list aligned with
 # juicefs Makefile juicefs.lite, plus noredis.
 #
@@ -85,7 +85,7 @@ mod:
 	$(GO) mod tidy
 	$(GO) mod download
 
-# Run tests. TiDB-backed suites reuse DRIVE9_TEST_TIDB_DSN when provided. When
+# Run tests. TiDB-backed suites reuse AGENT_DRIVE_TEST_TIDB_DSN when provided. When
 # it is unset and podman is available locally, automatically configure the
 # podman-backed testcontainers environment before running go test.
 # - TEST_P to pass `-p <value>` to `go test`
@@ -101,7 +101,7 @@ test:
 	if [ -n "$(TEST_RUN)" ]; then \
 		test_run_flag="-run $(TEST_RUN)"; \
 	fi; \
-	if [ -z "$${DRIVE9_TEST_TIDB_DSN:-}" ] && command -v podman >/dev/null 2>&1; then \
+	if [ -z "$${AGENT_DRIVE_TEST_TIDB_DSN:-}" ] && command -v podman >/dev/null 2>&1; then \
 		if podman_env="$$(bash -lc 'source ./scripts/test-podman.sh && env | grep -E "^(DOCKER_HOST|TESTCONTAINERS_RYUK_DISABLED)="')"; then \
 			while IFS= read -r line; do \
 				export "$$line"; \
@@ -150,11 +150,11 @@ lint: lint-js
 	ruff format --check .
 	$(GOLANGCI_LINT) run --build-tags "$(GO_TAGS)" --timeout $(LINT_TIMEOUT)
 
-lint-js: clients/drive9-js/node_modules
-	npm --prefix clients/drive9-js run lint
+lint-js: clients/agent-drive-js/node_modules
+	npm --prefix clients/agent-drive-js run lint
 
-clients/drive9-js/node_modules: clients/drive9-js/package.json
-	npm --prefix clients/drive9-js install --no-audit --no-fund
+clients/agent-drive-js/node_modules: clients/agent-drive-js/package.json
+	npm --prefix clients/agent-drive-js install --no-audit --no-fund
 	touch $@
 
 # Report known vulnerabilities in reachable dependency code.
@@ -206,41 +206,41 @@ build: build-server build-cli
 
 build-server:
 	mkdir -p $(BIN_DIR)
-	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) $(GO) build -tags "$(GO_TAGS)" -ldflags "$(BUILDINFO_LDFLAGS)" -o $(SERVER_BIN) ./cmd/drive9-server
+	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) $(GO) build -tags "$(GO_TAGS)" -ldflags "$(BUILDINFO_LDFLAGS)" -o $(SERVER_BIN) ./cmd/agent-drive-server
 
 # Local server (provider=local). Object store:
-#   DRIVE9_S3_BACKEND=auto (default) — real object store via scripts/local-object-store.sh, else filesystem mock
-#   DRIVE9_S3_BACKEND=s3|mock     — require object store, or force the mock
-#   DRIVE9_S3_BUCKET already set     — skip bootstrap (use that bucket)
+#   AGENT_DRIVE_S3_BACKEND=auto (default) — real object store via scripts/local-object-store.sh, else filesystem mock
+#   AGENT_DRIVE_S3_BACKEND=s3|mock     — require object store, or force the mock
+#   AGENT_DRIVE_S3_BUCKET already set     — skip bootstrap (use that bucket)
 #   bash scripts/local-object-store.sh stop — tear down the named local object store
 run-server-local: build-server
 	@set -euo pipefail; \
-	export DRIVE9_TENANT_PROVIDER="$${DRIVE9_TENANT_PROVIDER:-local}"; \
-	case "$$DRIVE9_TENANT_PROVIDER:$${DRIVE9_LISTEN_ADDR:-127.0.0.1:9009}" in \
-		local:127.0.0.1:*) export DRIVE9_GIT_ALLOW_LOCAL_REPOS="$${DRIVE9_GIT_ALLOW_LOCAL_REPOS:-1}" ;; \
+	export AGENT_DRIVE_TENANT_PROVIDER="$${AGENT_DRIVE_TENANT_PROVIDER:-local}"; \
+	case "$$AGENT_DRIVE_TENANT_PROVIDER:$${AGENT_DRIVE_LISTEN_ADDR:-127.0.0.1:9009}" in \
+		local:127.0.0.1:*) export AGENT_DRIVE_GIT_ALLOW_LOCAL_REPOS="$${AGENT_DRIVE_GIT_ALLOW_LOCAL_REPOS:-1}" ;; \
 	esac; \
-	export DRIVE9_EXTENT_ALLOW_STATIC_CREDENTIALS="$${DRIVE9_EXTENT_ALLOW_STATIC_CREDENTIALS:-1}"; \
+	export AGENT_DRIVE_EXTENT_ALLOW_STATIC_CREDENTIALS="$${AGENT_DRIVE_EXTENT_ALLOW_STATIC_CREDENTIALS:-1}"; \
 	s3_env="$$(bash scripts/local-object-store.sh apply)"; \
 	eval "$$s3_env"; \
 	exec "./$(SERVER_BIN)"
 
-# One-shot local e2e: start TiDB if needed, start drive9-server (provider=local),
+# One-shot local e2e: start TiDB if needed, start agent-drive-server (provider=local),
 # run e2e/smoke-all.sh (including FUSE). Extra flags:
 #   make e2e-local
 #   make e2e-local E2E_LOCAL_ARGS="--keep-server"
 #   RUN_API_ONLY=1 make e2e-local
 #   RUN_FUSE_SMOKE=0 make e2e-local
 #   FUSE_PROFILE=coding-agent-extent make e2e-local
-#   DRIVE9_S3_BACKEND=s3 make e2e-local
-#   DRIVE9_S3_BACKEND=mock make e2e-local
+#   AGENT_DRIVE_S3_BACKEND=s3 make e2e-local
+#   AGENT_DRIVE_S3_BACKEND=mock make e2e-local
 e2e-local:
 	bash scripts/e2e-local.sh $(E2E_LOCAL_ARGS)
 
 # Run the cross-SDK live-server integration suites for the Go, TypeScript,
 # Rust, and Python SDKs. Expects TiDB on
-# DRIVE9_LOCAL_DSN (default 127.0.0.1:4000), starts drive9-server (provider=local),
+# AGENT_DRIVE_LOCAL_DSN (default 127.0.0.1:4000), starts agent-drive-server (provider=local),
 # points each SDK at it via
-# DRIVE9_SERVER/DRIVE9_API_KEY, runs every suite, and tears it all down.
+# AGENT_DRIVE_SERVER/AGENT_DRIVE_API_KEY, runs every suite, and tears it all down.
 # Pass extra args through to the runner via SDK_INTEGRATION_ARGS, e.g.:
 #   make sdk-integration-tests
 #   make sdk-integration-tests SDK_INTEGRATION_ARGS="--only go,ts"
@@ -252,15 +252,15 @@ sdk-integration-tests:
 
 build-cli:
 	mkdir -p $(BIN_DIR)
-	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) $(GO) build -tags "$(GO_TAGS)" -ldflags "$(BUILDINFO_LDFLAGS)" -o $(CLI_BIN) ./cmd/drive9
+	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) $(GO) build -tags "$(GO_TAGS)" -ldflags "$(BUILDINFO_LDFLAGS)" -o $(CLI_BIN) ./cmd/agent-drive
 
 build-migration:
 	mkdir -p $(dir $(MIGRATION_BIN))
-	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) $(GO) build -tags "$(GO_TAGS)" -ldflags "$(BUILDINFO_LDFLAGS)" -o $(MIGRATION_BIN) ./cmd/drive9-migration
+	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) $(GO) build -tags "$(GO_TAGS)" -ldflags "$(BUILDINFO_LDFLAGS)" -o $(MIGRATION_BIN) ./cmd/agent-drive-migration
 
 build-migration-kube-plugin:
 	mkdir -p $(dir $(KUBE_PLUGIN_BIN))
-	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) $(GO) build -ldflags "$(BUILDINFO_LDFLAGS)" -o $(KUBE_PLUGIN_BIN) ./cmd/kubectl-drive9-migration
+	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) $(GO) build -ldflags "$(BUILDINFO_LDFLAGS)" -o $(KUBE_PLUGIN_BIN) ./cmd/kubectl-agent-drive-migration
 
 # Release binaries and checksums.txt for the CLI, migration worker and kubectl
 # plugin, written to dist/ by GoReleaser.

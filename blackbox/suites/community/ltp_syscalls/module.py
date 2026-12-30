@@ -17,7 +17,7 @@ from suites.community.ltp_fs.deps import (
 
 
 class CommunityLTPSyscalls(BaseModule):
-    description = "Run the filesystem-sensitive Linux Test Project syscall subset on Drive9 FUSE."
+    description = "Run the filesystem-sensitive Linux Test Project syscall subset on Agent Drive FUSE."
     labels = ("compatibility", "linux", "community")
     timeout = 1900
 
@@ -30,7 +30,7 @@ class CommunityLTPSyscalls(BaseModule):
         env = ctx.target.base_env()
         env["LTPROOT"] = str(ltp)
         scenario = os.environ.get("LTP_SYSCALLS_SCENARIO", DEFAULT_LTP_SYSCALL_SCENARIO)
-        # In deny-list mode, shards are drive9-syscalls-fs-0/1/2 (no unsharded
+        # In deny-list mode, shards are agent-drive-syscalls-fs-0/1/2 (no unsharded
         # file). Only fall back to the full upstream "syscalls" scenario if
         # neither the unsharded file nor any shard file exists.
         if scenario == DEFAULT_LTP_SYSCALL_SCENARIO:
@@ -54,8 +54,8 @@ class CommunityLTPSyscalls(BaseModule):
             env.setdefault("LTP_TIMEOUT_MUL", "10")
 
             # Determine the scenario files to run. In deny-list mode, shards
-            # are named drive9-syscalls-fs-0/1/2; in allow-list or unsharded
-            # mode there is a single drive9-syscalls-fs file.
+            # are named agent-drive-syscalls-fs-0/1/2; in allow-list or unsharded
+            # mode there is a single agent-drive-syscalls-fs file.
             scenarios = _resolve_scenarios(ltp, scenario)
             # Budget the per-shard timeout from the module-level timeout so
             # that all shards fit within the harness's outer wall-clock. With
@@ -101,7 +101,7 @@ class CommunityLTPSyscalls(BaseModule):
 def _resolve_scenarios(ltp: Path, scenario: str) -> list[str]:
     """Resolve the list of scenario files to run.
 
-    If the scenario is the default (drive9-syscalls-fs) and shard files exist,
+    If the scenario is the default (agent-drive-syscalls-fs) and shard files exist,
     return all shard names. Otherwise return the single scenario.
     """
     if scenario != DEFAULT_LTP_SYSCALL_SCENARIO:

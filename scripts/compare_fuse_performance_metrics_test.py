@@ -9,7 +9,7 @@ import compare_fuse_performance_metrics as compare
 
 def metrics(rows_per_second=100.0, mib_per_second=50.0):
     return {
-        "schema": "drive9-fuse-performance/v1",
+        "schema": "agent-drive-fuse-performance/v1",
         "generated_at_unix": 1.0,
         "params": {
             "small_files": 64,
@@ -293,7 +293,7 @@ class FusePerformanceCompareTest(unittest.TestCase):
     def test_manifest_derives_remote_metrics_path_from_legacy_manifest(self):
         manifest = {
             "archived_at": "2026-06-07T05:36:00Z",
-            "branch": "dat9-dev2/fuse-performance-baseline",
+            "branch": "agent-drive-dev2/fuse-performance-baseline",
             "commit_sha": "55468b8bedb2abcdef",
             "run_id": "27083815188",
             "run_attempt": "1",
@@ -307,7 +307,7 @@ class FusePerformanceCompareTest(unittest.TestCase):
 
         self.assertEqual(
             remote_path,
-            "/benchmarks/fuse-performance/2026/06/07/dat9-dev2-fuse-performance-baseline/55468b8bedb2/27083815188-1/performance-metrics-run.json",
+            "/benchmarks/fuse-performance/2026/06/07/agent-drive-dev2-fuse-performance-baseline/55468b8bedb2/27083815188-1/performance-metrics-run.json",
         )
 
     def test_cli_writes_markdown_and_json(self):
@@ -339,7 +339,7 @@ class FusePerformanceCompareTest(unittest.TestCase):
             )
 
             self.assertEqual(rc, 0)
-            self.assertIn("drive9-fuse-performance-compare/v1", output_json.read_text(encoding="utf-8"))
+            self.assertIn("agent-drive-fuse-performance-compare/v1", output_json.read_text(encoding="utf-8"))
             self.assertIn("FUSE Performance Compare", output_md.read_text(encoding="utf-8"))
 
     def test_cli_fail_on_regression_returns_nonzero_after_writing_reports(self):

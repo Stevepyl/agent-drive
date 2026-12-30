@@ -10,7 +10,7 @@ from harness.module_base import BaseModule
 
 
 class JuiceFSFsrand(BaseModule):
-    description = "JuiceFS-inspired deterministic random filesystem model test, rewritten for Drive9 FUSE."
+    description = "JuiceFS-inspired deterministic random filesystem model test, rewritten for Agent Drive FUSE."
     labels = ("compatibility", "stress", "juicefs", "functional")
     timeout = 1200
 

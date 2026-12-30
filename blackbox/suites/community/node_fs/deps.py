@@ -70,7 +70,7 @@ def ensure_node_fs_deps(ctx: Context) -> tuple[Path, str]:
     else:
         node_src = ctx.deps.ensure_git_clone("node", url, ref)
         write_json(
-            node_src / ".drive9-blackbox-dependency.json",
+            node_src / ".agent-drive-blackbox-dependency.json",
             {
                 "name": "node",
                 "source": url,

@@ -10,7 +10,7 @@
 #      (the path glob is a create-time rule, not a path-time rule).
 #   B. extent -> renamed off the [extent] pattern stays extent, keeps the SAME
 #      extent_ino, keeps bytes, and survives a remount.
-#   C. a drive9 directory holding a mix of extent and single children survives
+#   C. an agent-drive directory holding a mix of extent and single children survives
 #      ls / rename / rm -r with every child reachable and layout-stable.
 #   D. unlink + create of the same extent path allocates a NEW extent_ino
 #      (journal unlink-then-create; no 409 against the leftover inode).
@@ -34,11 +34,11 @@
 # MinIO/S3 with static keys, both qualify. Manual-only; see e2e/README.md
 # ("CI automation tiers") and docs/design/extent-content-layout.md §9.
 #
-#   DRIVE9_BASE=http://127.0.0.1:9009 bash e2e/extent-rename-mixed-dir.sh
+#   AGENT_DRIVE_BASE=http://127.0.0.1:9009 bash e2e/extent-rename-mixed-dir.sh
 #
 # Env:
-#   DRIVE9_API_KEY                  reuse an existing tenant instead of provisioning
-#   EXTENT_E2E_PROFILE              profile name written under $HOME/.drive9/profiles (default extent-mixed)
+#   AGENT_DRIVE_API_KEY                  reuse an existing tenant instead of provisioning
+#   EXTENT_E2E_PROFILE              profile name written under $HOME/.agent-drive/profiles (default extent-mixed)
 #   EXTENT_E2E_PATTERNS             newline-separated [extent] patterns (default: *.db *.db-wal *.db-journal *.db-shm)
 #   EXTENT_E2E_PAYLOAD_KB           deterministic payload size per file (default 256)
 #   EXTENT_E2E_DURABILITY           optional --durability value; unset uses the CLI default
@@ -49,8 +49,8 @@
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-20}"
@@ -61,7 +61,7 @@ FUSE_UMOUNT_TIMEOUT="${FUSE_UMOUNT_TIMEOUT:-60s}"
 REQUEST_MAX_RETRIES="${REQUEST_MAX_RETRIES:-8}"
 REQUEST_RETRY_SLEEP_S="${REQUEST_RETRY_SLEEP_S:-2}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 
 EXTENT_E2E_PROFILE="${EXTENT_E2E_PROFILE:-extent-mixed}"
@@ -178,13 +178,13 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   local unversioned_url versioned_url download_url
   detect_release_target || return 1
-  unversioned_url="$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
+  unversioned_url="${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" 2>/dev/null | tr -d '[:space:]' || true)
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" 2>/dev/null | tr -d '[:space:]' || true)
   fi
   download_url="$unversioned_url"
   if [ -n "$target_version" ]; then
-    versioned_url="$CLI_RELEASE_BASE_URL/drive9-$target_version-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
+    versioned_url="${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$target_version-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
     if curl -fsI "$versioned_url" >/dev/null 2>&1; then
       download_url="$versioned_url"
     fi
@@ -233,16 +233,16 @@ wait_mount_state() {
   done
 }
 
-drive9() {
-  env DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" HOME="$E2E_HOME" "$CLI_BIN" "$@"
+agent-drive() {
+  env AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" HOME="$E2E_HOME" "$CLI_BIN" "$@"
 }
 
-drive9_retry() {
+agent_drive_retry() {
   local attempt=1
   local out rc
   while :; do
     set +e
-    out=$(drive9 "$@" 2>&1)
+    out=$(agent-drive "$@" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -296,7 +296,7 @@ http_code() { printf '%s' "$1" | awk -F'__HTTP__' 'NF>1{print $2}' | tr -d '\n';
 json_body() { printf '%s' "$1" | sed '/__HTTP__/d'; }
 
 # stat_head is the documented HEAD contract; layout and extent_ino live in
-# response headers (X-Dat9-Content-Layout / X-Dat9-Extent-Ino).
+# response headers (X-Agent-Drive-Content-Layout / X-Agent-Drive-Extent-Ino).
 stat_head() {
   curl -sSI -H "Authorization: Bearer $API_KEY" "$BASE/v1/fs$1" 2>/dev/null | tr -d '\r' || true
 }
@@ -309,7 +309,7 @@ stat_status() {
 # "single" value both mean content_layout=single.
 layout_of() {
   local raw
-  raw="$(stat_head "$1" | awk -F': ' 'tolower($1)=="x-dat9-content-layout"{print $2}')"
+  raw="$(stat_head "$1" | awk -F': ' 'tolower($1)=="x-agent-drive-content-layout"{print $2}')"
   case "$raw" in
     ""|single) printf 'single' ;;
     *) printf '%s' "$raw" ;;
@@ -317,7 +317,7 @@ layout_of() {
 }
 
 extent_ino_of() {
-  stat_head "$1" | awk -F': ' 'tolower($1)=="x-dat9-extent-ino"{print $2}'
+  stat_head "$1" | awk -F': ' 'tolower($1)=="x-agent-drive-extent-ino"{print $2}'
 }
 
 sha256_stream() {
@@ -331,7 +331,7 @@ sha256_stream() {
 # mount_sha reads through the FUSE mount; remote_sha reads through the CLI,
 # which resolves content_layout=extent through the JuiceFS data reader.
 mount_sha() { sha256_stream <"$1"; }
-remote_sha() { drive9 fs cat "$1" | sha256_stream; }
+remote_sha() { agent-drive fs cat "$1" | sha256_stream; }
 
 write_payload() {
   python3 - "$1" "$2" <<'PY'
@@ -387,12 +387,12 @@ start_mount() {
   mount_args+=(--profile "$EXTENT_E2E_PROFILE")
   mount_args+=(":$ROOT_REMOTE" "$MOUNT_POINT")
   {
-    echo "=== drive9 extent rename mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive extent rename mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
     echo "root_remote=$ROOT_REMOTE"
     echo "profile=$EXTENT_E2E_PROFILE"
     echo "mount_args=${mount_args[*]}"
   } >>"$MOUNT_LOG"
-  drive9 "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1 &
+  agent-drive "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1 &
   MOUNT_PID="$!"
   if wait_mount_state mounted; then
     return 0
@@ -404,7 +404,7 @@ start_mount() {
 stop_mount() {
   set +e
   if [ -n "${MOUNT_POINT:-}" ] && is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
   fi
   if [ -n "${MOUNT_PID:-}" ] && kill -0 "$MOUNT_PID" >/dev/null 2>&1; then
@@ -417,7 +417,7 @@ stop_mount() {
 
 unmount_mount() {
   if is_mounted "$MOUNT_POINT"; then
-    if ! drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"; then
+    if ! agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"; then
       return 1
     fi
   fi
@@ -438,8 +438,8 @@ if ! [[ "$EXTENT_E2E_PAYLOAD_KB" =~ ^[1-9][0-9]*$ ]]; then
   exit 1
 fi
 
-echo "=== drive9 extent rename / mixed directory e2e ==="
-echo "DRIVE9_BASE=$BASE"
+echo "=== agent-drive extent rename / mixed directory e2e ==="
+echo "AGENT_DRIVE_BASE=$BASE"
 echo "EXTENT_E2E_PROFILE=$EXTENT_E2E_PROFILE"
 echo "EXTENT_E2E_PAYLOAD_KB=$EXTENT_E2E_PAYLOAD_KB"
 echo "extent patterns:"
@@ -466,9 +466,9 @@ case "$(uname -s)" in
 esac
 
 echo "[1] provision tenant"
-if [ -n "$DRIVE9_API_KEY" ]; then
-  API_KEY="$DRIVE9_API_KEY"
-  check_eq "use provided DRIVE9_API_KEY" "true" "true"
+if [ -n "$AGENT_DRIVE_API_KEY" ]; then
+  API_KEY="$AGENT_DRIVE_API_KEY"
+  check_eq "use provided AGENT_DRIVE_API_KEY" "true" "true"
 else
   resp=$(curl_body_code POST "$BASE/v1/provision")
   code=$(http_code "$resp")
@@ -497,12 +497,12 @@ while :; do
 done
 check_eq "tenant becomes active" "$state" "active"
 
-echo "[3] prepare drive9 cli"
+echo "[3] prepare agent-drive cli"
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
 TS="$(date +%s)"
-RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/drive9-extent-rename-${TS}.XXXXXX")"
+RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/agent-drive-extent-rename-${TS}.XXXXXX")"
 RUN_ID="$(basename "$RUN_ROOT")"
 MOUNT_POINT="$RUN_ROOT/mount"
 MOUNT_LOG="$RUN_ROOT/mount.log"
@@ -510,7 +510,7 @@ ROOT_REMOTE="/$RUN_ID"
 E2E_HOME="$RUN_ROOT/home"
 MOUNT_PID=""
 
-mkdir -p "$MOUNT_POINT" "$E2E_HOME/.drive9/profiles"
+mkdir -p "$MOUNT_POINT" "$E2E_HOME/.agent-drive/profiles"
 : > "$MOUNT_LOG"
 
 cleanup() {
@@ -520,7 +520,7 @@ cleanup() {
     rm -f "$CLI_BIN"
   fi
   if [ -n "${API_KEY:-}" ] && [ -n "${CLI_BIN:-}" ]; then
-    drive9 fs rm -r "$ROOT_REMOTE" >/dev/null 2>&1 || true
+    agent-drive fs rm -r "$ROOT_REMOTE" >/dev/null 2>&1 || true
   fi
   if [ "$rc" -eq 0 ] && [ "$FAIL" -eq 0 ] && [ "$EXTENT_E2E_KEEP_ARTIFACTS" != "1" ]; then
     rm -rf "$RUN_ROOT"
@@ -541,8 +541,8 @@ echo "[4] write mixed profile $EXTENT_E2E_PROFILE"
   printf '%s\n' "$EXTENT_E2E_PATTERNS"
   echo "# [append-log] is intentionally absent: this suite pins content_layout=extent"
   echo "# rename and directory semantics only."
-} >"$E2E_HOME/.drive9/profiles/$EXTENT_E2E_PROFILE"
-profile_show="$(drive9_retry profile show "$EXTENT_E2E_PROFILE")"
+} >"$E2E_HOME/.agent-drive/profiles/$EXTENT_E2E_PROFILE"
+profile_show="$(agent_drive_retry profile show "$EXTENT_E2E_PROFILE")"
 check_eq "profile show lists the extent section" \
   "$(printf '%s' "$profile_show" | awk '/^\[extent\]/{f=1;next} /^\[/{f=0} f && $0 !~ /^#/ && NF {print}' | sort | tr '\n' ',')" \
   "$(printf '%s\n' "$EXTENT_E2E_PATTERNS" | sort | tr '\n' ',')"
@@ -550,7 +550,7 @@ check_eq "profile show lists the extent section" \
 echo "[5] mount $ROOT_REMOTE with profile $EXTENT_E2E_PROFILE"
 # The mount refuses a remote root that does not exist (startup_permanent 404),
 # so create the fixture root first; a re-run of the same RUN_ID tolerates it.
-drive9 fs mkdir "$ROOT_REMOTE" >/dev/null 2>&1 || true
+agent-drive fs mkdir "$ROOT_REMOTE" >/dev/null 2>&1 || true
 if start_mount; then
   check_eq "mount is ready" "true" "true"
 else
@@ -576,13 +576,13 @@ expected_a="$RUN_ROOT/expected-A.bin"
 write_payload "$expected_a" "$EXTENT_E2E_PAYLOAD_KB"
 printf 'appended-A\n' >>"$expected_a"
 expect_sha "A: renamed.db append matches" "$(mount_sha "$M/renamed.db")" "$(sha256_stream <"$expected_a")"
-check_cmd "A: CLI sees the renamed single path" drive9 fs stat "$R/renamed.db"
+check_cmd "A: CLI sees the renamed single path" agent-drive fs stat "$R/renamed.db"
 
 echo "[7] B: extent renamed off the [extent] pattern keeps its inode"
 write_payload "$M/keep.db" "$EXTENT_E2E_PAYLOAD_KB"
 expect_layout "B: keep.db is extent" "$R/keep.db" "extent"
 keep_ino="$(extent_ino_of "$R/keep.db")"
-check_cmd "B: extent file reports X-Dat9-Extent-Ino" test -n "$keep_ino"
+check_cmd "B: extent file reports X-Agent-Drive-Extent-Ino" test -n "$keep_ino"
 keep_sha="$(mount_sha "$M/keep.db")"
 mv "$M/keep.db" "$M/keep.txt"
 expect_layout "B: keep.txt stays extent after rename off *.db" "$R/keep.txt" "extent"
@@ -625,7 +625,7 @@ expect_sha "C: mix2/sub/d.log bytes survive" "$(mount_sha "$M/mix2/sub/d.log")" 
 append_payload "$M/mix2/a.db" "C"
 mix_a_sha_appended="$(mount_sha "$M/mix2/a.db")"
 check_ne "C: extent child write after the directory rename changes bytes" "$mix_a_sha_appended" "$mix_a_sha"
-check_cmd "C: CLI sees mix2/a.db" drive9 fs stat "$R/mix2/a.db"
+check_cmd "C: CLI sees mix2/a.db" agent-drive fs stat "$R/mix2/a.db"
 
 echo "[9] D: unlink + create of the same extent path allocates a new extent_ino"
 write_payload "$M/churn.db" "$EXTENT_E2E_PAYLOAD_KB"
@@ -700,10 +700,10 @@ if unmount_mount; then
 else
   check_eq "unmount for CLI-side mutations" "false" "true"
 fi
-drive9_retry fs mv "$R/cli-mix" "$R/cli-mix2" >/dev/null
-check_cmd "F: CLI sees the renamed directory" drive9 fs stat "$R/cli-mix2"
-drive9_retry fs rm -r "$R/cli-rm" >/dev/null
-check_cmd_fail "G: CLI removed the tree" drive9 fs stat "$R/cli-rm"
+agent_drive_retry fs mv "$R/cli-mix" "$R/cli-mix2" >/dev/null
+check_cmd "F: CLI sees the renamed directory" agent-drive fs stat "$R/cli-mix2"
+agent_drive_retry fs rm -r "$R/cli-rm" >/dev/null
+check_cmd_fail "G: CLI removed the tree" agent-drive fs stat "$R/cli-rm"
 
 echo "[15] remount and re-verify every artifact"
 if start_mount; then
@@ -754,7 +754,7 @@ fi
 echo "[16] in-mount rm -r of the mixed tree, then reuse the path"
 rm -rf "$M/mix2"
 check_cmd_fail "C: in-mount rm -r removed the mixed tree" test -e "$M/mix2"
-check_cmd_fail "C: extent child is gone after in-mount rm -r" drive9 fs stat "$R/mix2/a.db"
+check_cmd_fail "C: extent child is gone after in-mount rm -r" agent-drive fs stat "$R/mix2/a.db"
 mkdir "$M/mix2"
 check_cmd "C: the path is reusable after in-mount rm -r" test -d "$M/mix2"
 check_cmd "C: the re-created directory can be removed" rmdir "$M/mix2"

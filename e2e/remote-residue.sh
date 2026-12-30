@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Shared remote-root residue verdict for e2e cleanup acceptance.
 #
-# Sourcing scripts must provide a `drive9` command (shell function or binary
+# Sourcing scripts must provide a `agent-drive` command (shell function or binary
 # on PATH) and may set REQUEST_MAX_RETRIES / REQUEST_RETRY_SLEEP_S (same knobs
-# as drive9_retry). remote_root_not_found succeeds only when the CLI states
+# as agent_drive_retry). remote_root_not_found succeeds only when the CLI states
 # the path is gone — an explicit "not found" or HTTP 404. A resolvable path
 # (stat exits 0) and any other non-zero result (HTTP 5xx, timeout, auth
 # failure, connection error) fail the residue check, with bounded retries for
@@ -19,7 +19,7 @@ remote_root_not_found() {
   local attempt=1 out rc
   while :; do
     set +e
-    out="$(drive9 fs stat "$target" 2>&1)"
+    out="$(agent-drive fs stat "$target" 2>&1)"
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then

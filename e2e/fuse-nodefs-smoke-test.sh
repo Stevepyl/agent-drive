@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deterministic Node.js fs smoke workload on a Drive9 FUSE mount.
+# Deterministic Node.js fs smoke workload on an Agent Drive FUSE mount.
 #
 # Basic-operations gate: a zero-dependency Node script exercises the fs API
 # surface real Node tooling depends on (sync/promises roundtrips, streams with
@@ -7,14 +7,14 @@
 # writes, readdir withFileTypes, rename/atomic replace, symlink/hardlink,
 # stat/statfs, chmod/utimes, copyFile incl. COPYFILE_FICLONE, and the ENOENT/
 # EEXIST/ENOTEMPTY/EISDIR error-code matrix), verifies cross-channel
-# consistency with the drive9 CLI in both directions, then unmounts/remounts
+# consistency with the agent-drive CLI in both directions, then unmounts/remounts
 # and re-verifies the persisted tree from a checksum manifest. Broader
 # official Node core fs test coverage lives in blackbox (community.node_fs).
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-20}"
@@ -29,7 +29,7 @@ FUSE_NODEFS_UNMOUNT_SETTLE_S="${FUSE_NODEFS_UNMOUNT_SETTLE_S:-180}"
 FUSE_NODEFS_LARGE_MB="${FUSE_NODEFS_LARGE_MB:-9}"
 FUSE_NODEFS_MIN_NODE_VERSION="${FUSE_NODEFS_MIN_NODE_VERSION:-18.17.0}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 REQUEST_MAX_RETRIES="${REQUEST_MAX_RETRIES:-8}"
 REQUEST_RETRY_SLEEP_S="${REQUEST_RETRY_SLEEP_S:-2}"
@@ -142,13 +142,13 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   local unversioned_url versioned_url download_url
   detect_release_target || return 1
-  unversioned_url="$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
+  unversioned_url="${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" 2>/dev/null | tr -d '[:space:]' || true)
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" 2>/dev/null | tr -d '[:space:]' || true)
   fi
   download_url="$unversioned_url"
   if [ -n "$target_version" ]; then
-    versioned_url="$CLI_RELEASE_BASE_URL/drive9-$target_version-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
+    versioned_url="${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$target_version-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
     if curl -fsI "$versioned_url" >/dev/null 2>&1; then
       download_url="$versioned_url"
     fi
@@ -161,7 +161,7 @@ download_official_cli() {
     echo "downloaded version mismatch: expected=$CLI_RELEASE_VERSION actual=$actual_version" >&2
     return 1
   fi
-  echo "downloaded official drive9 $actual_version for $CLI_RELEASE_OS/$CLI_RELEASE_ARCH" >&2
+  echo "downloaded official agent-drive $actual_version for $CLI_RELEASE_OS/$CLI_RELEASE_ARCH" >&2
 }
 
 prepare_cli_binary() {
@@ -180,7 +180,7 @@ prepare_cli_binary() {
   esac
 }
 
-IS_MOUNTED_TRACE="${TMPDIR:-/tmp}/drive9-nodefs-is-mounted-trace.log"
+IS_MOUNTED_TRACE="${TMPDIR:-/tmp}/agent-drive-nodefs-is-mounted-trace.log"
 
 mountinfo_encode() {
   # Encode a path the way the kernel encodes mountinfo field 5:
@@ -261,11 +261,11 @@ start_mount() {
   fi
   mount_args+=("$MOUNT_POINT")
   {
-    echo "=== drive9 nodefs mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive nodefs mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
     echo "root_remote=$ROOT_REMOTE"
     echo "mount_args=${mount_args[*]}"
   } >>"$MOUNT_LOG"
-  drive9 "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1 &
+  agent-drive "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1 &
   MOUNT_PID="$!"
 
   if wait_mount_state mounted; then
@@ -303,7 +303,7 @@ reap_mount_pid() {
 
 stop_mount() {
   if [ -n "${MOUNT_POINT:-}" ] && is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" \
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" \
       >"${RUN_ROOT:-/tmp}/umount-trap.log" 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
   fi
@@ -316,7 +316,7 @@ stop_mount() {
 
 unmount_mount() {
   if is_mounted "$MOUNT_POINT"; then
-    if ! drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"; then
+    if ! agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"; then
       return 1
     fi
   fi
@@ -334,7 +334,7 @@ unmount_mount() {
 
 force_unmount() {
   # Last-resort teardown mirroring the blackbox harness force path: a lazy
-  # unmount clears kernel entries that survived a clean `drive9 umount`
+  # unmount clears kernel entries that survived a clean `agent-drive umount`
   # (observed on Linux: the mount process exits with code 0 while a
   # mountinfo entry — possibly a stacked one from an earlier mount — lingers).
   set +e
@@ -354,7 +354,7 @@ force_unmount() {
 }
 
 wait_mount_settled() {
-  # After `drive9 umount` on Linux the /etc/mtab entry clears immediately
+  # After `agent-drive umount` on Linux the /etc/mtab entry clears immediately
   # while the kernel mountinfo entry can persist for tens of seconds while
   # the FUSE connection drains (commit queue uploads). Poll until the
   # mountpoint is verifiably gone; only a mount that outlives the settle
@@ -420,12 +420,12 @@ curl_body_code() {
 http_code() { printf '%s' "$1" | awk -F'__HTTP__' 'NF>1{print $2}' | tr -d '\n'; }
 json_body() { printf '%s' "$1" | sed '/__HTTP__/d'; }
 
-drive9_retry() {
+agent_drive_retry() {
   local attempt=1
   local out rc
   while :; do
     set +e
-    out=$(drive9 "$@" 2>&1)
+    out=$(agent-drive "$@" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -518,8 +518,8 @@ wait_remote_content_sha() {
     fi
     set +e
     # Invoke the CLI binary directly (GNU timeout cannot exec a shell
-    # function); keep this env prefix in sync with the drive9() wrapper.
-    DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" \
+    # function); keep this env prefix in sync with the agent-drive() wrapper.
+    AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" \
       run_bounded "$remaining" "$CLI_BIN" fs cat ":$remote" > "$body_file" 2>/dev/null
     local rc=$?
     set -e
@@ -554,7 +554,7 @@ wait_mount_probe_sha() {
   done
 }
 
-echo "=== drive9 FUSE Node.js fs smoke ==="
+echo "=== agent-drive FUSE Node.js fs smoke ==="
 echo "BASE=$BASE"
 echo "CLI_SOURCE=$CLI_SOURCE"
 echo "FUSE_STRICT_PREREQS=$FUSE_STRICT_PREREQS"
@@ -580,7 +580,7 @@ if [ "$base_scheme" != "https" ]; then
   case "$base_authority" in
     127.0.0.1|127.0.0.1:*|localhost|localhost:*|'[::1]'|'[::1]':*) ;;
     *)
-      echo "FATAL: DRIVE9_BASE must use https:// (http:// is allowed only for loopback) so the owner key is not sent in cleartext: $BASE" >&2
+      echo "FATAL: AGENT_DRIVE_BASE must use https:// (http:// is allowed only for loopback) so the owner key is not sent in cleartext: $BASE" >&2
       exit 2
       ;;
   esac
@@ -729,7 +729,7 @@ fi
 # late generation-1 events with reads straddling the remote write, and the
 # remote write producing zero generation-2 notifications, must credit
 # nothing. Removing the generation guard makes this fail.
-gate_probe="$SCRIPT_DIR/../blackbox/suites/drive9/node_watch/watch_probe.js"
+gate_probe="$SCRIPT_DIR/../blackbox/suites/agent_drive/node_watch/watch_probe.js"
 if run_bounded 90 node "$gate_probe" selftest >/dev/null 2>&1; then
   check_eq "watch probe selftest: late gen-1 events credit nothing" "true" "true"
 else
@@ -737,9 +737,9 @@ else
 fi
 
 echo "[1] provision tenant"
-if [ -n "$DRIVE9_API_KEY" ]; then
-  API_KEY="$DRIVE9_API_KEY"
-  check_eq "use provided DRIVE9_API_KEY" "true" "true"
+if [ -n "$AGENT_DRIVE_API_KEY" ]; then
+  API_KEY="$AGENT_DRIVE_API_KEY"
+  check_eq "use provided AGENT_DRIVE_API_KEY" "true" "true"
 else
   resp=$(curl_body_code POST "$BASE/v1/provision")
   code=$(http_code "$resp")
@@ -768,18 +768,18 @@ while :; do
 done
 check_eq "tenant becomes active" "$state" "active"
 
-echo "[3] prepare drive9 cli"
+echo "[3] prepare agent-drive cli"
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
-drive9() {
+agent-drive() {
   # The bounded fs-cat path in wait_remote_content_sha inlines this env
   # prefix (GNU timeout cannot exec shell functions) — keep them in sync.
-  DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" "$CLI_BIN" "$@"
+  AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" "$CLI_BIN" "$@"
 }
 
 TS="$(date +%s)"
-RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/drive9-fuse-nodefs-${TS}.XXXXXX")"
+RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/agent-drive-fuse-nodefs-${TS}.XXXXXX")"
 RUN_ID="$(basename "$RUN_ROOT")"
 MOUNT_POINT="$RUN_ROOT/mount"
 MOUNT_LOG="$RUN_ROOT/mount.log"
@@ -814,9 +814,9 @@ cleanup() {
     mount | grep -F "$MOUNT_POINT" >&2 || true
     echo "mountinfo entries:" >&2
     MOUNTINFO_NEEDLE="$(mountinfo_encode "$MOUNT_POINT")" awk '$5 == ENVIRON["MOUNTINFO_NEEDLE"]' /proc/self/mountinfo >&2 || echo "(none)" >&2
-    echo "live drive9 mount processes:" >&2
+    echo "live agent-drive mount processes:" >&2
     ps -eo pid,ppid,etime,args | grep '[d]rive9 mount' >&2 || echo "(none)" >&2
-    echo "all live drive9 processes:" >&2
+    echo "all live agent-drive processes:" >&2
     ps -eo pid,ppid,etime,args | grep '[d]rive9' >&2 || echo "(none)" >&2
     echo "trap umount output:" >&2
     cat "${RUN_ROOT:-/dev/null}/umount-trap.log" >&2 2>/dev/null || echo "(none)" >&2
@@ -842,7 +842,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "[4] create remote root"
-drive9_retry fs mkdir "$ROOT_REMOTE" >/dev/null
+agent_drive_retry fs mkdir "$ROOT_REMOTE" >/dev/null
 check_eq "remote nodefs root" "$ROOT_REMOTE" "$ROOT_REMOTE"
 
 echo "[5] mount writable namespace"
@@ -879,7 +879,7 @@ if is_mounted "$MOUNT_POINT"; then
 
     head -c $((1024 * 1024)) /dev/urandom > "$CLI_FIXTURE"
     fixture_sha=$(sha256_file "$CLI_FIXTURE")
-    drive9_retry fs cp "$CLI_FIXTURE" ":$WORK_REMOTE/cli-written.bin" >/dev/null
+    agent_drive_retry fs cp "$CLI_FIXTURE" ":$WORK_REMOTE/cli-written.bin" >/dev/null
     if wait_mount_probe_sha "$WORK_MOUNT/cli-written.bin" "$fixture_sha"; then
       check_eq "mounted Node sees CLI-written file with matching checksum (bounded poll)" "true" "true"
     else
@@ -926,7 +926,7 @@ fi
 
 if [ "$remote_cleanup_allowed" = "1" ]; then
   echo "[10] cleanup remote fixture"
-  if ! drive9_retry fs rm -r "$ROOT_REMOTE" >/dev/null 2>&1; then
+  if ! agent_drive_retry fs rm -r "$ROOT_REMOTE" >/dev/null 2>&1; then
     echo "WARN: remote cleanup failed for $ROOT_REMOTE; a leftover test tree may remain in the tenant" >&2
   fi
 else

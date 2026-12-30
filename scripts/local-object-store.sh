@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# local-object-store.sh — shared object store helper for local drive9-server (e2e / blackbox).
+# local-object-store.sh — shared object store helper for local agent-drive-server (e2e / blackbox).
 #
 # Usage:
 #   bash scripts/local-object-store.sh ensure   # start if needed, create bucket
@@ -9,13 +9,13 @@
 #   bash scripts/local-object-store.sh status
 #   bash scripts/local-object-store.sh stop     # only the named container / recorded pid
 #
-# Configuration: DRIVE9_OBJECT_STORE_{IMAGE,FALLBACK_IMAGE,BINARY,PORT,BIND,
+# Configuration: AGENT_DRIVE_OBJECT_STORE_{IMAGE,FALLBACK_IMAGE,BINARY,PORT,BIND,
 # ACCESS_KEY,SECRET_KEY,BUCKET,CONTAINER,PID_FILE,DATA_DIR,DOWNLOAD_URL,
 # HEALTH_PATH,HEALTH_TIMEOUT_S,HEALTH_CONNECT_TIMEOUT_S,HEALTH_PROBE_TIMEOUT_S}.
 # Defaults: pinned RustFS image, no alternate image, rustfs binary on PATH,
-# port 19000 on loopback, /health/ready, bucket drive9-local.
-# DRIVE9_S3_BACKEND=auto|s3|mock selects real S3 with optional mock fallback.
-# DRIVE9_S3_BUCKET already set makes apply a no-op; DRIVE9_S3_ENDPOINT can
+# port 19000 on loopback, /health/ready, bucket agent-drive-local.
+# AGENT_DRIVE_S3_BACKEND=auto|s3|mock selects real S3 with optional mock fallback.
+# AGENT_DRIVE_S3_BUCKET already set makes apply a no-op; AGENT_DRIVE_S3_ENDPOINT can
 # advertise a VM/container endpoint. See docs/guides/local-object-store.md.
 #
 # Compatible with macOS bash 3.2.
@@ -24,16 +24,16 @@ set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/object-store-config.sh"
 
-PORT="${DRIVE9_OBJECT_STORE_PORT:-19000}"
-BIND="${DRIVE9_OBJECT_STORE_BIND:-127.0.0.1}"
-ACCESS_KEY="${DRIVE9_OBJECT_STORE_ACCESS_KEY:-drive9local}"
-SECRET_KEY="${DRIVE9_OBJECT_STORE_SECRET_KEY:-drive9local}"
-BUCKET="${DRIVE9_OBJECT_STORE_BUCKET:-drive9-local}"
-CONTAINER="${DRIVE9_OBJECT_STORE_CONTAINER:-drive9-local-object-store}"
-IMAGE="${DRIVE9_OBJECT_STORE_IMAGE:-$OBJECT_STORE_DEFAULT_IMAGE}"
-FALLBACK_IMAGE="${DRIVE9_OBJECT_STORE_FALLBACK_IMAGE-}"
-PID_FILE="${DRIVE9_OBJECT_STORE_PID_FILE:-${TMPDIR:-/tmp}/drive9-local-object-store.pid}"
-DATA_DIR="${DRIVE9_OBJECT_STORE_DATA_DIR:-${TMPDIR:-/tmp}/drive9-local-object-store-data}"
+PORT="${AGENT_DRIVE_OBJECT_STORE_PORT:-19000}"
+BIND="${AGENT_DRIVE_OBJECT_STORE_BIND:-127.0.0.1}"
+ACCESS_KEY="${AGENT_DRIVE_OBJECT_STORE_ACCESS_KEY:-agent-drive-local}"
+SECRET_KEY="${AGENT_DRIVE_OBJECT_STORE_SECRET_KEY:-agent-drive-local}"
+BUCKET="${AGENT_DRIVE_OBJECT_STORE_BUCKET:-agent-drive-local}"
+CONTAINER="${AGENT_DRIVE_OBJECT_STORE_CONTAINER:-agent-drive-local-object-store}"
+IMAGE="${AGENT_DRIVE_OBJECT_STORE_IMAGE:-$OBJECT_STORE_DEFAULT_IMAGE}"
+FALLBACK_IMAGE="${AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE-}"
+PID_FILE="${AGENT_DRIVE_OBJECT_STORE_PID_FILE:-${TMPDIR:-/tmp}/agent-drive-local-object-store.pid}"
+DATA_DIR="${AGENT_DRIVE_OBJECT_STORE_DATA_DIR:-${TMPDIR:-/tmp}/agent-drive-local-object-store-data}"
 
 OBJECT_STORE_IMAGE_CANDIDATES="$IMAGE"
 if [ -n "$FALLBACK_IMAGE" ] && [ "$FALLBACK_IMAGE" != "$IMAGE" ]; then
@@ -42,14 +42,14 @@ fi
 # Seconds to wait for one candidate's health endpoint; overridable for
 # hermetic tests (a candidate only holds the loop this long when something
 # answers slowly — a refused connection fails immediately).
-DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S="${DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S:-40}"
+AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S="${AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S:-40}"
 # Per-probe bounds. Without them a server that accepts TCP but never answers
 # the health request would stall `curl` past any deadline: the overall
-# --max-time is what makes DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S effective.
-DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S="${DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S:-2}"
+# --max-time is what makes AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S effective.
+AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S="${AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S:-2}"
 # Cap for one-shot probes (reuse checks, status). Retry loops pass their
 # remaining budget explicitly instead of using this default.
-DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S="${DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S:-5}"
+AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S="${AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S:-5}"
 # curl treats --max-time 0 as "no limit", so every knob must be a positive
 # integer or the bounded-probe contract silently breaks. Invalid values fall
 # back to the defaults instead.
@@ -60,23 +60,23 @@ positive_int() {
   esac
 }
 while :; do
-  if positive_int "$DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S"; then
+  if positive_int "$AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S"; then
     :
   else
-    echo "warning: DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S='$DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S' is not a positive integer; using 40" >&2
-    DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=40
+    echo "warning: AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S='$AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S' is not a positive integer; using 40" >&2
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=40
   fi
-  if positive_int "$DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S"; then
+  if positive_int "$AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S"; then
     :
   else
-    echo "warning: DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S='$DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S' is not a positive integer; using 2" >&2
-    DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S=2
+    echo "warning: AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S='$AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S' is not a positive integer; using 2" >&2
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S=2
   fi
-  if positive_int "$DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S"; then
+  if positive_int "$AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S"; then
     :
   else
-    echo "warning: DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S='$DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S' is not a positive integer; using 5" >&2
-    DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S=5
+    echo "warning: AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S='$AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S' is not a positive integer; using 5" >&2
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S=5
   fi
   break
 done
@@ -86,7 +86,7 @@ if [ "$BIND" = "0.0.0.0" ] || [ "$BIND" = "::" ] || [ "$BIND" = "[::]" ]; then
   HEALTH_HOST="127.0.0.1"
 fi
 HEALTH_URL="http://${HEALTH_HOST}:${PORT}"
-ADVERTISED="${DRIVE9_S3_ENDPOINT:-http://${HEALTH_HOST}:${PORT}}"
+ADVERTISED="${AGENT_DRIVE_S3_ENDPOINT:-http://${HEALTH_HOST}:${PORT}}"
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
@@ -100,13 +100,13 @@ url_healthy() {
   # stalls the HTTP response. $2 overrides the cap for callers with a running
   # deadline (wait_healthy passes the seconds it has left).
   local url="$1"
-  local max_time="${2:-$DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S}"
-  curl -sf --connect-timeout "$DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S" --max-time "$max_time" "$url$DRIVE9_OBJECT_STORE_HEALTH_PATH" >/dev/null 2>&1
+  local max_time="${2:-$AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S}"
+  curl -sf --connect-timeout "$AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S" --max-time "$max_time" "$url$AGENT_DRIVE_OBJECT_STORE_HEALTH_PATH" >/dev/null 2>&1
 }
 
 candidate_runtimes() {
-  if [ -n "${DRIVE9_LOCAL_E2E_DB_RUNTIME:-}" ] && have "${DRIVE9_LOCAL_E2E_DB_RUNTIME}"; then
-    echo "${DRIVE9_LOCAL_E2E_DB_RUNTIME}"
+  if [ -n "${AGENT_DRIVE_LOCAL_E2E_DB_RUNTIME:-}" ] && have "${AGENT_DRIVE_LOCAL_E2E_DB_RUNTIME}"; then
+    echo "${AGENT_DRIVE_LOCAL_E2E_DB_RUNTIME}"
     return 0
   fi
   local found=0
@@ -123,7 +123,7 @@ candidate_runtimes() {
 
 create_bucket() {
   local base="$1"
-  AWS_ACCESS_KEY_ID="$ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$SECRET_KEY" AWS_REGION="${DRIVE9_S3_REGION:-us-east-1}" \
+  AWS_ACCESS_KEY_ID="$ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$SECRET_KEY" AWS_REGION="${AGENT_DRIVE_S3_REGION:-us-east-1}" \
     python3 - "$base" "$BUCKET" <<'PY'
 import os, sys, datetime, hashlib, hmac, urllib.error, urllib.parse, urllib.request
 
@@ -184,7 +184,7 @@ PY
 
 wait_healthy() {
   local url="$1"
-  local deadline=$(($(date +%s) + DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S))
+  local deadline=$(($(date +%s) + AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S))
   local remaining
   while :; do
     remaining=$((deadline - $(date +%s)))
@@ -199,13 +199,13 @@ wait_healthy() {
 }
 
 print_env() {
-  echo "unset DRIVE9_S3_DIR"
-  echo "export DRIVE9_S3_BUCKET=$(shell_quote "$BUCKET")"
-  echo "export DRIVE9_S3_REGION=$(shell_quote "${DRIVE9_S3_REGION:-us-east-1}")"
-  echo "export DRIVE9_S3_ENDPOINT=$(shell_quote "$ADVERTISED")"
-  echo "export DRIVE9_S3_FORCE_PATH_STYLE='true'"
-  echo "export DRIVE9_S3_ACCESS_KEY_ID=$(shell_quote "$ACCESS_KEY")"
-  echo "export DRIVE9_S3_SECRET_ACCESS_KEY=$(shell_quote "$SECRET_KEY")"
+  echo "unset AGENT_DRIVE_S3_DIR"
+  echo "export AGENT_DRIVE_S3_BUCKET=$(shell_quote "$BUCKET")"
+  echo "export AGENT_DRIVE_S3_REGION=$(shell_quote "${AGENT_DRIVE_S3_REGION:-us-east-1}")"
+  echo "export AGENT_DRIVE_S3_ENDPOINT=$(shell_quote "$ADVERTISED")"
+  echo "export AGENT_DRIVE_S3_FORCE_PATH_STYLE='true'"
+  echo "export AGENT_DRIVE_S3_ACCESS_KEY_ID=$(shell_quote "$ACCESS_KEY")"
+  echo "export AGENT_DRIVE_S3_SECRET_ACCESS_KEY=$(shell_quote "$SECRET_KEY")"
 }
 
 start_container() {
@@ -248,18 +248,18 @@ start_container() {
 
 start_binary() {
   local bin=""
-  if command -v "$DRIVE9_OBJECT_STORE_BINARY" >/dev/null 2>&1; then
-    bin="$(command -v "$DRIVE9_OBJECT_STORE_BINARY")"
-  elif [ -n "${DRIVE9_OBJECT_STORE_DOWNLOAD_URL:-}" ]; then
+  if command -v "$AGENT_DRIVE_OBJECT_STORE_BINARY" >/dev/null 2>&1; then
+    bin="$(command -v "$AGENT_DRIVE_OBJECT_STORE_BINARY")"
+  elif [ -n "${AGENT_DRIVE_OBJECT_STORE_DOWNLOAD_URL:-}" ]; then
     bin="${DATA_DIR}/object-store"
     mkdir -p "$DATA_DIR"
     if [ ! -x "$bin" ]; then
-      echo "fetching object-store binary from $DRIVE9_OBJECT_STORE_DOWNLOAD_URL" >&2
-      curl -fsSL "$DRIVE9_OBJECT_STORE_DOWNLOAD_URL" -o "$bin" || return 1
+      echo "fetching object-store binary from $AGENT_DRIVE_OBJECT_STORE_DOWNLOAD_URL" >&2
+      curl -fsSL "$AGENT_DRIVE_OBJECT_STORE_DOWNLOAD_URL" -o "$bin" || return 1
       chmod +x "$bin"
     fi
   else
-    echo "no object-store binary; set DRIVE9_OBJECT_STORE_BINARY or DRIVE9_OBJECT_STORE_DOWNLOAD_URL" >&2
+    echo "no object-store binary; set AGENT_DRIVE_OBJECT_STORE_BINARY or AGENT_DRIVE_OBJECT_STORE_DOWNLOAD_URL" >&2
     return 1
   fi
   mkdir -p "$DATA_DIR/data"
@@ -314,18 +314,18 @@ cmd_ensure() {
 }
 
 apply_mock() {
-  local dir="${DRIVE9_S3_DIR:-${TMPDIR:-/tmp}/drive9-local-s3}"
+  local dir="${AGENT_DRIVE_S3_DIR:-${TMPDIR:-/tmp}/agent-drive-local-s3}"
   mkdir -p "$dir"
   echo "using local S3 mock at $dir" >&2
-  echo "export DRIVE9_S3_DIR=$(shell_quote "$dir")"
+  echo "export AGENT_DRIVE_S3_DIR=$(shell_quote "$dir")"
 }
 
 cmd_apply() {
-  if [ -n "${DRIVE9_S3_BUCKET:-}" ]; then
-    echo "using existing DRIVE9_S3_BUCKET=$DRIVE9_S3_BUCKET" >&2
+  if [ -n "${AGENT_DRIVE_S3_BUCKET:-}" ]; then
+    echo "using existing AGENT_DRIVE_S3_BUCKET=$AGENT_DRIVE_S3_BUCKET" >&2
     return 0
   fi
-  local backend="${DRIVE9_S3_BACKEND:-auto}"
+  local backend="${AGENT_DRIVE_S3_BACKEND:-auto}"
   case "$backend" in
     mock)
       apply_mock
@@ -345,7 +345,7 @@ cmd_apply() {
       apply_mock
       ;;
     *)
-      echo "unknown DRIVE9_S3_BACKEND=$backend (expected auto|s3|mock)" >&2
+      echo "unknown AGENT_DRIVE_S3_BACKEND=$backend (expected auto|s3|mock)" >&2
       return 2
       ;;
   esac

@@ -7,32 +7,32 @@
 # Run this yourself on tidbcloud-native dev after registering a dedicated
 # test bucket + IAM/CAM/RAM user.
 #
-#   export DRIVE9_BASE="http://k8s-drive9ti-drive9se-b6bbe5ba6e-cee81207452d1185.elb.ap-southeast-1.amazonaws.com"
-#   export DRIVE9_TIDBCLOUD_PUBLIC_KEY="..."
-#   export DRIVE9_TIDBCLOUD_PRIVATE_KEY="..."
-#   export DRIVE9_E2E_OBJECT_BUCKET="your-bucket"
-#   export DRIVE9_E2E_OBJECT_ACCESS_KEY_ID="..."
-#   export DRIVE9_E2E_OBJECT_SECRET_ACCESS_KEY="..."
+#   export AGENT_DRIVE_BASE="https://agent-drive.example.com"
+#   export AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY="..."
+#   export AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY="..."
+#   export AGENT_DRIVE_E2E_OBJECT_BUCKET="your-bucket"
+#   export AGENT_DRIVE_E2E_OBJECT_ACCESS_KEY_ID="..."
+#   export AGENT_DRIVE_E2E_OBJECT_SECRET_ACCESS_KEY="..."
 #   # optional:
-#   # DRIVE9_E2E_OBJECT_SCHEME=s3|cos|tos|oss   (default s3)
-#   # DRIVE9_E2E_OBJECT_REGION=us-east-1
-#   # DRIVE9_E2E_OBJECT_ENDPOINT=https://...
-#   # DRIVE9_E2E_OBJECT_STS_ENDPOINT=https://...
-#   # DRIVE9_E2E_OBJECT_ACCOUNT_ID=...          (Tencent APPID)
-#   # DRIVE9_E2E_OBJECT_PREFIX=...              (extra prefix above the tenant ns)
-#   # DRIVE9_E2E_OBJECT_ROLE_ARN=...
-#   # DRIVE9_E2E_OBJECT_FORCE_PATH_STYLE=1
+#   # AGENT_DRIVE_E2E_OBJECT_SCHEME=s3|cos|tos|oss   (default s3)
+#   # AGENT_DRIVE_E2E_OBJECT_REGION=us-east-1
+#   # AGENT_DRIVE_E2E_OBJECT_ENDPOINT=https://...
+#   # AGENT_DRIVE_E2E_OBJECT_STS_ENDPOINT=https://...
+#   # AGENT_DRIVE_E2E_OBJECT_ACCOUNT_ID=...          (Tencent APPID)
+#   # AGENT_DRIVE_E2E_OBJECT_PREFIX=...              (extra prefix above the tenant ns)
+#   # AGENT_DRIVE_E2E_OBJECT_ROLE_ARN=...
+#   # AGENT_DRIVE_E2E_OBJECT_FORCE_PATH_STYLE=1
 #   bash e2e/object-auth-smoke-test.sh
 
 set -euo pipefail
 
 required_env=(
-  DRIVE9_BASE
-  DRIVE9_TIDBCLOUD_PUBLIC_KEY
-  DRIVE9_TIDBCLOUD_PRIVATE_KEY
-  DRIVE9_E2E_OBJECT_BUCKET
-  DRIVE9_E2E_OBJECT_ACCESS_KEY_ID
-  DRIVE9_E2E_OBJECT_SECRET_ACCESS_KEY
+  AGENT_DRIVE_BASE
+  AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY
+  AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY
+  AGENT_DRIVE_E2E_OBJECT_BUCKET
+  AGENT_DRIVE_E2E_OBJECT_ACCESS_KEY_ID
+  AGENT_DRIVE_E2E_OBJECT_SECRET_ACCESS_KEY
 )
 missing_env=()
 for name in "${required_env[@]}"; do
@@ -47,18 +47,18 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-BASE="${DRIVE9_BASE%/}"
-PUBLIC_KEY="$DRIVE9_TIDBCLOUD_PUBLIC_KEY"
-PRIVATE_KEY="$DRIVE9_TIDBCLOUD_PRIVATE_KEY"
-SCHEME="${DRIVE9_E2E_OBJECT_SCHEME:-s3}"
-BUCKET="$DRIVE9_E2E_OBJECT_BUCKET"
-REGION="${DRIVE9_E2E_OBJECT_REGION:-}"
-ENDPOINT="${DRIVE9_E2E_OBJECT_ENDPOINT:-}"
-STS_ENDPOINT="${DRIVE9_E2E_OBJECT_STS_ENDPOINT:-}"
-ACCOUNT_ID="${DRIVE9_E2E_OBJECT_ACCOUNT_ID:-}"
-PREFIX="${DRIVE9_E2E_OBJECT_PREFIX:-}"
-ROLE_ARN="${DRIVE9_E2E_OBJECT_ROLE_ARN:-}"
-FORCE_PATH_STYLE="${DRIVE9_E2E_OBJECT_FORCE_PATH_STYLE:-0}"
+BASE="${AGENT_DRIVE_BASE%/}"
+PUBLIC_KEY="$AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY"
+PRIVATE_KEY="$AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY"
+SCHEME="${AGENT_DRIVE_E2E_OBJECT_SCHEME:-s3}"
+BUCKET="$AGENT_DRIVE_E2E_OBJECT_BUCKET"
+REGION="${AGENT_DRIVE_E2E_OBJECT_REGION:-}"
+ENDPOINT="${AGENT_DRIVE_E2E_OBJECT_ENDPOINT:-}"
+STS_ENDPOINT="${AGENT_DRIVE_E2E_OBJECT_STS_ENDPOINT:-}"
+ACCOUNT_ID="${AGENT_DRIVE_E2E_OBJECT_ACCOUNT_ID:-}"
+PREFIX="${AGENT_DRIVE_E2E_OBJECT_PREFIX:-}"
+ROLE_ARN="${AGENT_DRIVE_E2E_OBJECT_ROLE_ARN:-}"
+FORCE_PATH_STYLE="${AGENT_DRIVE_E2E_OBJECT_FORCE_PATH_STYLE:-0}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-600}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
@@ -137,27 +137,27 @@ TMP_FILE="$(mktemp)"
 printf 'object-auth %s\n' "$TS" >"$TMP_FILE"
 ADMIN_FLAGS=(--server "$BASE" --tidbcloud-public-key "$PUBLIC_KEY" --tidbcloud-private-key "$PRIVATE_KEY")
 
-drive9() {
-  env DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" HOME="$CLI_HOME" "$CLI_BIN" "$@"
+agent-drive() {
+  env AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" HOME="$CLI_HOME" "$CLI_BIN" "$@"
 }
 
-drive9_admin() {
-  env -u DRIVE9_SERVER -u DRIVE9_API_KEY HOME="$CLI_HOME" "$CLI_BIN" admin "$@"
+agent_drive_admin() {
+  env -u AGENT_DRIVE_SERVER -u AGENT_DRIVE_API_KEY HOME="$CLI_HOME" "$CLI_BIN" admin "$@"
 }
 
 cleanup() {
   if [ "$SKIP_CLEANUP" != "1" ]; then
     if [ -n "${API_KEY:-}" ] && [ -n "${SCHEME:-}" ] && [ -n "${BUCKET:-}" ] && [ -n "${NS:-}" ]; then
-      drive9 fs rm --auth=server -r "${SCHEME}://${BUCKET}/${PREFIX:+$PREFIX/}${NS}/" >/dev/null 2>&1 || true
+      agent-drive fs rm --auth=server -r "${SCHEME}://${BUCKET}/${PREFIX:+$PREFIX/}${NS}/" >/dev/null 2>&1 || true
     fi
     if [ -n "${TENANT_ID:-}" ]; then
-      drive9_admin tenant object-namespace clear --tenant-id "$TENANT_ID" "${ADMIN_FLAGS[@]}" >/dev/null 2>&1 || true
+      agent_drive_admin tenant object-namespace clear --tenant-id "$TENANT_ID" "${ADMIN_FLAGS[@]}" >/dev/null 2>&1 || true
     fi
     if [ -n "${BACKEND_ID:-}" ]; then
-      drive9_admin object-backend rm --id "$BACKEND_ID" "${ADMIN_FLAGS[@]}" >/dev/null 2>&1 || true
+      agent_drive_admin object-backend rm --id "$BACKEND_ID" "${ADMIN_FLAGS[@]}" >/dev/null 2>&1 || true
     fi
     if [ "$CREATED" -eq 1 ] && [ -n "${TENANT_ID:-}" ]; then
-      env -u DRIVE9_SERVER HOME="$CLI_HOME" "$CLI_BIN" delete \
+      env -u AGENT_DRIVE_SERVER HOME="$CLI_HOME" "$CLI_BIN" delete \
         --server "$BASE" --api-key "${API_KEY:-}" \
         --tidbcloud-public-key "$PUBLIC_KEY" --tidbcloud-private-key "$PRIVATE_KEY" -y \
         >/dev/null 2>&1 || true
@@ -171,12 +171,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== drive9 object-auth (server mint) smoke ==="
+echo "=== agent-drive object-auth (server mint) smoke ==="
 echo "BASE=$BASE SCHEME=$SCHEME BUCKET=$BUCKET"
 
-create_out="$(drive9_admin tenant create "${ADMIN_FLAGS[@]}" --json 2>/dev/null || true)"
+create_out="$(agent_drive_admin tenant create "${ADMIN_FLAGS[@]}" --json 2>/dev/null || true)"
 if [ -z "$create_out" ]; then
-  create_out="$(env -u DRIVE9_SERVER -u DRIVE9_API_KEY HOME="$CLI_HOME" "$CLI_BIN" create \
+  create_out="$(env -u AGENT_DRIVE_SERVER -u AGENT_DRIVE_API_KEY HOME="$CLI_HOME" "$CLI_BIN" create \
     --server "$BASE" \
     --tidbcloud-public-key "$PUBLIC_KEY" \
     --tidbcloud-private-key "$PRIVATE_KEY" \
@@ -205,8 +205,8 @@ done
 check_eq "tenant active" "$LAST_STATUS" "active"
 
 add_args=(object-backend add --scheme "$SCHEME" --bucket "$BUCKET" --json "${ADMIN_FLAGS[@]}"
-  --access-key-id "$DRIVE9_E2E_OBJECT_ACCESS_KEY_ID"
-  --secret-access-key "$DRIVE9_E2E_OBJECT_SECRET_ACCESS_KEY")
+  --access-key-id "$AGENT_DRIVE_E2E_OBJECT_ACCESS_KEY_ID"
+  --secret-access-key "$AGENT_DRIVE_E2E_OBJECT_SECRET_ACCESS_KEY")
 if [ -n "$REGION" ]; then add_args+=(--region "$REGION"); fi
 if [ -n "$ENDPOINT" ]; then add_args+=(--endpoint "$ENDPOINT"); fi
 if [ -n "$STS_ENDPOINT" ]; then add_args+=(--sts-endpoint "$STS_ENDPOINT"); fi
@@ -216,19 +216,19 @@ if [ -n "$ROLE_ARN" ]; then add_args+=(--credential-kind role --role-arn "$ROLE_
 if [ "$FORCE_PATH_STYLE" = "1" ]; then add_args+=(--force-path-style); fi
 add_args+=(--name "e2e-${TS}")
 
-add_out="$(drive9_admin "${add_args[@]}")"
+add_out="$(agent_drive_admin "${add_args[@]}")"
 BACKEND_ID="$(printf '%s' "$add_out" | jq -r '.id // empty')"
 check_cmd "object-backend add" test -n "$BACKEND_ID"
 
-get_out="$(drive9_admin object-backend get --id "$BACKEND_ID" --json "${ADMIN_FLAGS[@]}")"
+get_out="$(agent_drive_admin object-backend get --id "$BACKEND_ID" --json "${ADMIN_FLAGS[@]}")"
 check_cmd "object-backend get" bash -c 'echo "$1" | jq -e .id >/dev/null' _ "$get_out"
 
-upd_out="$(drive9_admin object-backend update --id "$BACKEND_ID" --region "${REGION:-us-east-1}" \
-  --secret-access-key "$DRIVE9_E2E_OBJECT_SECRET_ACCESS_KEY" --json "${ADMIN_FLAGS[@]}")"
+upd_out="$(agent_drive_admin object-backend update --id "$BACKEND_ID" --region "${REGION:-us-east-1}" \
+  --secret-access-key "$AGENT_DRIVE_E2E_OBJECT_SECRET_ACCESS_KEY" --json "${ADMIN_FLAGS[@]}")"
 check_cmd "object-backend update" bash -c 'echo "$1" | jq -e .id >/dev/null' _ "$upd_out"
 
-drive9_admin tenant object-namespace set --tenant-id "$TENANT_ID" --namespace-id "$NS" "${ADMIN_FLAGS[@]}" >/dev/null
-ns_got="$(drive9_admin tenant object-namespace get --tenant-id "$TENANT_ID" --json "${ADMIN_FLAGS[@]}" | jq -r '.namespace_id')"
+agent_drive_admin tenant object-namespace set --tenant-id "$TENANT_ID" --namespace-id "$NS" "${ADMIN_FLAGS[@]}" >/dev/null
+ns_got="$(agent_drive_admin tenant object-namespace get --tenant-id "$TENANT_ID" --json "${ADMIN_FLAGS[@]}" | jq -r '.namespace_id')"
 check_eq "object-namespace set" "$ns_got" "$NS"
 
 uri_root="${SCHEME}://${BUCKET}/"
@@ -239,12 +239,12 @@ uri_root="${uri_root}${NS}"
 file_uri="${uri_root}/hello.txt"
 outside_uri="${SCHEME}://${BUCKET}/not-${NS}/hello.txt"
 
-drive9 fs cp "$TMP_FILE" "$file_uri" --force >/dev/null
-ls_out="$(drive9 fs ls "${uri_root}/")"
+agent-drive fs cp "$TMP_FILE" "$file_uri" --force >/dev/null
+ls_out="$(agent-drive fs ls "${uri_root}/")"
 check_cmd "minted ls lists hello.txt" bash -c 'echo "$1" | grep -q hello.txt' _ "$ls_out"
-cat_out="$(drive9 fs cat "$file_uri")"
+cat_out="$(agent-drive fs cat "$file_uri")"
 check_cmd "minted cat returns body" bash -c 'echo "$1" | grep -q "object-auth"' _ "$cat_out"
-check_cmd_fail "minted write outside namespace is denied" drive9 fs cp "$TMP_FILE" "$outside_uri" --force
+check_cmd_fail "minted write outside namespace is denied" agent-drive fs cp "$TMP_FILE" "$outside_uri" --force
 
 echo "=== object-auth smoke done PASS=$PASS FAIL=$FAIL TOTAL=$TOTAL ==="
 if [ "$FAIL" -gt 0 ]; then

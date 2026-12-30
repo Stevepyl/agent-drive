@@ -1,14 +1,14 @@
 version: 2
 
-project_name: drive9
+project_name: agent-drive
 
 snapshot:
   version_template: '{{ if isEnvSet "VERSION" }}{{ .Env.VERSION }}{{ else }}dev{{ end }}'
 
 builds:
-  - id: drive9
-    main: ./cmd/drive9
-    binary: "drive9-{{ .Os }}-{{ .Arch }}"
+  - id: agent-drive
+    main: ./cmd/agent-drive
+    binary: "agent-drive-{{ .Os }}-{{ .Arch }}"
     no_unique_dist_dir: true
     env: &env
       - CGO_ENABLED=0
@@ -22,9 +22,9 @@ builds:
     goos: [linux, darwin]
     goarch: [amd64, arm64]
 
-  - id: drive9-migration
-    main: ./cmd/drive9-migration
-    binary: "drive9-migration-{{ .Os }}-{{ .Arch }}"
+  - id: agent-drive-migration
+    main: ./cmd/agent-drive-migration
+    binary: "agent-drive-migration-{{ .Os }}-{{ .Arch }}"
     no_unique_dist_dir: true
     env: *env
     tags: *tags
@@ -32,9 +32,9 @@ builds:
     goos: [linux]
     goarch: [amd64, arm64]
 
-  - id: kubectl-drive9-migration
-    main: ./cmd/kubectl-drive9-migration
-    binary: "kubectl-drive9-migration-{{ .Os }}-{{ .Arch }}"
+  - id: kubectl-agent-drive-migration
+    main: ./cmd/kubectl-agent-drive-migration
+    binary: "kubectl-agent-drive-migration-{{ .Os }}-{{ .Arch }}"
     no_unique_dist_dir: true
     env: *env
     ldflags: *ldflags

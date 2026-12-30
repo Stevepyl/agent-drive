@@ -10,7 +10,7 @@ from suites.git._deps import ensure_git_source
 
 
 class GitOfficialFunctional(BaseModule):
-    description = "Run selected upstream Git functional tests with trash roots on Drive9 FUSE."
+    description = "Run selected upstream Git functional tests with trash roots on Agent Drive FUSE."
     labels = ("compatibility", "git", "community")
     timeout = 7200
 

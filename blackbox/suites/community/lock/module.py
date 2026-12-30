@@ -7,7 +7,7 @@ from harness.module_base import BaseModule
 
 
 class CommunityLock(BaseModule):
-    description = "Run POSIX advisory lock checks on Drive9 FUSE."
+    description = "Run POSIX advisory lock checks on Agent Drive FUSE."
     labels = ("compatibility", "locking")
     timeout = 120
 

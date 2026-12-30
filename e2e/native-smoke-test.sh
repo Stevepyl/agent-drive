@@ -4,9 +4,9 @@ set -euo pipefail
 # native-smoke-test.sh — TiDB Cloud Native tenant lifecycle smoke test.
 # Manual-only: requires TiDB Cloud API credentials (public/private key).
 
-BASE="${DRIVE9_BASE:?DRIVE9_BASE is required}"
-PUBLIC_KEY="${DRIVE9_TIDBCLOUD_PUBLIC_KEY:?DRIVE9_TIDBCLOUD_PUBLIC_KEY is required}"
-PRIVATE_KEY="${DRIVE9_TIDBCLOUD_PRIVATE_KEY:?DRIVE9_TIDBCLOUD_PRIVATE_KEY is required}"
+BASE="${AGENT_DRIVE_BASE:?AGENT_DRIVE_BASE is required}"
+PUBLIC_KEY="${AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY:?AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY is required}"
+PRIVATE_KEY="${AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY:?AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY is required}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-600}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-10}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
@@ -51,7 +51,7 @@ download_official_cli() {
   local os arch
   case "$(uname -s)" in Linux) os="linux" ;; Darwin) os="darwin" ;; *) echo "unsupported OS" >&2; return 1 ;; esac
   case "$(uname -m)" in x86_64|amd64) arch="amd64" ;; aarch64|arm64) arch="arm64" ;; *) echo "unsupported arch" >&2; return 1 ;; esac
-  curl -fsSL "${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}/drive9-${os}-${arch}" -o "$CLI_BIN"
+  curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-${os}-${arch}" -o "$CLI_BIN"
   chmod +x "$CLI_BIN"
 }
 
@@ -64,7 +64,7 @@ prepare_cli_binary() {
   esac
 }
 
-echo "=== drive9 native smoke test ==="
+echo "=== agent-drive native smoke test ==="
 echo "BASE=$BASE"
 echo "CLI_SOURCE=$CLI_SOURCE"
 
@@ -76,7 +76,7 @@ else
 fi
 
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
 CLI_HOME="$(mktemp -d)"
 TS="$(date +%s)"
@@ -89,23 +89,23 @@ ADMIN_TENANT_ID=""
 ADMIN_FLAGS="--server $BASE --tidbcloud-public-key $PUBLIC_KEY --tidbcloud-private-key $PRIVATE_KEY"
 TMP_FILE="$(mktemp)"
 
-drive9() {
-  env DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" HOME="$CLI_HOME" "$CLI_BIN" "$@"
+agent-drive() {
+  env AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" HOME="$CLI_HOME" "$CLI_BIN" "$@"
 }
 
-drive9_ctx() {
-  env -u DRIVE9_SERVER -u DRIVE9_API_KEY HOME="$CLI_HOME" "$CLI_BIN" "$@"
+agent_drive_ctx() {
+  env -u AGENT_DRIVE_SERVER -u AGENT_DRIVE_API_KEY HOME="$CLI_HOME" "$CLI_BIN" "$@"
 }
 
-drive9_retry() {
+agent_drive_retry() {
   local attempt=1
   while [ "$attempt" -le "$CLI_MAX_RETRIES" ]; do
     local out
-    if out="$(drive9 "$@" 2>&1)"; then
+    if out="$(agent-drive "$@" 2>&1)"; then
       printf '%s' "$out"; return 0
     fi
     if [ "$attempt" -lt "$CLI_MAX_RETRIES" ] && [[ "$out" == *"Too Many Requests"* || "$out" == *"HTTP 429"* || "$out" == *"HTTP 502"* || "$out" == *"not found"* || "$out" == *"unexpected EOF"* || "$out" == *"connection reset"* ]]; then
-      echo "retry $attempt/$CLI_MAX_RETRIES for drive9 $* " >&2
+      echo "retry $attempt/$CLI_MAX_RETRIES for agent-drive $* " >&2
       sleep "$CLI_RETRY_SLEEP_S"; attempt=$((attempt+1)); continue
     fi
     printf '%s' "$out" >&2; return 1
@@ -113,15 +113,15 @@ drive9_retry() {
   return 1
 }
 
-drive9_ctx_retry() {
+agent_drive_ctx_retry() {
   local attempt=1
   while [ "$attempt" -le "$CLI_MAX_RETRIES" ]; do
     local out
-    if out="$(drive9_ctx "$@" 2>&1)"; then
+    if out="$(agent_drive_ctx "$@" 2>&1)"; then
       printf '%s' "$out"; return 0
     fi
     if [ "$attempt" -lt "$CLI_MAX_RETRIES" ] && [[ "$out" == *"Too Many Requests"* || "$out" == *"HTTP 429"* || "$out" == *"HTTP 502"* || "$out" == *"not found"* || "$out" == *"unexpected EOF"* || "$out" == *"connection reset"* ]]; then
-      echo "retry $attempt/$CLI_MAX_RETRIES for drive9 ctx $* " >&2
+      echo "retry $attempt/$CLI_MAX_RETRIES for agent-drive ctx $* " >&2
       sleep "$CLI_RETRY_SLEEP_S"; attempt=$((attempt+1)); continue
     fi
     printf '%s' "$out" >&2; return 1
@@ -132,13 +132,13 @@ drive9_ctx_retry() {
 cleanup() {
   if [ "${ADMIN_CREATED:-0}" -eq 1 ] && [ "$SKIP_CLEANUP" != "1" ] && [ -n "${ADMIN_TENANT_ID:-}" ]; then
     echo "[cleanup] deleting admin tenant $ADMIN_TENANT_ID" >&2
-    drive9_ctx admin tenant delete --tenant-id "$ADMIN_TENANT_ID" $ADMIN_FLAGS \
+    agent_drive_ctx admin tenant delete --tenant-id "$ADMIN_TENANT_ID" $ADMIN_FLAGS \
       >/tmp/native-admin-cleanup.log 2>&1 || true
   fi
   if [ "$CREATED" -eq 1 ] && [ "$SKIP_CLEANUP" != "1" ] && [ -n "${TENANT_ID:-}" ]; then
     echo "[cleanup] deleting tenant $TENANT_ID" >&2
     for i in $(seq 1 3); do
-      if drive9_ctx delete \
+      if agent_drive_ctx delete \
         --server "$BASE" \
         --api-key "${API_KEY:-}" \
         --tidbcloud-public-key "$PUBLIC_KEY" \
@@ -167,7 +167,7 @@ wait_quota_reject() {
   while [ "$(date +%s)" -lt "$deadline" ]; do
     set +e
     local out rc
-    out="$(drive9 fs cp "$local_path" ":$remote_path" 2>&1)"
+    out="$(agent-drive fs cp "$local_path" ":$remote_path" 2>&1)"
     rc=$?
     set -e
     if [ "$rc" -ne 0 ] && echo "$out" | grep -qE 'quota|exceeded|507'; then
@@ -176,7 +176,7 @@ wait_quota_reject() {
     fi
     # clean up successful upload before next retry
     if [ "$rc" -eq 0 ]; then
-      drive9 fs rm "$remote_path" >/dev/null 2>&1 || true
+      agent-drive fs rm "$remote_path" >/dev/null 2>&1 || true
     fi
     sleep 5
   done
@@ -190,7 +190,7 @@ echo "hello native smoke test $TS" > "$TMP_FILE"
 
 echo "[1] provision tenant"
 set +e
-create_out="$(drive9_ctx create \
+create_out="$(agent_drive_ctx create \
   --server "$BASE" \
   --tidbcloud-public-key "$PUBLIC_KEY" \
   --tidbcloud-private-key "$PRIVATE_KEY" \
@@ -198,7 +198,7 @@ create_out="$(drive9_ctx create \
   --json 2>&1)"
 create_code=$?
 set -e
-check_eq "drive9 create exit code" "$create_code" "0"
+check_eq "agent-drive create exit code" "$create_code" "0"
 
 API_KEY="$(printf '%s' "$create_out" | jq -r '.api_key // empty')"
 TENANT_ID="$(printf '%s' "$create_out" | jq -r '.tenant_id // empty')"
@@ -231,47 +231,47 @@ echo "[3] small file ops"
 
 DIR="/$TEST_DIR"
 
-drive9_retry fs mkdir "$DIR" >/dev/null
-drive9_retry fs cp "$TMP_FILE" ":$DIR/hello.txt" >/dev/null
+agent_drive_retry fs mkdir "$DIR" >/dev/null
+agent_drive_retry fs cp "$TMP_FILE" ":$DIR/hello.txt" >/dev/null
 
-ls_out="$(drive9_retry fs ls "$DIR")"
+ls_out="$(agent_drive_retry fs ls "$DIR")"
 check_cmd "ls $DIR lists file" bash -c "echo \"\$1\" | grep -q hello.txt" _ "$ls_out"
 
-cat_out="$(drive9_retry fs cat "$DIR/hello.txt")"
+cat_out="$(agent_drive_retry fs cat "$DIR/hello.txt")"
 check_cmd "cat $DIR/hello.txt returns content" bash -c "echo \"\$1\" | grep -q 'hello native smoke test'" _ "$cat_out"
 
 mv_dst="$DIR/world.txt"
-drive9_retry fs mv "$DIR/hello.txt" "$mv_dst" >/dev/null
+agent_drive_retry fs mv "$DIR/hello.txt" "$mv_dst" >/dev/null
 
-mv_ls="$(drive9_retry fs ls "$DIR")"
+mv_ls="$(agent_drive_retry fs ls "$DIR")"
 check_cmd "ls after mv shows world.txt" bash -c "echo \"\$1\" | grep -q world.txt" _ "$mv_ls"
 
-drive9_retry fs rm "$mv_dst" >/dev/null
-drive9_retry fs rm "$DIR" >/dev/null
+agent_drive_retry fs rm "$mv_dst" >/dev/null
+agent_drive_retry fs rm "$DIR" >/dev/null
 
 echo "[4] batch small file ops"
 
 BATCH_DIR="/native-batch-${TS}"
 BATCH_COUNT=5
-drive9_retry fs mkdir "$BATCH_DIR" >/dev/null
+agent_drive_retry fs mkdir "$BATCH_DIR" >/dev/null
 for i in $(seq 1 "$BATCH_COUNT"); do
   lp="$(mktemp)"
   printf "native-batch-%s-%s" "$TS" "$i" > "$lp"
-  drive9_retry fs cp "$lp" ":$BATCH_DIR/file-${i}.txt" >/dev/null
+  agent_drive_retry fs cp "$lp" ":$BATCH_DIR/file-${i}.txt" >/dev/null
   rm -f "$lp"
 done
 
-batch_ls="$(drive9_retry fs ls "$BATCH_DIR")"
+batch_ls="$(agent_drive_retry fs ls "$BATCH_DIR")"
 batch_count=$(printf '%s' "$batch_ls" | grep -c 'file-' || true)
 check_eq "batch dir has $BATCH_COUNT files" "$batch_count" "$BATCH_COUNT"
 
 for i in 1 "$BATCH_COUNT"; do
-  got="$(drive9_retry fs cat "$BATCH_DIR/file-${i}.txt")"
+  got="$(agent_drive_retry fs cat "$BATCH_DIR/file-${i}.txt")"
   want="native-batch-$TS-$i"
   check_eq "$BATCH_DIR/file-${i}.txt content" "$got" "$want"
 done
 
-drive9_retry fs rm -r "$BATCH_DIR" >/dev/null
+agent_drive_retry fs rm -r "$BATCH_DIR" >/dev/null
 check_cmd "rm -r batch dir" true
 
 echo "[5] large file upload/download"
@@ -284,21 +284,21 @@ LARGE_DOWNLOADED="$(mktemp)"
 dd if=/dev/zero of="$LARGE_LOCAL" bs=1M count="$LARGE_MB" status=none
 LARGE_BYTES=$((LARGE_MB * 1048576))
 
-drive9_retry fs mkdir "$BATCH_DIR" >/dev/null
-drive9_retry fs cp "$LARGE_LOCAL" ":$LARGE_REMOTE" >/dev/null
+agent_drive_retry fs mkdir "$BATCH_DIR" >/dev/null
+agent_drive_retry fs cp "$LARGE_LOCAL" ":$LARGE_REMOTE" >/dev/null
 
-stat_out="$(drive9_retry fs stat "$LARGE_REMOTE")"
+stat_out="$(agent_drive_retry fs stat "$LARGE_REMOTE")"
 remote_size=$(printf '%s' "$stat_out" | python3 -c "import sys; [print(l.split(':',1)[1].strip()) for l in sys.stdin.read().splitlines() if l.strip().startswith('size:')]" 2>/dev/null || echo "0")
 check_eq "large remote size matches" "$remote_size" "$LARGE_BYTES"
 
-drive9_retry fs cp ":$LARGE_REMOTE" "$LARGE_DOWNLOADED" >/dev/null
+agent_drive_retry fs cp ":$LARGE_REMOTE" "$LARGE_DOWNLOADED" >/dev/null
 
 sum_src=$(sha256sum "$LARGE_LOCAL" | cut -d' ' -f1)
 sum_dst=$(sha256sum "$LARGE_DOWNLOADED" | cut -d' ' -f1)
 check_eq "downloaded sha256 matches" "$sum_dst" "$sum_src"
 
-drive9_retry fs rm "$LARGE_REMOTE" >/dev/null
-drive9_retry fs rm "$BATCH_DIR" >/dev/null
+agent_drive_retry fs rm "$LARGE_REMOTE" >/dev/null
+agent_drive_retry fs rm "$BATCH_DIR" >/dev/null
 rm -f "$LARGE_LOCAL" "$LARGE_DOWNLOADED"
 
 # ── [5.5] fork smoke ──────────────────────────────────────────────────────
@@ -308,9 +308,9 @@ FORK_CTX_NAME="native-fork"
 FORK_REMOTE="/native-fork-test.txt"
 FORK_LOCAL="$(mktemp)"
 
-drive9_ctx ctx add --name owner --server "$BASE" --api-key "$API_KEY" --mode TiDBCloud >/dev/null
+agent_drive_ctx ctx add --name owner --server "$BASE" --api-key "$API_KEY" --mode TiDBCloud >/dev/null
 
-fork_json="$(drive9_ctx ctx fork "$FORK_CTX_NAME" --from owner --tidbcloud-public-key "$PUBLIC_KEY" --tidbcloud-private-key "$PRIVATE_KEY" --json)"
+fork_json="$(agent_drive_ctx ctx fork "$FORK_CTX_NAME" --from owner --tidbcloud-public-key "$PUBLIC_KEY" --tidbcloud-private-key "$PRIVATE_KEY" --json)"
 fork_api_key="$(jq -r '.api_key // empty' <<<"$fork_json")"
 fork_tenant_id="$(jq -r '.tenant_id // empty' <<<"$fork_json")"
 fork_status="$(jq -r '.status // empty' <<<"$fork_json")"
@@ -333,13 +333,13 @@ done
 check_eq "fork tenant becomes active" "$fork_state" "active"
 
 printf "native-fork-%s" "$TS" > "$FORK_LOCAL"
-drive9_ctx ctx use "$FORK_CTX_NAME" >/dev/null
+agent_drive_ctx ctx use "$FORK_CTX_NAME" >/dev/null
 
 # Ensure fork deletion is still attempted even if write/read checks fail.
 set +e
-drive9_ctx_retry fs cp "$FORK_LOCAL" ":$FORK_REMOTE" >/dev/null
+agent_drive_ctx_retry fs cp "$FORK_LOCAL" ":$FORK_REMOTE" >/dev/null
 cp_code=$?
-fork_cat="$(drive9_ctx_retry fs cat "$FORK_REMOTE")"
+fork_cat="$(agent_drive_ctx_retry fs cat "$FORK_REMOTE")"
 cat_code=$?
 set -e
 
@@ -361,7 +361,7 @@ rm -f "$fork_delete_body" "$FORK_LOCAL"
 echo "[8] admin tenant list"
 
 set +e
-list_json="$(drive9_ctx admin tenant list $ADMIN_FLAGS --include-quota --json 2>&1)"
+list_json="$(agent_drive_ctx admin tenant list $ADMIN_FLAGS --include-quota --json 2>&1)"
 list_rc=$?
 set -e
 check_eq "admin tenant list exit 0" "$list_rc" "0"
@@ -374,7 +374,7 @@ check_eq "admin list contains tenant_id" "$list_tid" "$TENANT_ID"
 echo "[9] admin tenant get"
 
 set +e
-get_json="$(drive9_ctx admin tenant get --tenant-id "$TENANT_ID" $ADMIN_FLAGS --json 2>&1)"
+get_json="$(agent_drive_ctx admin tenant get --tenant-id "$TENANT_ID" $ADMIN_FLAGS --json 2>&1)"
 get_rc=$?
 set -e
 check_eq "admin tenant get exit 0" "$get_rc" "0"
@@ -386,7 +386,7 @@ check_eq "admin get status active" "$(echo "$get_json" | jq -r '.status')" "acti
 echo "[10] admin tenant set-quota (file-size=2)"
 
 set +e
-set_q_json="$(drive9_ctx admin tenant set-quota \
+set_q_json="$(agent_drive_ctx admin tenant set-quota \
   --tenant-id "$TENANT_ID" \
   --max-storage-size 102400 \
   --max-file-size 2 \
@@ -403,7 +403,7 @@ check_eq "config.max_file_size=2" "$(echo "$set_q_json" | jq -r '.config.max_fil
 echo "[11] verify max-file-size enforcement (limit=2 MiB)"
 
 QS_DIR="/admin-quota-fs-${TS}"
-drive9_retry fs mkdir "$QS_DIR" >/dev/null
+agent_drive_retry fs mkdir "$QS_DIR" >/dev/null
 
 # file > 2 MiB → wait until cache refreshed then verify rejected
 BIG_F="$(mktemp)"
@@ -415,13 +415,13 @@ rm -f "$BIG_F"
 SM_F="$(mktemp)"
 dd if=/dev/zero of="$SM_F" bs=1M count=1 status=none
 set +e
-drive9 fs cp "$SM_F" ":$QS_DIR/within-limit.bin" >/dev/null 2>&1
+agent-drive fs cp "$SM_F" ":$QS_DIR/within-limit.bin" >/dev/null 2>&1
 cp_1m_rc=$?
 set -e
 check_eq "1M file accepted (max-file-size=2M)" "$cp_1m_rc" "0"
 rm -f "$SM_F"
 
-drive9_retry fs rm -r "$QS_DIR" >/dev/null
+agent_drive_retry fs rm -r "$QS_DIR" >/dev/null
 # wait for deletion and quota usage cache (250ms TTL) to settle
 sleep 3
 
@@ -430,11 +430,11 @@ sleep 3
 echo "[12] verify max-file-count enforcement"
 
 FC_DIR="/admin-quota-fc-${TS}"
-drive9_retry fs mkdir "$FC_DIR" >/dev/null
+agent_drive_retry fs mkdir "$FC_DIR" >/dev/null
 
 # Set a generous file-count limit so all 5 files are guaranteed to succeed
 set +e
-fc_set_json="$(drive9_ctx admin tenant set-quota \
+fc_set_json="$(agent_drive_ctx admin tenant set-quota \
   --tenant-id "$TENANT_ID" \
   --max-file-count 1000 \
   $ADMIN_FLAGS --json 2>&1)"
@@ -448,7 +448,7 @@ fc_count=0
 for i in $(seq 1 5); do
   tf="$(mktemp)"
   echo "fc-$i" > "$tf"
-  if drive9 fs cp "$tf" ":$FC_DIR/fc-${i}.txt" >/dev/null 2>&1; then
+  if agent-drive fs cp "$tf" ":$FC_DIR/fc-${i}.txt" >/dev/null 2>&1; then
     fc_count=$((fc_count + 1))
   fi
   rm -f "$tf"
@@ -458,7 +458,7 @@ check_eq "5 files created under generous limit" "$fc_count" "5"
 
 # Lower max-file-count to 5 and verify the next file is rejected
 set +e
-fc_lo_json="$(drive9_ctx admin tenant set-quota \
+fc_lo_json="$(agent_drive_ctx admin tenant set-quota \
   --tenant-id "$TENANT_ID" \
   --max-file-count 5 \
   $ADMIN_FLAGS --json 2>&1)"
@@ -477,11 +477,11 @@ rm -f "$fc6_f"
 echo "[13] verify max-storage-size enforcement"
 
 SS_DIR="/admin-quota-ss-${TS}"
-drive9_retry fs mkdir "$SS_DIR" >/dev/null
+agent_drive_retry fs mkdir "$SS_DIR" >/dev/null
 
 # Set storage quota low (1 MiB), keep generous file-size/count
 set +e
-ss_set_json="$(drive9_ctx admin tenant set-quota \
+ss_set_json="$(agent_drive_ctx admin tenant set-quota \
   --tenant-id "$TENANT_ID" \
   --max-storage-size 1 \
   --max-file-size 10240 \
@@ -498,15 +498,15 @@ check_cmd "2M file rejected (max-storage-size=1M)" wait_quota_reject "max-storag
 rm -f "$BIG2_F"
 
 # clean up quota test directories
-drive9_retry fs rm -r "$FC_DIR" >/dev/null || true
-drive9_retry fs rm -r "$SS_DIR" >/dev/null || true
+agent_drive_retry fs rm -r "$FC_DIR" >/dev/null || true
+agent_drive_retry fs rm -r "$SS_DIR" >/dev/null || true
 
 # ── [14] admin tenant set-quota (reset) ─────────────────────────────────────
 
 echo "[14] admin tenant set-quota (reset to generous)"
 
 set +e
-reset_json="$(drive9_ctx admin tenant set-quota \
+reset_json="$(agent_drive_ctx admin tenant set-quota \
   --tenant-id "$TENANT_ID" \
   --max-storage-size 102400 \
   --max-file-size 10240 \
@@ -524,7 +524,7 @@ check_eq "reset max_file_count=0 (unlimited)" "$(echo "$reset_json" | jq -r '.co
 echo "[15] admin tenant create with initial quotas"
 
 set +e
-create_json="$(drive9_ctx admin tenant create \
+create_json="$(agent_drive_ctx admin tenant create \
   --max-storage-size 500 \
   --max-file-size 10 \
   --max-file-count 100 \
@@ -547,7 +547,7 @@ ADMIN_CREATED=1
 echo "[16] admin tenant get (verify initial quotas)"
 
 set +e
-get2_json="$(drive9_ctx admin tenant get --tenant-id "$ADMIN_TENANT_ID" $ADMIN_FLAGS --json 2>&1)"
+get2_json="$(agent_drive_ctx admin tenant get --tenant-id "$ADMIN_TENANT_ID" $ADMIN_FLAGS --json 2>&1)"
 get2_rc=$?
 set -e
 check_eq "admin get new tenant exit 0" "$get2_rc" "0"
@@ -563,7 +563,7 @@ del_rc=1
 del_json=""
 for i in $(seq 1 3); do
   set +e
-  del_json="$(drive9_ctx admin tenant delete --tenant-id "$ADMIN_TENANT_ID" $ADMIN_FLAGS --json 2>&1)"
+  del_json="$(agent_drive_ctx admin tenant delete --tenant-id "$ADMIN_TENANT_ID" $ADMIN_FLAGS --json 2>&1)"
   del_rc=$?
   set -e
   if [ "$del_rc" -eq 0 ]; then break; fi
@@ -576,7 +576,7 @@ ADMIN_CREATED=0
 
 echo "[18] delete tenant"
 set +e
-delete_out="$(drive9_ctx delete \
+delete_out="$(agent_drive_ctx delete \
   --server "$BASE" \
   --api-key "$API_KEY" \
   --tidbcloud-public-key "$PUBLIC_KEY" \
@@ -585,7 +585,7 @@ delete_out="$(drive9_ctx delete \
   --json 2>&1)"
 delete_code=$?
 set -e
-check_eq "drive9 delete exit code" "$delete_code" "0"
+check_eq "agent-drive delete exit code" "$delete_code" "0"
 
 DELETE_STATUS="$(printf '%s' "$delete_out" | jq -r '.status // empty')"
 check_cmd "delete status is deleted or deleting" bash -c "echo \"\$1\" | grep -qE 'deleted|deleting'" _ "$DELETE_STATUS"

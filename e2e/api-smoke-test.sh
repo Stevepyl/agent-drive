@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# drive9 API smoke test against a live drive9-server deployment.
+# agent-drive API smoke test against a live agent-drive-server deployment.
 #
 # Tenant mode:
 #  - Fresh (default): POST /v1/provision a new tenant, then run the suite.
-#  - Existing (DRIVE9_API_KEY set): skip provision and reuse the tenant the
+#  - Existing (AGENT_DRIVE_API_KEY set): skip provision and reuse the tenant the
 #    key belongs to. Step 1 skips provision and emits SKIP checks so the
 #    PASS/FAIL/SKIP/TOTAL accounting stays consistent. The upload-limit
 #    boundary check (step 15) defaults to OFF in this mode because reserving
@@ -14,7 +14,7 @@
 #
 # Coverage:
 #  1) Provision tenant (expect 202, tenant_id + api_key + status)
-#     - honors DRIVE9_API_KEY: skips provision when set
+#     - honors AGENT_DRIVE_API_KEY: skips provision when set
 #  2) Poll tenant status via GET /v1/status until active
 #  3) Root list
 #  4) Nested mkdir (multi-level directories)
@@ -34,9 +34,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-API_KEY="${DRIVE9_API_KEY:-}"
-DRIVE9_IMAGE_FIXTURE_PATH="${DRIVE9_IMAGE_FIXTURE_PATH:-$SCRIPT_DIR/fixtures/cat03.jpg}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+API_KEY="${AGENT_DRIVE_API_KEY:-}"
+AGENT_DRIVE_IMAGE_FIXTURE_PATH="${AGENT_DRIVE_IMAGE_FIXTURE_PATH:-$SCRIPT_DIR/fixtures/cat03.jpg}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-300}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 RUN_LARGE_FILE="${RUN_LARGE_FILE:-1}"
@@ -232,20 +232,20 @@ wait_grep_contains_path() {
 }
 
 if [ -n "$API_KEY" ]; then
-  TENANT_MODE="existing (DRIVE9_API_KEY)"
+  TENANT_MODE="existing (AGENT_DRIVE_API_KEY)"
 else
   TENANT_MODE="fresh provision"
 fi
 
 echo "========================================================"
-echo "  drive9 API smoke test"
+echo "  agent-drive API smoke test"
 echo "  Base URL : $BASE"
 echo "  Tenant   : $TENANT_MODE"
-echo "  Image fixture : $DRIVE9_IMAGE_FIXTURE_PATH"
+echo "  Image fixture : $AGENT_DRIVE_IMAGE_FIXTURE_PATH"
 echo "  Started  : $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo "========================================================"
 
-check_cmd "local image fixture exists" test -s "$DRIVE9_IMAGE_FIXTURE_PATH"
+check_cmd "local image fixture exists" test -s "$AGENT_DRIVE_IMAGE_FIXTURE_PATH"
 
 TS="$(date +%s)"
 ROOT_DIR="team-${TS}"
@@ -253,11 +253,11 @@ BACKEND_DIR="${ROOT_DIR}/backend/go"
 FRONTEND_DIR="${ROOT_DIR}/frontend/web"
 BATCH_DIR="${ROOT_DIR}/batch"
 LARGE_FILE_BYTES=$((LARGE_FILE_MB * 1024 * 1024))
-LARGE_FILE_LOCAL="/tmp/drive9-e2e-large-${TS}.bin"
-LARGE_FILE_DOWNLOADED="/tmp/drive9-e2e-large-${TS}.download.bin"
+LARGE_FILE_LOCAL="/tmp/agent-drive-e2e-large-${TS}.bin"
+LARGE_FILE_DOWNLOADED="/tmp/agent-drive-e2e-large-${TS}.download.bin"
 LARGE_REMOTE_DIR="${ROOT_DIR}/large"
 LARGE_REMOTE_FILE="${LARGE_REMOTE_DIR}/blob-${LARGE_FILE_MB}m.bin"
-IMAGE_LOCAL="/tmp/drive9-e2e-image-${TS}.jpg"
+IMAGE_LOCAL="/tmp/agent-drive-e2e-image-${TS}.jpg"
 IMAGE_REMOTE="${ROOT_DIR}/assets/icon-${TS}.jpg"
 SEM_TEXT_TARGET="${ROOT_DIR}/notes/cat-story-${TS}.txt"
 SEM_TEXT_OTHER="${ROOT_DIR}/notes/dog-story-${TS}.txt"
@@ -278,7 +278,7 @@ if [ -z "$API_KEY" ]; then
   check_cmd "provision response status is provisioning or active (got=$INIT_STATUS)" bash -c 'case "$1" in provisioning|active) exit 0;; *) exit 1;; esac' _ "$INIT_STATUS"
   check_cmd "provision response contains api_key, status, tenant_id" bash -c "echo \"\$1\" | jq -e '.api_key and .status and .tenant_id' >/dev/null" _ "$body"
 else
-  info "using existing DRIVE9_API_KEY (skip provision)"
+  info "using existing AGENT_DRIVE_API_KEY (skip provision)"
   skip_check "POST /v1/provision returns 202"
   skip_check "response contains tenant_id"
   skip_check "response contains api_key"
@@ -392,7 +392,7 @@ check_eq "find by name returns yaml file" "$find_has_yaml" "true"
 
 step "8" "Image upload and query"
 mkdir -p "$(dirname "$IMAGE_LOCAL")"
-cp "$DRIVE9_IMAGE_FIXTURE_PATH" "$IMAGE_LOCAL"
+cp "$AGENT_DRIVE_IMAGE_FIXTURE_PATH" "$IMAGE_LOCAL"
 check_cmd "local jpg fixture exists" test -s "$IMAGE_LOCAL"
 
 IMAGE_BYTES=$(wc -c < "$IMAGE_LOCAL" | tr -d ' ')
@@ -484,7 +484,7 @@ with open(file_path, "rb") as data_file:
         lower_headers = {k.lower() for k in headers}
         if p.get("checksum_crc32c") and "x-amz-checksum-crc32c" not in lower_headers and "x-goog-hash" not in lower_headers:
             req.add_header("x-amz-checksum-crc32c", p["checksum_crc32c"])
-        elif p.get("checksum_sha256") and "x-amz-checksum-sha256" not in lower_headers and "x-goog-meta-drive9-sha256" not in lower_headers:
+        elif p.get("checksum_sha256") and "x-amz-checksum-sha256" not in lower_headers and "x-goog-meta-agent-drive-sha256" not in lower_headers:
             req.add_header("x-amz-checksum-sha256", p["checksum_sha256"])
 
         with urllib.request.urlopen(req, timeout=300) as resp:
@@ -591,13 +591,13 @@ fi
 
 step "12" "Copy, hardlink, rename, delete"
 copy_body="$(mktemp)"
-copy_code=$(curl -sS -o "$copy_body" -w "%{http_code}" -X POST -H "Authorization: Bearer $API_KEY" -H "X-Dat9-Copy-Source: /$ROOT_DIR/README.md" "$BASE/v1/fs/$ROOT_DIR/README-copy.md?copy")
+copy_code=$(curl -sS -o "$copy_body" -w "%{http_code}" -X POST -H "Authorization: Bearer $API_KEY" -H "X-Agent-Drive-Copy-Source: /$ROOT_DIR/README.md" "$BASE/v1/fs/$ROOT_DIR/README-copy.md?copy")
 copy_attempt=1
 while [ "$copy_code" = "429" ] && [ "$copy_attempt" -lt "$REQUEST_MAX_RETRIES" ]; do
   info "throttled (429), retrying ${copy_attempt}/${REQUEST_MAX_RETRIES}: copy"
   copy_attempt=$((copy_attempt + 1))
   sleep "$REQUEST_RETRY_SLEEP_S"
-  copy_code=$(curl -sS -o "$copy_body" -w "%{http_code}" -X POST -H "Authorization: Bearer $API_KEY" -H "X-Dat9-Copy-Source: /$ROOT_DIR/README.md" "$BASE/v1/fs/$ROOT_DIR/README-copy.md?copy")
+  copy_code=$(curl -sS -o "$copy_body" -w "%{http_code}" -X POST -H "Authorization: Bearer $API_KEY" -H "X-Agent-Drive-Copy-Source: /$ROOT_DIR/README.md" "$BASE/v1/fs/$ROOT_DIR/README-copy.md?copy")
 done
 check_eq "POST ?copy returns 200" "$copy_code" "200"
 rm -f "$copy_body"
@@ -609,13 +609,13 @@ code=$(http_code "$resp")
 check_eq "PUT hardlink source returns 200" "$code" "200"
 
 hardlink_body="$(mktemp)"
-hardlink_code=$(curl -sS -o "$hardlink_body" -w "%{http_code}" -X POST -H "Authorization: Bearer $API_KEY" -H "X-Dat9-Hardlink-Source: /$hardlink_src" "$BASE/v1/fs/$hardlink_dst?hardlink=1")
+hardlink_code=$(curl -sS -o "$hardlink_body" -w "%{http_code}" -X POST -H "Authorization: Bearer $API_KEY" -H "X-Agent-Drive-Hardlink-Source: /$hardlink_src" "$BASE/v1/fs/$hardlink_dst?hardlink=1")
 hardlink_attempt=1
 while [ "$hardlink_code" = "429" ] && [ "$hardlink_attempt" -lt "$REQUEST_MAX_RETRIES" ]; do
   info "throttled (429), retrying ${hardlink_attempt}/${REQUEST_MAX_RETRIES}: hardlink"
   hardlink_attempt=$((hardlink_attempt + 1))
   sleep "$REQUEST_RETRY_SLEEP_S"
-  hardlink_code=$(curl -sS -o "$hardlink_body" -w "%{http_code}" -X POST -H "Authorization: Bearer $API_KEY" -H "X-Dat9-Hardlink-Source: /$hardlink_src" "$BASE/v1/fs/$hardlink_dst?hardlink=1")
+  hardlink_code=$(curl -sS -o "$hardlink_body" -w "%{http_code}" -X POST -H "Authorization: Bearer $API_KEY" -H "X-Agent-Drive-Hardlink-Source: /$hardlink_src" "$BASE/v1/fs/$hardlink_dst?hardlink=1")
 done
 check_eq "POST ?hardlink returns 200" "$hardlink_code" "200"
 rm -f "$hardlink_body"
@@ -626,10 +626,10 @@ hardlink_src_head=$(curl -sS -D "$hardlink_src_headers" -o /dev/null -w "%{http_
 hardlink_dst_head=$(curl -sS -D "$hardlink_dst_headers" -o /dev/null -w "%{http_code}" -I -H "Authorization: Bearer $API_KEY" "$BASE/v1/fs/$hardlink_dst")
 check_eq "HEAD hardlink source returns 200" "$hardlink_src_head" "200"
 check_eq "HEAD hardlink link returns 200" "$hardlink_dst_head" "200"
-hardlink_src_id=$(header_value "$hardlink_src_headers" "X-Dat9-Resource-ID")
-hardlink_dst_id=$(header_value "$hardlink_dst_headers" "X-Dat9-Resource-ID")
-hardlink_src_nlink=$(header_value "$hardlink_src_headers" "X-Dat9-Nlink")
-hardlink_dst_nlink=$(header_value "$hardlink_dst_headers" "X-Dat9-Nlink")
+hardlink_src_id=$(header_value "$hardlink_src_headers" "X-Agent-Drive-Resource-ID")
+hardlink_dst_id=$(header_value "$hardlink_dst_headers" "X-Agent-Drive-Resource-ID")
+hardlink_src_nlink=$(header_value "$hardlink_src_headers" "X-Agent-Drive-Nlink")
+hardlink_dst_nlink=$(header_value "$hardlink_dst_headers" "X-Agent-Drive-Nlink")
 rm -f "$hardlink_src_headers" "$hardlink_dst_headers"
 check_cmd "hardlink source resource_id is present" test -n "$hardlink_src_id"
 check_eq "hardlink resource_id matches source" "$hardlink_dst_id" "$hardlink_src_id"
@@ -646,13 +646,13 @@ check_eq "GET hardlink source returns 200" "$code" "200"
 check_eq "writing hardlink updates source content" "$body" "hardlink-updated-${TS}"
 
 rename_body="$(mktemp)"
-rename_code=$(curl -sS -o "$rename_body" -w "%{http_code}" -X POST -H "Authorization: Bearer $API_KEY" -H "X-Dat9-Rename-Source: /$BACKEND_DIR/config.yaml" "$BASE/v1/fs/$BACKEND_DIR/config-renamed.yaml?rename")
+rename_code=$(curl -sS -o "$rename_body" -w "%{http_code}" -X POST -H "Authorization: Bearer $API_KEY" -H "X-Agent-Drive-Rename-Source: /$BACKEND_DIR/config.yaml" "$BASE/v1/fs/$BACKEND_DIR/config-renamed.yaml?rename")
 rename_attempt=1
 while [ "$rename_code" = "429" ] && [ "$rename_attempt" -lt "$REQUEST_MAX_RETRIES" ]; do
   info "throttled (429), retrying ${rename_attempt}/${REQUEST_MAX_RETRIES}: rename"
   rename_attempt=$((rename_attempt + 1))
   sleep "$REQUEST_RETRY_SLEEP_S"
-  rename_code=$(curl -sS -o "$rename_body" -w "%{http_code}" -X POST -H "Authorization: Bearer $API_KEY" -H "X-Dat9-Rename-Source: /$BACKEND_DIR/config.yaml" "$BASE/v1/fs/$BACKEND_DIR/config-renamed.yaml?rename")
+  rename_code=$(curl -sS -o "$rename_body" -w "%{http_code}" -X POST -H "Authorization: Bearer $API_KEY" -H "X-Agent-Drive-Rename-Source: /$BACKEND_DIR/config.yaml" "$BASE/v1/fs/$BACKEND_DIR/config-renamed.yaml?rename")
 done
 check_eq "POST ?rename returns 200" "$rename_code" "200"
 rm -f "$rename_body"
@@ -782,7 +782,7 @@ with open(file_path, "rb") as data_file:
         lower_headers = {k.lower() for k in headers}
         if p.get("checksum_crc32c") and "x-amz-checksum-crc32c" not in lower_headers and "x-goog-hash" not in lower_headers:
             req.add_header("x-amz-checksum-crc32c", p["checksum_crc32c"])
-        elif p.get("checksum_sha256") and "x-amz-checksum-sha256" not in lower_headers and "x-goog-meta-drive9-sha256" not in lower_headers:
+        elif p.get("checksum_sha256") and "x-amz-checksum-sha256" not in lower_headers and "x-goog-meta-agent-drive-sha256" not in lower_headers:
             req.add_header("x-amz-checksum-sha256", p["checksum_sha256"])
 
         with urllib.request.urlopen(req, timeout=300) as resp:
@@ -924,7 +924,7 @@ fi
 
 rm -f "$IMAGE_LOCAL"
 
-if [ -n "$API_KEY" ] && [ -n "${DRIVE9_API_KEY:-}" ]; then
+if [ -n "$API_KEY" ] && [ -n "${AGENT_DRIVE_API_KEY:-}" ]; then
   step "16" "Cleanup test tree (existing tenant mode)"
   resp=$(curl_body_code DELETE "$BASE/v1/fs/$ROOT_DIR?recursive" "$API_KEY")
   code=$(http_code "$resp")

@@ -26,8 +26,8 @@ set -euo pipefail
 
 while IFS= read -r setting; do
   unset "$setting"
-done < <(compgen -v | grep -E '^(DRIVE9_OBJECT_STORE_|DRIVE9_MINIO_|MINIO_)' || true)
-unset DRIVE9_S3_ENDPOINT DRIVE9_S3_BUCKET
+done < <(compgen -v | grep -E '^(AGENT_DRIVE_OBJECT_STORE_|AGENT_DRIVE_MINIO_|MINIO_)' || true)
+unset AGENT_DRIVE_S3_ENDPOINT AGENT_DRIVE_S3_BUCKET
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -303,9 +303,9 @@ EOF
 }
 
 new_harness() {
-  HARNESS_DIR="$(mktemp -d "${TMPDIR:-/tmp}/drive9-object-store-test.XXXXXX")"
+  HARNESS_DIR="$(mktemp -d "${TMPDIR:-/tmp}/agent-drive-object-store-test.XXXXXX")"
   FAKE_BIN_DIR="$HARNESS_DIR/bin"
-  export DRIVE9_OBJECT_STORE_BINARY="$FAKE_BIN_DIR/object-store"
+  export AGENT_DRIVE_OBJECT_STORE_BINARY="$FAKE_BIN_DIR/object-store"
   FAKE_RUN_DIR="$HARNESS_DIR/run"
   FAKE_STATE="$FAKE_RUN_DIR/state"
   mkdir -p "$FAKE_BIN_DIR" "$FAKE_RUN_DIR"
@@ -352,17 +352,17 @@ test_first_unhealthy_second_healthy() {
   new_harness
   write_fake_object_store
   local rc=0
-  DRIVE9_OBJECT_STORE_PORT=$FAKE_PORT FAKE_HEALTHY_IMAGES="registry.invalid/good:tag" \
-    DRIVE9_OBJECT_STORE_IMAGE=registry.invalid/bad:tag \
-    DRIVE9_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/good:tag \
-    DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=3 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" FAKE_HEALTHY_IMAGES="registry.invalid/good:tag" \
+  AGENT_DRIVE_OBJECT_STORE_PORT=$FAKE_PORT FAKE_HEALTHY_IMAGES="registry.invalid/good:tag" \
+    AGENT_DRIVE_OBJECT_STORE_IMAGE=registry.invalid/bad:tag \
+    AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/good:tag \
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=3 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" FAKE_HEALTHY_IMAGES="registry.invalid/good:tag" \
     bash "$SCRIPT_DIR/local-object-store.sh" ensure >"$FAKE_RUN_DIR/ensure.log" 2>&1 || rc=$?
   check_eq "ensure exit status" "$rc" "0"
   check_eq "second candidate was run" "$(read_state run_image | tail -1)" "registry.invalid/good:tag"
   check_eq "unhealthy candidate removed" "$(grep -c '^removed=' "$FAKE_STATE" || true)" "1"
   check_eq "binary fallback not used" "$(grep -c '^invoked' "$FAKE_STATE" || true)" "0"
-  DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=3 PATH="$FAKE_BIN_DIR:$PATH" \
-    DRIVE9_OBJECT_STORE_PORT=$FAKE_PORT bash "$SCRIPT_DIR/local-object-store.sh" status >/dev/null 2>&1 || rc=$?
+  AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=3 PATH="$FAKE_BIN_DIR:$PATH" \
+    AGENT_DRIVE_OBJECT_STORE_PORT=$FAKE_PORT bash "$SCRIPT_DIR/local-object-store.sh" status >/dev/null 2>&1 || rc=$?
   check_eq "status healthy afterwards" "$rc" "0"
   teardown_harness
 }
@@ -374,10 +374,10 @@ test_all_unhealthy_falls_back_to_binary() {
   new_harness
   write_fake_object_store
   local rc=0
-  DRIVE9_OBJECT_STORE_PORT=$FAKE_PORT FAKE_HEALTHY_IMAGES="" \
-    DRIVE9_OBJECT_STORE_IMAGE=registry.invalid/bad1:tag \
-    DRIVE9_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/bad2:tag \
-    DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=2 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
+  AGENT_DRIVE_OBJECT_STORE_PORT=$FAKE_PORT FAKE_HEALTHY_IMAGES="" \
+    AGENT_DRIVE_OBJECT_STORE_IMAGE=registry.invalid/bad1:tag \
+    AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/bad2:tag \
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=2 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
     bash "$SCRIPT_DIR/local-object-store.sh" ensure >"$FAKE_RUN_DIR/ensure.log" 2>&1 || rc=$?
   check_eq "ensure exit status" "$rc" "0"
   check_eq "first candidate attempted" "$(grep -c '^run_image=registry.invalid/bad1:tag$' "$FAKE_STATE" || true)" "1"
@@ -393,18 +393,18 @@ test_preexisting_unhealthy_container_replaced() {
   echo "--- C: pre-existing unhealthy container is replaced"
   new_harness
   # Pre-existing container: exists + "running", but no server behind it.
-  : >"$FAKE_RUN_DIR/drive9-local-object-store.exists"
+  : >"$FAKE_RUN_DIR/agent-drive-local-object-store.exists"
   local rc=0
-  DRIVE9_OBJECT_STORE_PORT=$FAKE_PORT FAKE_HEALTHY_IMAGES="registry.invalid/good:tag" \
-    DRIVE9_OBJECT_STORE_IMAGE=registry.invalid/bad:tag \
-    DRIVE9_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/good:tag \
-    DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=2 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
+  AGENT_DRIVE_OBJECT_STORE_PORT=$FAKE_PORT FAKE_HEALTHY_IMAGES="registry.invalid/good:tag" \
+    AGENT_DRIVE_OBJECT_STORE_IMAGE=registry.invalid/bad:tag \
+    AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/good:tag \
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=2 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
     bash "$SCRIPT_DIR/local-object-store.sh" ensure >"$FAKE_RUN_DIR/ensure.log" 2>&1 || rc=$?
   check_eq "ensure exit status" "$rc" "0"
-  check_eq "pre-existing container removed first" "$(head -1 "$FAKE_STATE")" "removed=drive9-local-object-store"
+  check_eq "pre-existing container removed first" "$(head -1 "$FAKE_STATE")" "removed=agent-drive-local-object-store"
   check_eq "primary image retried after removal" "$(grep -c '^run_image=registry.invalid/bad:tag$' "$FAKE_STATE" || true)" "1"
   check_eq "second candidate was run" "$(read_state run_image | tail -1)" "registry.invalid/good:tag"
-  check_eq "status healthy afterwards" "$([ -f "$FAKE_RUN_DIR/drive9-local-object-store.pid" ] && echo 0 || echo 1)" "0"
+  check_eq "status healthy afterwards" "$([ -f "$FAKE_RUN_DIR/agent-drive-local-object-store.pid" ] && echo 0 || echo 1)" "0"
   teardown_harness
 }
 
@@ -413,27 +413,27 @@ test_preexisting_unhealthy_container_replaced() {
 test_preexisting_unhealthy_single_image_recreated() {
 	echo "--- C2: pre-existing unhealthy container, default single image"
 	new_harness
-	: >"$FAKE_RUN_DIR/drive9-local-object-store.exists"
+	: >"$FAKE_RUN_DIR/agent-drive-local-object-store.exists"
 	local image rc=0
 	image=$(
 		source "$SCRIPT_DIR/object-store-config.sh"
 		printf '%s' "$OBJECT_STORE_DEFAULT_IMAGE"
 	)
-	DRIVE9_S3_BACKEND=s3 DRIVE9_OBJECT_STORE_PORT="$FAKE_PORT" \
-		DRIVE9_OBJECT_STORE_FALLBACK_IMAGE= \
-		DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=2 \
+	AGENT_DRIVE_S3_BACKEND=s3 AGENT_DRIVE_OBJECT_STORE_PORT="$FAKE_PORT" \
+		AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE= \
+		AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=2 \
 		PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" \
 		FAKE_RUN_DIR="$FAKE_RUN_DIR" FAKE_HEALTHY_IMAGES="$image" \
 		bash "$SCRIPT_DIR/local-object-store.sh" apply \
 		>"$FAKE_RUN_DIR/exports" 2>"$FAKE_RUN_DIR/ensure.log" || rc=$?
 	check_eq "required S3 recovers without a host binary" "$rc" 0
 	check_eq "leftover removed before recreation" \
-		"$(head -1 "$FAKE_STATE")" "removed=drive9-local-object-store"
+		"$(head -1 "$FAKE_STATE")" "removed=agent-drive-local-object-store"
 	check_eq "default image recreated" "$(read_state run_image)" "$image"
 	check_eq "only one image attempted" \
 		"$(grep -c '^run_image=' "$FAKE_STATE" || true)" 1
 	check_eq "S3 exports emitted after recovery" \
-		"$(grep -c '^export DRIVE9_S3_BUCKET=' "$FAKE_RUN_DIR/exports" || true)" 1
+		"$(grep -c '^export AGENT_DRIVE_S3_BUCKET=' "$FAKE_RUN_DIR/exports" || true)" 1
 	teardown_harness
 }
 
@@ -449,9 +449,9 @@ test_object_store_first_unhealthy() {
   local t0 elapsed
   t0=$(date +%s)
   CLI_SOURCE=invalid OBJECT_BOOTSTRAP_ONLY=1 \
-    DRIVE9_OBJECT_STORE_IMAGE=registry.invalid/good:tag \
+    AGENT_DRIVE_OBJECT_STORE_IMAGE=registry.invalid/good:tag \
     FAKE_HEALTHY_IMAGES="registry.invalid/good:tag" \
-    DRIVE9_OBJECT_STORE_PORT=$FAKE_PORT PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
+    AGENT_DRIVE_OBJECT_STORE_PORT=$FAKE_PORT PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
     bash "$REPO_ROOT/e2e/object-store-smoke-test.sh" >"$FAKE_RUN_DIR/suite.log" 2>&1 || rc=$?
   elapsed=$(( $(date +%s) - t0 ))
   check_eq "bootstrap exit status" "$rc" "0"
@@ -469,10 +469,10 @@ test_object_store_binary_fallback() {
   write_fake_object_store
   local rc=0
   CLI_SOURCE=invalid OBJECT_BOOTSTRAP_ONLY=1 \
-    DRIVE9_OBJECT_STORE_IMAGE=registry.invalid/bad1:tag \
-    DRIVE9_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/bad2:tag \
+    AGENT_DRIVE_OBJECT_STORE_IMAGE=registry.invalid/bad1:tag \
+    AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/bad2:tag \
     FAKE_HEALTHY_IMAGES="" \
-    DRIVE9_OBJECT_STORE_PORT=$FAKE_PORT DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=2 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
+    AGENT_DRIVE_OBJECT_STORE_PORT=$FAKE_PORT AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=2 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
     bash "$REPO_ROOT/e2e/object-store-smoke-test.sh" >"$FAKE_RUN_DIR/suite.log" 2>&1 || rc=$?
   check_eq "bootstrap exit status" "$rc" "0"
   check_eq "both candidates attempted" "$(grep -c '^run_image=' "$FAKE_STATE" || true)" "2"
@@ -486,10 +486,10 @@ test_object_store_total_failure() {
   new_harness
   local rc=0
   CLI_SOURCE=invalid OBJECT_BOOTSTRAP_ONLY=1 \
-    DRIVE9_OBJECT_STORE_IMAGE=registry.invalid/bad1:tag \
-    DRIVE9_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/bad2:tag \
+    AGENT_DRIVE_OBJECT_STORE_IMAGE=registry.invalid/bad1:tag \
+    AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/bad2:tag \
     FAKE_HEALTHY_IMAGES="" \
-    DRIVE9_OBJECT_STORE_PORT=$FAKE_PORT DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=2 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
+    AGENT_DRIVE_OBJECT_STORE_PORT=$FAKE_PORT AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=2 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
     bash "$REPO_ROOT/e2e/object-store-smoke-test.sh" >"$FAKE_RUN_DIR/suite.log" 2>&1 || rc=$?
   check_eq "exit status" "$rc" "1"
   check_eq "guidance printed" "$(grep -c 'FAIL need docker, podman, or an object-store binary' "$FAKE_RUN_DIR/suite.log" || true)" "1"
@@ -512,11 +512,11 @@ test_stalled_http_probe_recovers_local_object_store() {
   local t0
   t0=$(date +%s)
   run_with_watchdog 60 "$FAKE_RUN_DIR/ensure.log" env \
-    DRIVE9_OBJECT_STORE_PORT=$FAKE_PORT FAKE_HEALTHY_IMAGES="registry.invalid/good:tag" \
+    AGENT_DRIVE_OBJECT_STORE_PORT=$FAKE_PORT FAKE_HEALTHY_IMAGES="registry.invalid/good:tag" \
     FAKE_STALL_IMAGES="registry.invalid/stall:tag" \
-    DRIVE9_OBJECT_STORE_IMAGE=registry.invalid/stall:tag \
-    DRIVE9_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/good:tag \
-    DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=4 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
+    AGENT_DRIVE_OBJECT_STORE_IMAGE=registry.invalid/stall:tag \
+    AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/good:tag \
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=4 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
     bash "$SCRIPT_DIR/local-object-store.sh" ensure || rc=$?
   local elapsed=$(( $(date +%s) - t0 ))
   check_eq "ensure exit status (124 = watchdog fired)" "$rc" "0"
@@ -537,11 +537,11 @@ test_stalled_http_probe_recovers_object_store() {
   t0=$(date +%s)
   run_with_watchdog 60 "$FAKE_RUN_DIR/suite.log" env \
     CLI_SOURCE=invalid OBJECT_BOOTSTRAP_ONLY=1 \
-    DRIVE9_OBJECT_STORE_IMAGE=registry.invalid/stall:tag \
-    DRIVE9_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/good:tag \
+    AGENT_DRIVE_OBJECT_STORE_IMAGE=registry.invalid/stall:tag \
+    AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE=registry.invalid/good:tag \
     FAKE_HEALTHY_IMAGES="registry.invalid/good:tag" \
     FAKE_STALL_IMAGES="registry.invalid/stall:tag" \
-    DRIVE9_OBJECT_STORE_PORT=$FAKE_PORT DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=4 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
+    AGENT_DRIVE_OBJECT_STORE_PORT=$FAKE_PORT AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=4 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
     bash "$REPO_ROOT/e2e/object-store-smoke-test.sh" || rc=$?
   local elapsed=$(( $(date +%s) - t0 ))
   check_eq "bootstrap exit status (124 = watchdog fired)" "$rc" "0"
@@ -559,7 +559,7 @@ test_stalled_http_probe_recovers_object_store() {
 # watchdog): with the value accepted verbatim, curl's --max-time 0 removes
 # the limit and the preflight probe hangs until the watchdog kills it.
 test_zero_probe_timeout_is_sanitized_local_object_store() {
-  echo "--- I: local-object-store sanitizes DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S=0"
+  echo "--- I: local-object-store sanitizes AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S=0"
   new_harness
   local rc=0
   local t0 elapsed
@@ -567,10 +567,10 @@ test_zero_probe_timeout_is_sanitized_local_object_store() {
   python3 "$FAKE_BIN_DIR/fake_stall.py" "$FAKE_PORT" >/dev/null 2>&1 &
   echo $! >"$FAKE_RUN_DIR/leftover-stall.pid"
   run_with_watchdog 60 "$FAKE_RUN_DIR/ensure.log" env \
-    DRIVE9_OBJECT_STORE_PORT=$FAKE_PORT DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S=0 \
-    DRIVE9_OBJECT_STORE_IMAGE=registry.invalid/good:tag \
-    DRIVE9_OBJECT_STORE_FALLBACK_IMAGE="" \
-    DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=6 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
+    AGENT_DRIVE_OBJECT_STORE_PORT=$FAKE_PORT AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S=0 \
+    AGENT_DRIVE_OBJECT_STORE_IMAGE=registry.invalid/good:tag \
+    AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE="" \
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=6 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
     bash "$SCRIPT_DIR/local-object-store.sh" ensure || rc=$?
   elapsed=$(( $(date +%s) - t0 ))
   check_eq "bounded failure, not a hang (rc=1; 124 = watchdog)" "$rc" "1"
@@ -580,7 +580,7 @@ test_zero_probe_timeout_is_sanitized_local_object_store() {
 
 # Test J: the same 0-value sanitation for object-store's one-shot preflight.
 test_zero_probe_timeout_is_sanitized_object_store() {
-  echo "--- J: object-store sanitizes DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S=0"
+  echo "--- J: object-store sanitizes AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S=0"
   new_harness
   local rc=0
   local t0 elapsed
@@ -589,10 +589,10 @@ test_zero_probe_timeout_is_sanitized_object_store() {
   echo $! >"$FAKE_RUN_DIR/leftover-stall.pid"
   run_with_watchdog 60 "$FAKE_RUN_DIR/suite.log" env \
     CLI_SOURCE=invalid OBJECT_BOOTSTRAP_ONLY=1 \
-    DRIVE9_OBJECT_STORE_PORT=$FAKE_PORT DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S=0 \
-    DRIVE9_OBJECT_STORE_IMAGE=registry.invalid/good:tag \
-    DRIVE9_OBJECT_STORE_FALLBACK_IMAGE="" \
-    DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=6 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
+    AGENT_DRIVE_OBJECT_STORE_PORT=$FAKE_PORT AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S=0 \
+    AGENT_DRIVE_OBJECT_STORE_IMAGE=registry.invalid/good:tag \
+    AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE="" \
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=6 PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
     bash "$REPO_ROOT/e2e/object-store-smoke-test.sh" || rc=$?
   elapsed=$(( $(date +%s) - t0 ))
   check_eq "bounded failure, not a hang (rc=1; 124 = watchdog)" "$rc" "1"
@@ -603,16 +603,16 @@ test_zero_probe_timeout_is_sanitized_object_store() {
 test_generic_configuration_precedence() {
   echo "--- K: generic settings override legacy aliases, including empty fallback"
   local got
-  got=$(env -i PATH="$PATH" DRIVE9_OBJECT_STORE_IMAGE=generic-image MINIO_IMAGE=legacy-image \
-    DRIVE9_OBJECT_STORE_FALLBACK_IMAGE= DRIVE9_MINIO_FALLBACK_IMAGE=legacy-fallback \
-    bash -uc 'source "$1"; printf "%s|%s|%s|%s" "$DRIVE9_OBJECT_STORE_IMAGE" "$DRIVE9_OBJECT_STORE_FALLBACK_IMAGE" "$DRIVE9_OBJECT_STORE_HEALTH_PATH" "$DRIVE9_OBJECT_STORE_BINARY"' \
+  got=$(env -i PATH="$PATH" AGENT_DRIVE_OBJECT_STORE_IMAGE=generic-image MINIO_IMAGE=legacy-image \
+    AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE= AGENT_DRIVE_MINIO_FALLBACK_IMAGE=legacy-fallback \
+    bash -uc 'source "$1"; printf "%s|%s|%s|%s" "$AGENT_DRIVE_OBJECT_STORE_IMAGE" "$AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE" "$AGENT_DRIVE_OBJECT_STORE_HEALTH_PATH" "$AGENT_DRIVE_OBJECT_STORE_BINARY"' \
     _ "$SCRIPT_DIR/object-store-config.sh")
   check_eq "generic and explicitly empty settings win" "$got" 'generic-image||/health/ready|rustfs'
-  got=$(env -i PATH="$PATH" MINIO_IMAGE=legacy-image DRIVE9_MINIO_PORT=18000 DRIVE9_MINIO_USER=legacy-key \
-    bash -uc 'source "$1"; printf "%s|%s|%s|%s|%s" "$DRIVE9_OBJECT_STORE_IMAGE" "$DRIVE9_OBJECT_STORE_PORT" "$DRIVE9_OBJECT_STORE_ACCESS_KEY" "$DRIVE9_OBJECT_STORE_HEALTH_PATH" "$DRIVE9_OBJECT_STORE_BINARY"' \
+  got=$(env -i PATH="$PATH" MINIO_IMAGE=legacy-image AGENT_DRIVE_MINIO_PORT=18000 AGENT_DRIVE_MINIO_USER=legacy-key \
+    bash -uc 'source "$1"; printf "%s|%s|%s|%s|%s" "$AGENT_DRIVE_OBJECT_STORE_IMAGE" "$AGENT_DRIVE_OBJECT_STORE_PORT" "$AGENT_DRIVE_OBJECT_STORE_ACCESS_KEY" "$AGENT_DRIVE_OBJECT_STORE_HEALTH_PATH" "$AGENT_DRIVE_OBJECT_STORE_BINARY"' \
     _ "$SCRIPT_DIR/object-store-config.sh" 2>/dev/null)
   check_eq "legacy aliases preserve old binary and probe" "$got" 'legacy-image|18000|legacy-key|/minio/health/live|minio'
-  got=$(env -i PATH="$PATH" DRIVE9_MINIO_PORT=18000 bash "$SCRIPT_DIR/local-minio.sh" env 2>/dev/null)
+  got=$(env -i PATH="$PATH" AGENT_DRIVE_MINIO_PORT=18000 bash "$SCRIPT_DIR/local-minio.sh" env 2>/dev/null)
   check_eq "deprecated script delegates configuration" "$(printf '%s' "$got" | grep -c "http://127.0.0.1:18000")" 1
 }
 
@@ -620,8 +620,8 @@ test_custom_health_path() {
   echo "--- L: custom generic health path is used by bootstrap"
   new_harness
   local rc=0
-  DRIVE9_OBJECT_STORE_PORT=$FAKE_PORT DRIVE9_OBJECT_STORE_IMAGE=registry.invalid/good:tag \
-    DRIVE9_OBJECT_STORE_HEALTH_PATH=/custom-ready DRIVE9_OBJECT_STORE_FALLBACK_IMAGE= \
+  AGENT_DRIVE_OBJECT_STORE_PORT=$FAKE_PORT AGENT_DRIVE_OBJECT_STORE_IMAGE=registry.invalid/good:tag \
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_PATH=/custom-ready AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE= \
     PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" FAKE_HEALTHY_IMAGES=registry.invalid/good:tag \
     bash "$SCRIPT_DIR/local-object-store.sh" ensure >"$FAKE_RUN_DIR/ensure.log" 2>&1 || rc=$?
   check_eq "custom-probe bootstrap status" "$rc" 0
@@ -633,13 +633,13 @@ test_required_s3_never_uses_mock() {
   echo "--- M: required S3 does not fall back to the mock"
   new_harness
   local rc=0
-  DRIVE9_S3_BACKEND=s3 DRIVE9_OBJECT_STORE_PORT=$FAKE_PORT \
-    DRIVE9_OBJECT_STORE_IMAGE=registry.invalid/bad:tag DRIVE9_OBJECT_STORE_FALLBACK_IMAGE= \
-    DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=2 \
+  AGENT_DRIVE_S3_BACKEND=s3 AGENT_DRIVE_OBJECT_STORE_PORT=$FAKE_PORT \
+    AGENT_DRIVE_OBJECT_STORE_IMAGE=registry.invalid/bad:tag AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE= \
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=2 \
     PATH="$FAKE_BIN_DIR:$PATH" FAKE_STATE="$FAKE_STATE" FAKE_RUN_DIR="$FAKE_RUN_DIR" \
     bash "$SCRIPT_DIR/local-object-store.sh" apply >"$FAKE_RUN_DIR/exports" 2>"$FAKE_RUN_DIR/ensure.log" || rc=$?
   check_eq "required S3 reports startup failure" "$rc" 1
-  check_eq "required S3 emits no mock exports" "$(grep -c '^export DRIVE9_S3_DIR=' "$FAKE_RUN_DIR/exports" || true)" 0
+  check_eq "required S3 emits no mock exports" "$(grep -c '^export AGENT_DRIVE_S3_DIR=' "$FAKE_RUN_DIR/exports" || true)" 0
   teardown_harness
 }
 

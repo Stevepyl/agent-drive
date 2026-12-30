@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deterministic Drive9 FUSE SQLite correctness workload.
+# Deterministic Agent Drive FUSE SQLite correctness workload.
 #
 # This script mounts a fresh writable namespace through real FUSE, runs SQLite
 # workloads in rollback-journal mode by default, verifies PRAGMA integrity_check,
@@ -13,10 +13,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/durability-contract.sh"
-drive9_e2e_init_durability ""
+agent_drive_e2e_init_durability ""
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-20}"
@@ -35,7 +35,7 @@ RUN_FUSE_SQLITE_WAL="${RUN_FUSE_SQLITE_WAL:-0}"
 RUN_FUSE_SQLITE_CHURN="${RUN_FUSE_SQLITE_CHURN:-0}"
 RUN_FUSE_SQLITE_CONCURRENCY="${RUN_FUSE_SQLITE_CONCURRENCY:-0}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 REQUEST_MAX_RETRIES="${REQUEST_MAX_RETRIES:-8}"
 REQUEST_RETRY_SLEEP_S="${REQUEST_RETRY_SLEEP_S:-2}"
@@ -137,13 +137,13 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   local unversioned_url versioned_url download_url
   detect_release_target || return 1
-  unversioned_url="$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
+  unversioned_url="${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" 2>/dev/null | tr -d '[:space:]' || true)
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" 2>/dev/null | tr -d '[:space:]' || true)
   fi
   download_url="$unversioned_url"
   if [ -n "$target_version" ]; then
-    versioned_url="$CLI_RELEASE_BASE_URL/drive9-$target_version-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
+    versioned_url="${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$target_version-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
     if curl -fsI "$versioned_url" >/dev/null 2>&1; then
       download_url="$versioned_url"
     fi
@@ -156,7 +156,7 @@ download_official_cli() {
     echo "downloaded version mismatch: expected=$CLI_RELEASE_VERSION actual=$actual_version" >&2
     return 1
   fi
-  echo "downloaded official drive9 $actual_version for $CLI_RELEASE_OS/$CLI_RELEASE_ARCH" >&2
+  echo "downloaded official agent-drive $actual_version for $CLI_RELEASE_OS/$CLI_RELEASE_ARCH" >&2
 }
 
 prepare_cli_binary() {
@@ -211,17 +211,17 @@ start_mount() {
   if [ -n "${FUSE_PROFILE:-}" ]; then
     mount_args+=(--profile "$FUSE_PROFILE")
   fi
-  if [ "$DRIVE9_E2E_DURABILITY_OVERRIDDEN" = "1" ]; then
-    mount_args+=("--durability=$DRIVE9_E2E_EFFECTIVE_DURABILITY")
+  if [ "$AGENT_DRIVE_E2E_DURABILITY_OVERRIDDEN" = "1" ]; then
+    mount_args+=("--durability=$AGENT_DRIVE_E2E_EFFECTIVE_DURABILITY")
   fi
   mount_args+=("$MOUNT_POINT")
   {
-    echo "=== drive9 sqlite mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive sqlite mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
     echo "root_remote=$ROOT_REMOTE"
-    drive9_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}"
+    agent_drive_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}"
   } >>"$MOUNT_LOG"
-  drive9_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}"
-  drive9 "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1 &
+  agent_drive_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}"
+  agent-drive "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1 &
   MOUNT_PID="$!"
 
   if wait_mount_state mounted; then
@@ -234,7 +234,7 @@ start_mount() {
 stop_mount() {
   set +e
   if [ -n "${MOUNT_POINT:-}" ] && is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
   fi
   if [ -n "${MOUNT_PID:-}" ] && kill -0 "$MOUNT_PID" >/dev/null 2>&1; then
@@ -247,7 +247,7 @@ stop_mount() {
 
 unmount_mount() {
   if is_mounted "$MOUNT_POINT"; then
-    if ! drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"; then
+    if ! agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"; then
       return 1
     fi
   fi
@@ -302,12 +302,12 @@ curl_body_code() {
 http_code() { printf '%s' "$1" | awk -F'__HTTP__' 'NF>1{print $2}' | tr -d '\n'; }
 json_body() { printf '%s' "$1" | sed '/__HTTP__/d'; }
 
-drive9_retry() {
+agent_drive_retry() {
   local attempt=1
   local out rc
   while :; do
     set +e
-    out=$(drive9 "$@" 2>&1)
+    out=$(agent-drive "$@" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -367,7 +367,7 @@ if workload_timeout_s > 0:
 
 
 def payload(kind, index):
-    seed = f"drive9-sqlite kind={kind} index={index}\n".encode()
+    seed = f"agent-drive-sqlite kind={kind} index={index}\n".encode()
     body = bytearray()
     for counter in range(8):
         body.extend(hashlib.sha256(seed + counter.to_bytes(4, "big")).digest())
@@ -375,7 +375,7 @@ def payload(kind, index):
 
 
 def large_payload(kind, index, round_no):
-    seed = f"drive9-sqlite-large kind={kind} index={index} round={round_no}\n".encode()
+    seed = f"agent-drive-sqlite-large kind={kind} index={index} round={round_no}\n".encode()
     body = bytearray()
     for counter in range(128):
         body.extend(hashlib.sha256(seed + counter.to_bytes(4, "big")).digest())
@@ -855,7 +855,7 @@ remote_snapshot_root() {
   printf '%s' "$REMOTE_SNAPSHOT"
 }
 
-echo "=== drive9 FUSE SQLite correctness ==="
+echo "=== agent-drive FUSE SQLite correctness ==="
 echo "BASE=$BASE"
 echo "CLI_SOURCE=$CLI_SOURCE"
 echo "FUSE_STRICT_PREREQS=$FUSE_STRICT_PREREQS"
@@ -921,9 +921,9 @@ if [ "$(uname -s)" = "Linux" ]; then
 fi
 
 echo "[1] provision tenant"
-if [ -n "$DRIVE9_API_KEY" ]; then
-  API_KEY="$DRIVE9_API_KEY"
-  check_eq "use provided DRIVE9_API_KEY" "true" "true"
+if [ -n "$AGENT_DRIVE_API_KEY" ]; then
+  API_KEY="$AGENT_DRIVE_API_KEY"
+  check_eq "use provided AGENT_DRIVE_API_KEY" "true" "true"
 else
   resp=$(curl_body_code POST "$BASE/v1/provision")
   code=$(http_code "$resp")
@@ -952,16 +952,16 @@ while :; do
 done
 check_eq "tenant becomes active" "$state" "active"
 
-echo "[3] prepare drive9 cli"
+echo "[3] prepare agent-drive cli"
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
-drive9() {
-  DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" "$CLI_BIN" "$@"
+agent-drive() {
+  AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" "$CLI_BIN" "$@"
 }
 
 TS="$(date +%s)"
-RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/drive9-fuse-sqlite-${TS}.XXXXXX")"
+RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/agent-drive-fuse-sqlite-${TS}.XXXXXX")"
 RUN_ID="$(basename "$RUN_ROOT")"
 MOUNT_POINT="$RUN_ROOT/mount"
 MOUNT_LOG="$RUN_ROOT/mount.log"
@@ -1004,7 +1004,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "[4] create remote root"
-drive9_retry fs mkdir "$ROOT_REMOTE" >/dev/null
+agent_drive_retry fs mkdir "$ROOT_REMOTE" >/dev/null
 check_eq "remote sqlite root" "$ROOT_REMOTE" "$ROOT_REMOTE"
 
 echo "[5] mount writable namespace"
@@ -1052,7 +1052,7 @@ if is_mounted "$MOUNT_POINT"; then
         check_eq "unmount SQLite remount" "true" "true"
         MOUNT_PID=""
         mkdir -p "$REMOTE_SNAPSHOT"
-        drive9_retry fs cp -r ":$WORK_REMOTE" "$REMOTE_SNAPSHOT" >/dev/null
+        agent_drive_retry fs cp -r ":$WORK_REMOTE" "$REMOTE_SNAPSHOT" >/dev/null
         REMOTE_WORK_SNAPSHOT="$(remote_snapshot_root)"
         verify_sqlite_tree "remote SQLite snapshot integrity_check and logical fingerprint match" "$REMOTE_WORK_SNAPSHOT" "$ACTUAL_REMOTE_JSON"
         assert_no_sqlite_shm_files "remote SQLite snapshot excludes transient shm sidecars" "$REMOTE_WORK_SNAPSHOT"
@@ -1066,7 +1066,7 @@ if is_mounted "$MOUNT_POINT"; then
 fi
 
 echo "[9] cleanup remote fixture"
-drive9_retry fs rm -r "$ROOT_REMOTE" >/dev/null || true
+agent_drive_retry fs rm -r "$ROOT_REMOTE" >/dev/null || true
 
 echo "RESULT: $PASS/$TOTAL passed, $FAIL failed"
 exit "$FAIL"

@@ -1,8 +1,8 @@
-# Drive9 Blackbox Harness
+# Agent Drive Blackbox Harness
 
-`blackbox/` contains the Drive9 blackbox test framework, organized into two layers:
+`blackbox/` contains the Agent Drive blackbox test framework, organized into two layers:
 
-- **`harness/`** — generic test framework + drive9 test environment (server startup, CLI build, FUSE mount, dependency management).
+- **`harness/`** — generic test framework + agent-drive test environment (server startup, CLI build, FUSE mount, dependency management).
 - **`suites/`** — test modules organized by group and module name: `suites/<group>/<module>/module.py`.
 
 ## Layout
@@ -18,7 +18,7 @@ blackbox/
     suite.py            auto-discovery: scan suites/*/*/module.py
     deps.py             DependencyManager: git clone, tool detection
     capabilities.py     host capability detection
-    provider.py         Drive9SuiteProvider: setup/cleanup lifecycle
+    provider.py         AgentDriveSuiteProvider: setup/cleanup lifecycle
     target.py           server/CLI/FUSE mount provider
   suites/
     community/          community test modules
@@ -29,7 +29,7 @@ blackbox/
       ltp_fs/
       ltp_syscalls/
       ...
-    drive9/             drive9 workflow modules
+    agent_drive/            agent-drive workflow modules
     custom/             case scenario modules
     juicefs/            JuiceFS-inspired rewrite modules
     git/                git official test modules
@@ -51,7 +51,7 @@ labels.
 ## Commands
 
 All commands use `python3 blackbox/run.py` directly. The default behavior uses
-the `drive9` binary found on PATH and reads server/auth from `~/.drive9/config`
+the `agent-drive` binary found on PATH and reads server/auth from `~/.agent-drive/config`
 (via the CLI's own credential resolver). No CLI build, no server provisioning.
 
 ```bash
@@ -69,13 +69,13 @@ python3 blackbox/run.py --group juicefs
 python3 blackbox/run.py --group community --label performance
 python3 blackbox/run.py --all --label functional
 
-# Specify a custom drive9 CLI path
-python3 blackbox/run.py --all --bin ./bin/drive9
+# Specify a custom agent-drive CLI path
+python3 blackbox/run.py --all --bin ./bin/agent-drive
 
 # Local server mode (user-built server binary, no auto-build).
-# Default object store is RustFS (DRIVE9_S3_BACKEND=auto|s3|mock).
+# Default object store is RustFS (AGENT_DRIVE_S3_BACKEND=auto|s3|mock).
 python3 blackbox/run.py --module community.pjdfstest \
-  --server-mode local --bin ./bin/drive9 --local-server ./bin/drive9-server
+  --server-mode local --bin ./bin/agent-drive --local-server ./bin/agent-drive-server
 
 # Bootstrap: prepare dependencies, then exit
 python3 blackbox/run.py --all --bootstrap --work-dir /tmp/bb
@@ -103,16 +103,16 @@ python3 blackbox/run.py --all --offline
 
 ## Server Modes
 
-- **`config` (default)**: Uses the `drive9` binary on PATH (or `--bin <path>`)
-  and lets the CLI resolve server URL and API key from `~/.drive9/config`. No
+- **`config` (default)**: Uses the `agent-drive` binary on PATH (or `--bin <path>`)
+  and lets the CLI resolve server URL and API key from `~/.agent-drive/config`. No
   CLI build, no server provisioning, no local server. This is the normal mode
-  for running against an existing drive9 deployment.
-- **`local`**: Starts `drive9-server` (`DRIVE9_TENANT_PROVIDER=local`) against
-  TiDB (`DRIVE9_LOCAL_DSN`, default `127.0.0.1:4000`, or a `pingcap/tidb`
+  for running against an existing agent-drive deployment.
+- **`local`**: Starts `agent-drive-server` (`AGENT_DRIVE_TENANT_PROVIDER=local`) against
+  TiDB (`AGENT_DRIVE_LOCAL_DSN`, default `127.0.0.1:4000`, or a `pingcap/tidb`
   container) and a real object store (`scripts/local-object-store.sh`, default
-  `127.0.0.1:19000`; `DRIVE9_S3_BACKEND=auto|s3|mock`). Requires `--local-server <path>`
+  `127.0.0.1:19000`; `AGENT_DRIVE_S3_BACKEND=auto|s3|mock`). Requires `--local-server <path>`
   pointing to a pre-built server binary and `--bin <path>` for the CLI. Neither
-  binary is built automatically. `--local-server` defaults to `DRIVE9_SERVER_BIN`
+  binary is built automatically. `--local-server` defaults to `AGENT_DRIVE_SERVER_BIN`
   when that env var is set. After healthz the harness `POST /v1/provision`,
   waits until `/v1/status` is `active`, and uses the returned JWT.
 
@@ -168,9 +168,9 @@ to override):
 1. **Module report** (`results/artifacts/<module>/report.md` + `report.json`)
 2. **Suite report** (`results/report.md` + `results/suite-report.json`)
 
-`drive9.workflow_perf` and `drive9.local_overlay_build` use `agent-drive` for
-the `Stevepyl/agent-drive` workload. `BLACKBOX_REPOS=drive9` still selects it.
-Use a new baseline for `agent-drive` because the older `drive9` metrics measured
+`agent-drive.workflow_perf` and `agent-drive.local_overlay_build` use `agent-drive` for
+the `Stevepyl/agent-drive` workload. `BLACKBOX_REPOS=agent-drive` still selects it.
+Use a new baseline for `agent-drive` because the older `agent-drive` metrics measured
 the upstream repository.
 
 ## Platform Compatibility
@@ -211,7 +211,7 @@ work-dir, keeping the repo tree clean. Use `--work-dir` to specify; defaults to
 ## CI Workflows
 
 `blackbox.yml` accepts manual runs through `workflow_dispatch` and is reusable
-through `workflow_call`. Select community, juicefs, drive9, git, custom, or all.
+through `workflow_call`. Select community, juicefs, agent-drive, git, custom, or all.
 
 The job uses `--server-mode local` against TiDB playground and
-`drive9-server` (`provider=local`), then runs `python3 blackbox/run.py` directly.
+`agent-drive-server` (`provider=local`), then runs `python3 blackbox/run.py` directly.

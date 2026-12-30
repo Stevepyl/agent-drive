@@ -9,7 +9,7 @@ from harness.module_base import BaseModule
 
 
 class JuiceFSRandomRW(BaseModule):
-    description = "JuiceFS-inspired random write/read verification workload, rewritten for Drive9 FUSE."
+    description = "JuiceFS-inspired random write/read verification workload, rewritten for Agent Drive FUSE."
     labels = ("io", "juicefs", "functional")
     timeout = 900
 

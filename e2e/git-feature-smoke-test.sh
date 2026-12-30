@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# git-feature-smoke-test: Drive9 Git feature coverage over a FUSE coding-agent mount.
+# git-feature-smoke-test: Agent Drive Git feature coverage over a FUSE coding-agent mount.
 # Covers clone modes, readiness, ops (add/commit/diff/remote), merge/rebase/stash,
 # and remount restore. Naming aligns with other e2e/*-smoke-test.sh scripts.
 #
@@ -10,10 +10,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/durability-contract.sh"
-drive9_e2e_init_durability "interactive"
+agent_drive_e2e_init_durability "interactive"
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-25}"
@@ -24,7 +24,7 @@ FUSE_MOUNT_ROOT="${FUSE_MOUNT_ROOT:-/tmp}"
 FUSE_STRICT_PREREQS="${FUSE_STRICT_PREREQS:-0}"
 FUSE_UMOUNT_TIMEOUT="${FUSE_UMOUNT_TIMEOUT:-60s}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 CLI_MAX_RETRIES="${CLI_MAX_RETRIES:-8}"
 CLI_RETRY_SLEEP_S="${CLI_RETRY_SLEEP_S:-2}"
@@ -126,9 +126,9 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   detect_release_target || return 1
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" | tr -d '[:space:]')
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" | tr -d '[:space:]')
   fi
-  curl -fsSL "$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
+  curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
   chmod +x "$CLI_BIN"
   if [ -n "$CLI_RELEASE_VERSION" ]; then
     local actual_version
@@ -180,15 +180,15 @@ curl_body_code() {
 http_code() { printf '%s' "$1" | awk -F'__HTTP__' 'NF>1{print $2}' | tr -d '\n'; }
 json_body() { printf '%s' "$1" | sed '/__HTTP__/d'; }
 
-drive9() {
-  DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" "$CLI_BIN" "$@"
+agent-drive() {
+  AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" "$CLI_BIN" "$@"
 }
 
-drive9_retry() {
+agent_drive_retry() {
   local attempt=1 out rc
   while :; do
     set +e
-    out=$(drive9 "$@" 2>&1)
+    out=$(agent-drive "$@" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -273,10 +273,10 @@ record_cmd() {
 
 
 
-record_drive9_cmd() {
+record_agent_drive_cmd() {
   local category="$1" feature="$2" timeout_s="$3"
   shift 3
-  record_cmd "$category" "$feature" "$timeout_s" env "DRIVE9_SERVER=$BASE" "DRIVE9_API_KEY=$API_KEY" "$CLI_BIN" "$@"
+  record_cmd "$category" "$feature" "$timeout_s" env "AGENT_DRIVE_SERVER=$BASE" "AGENT_DRIVE_API_KEY=$API_KEY" "$CLI_BIN" "$@"
 }
 
 is_mounted() {
@@ -325,13 +325,13 @@ start_mount() {
   mkdir -p "$mount_point"
   mount_point="$(cd "$mount_point" && pwd -P)"
   {
-    echo "=== drive9 feature-matrix mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive feature-matrix mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
     printf 'args:'
     printf ' %q' "$@"
     printf '\n'
   } >>"$log_file"
-  drive9_e2e_print_mount_argv "$CLI_BIN" mount "$@" | tee -a "$log_file"
-  env "DRIVE9_SERVER=$BASE" "DRIVE9_API_KEY=$API_KEY" "$CLI_BIN" mount "$@" >>"$log_file" 2>&1 &
+  agent_drive_e2e_print_mount_argv "$CLI_BIN" mount "$@" | tee -a "$log_file"
+  env "AGENT_DRIVE_SERVER=$BASE" "AGENT_DRIVE_API_KEY=$API_KEY" "$CLI_BIN" mount "$@" >>"$log_file" 2>&1 &
   local mount_pid=$!
   if wait_mount_state "$mount_point" mounted; then
     MOUNT_POINTS+=("$mount_point")
@@ -350,7 +350,7 @@ start_git_feature_mount() {
     --mode=fuse \
     --profile="${FUSE_PROFILE:-coding-agent}" \
     --local-root "$local_root" \
-    --durability="$DRIVE9_E2E_EFFECTIVE_DURABILITY" \
+    --durability="$AGENT_DRIVE_E2E_EFFECTIVE_DURABILITY" \
     ":/$remote_root" "$mount_point"
 }
 
@@ -359,7 +359,7 @@ stop_mount() {
   local umount_rc=0
   set +e
   if [ -n "$mount_point" ] && is_mounted "$mount_point"; then
-    env "DRIVE9_SERVER=$BASE" "DRIVE9_API_KEY=$API_KEY" "$CLI_BIN" umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$mount_point" >/dev/null 2>&1
+    env "AGENT_DRIVE_SERVER=$BASE" "AGENT_DRIVE_API_KEY=$API_KEY" "$CLI_BIN" umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$mount_point" >/dev/null 2>&1
     umount_rc=$?
     wait_mount_state "$mount_point" unmounted >/dev/null 2>&1 || true
     if is_mounted "$mount_point"; then
@@ -395,7 +395,7 @@ PY
   done
 }
 
-wait_drive9_cat() {
+wait_agent_drive_cat() {
   local remote_path="$1" want="$2"
   local deadline out rc
   deadline=$(python3 - "$REMOTE_VISIBILITY_TIMEOUT_S" <<'PY'
@@ -405,7 +405,7 @@ PY
 )
   while :; do
     set +e
-    out=$(drive9 fs cat "$remote_path" 2>&1)
+    out=$(agent-drive fs cat "$remote_path" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ] && [ "$out" = "$want" ]; then
@@ -458,7 +458,7 @@ print(hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest())
 PY
 }
 
-wait_drive9_copy_hash() {
+wait_agent_drive_copy_hash() {
   local remote_path="$1" local_path="$2" want_hash="$3"
   local deadline got_hash rc
   deadline=$(python3 - "$REMOTE_VISIBILITY_TIMEOUT_S" <<'PY'
@@ -469,7 +469,7 @@ PY
   while :; do
     rm -f "$local_path"
     set +e
-    drive9 fs cp "$remote_path" "$local_path" >/dev/null 2>&1
+    agent-drive fs cp "$remote_path" "$local_path" >/dev/null 2>&1
     rc=$?
     set -e
     if [ "$rc" -eq 0 ] && [ -f "$local_path" ]; then
@@ -516,7 +516,7 @@ head_mode() {
   if [ "$code" != "200" ]; then
     return 1
   fi
-  printf '%s' "$out" | grep -i '^x-dat9-mode:' | head -1 | cut -d: -f2- | sed 's/^[[:space:]]*//' | tr -d '\r\n'
+  printf '%s' "$out" | grep -i '^x-agent-drive-mode:' | head -1 | cut -d: -f2- | sed 's/^[[:space:]]*//' | tr -d '\r\n'
 }
 
 git_cmd_record() {
@@ -553,8 +553,8 @@ record_status_contains() {
 
 configure_git_identity() {
   local repo="$1"
-  git -C "$repo" config user.email "drive9-matrix@example.test" >/dev/null 2>&1 || return 1
-  git -C "$repo" config user.name "Drive9 Matrix" >/dev/null 2>&1 || return 1
+  git -C "$repo" config user.email "agent-drive-matrix@example.test" >/dev/null 2>&1 || return 1
+  git -C "$repo" config user.name "Agent Drive Matrix" >/dev/null 2>&1 || return 1
 }
 
 repo_ready() {
@@ -577,10 +577,10 @@ make_remote_ahead_commit() {
   git -C "$peer" push origin "$branch" >/dev/null 2>&1 || return 1
 }
 
-clone_drive9_repo() {
+clone_agent_drive_repo() {
   local feature="$1" repo_url="$2" target="$3"
   shift 3
-  record_drive9_cmd "Git Clone Modes" "$feature" "$GIT_FEATURE_TIMEOUT_S" git clone --fast "$@" "$repo_url" "$target"
+  record_agent_drive_cmd "Git Clone Modes" "$feature" "$GIT_FEATURE_TIMEOUT_S" git clone --fast "$@" "$repo_url" "$target"
 }
 
 run_git_readiness_checks() {
@@ -660,7 +660,7 @@ import sys
 from pathlib import Path
 p = Path(sys.argv[1])
 data = bytearray(p.read_bytes())
-data[0:4] = b"D9MX"
+data[0:4] = b"ADMX"
 p.write_bytes(data)
 PY
   then
@@ -683,7 +683,7 @@ PY
   git_cmd_record "$repo" "Git Index Operations" "git add -A after reset" add -A
 
   git_cmd_record "$repo" "Git Diff And Patch" "git diff --cached" diff --cached --stat
-  git_cmd_record "$repo" "Git Commit History" "git commit" commit --no-verify -m "drive9 matrix ops"
+  git_cmd_record "$repo" "Git Commit History" "git commit" commit --no-verify -m "agent-drive matrix ops"
   record_git_clean "$repo" "clean status after commit"
 
   printf '\npatch text %s\n' "$ts" >> "$repo/README.md"
@@ -725,7 +725,7 @@ PY
   git_cmd_record "$repo" "Git Commit History" "git commit --amend" commit --amend --no-edit --no-verify
   record_git_clean "$repo" "clean status after amend"
 
-  local branch="drive9-matrix-$ts"
+  local branch="agent-drive-matrix-$ts"
   git_cmd_record "$repo" "Git Commit History" "branch create/switch" switch -c "$branch"
   printf 'branch work\n' > "$repo/branch-work.txt"
   git_cmd_record "$repo" "Git Index Operations" "stage branch work" add branch-work.txt
@@ -748,7 +748,7 @@ clone_for_flow() {
   local name="$1" file_url="$2" mount_point="$3"
   local target="$mount_point/$name"
   FLOW_REPO=""
-  record_drive9_cmd "Git Clone Modes" "$name clone for flow" "$GIT_FEATURE_TIMEOUT_S" git clone --fast --blobless --hydrate=sync "$file_url" "$target"
+  record_agent_drive_cmd "Git Clone Modes" "$name clone for flow" "$GIT_FEATURE_TIMEOUT_S" git clone --fast --blobless --hydrate=sync "$file_url" "$target"
   if ! configure_git_identity "$target"; then
     record "FAIL" "Git Prerequisites" "$name git identity configured" "git config failed"
     return 1
@@ -807,7 +807,7 @@ run_git_flow_suite() {
 run_restore_suite() {
   local git_root_rel="$1" file_url="$2" mount_point="$3" local_root_a="$4" log_file_a="$5"
   local restore_repo="$mount_point/restore-workspace"
-  record_drive9_cmd "Git Clone Modes" "restore workspace clone" "$GIT_FEATURE_TIMEOUT_S" git clone --fast --blobless --hydrate=sync "$file_url" "$restore_repo"
+  record_agent_drive_cmd "Git Clone Modes" "restore workspace clone" "$GIT_FEATURE_TIMEOUT_S" git clone --fast --blobless --hydrate=sync "$file_url" "$restore_repo"
   if ! repo_ready "$restore_repo" "Sandbox Restore" "restore workspace repo ready"; then
     return
   fi
@@ -827,17 +827,17 @@ run_restore_suite() {
   printf 'unstaged restore\n' >> "$restore_repo/README.md"
   mkdir -p "$restore_repo/restore-dir"
   printf 'overlay dir file\n' > "$restore_repo/restore-dir/file.txt"
-  git_cmd_record "$restore_repo" "Drive9 Git Workspace Behavior" "prepare overlay whiteout" rm docs/guide.md
+  git_cmd_record "$restore_repo" "Agent Drive Git Workspace Behavior" "prepare overlay whiteout" rm docs/guide.md
   if chmod 0644 "$restore_repo/script.sh"; then
-    record "PASS" "Drive9 Git Workspace Behavior" "prepare overlay chmod" "script.sh mode set to 644"
+    record "PASS" "Agent Drive Git Workspace Behavior" "prepare overlay chmod" "script.sh mode set to 644"
   else
-    record "FAIL" "Drive9 Git Workspace Behavior" "prepare overlay chmod" "chmod failed"
+    record "FAIL" "Agent Drive Git Workspace Behavior" "prepare overlay chmod" "chmod failed"
   fi
   rm -f "$restore_repo/link-to-readme"
   if ln -s README.md "$restore_repo/restore-link"; then
-    record "PASS" "Drive9 Git Workspace Behavior" "prepare overlay symlink" "restore-link -> README.md"
+    record "PASS" "Agent Drive Git Workspace Behavior" "prepare overlay symlink" "restore-link -> README.md"
   else
-    record "FAIL" "Drive9 Git Workspace Behavior" "prepare overlay symlink" "ln -s failed"
+    record "FAIL" "Agent Drive Git Workspace Behavior" "prepare overlay symlink" "ln -s failed"
   fi
   printf 'small staged object\n' > "$restore_repo/small-staged.txt"
   git_cmd_record "$restore_repo" "Sandbox Restore" "stage small local object before remount" add small-staged.txt
@@ -847,16 +847,16 @@ import sys
 from pathlib import Path
 Path(sys.argv[1]).write_bytes(b"D" * (5 * 1024 * 1024 + 1))
 PY
-    git_cmd_record "$restore_repo" "Drive9 Git Workspace Behavior" "stage oversized object before remount" add oversized-staged.bin
+    git_cmd_record "$restore_repo" "Agent Drive Git Workspace Behavior" "stage oversized object before remount" add oversized-staged.bin
   else
-    record "SKIP" "Drive9 Git Workspace Behavior" "oversized staged object downgrade" "GIT_FEATURE_RUN_OVERSIZED=0"
+    record "SKIP" "Agent Drive Git Workspace Behavior" "oversized staged object downgrade" "GIT_FEATURE_RUN_OVERSIZED=0"
   fi
   record_status_contains "$restore_repo" "Sandbox Restore" "dirty status before remount" 'README\.md'
 
   if stop_mount "$mount_point" && ! is_mounted "$mount_point"; then
-    record "PASS" "Drive9 Git Workspace Behavior" "unmount drains git workspace state" "rw coding-agent mount unmounted"
+    record "PASS" "Agent Drive Git Workspace Behavior" "unmount drains git workspace state" "rw coding-agent mount unmounted"
   else
-    record "FAIL" "Drive9 Git Workspace Behavior" "unmount drains git workspace state" "rw coding-agent mount did not gracefully unmount"
+    record "FAIL" "Agent Drive Git Workspace Behavior" "unmount drains git workspace state" "rw coding-agent mount did not gracefully unmount"
   fi
 
   local mount_point_b="$RUN_ROOT/git-mount-b"
@@ -864,37 +864,37 @@ PY
   local log_file_b="$RUN_ROOT/git-mount-b.log"
   mkdir -p "$mount_point_b" "$local_root_b"
   if start_git_feature_mount "$mount_point_b" "$log_file_b" "$local_root_b" "$git_root_rel"; then
-    record "PASS" "Drive9 Git Workspace Behavior" "fresh local-root remount starts" "mounted"
+    record "PASS" "Agent Drive Git Workspace Behavior" "fresh local-root remount starts" "mounted"
   else
-    record "FAIL" "Drive9 Git Workspace Behavior" "fresh local-root remount starts" "see $log_file_b"
+    record "FAIL" "Agent Drive Git Workspace Behavior" "fresh local-root remount starts" "see $log_file_b"
     return
   fi
 
   restore_repo="$mount_point_b/restore-workspace"
   if [ -d "$restore_repo/.git" ] && git -C "$restore_repo" status --porcelain=v1 >/dev/null 2>&1; then
-    record "PASS" "Drive9 Git Workspace Behavior" ".git checkpoint restored" "git status works"
+    record "PASS" "Agent Drive Git Workspace Behavior" ".git checkpoint restored" "git status works"
   else
-    record "FAIL" "Drive9 Git Workspace Behavior" ".git checkpoint restored" "missing .git or git status failed"
+    record "FAIL" "Agent Drive Git Workspace Behavior" ".git checkpoint restored" "missing .git or git status failed"
   fi
   if grep -q "unstaged restore" "$restore_repo/README.md" && [ -f "$restore_repo/restore-dir/file.txt" ]; then
-    record "PASS" "Drive9 Git Workspace Behavior" "overlay upsert/dir survives remount" "README and restore-dir restored"
+    record "PASS" "Agent Drive Git Workspace Behavior" "overlay upsert/dir survives remount" "README and restore-dir restored"
   else
-    record "FAIL" "Drive9 Git Workspace Behavior" "overlay upsert/dir survives remount" "missing edited README or restore-dir"
+    record "FAIL" "Agent Drive Git Workspace Behavior" "overlay upsert/dir survives remount" "missing edited README or restore-dir"
   fi
   if [ ! -e "$restore_repo/docs/guide.md" ]; then
-    record "PASS" "Drive9 Git Workspace Behavior" "overlay whiteout survives remount" "docs/guide.md absent"
+    record "PASS" "Agent Drive Git Workspace Behavior" "overlay whiteout survives remount" "docs/guide.md absent"
   else
-    record "FAIL" "Drive9 Git Workspace Behavior" "overlay whiteout survives remount" "docs/guide.md still exists"
+    record "FAIL" "Agent Drive Git Workspace Behavior" "overlay whiteout survives remount" "docs/guide.md still exists"
   fi
   if [ "$(local_mode "$restore_repo/script.sh")" = "644" ]; then
-    record "PASS" "Drive9 Git Workspace Behavior" "overlay chmod survives remount" "script.sh mode 644"
+    record "PASS" "Agent Drive Git Workspace Behavior" "overlay chmod survives remount" "script.sh mode 644"
   else
-    record "FAIL" "Drive9 Git Workspace Behavior" "overlay chmod survives remount" "mode=$(local_mode "$restore_repo/script.sh" 2>/dev/null || echo missing)"
+    record "FAIL" "Agent Drive Git Workspace Behavior" "overlay chmod survives remount" "mode=$(local_mode "$restore_repo/script.sh" 2>/dev/null || echo missing)"
   fi
   if [ -L "$restore_repo/restore-link" ] && [ "$(readlink "$restore_repo/restore-link")" = "README.md" ]; then
-    record "PASS" "Drive9 Git Workspace Behavior" "overlay symlink survives remount" "restore-link -> README.md"
+    record "PASS" "Agent Drive Git Workspace Behavior" "overlay symlink survives remount" "restore-link -> README.md"
   else
-    record "FAIL" "Drive9 Git Workspace Behavior" "overlay symlink survives remount" "missing or wrong link"
+    record "FAIL" "Agent Drive Git Workspace Behavior" "overlay symlink survives remount" "missing or wrong link"
   fi
   if [ -n "$restore_head" ] && [ "$(git_output "$restore_repo" rev-parse HEAD || true)" = "$restore_head" ] && [ -f "$restore_repo/committed-local.txt" ]; then
     record "PASS" "Sandbox Restore" "committed local state survives fresh local-root remount" "HEAD=$restore_head"
@@ -907,9 +907,9 @@ PY
     local status
     status="$(git_output "$restore_repo" status --porcelain=v1 || true)"
     if grep -Eq '^(\?\?| A|AM| M) oversized-staged\.bin$' <<<"$status" && ! grep -q '^A  oversized-staged\.bin$' <<<"$status"; then
-      record "PASS" "Drive9 Git Workspace Behavior" "oversized staged object downgrade" "status downgraded: $(grep 'oversized-staged.bin' <<<"$status" | head -1)"
+      record "PASS" "Agent Drive Git Workspace Behavior" "oversized staged object downgrade" "status downgraded: $(grep 'oversized-staged.bin' <<<"$status" | head -1)"
     else
-      record "FAIL" "Drive9 Git Workspace Behavior" "oversized staged object downgrade" "status=${status:-<empty>}"
+      record "FAIL" "Agent Drive Git Workspace Behavior" "oversized staged object downgrade" "status=${status:-<empty>}"
     fi
   fi
   mkdir -p "$restore_repo/target/local-only"
@@ -932,10 +932,10 @@ PY
 
 
 main() {
-  RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/drive9-git-feature.XXXXXX")"
+  RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/agent-drive-git-feature.XXXXXX")"
   RUN_ROOT="$(cd "$RUN_ROOT" && pwd -P)"
 
-  echo "=== drive9 git-feature-smoke-test ==="
+  echo "=== agent-drive git-feature-smoke-test ==="
   echo "BASE=$BASE"
   echo "CLI_SOURCE=$CLI_SOURCE"
   echo "RUN_ROOT=$RUN_ROOT"
@@ -943,9 +943,9 @@ main() {
   prepare_cli_binary
   record "PASS" "Prerequisites" "CLI binary ready" "$CLI_BIN"
 
-  if [ -n "$DRIVE9_API_KEY" ]; then
-    API_KEY="$DRIVE9_API_KEY"
-    record "PASS" "Prerequisites" "use provided DRIVE9_API_KEY" "ok"
+  if [ -n "$AGENT_DRIVE_API_KEY" ]; then
+    API_KEY="$AGENT_DRIVE_API_KEY"
+    record "PASS" "Prerequisites" "use provided AGENT_DRIVE_API_KEY" "ok"
   else
     local prov body code
     prov="$(curl_body_code POST "$BASE/v1/provision")"
@@ -996,25 +996,25 @@ main() {
   record "PASS" "Git Fixture" "local bare fixture repo generated" "$bare_repo"
 
   local git_root_rel="git-feature-smoke-$TS"
-  drive9_retry fs mkdir ":/$git_root_rel" >/dev/null
+  agent_drive_retry fs mkdir ":/$git_root_rel" >/dev/null
   local git_mount="$RUN_ROOT/git-mount-a"
   local git_local="$RUN_ROOT/git-local-a"
   mkdir -p "$git_mount" "$git_local"
   if start_git_feature_mount "$git_mount" "$RUN_ROOT/git-mount-a.log" "$git_local" "$git_root_rel"; then
-    record "PASS" "Drive9 Git Workspace Behavior" "coding-agent mount starts" "mounted"
+    record "PASS" "Agent Drive Git Workspace Behavior" "coding-agent mount starts" "mounted"
   else
-    record "FAIL" "Drive9 Git Workspace Behavior" "coding-agent mount starts" "mount failed"
+    record "FAIL" "Agent Drive Git Workspace Behavior" "coding-agent mount starts" "mount failed"
     return 1
   fi
 
-  clone_drive9_repo "drive9 git clone --fast" "$bare_repo" "$git_mount/fast-full"
-  clone_drive9_repo "drive9 git clone --fast --blobless --hydrate=off" "$file_url" "$git_mount/blobless-off" --blobless --hydrate=off
-  clone_drive9_repo "drive9 git clone --fast --blobless --hydrate=sync" "$file_url" "$git_mount/blobless-sync" --blobless --hydrate=sync
-  clone_drive9_repo "drive9 git clone --fast --blobless then explicit hydrate" "$file_url" "$git_mount/explicit-hydrate" --blobless --hydrate=off
-  record_drive9_cmd "Git Clone Modes" "drive9 git hydrate explicit" "$GIT_FEATURE_TIMEOUT_S" git hydrate "$git_mount/explicit-hydrate"
+  clone_agent_drive_repo "agent-drive git clone --fast" "$bare_repo" "$git_mount/fast-full"
+  clone_agent_drive_repo "agent-drive git clone --fast --blobless --hydrate=off" "$file_url" "$git_mount/blobless-off" --blobless --hydrate=off
+  clone_agent_drive_repo "agent-drive git clone --fast --blobless --hydrate=sync" "$file_url" "$git_mount/blobless-sync" --blobless --hydrate=sync
+  clone_agent_drive_repo "agent-drive git clone --fast --blobless then explicit hydrate" "$file_url" "$git_mount/explicit-hydrate" --blobless --hydrate=off
+  record_agent_drive_cmd "Git Clone Modes" "agent-drive git hydrate explicit" "$GIT_FEATURE_TIMEOUT_S" git hydrate "$git_mount/explicit-hydrate"
 
   local ops_repo="$git_mount/ops"
-  record_drive9_cmd "Git Clone Modes" "ops clone for full Git operation suite" "$GIT_FEATURE_TIMEOUT_S" git clone --fast --blobless --hydrate=sync "$file_url" "$ops_repo"
+  record_agent_drive_cmd "Git Clone Modes" "ops clone for full Git operation suite" "$GIT_FEATURE_TIMEOUT_S" git clone --fast --blobless --hydrate=sync "$file_url" "$ops_repo"
   run_git_readiness_checks "$ops_repo"
   run_git_ops_suite "$ops_repo" "$bare_repo" "$TS"
   run_git_flow_suite "$git_mount" "$file_url"
@@ -1023,9 +1023,9 @@ main() {
   ws_json="$(curl -sS -H "Authorization: Bearer $API_KEY" "$BASE/v1/git-workspaces?root_path=/$git_root_rel/ops/" || true)"
   ws_id="$(printf '%s' "$ws_json" | jq -r '.workspace_id // empty' 2>/dev/null || true)"
   if [ -n "$ws_id" ]; then
-    record "PASS" "Drive9 Git Workspace Behavior" "tree manifest registered" "workspace_id=$ws_id"
+    record "PASS" "Agent Drive Git Workspace Behavior" "tree manifest registered" "workspace_id=$ws_id"
   else
-    record "FAIL" "Drive9 Git Workspace Behavior" "tree manifest registered" "$ws_json"
+    record "FAIL" "Agent Drive Git Workspace Behavior" "tree manifest registered" "$ws_json"
   fi
 
   run_restore_suite "$git_root_rel" "$file_url" "$git_mount" "$git_local" "$RUN_ROOT/git-mount-a.log"

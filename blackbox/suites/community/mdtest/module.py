@@ -10,7 +10,7 @@ from suites.community.mdtest.deps import ensure_mdtest
 
 
 class CommunityMdtest(BaseModule):
-    description = "Run mdtest metadata create/stat/remove workload on Drive9 FUSE."
+    description = "Run mdtest metadata create/stat/remove workload on Agent Drive FUSE."
     labels = ("performance", "metadata", "community")
     timeout = 1200
 

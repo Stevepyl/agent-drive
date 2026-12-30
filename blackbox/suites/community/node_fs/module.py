@@ -53,7 +53,7 @@ _FAILED_NAME_RE = re.compile(r"test/parallel/(?P<name>test-fs-[\w.-]+\.js)")
 
 
 class CommunityNodeFS(BaseModule):
-    """Run the pinned Node.js LTS core ``parallel/test-fs-*`` suite on a Drive9 mount.
+    """Run the pinned Node.js LTS core ``parallel/test-fs-*`` suite on an Agent Drive mount.
 
     Uses the official node test runner (``tools/test.py``) with the official
     release binary of the pinned version (``--shell``), redirecting every
@@ -70,7 +70,9 @@ class CommunityNodeFS(BaseModule):
     not fatal).
     """
 
-    description = "Run the pinned Node.js LTS core parallel/test-fs suite with test tmpdirs on a Drive9 FUSE mount."
+    description = (
+        "Run the pinned Node.js LTS core parallel/test-fs suite with test tmpdirs on an Agent Drive FUSE mount."
+    )
     labels = ("compatibility", "node", "community")
     timeout = 3600
 
@@ -311,7 +313,7 @@ class CommunityNodeFS(BaseModule):
         passed_total = passed + len(flaky_recovered)
         ran = passed + len(first_failures)
         report: dict[str, Any] = {
-            "schema": "drive9-blackbox-node-fs/v1",
+            "schema": "agent-drive-blackbox-node-fs/v1",
             "node_version": node_version,
             "test_filter": filter_pattern,
             "rc": first["rc"],

@@ -5,23 +5,23 @@
 # real tenant and calls a real OpenAI-compatible vision provider. Missing
 # configuration skips the entire suite before any HTTP request is made.
 #
-#   export DRIVE9_BASE="https://..."
-#   export DRIVE9_TIDBCLOUD_PUBLIC_KEY="..."
-#   export DRIVE9_TIDBCLOUD_PRIVATE_KEY="..."
-#   export DRIVE9_E2E_IMAGE_EXTRACT_API_BASE="https://..."
-#   export DRIVE9_E2E_IMAGE_EXTRACT_API_KEY="..."
-#   export DRIVE9_E2E_IMAGE_EXTRACT_MODEL="..."
+#   export AGENT_DRIVE_BASE="https://..."
+#   export AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY="..."
+#   export AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY="..."
+#   export AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_BASE="https://..."
+#   export AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_KEY="..."
+#   export AGENT_DRIVE_E2E_IMAGE_EXTRACT_MODEL="..."
 #   bash e2e/image-extract-config-smoke-test.sh
 
 set -euo pipefail
 
 required_env=(
-  DRIVE9_BASE
-  DRIVE9_TIDBCLOUD_PUBLIC_KEY
-  DRIVE9_TIDBCLOUD_PRIVATE_KEY
-  DRIVE9_E2E_IMAGE_EXTRACT_API_BASE
-  DRIVE9_E2E_IMAGE_EXTRACT_API_KEY
-  DRIVE9_E2E_IMAGE_EXTRACT_MODEL
+  AGENT_DRIVE_BASE
+  AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY
+  AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY
+  AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_BASE
+  AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_KEY
+  AGENT_DRIVE_E2E_IMAGE_EXTRACT_MODEL
 )
 missing_env=()
 for name in "${required_env[@]}"; do
@@ -35,8 +35,8 @@ if [ "${#missing_env[@]}" -gt 0 ]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BASE="${DRIVE9_BASE%/}"
-IMAGE_FIXTURE="${DRIVE9_IMAGE_FIXTURE_PATH:-$SCRIPT_DIR/fixtures/cat03.jpg}"
+BASE="${AGENT_DRIVE_BASE%/}"
+IMAGE_FIXTURE="${AGENT_DRIVE_IMAGE_FIXTURE_PATH:-$SCRIPT_DIR/fixtures/cat03.jpg}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-600}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 IMAGE_EXTRACT_TIMEOUT_S="${IMAGE_EXTRACT_TIMEOUT_S:-180}"
@@ -49,7 +49,7 @@ ROOT_PATH="image-extract-e2e"
 IMAGE_PATH="$ROOT_PATH/fixture.jpg"
 DISABLED_IMAGE_PATH="$ROOT_PATH/disabled.jpg"
 MARKER_KEY="e2e_marker"
-UNREACHABLE_API_BASE="${DRIVE9_E2E_UNREACHABLE_API_BASE:-https://example.com:81/v1}"
+UNREACHABLE_API_BASE="${AGENT_DRIVE_E2E_UNREACHABLE_API_BASE:-https://example.com:81/v1}"
 
 TENANT_ID=""
 OWNER_API_KEY=""
@@ -61,7 +61,7 @@ die() {
   exit 1
 }
 
-[[ "$BASE" == https://* ]] || die "DRIVE9_BASE must use https:// for hosted image extract smoke"
+[[ "$BASE" == https://* ]] || die "AGENT_DRIVE_BASE must use https:// for hosted image extract smoke"
 
 for command in curl jq; do
   command -v "$command" >/dev/null || die "$command is required"
@@ -84,8 +84,8 @@ curl_response() {
   case "$auth" in
     control-plane)
       args+=(
-        -H "X-TiDBCloud-Public-Key: $DRIVE9_TIDBCLOUD_PUBLIC_KEY"
-        -H "X-TiDBCloud-Private-Key: $DRIVE9_TIDBCLOUD_PRIVATE_KEY"
+        -H "X-TiDBCloud-Public-Key: $AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY"
+        -H "X-TiDBCloud-Private-Key: $AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY"
       )
       ;;
     owner)
@@ -231,10 +231,10 @@ case "$before_source" in
 esac
 before_canonical="$(printf '%s' "$before_body" | jq -S -c .)" || die "initial extract config GET returned invalid JSON"
 
-invalid_key="drive9-e2e-invalid-provider-key"
+invalid_key="agent-drive-e2e-invalid-provider-key"
 invalid_key_response="$(
-  jq -nc --arg api_base "$DRIVE9_E2E_IMAGE_EXTRACT_API_BASE" --arg api_key "$invalid_key" \
-    --arg model "$DRIVE9_E2E_IMAGE_EXTRACT_MODEL" \
+  jq -nc --arg api_base "$AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_BASE" --arg api_key "$invalid_key" \
+    --arg model "$AGENT_DRIVE_E2E_IMAGE_EXTRACT_MODEL" \
     '{enabled:true, api_base:$api_base, api_key:$api_key, model:$model}' |
     curl_response PUT "$config_url" control-plane \
       -H 'Content-Type: application/json' --data-binary @-
@@ -251,8 +251,8 @@ assert_config_unchanged "invalid API key"
 printf 'PASS: invalid provider API key was rejected without persisting config\n'
 
 unreachable_response="$(
-  jq -nc --arg api_base "$UNREACHABLE_API_BASE" --arg api_key "$DRIVE9_E2E_IMAGE_EXTRACT_API_KEY" \
-    --arg model "$DRIVE9_E2E_IMAGE_EXTRACT_MODEL" \
+  jq -nc --arg api_base "$UNREACHABLE_API_BASE" --arg api_key "$AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_KEY" \
+    --arg model "$AGENT_DRIVE_E2E_IMAGE_EXTRACT_MODEL" \
     '{enabled:true, api_base:$api_base, api_key:$api_key, model:$model}' |
     curl_response PUT "$config_url" control-plane \
       -H 'Content-Type: application/json' --data-binary @-
@@ -272,9 +272,9 @@ printf 'PASS: unreachable provider API base was rejected without persisting conf
 config_response="$(
   jq -nc '{
     enabled: true,
-    api_base: env.DRIVE9_E2E_IMAGE_EXTRACT_API_BASE,
-    api_key: env.DRIVE9_E2E_IMAGE_EXTRACT_API_KEY,
-    model: env.DRIVE9_E2E_IMAGE_EXTRACT_MODEL,
+    api_base: env.AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_BASE,
+    api_key: env.AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_KEY,
+    model: env.AGENT_DRIVE_E2E_IMAGE_EXTRACT_MODEL,
     prompt: "Analyze the image and return only one JSON object with a short caption_en and an attributes object. The attributes object MUST contain the required key e2e_marker. Set its value to one short lowercase English noun that best describes the primary visible content of the image. Determine the value from the image itself; do not use a predetermined value. A response without attributes.e2e_marker is invalid."
   }' |
     curl_response PUT "$config_url" control-plane \
@@ -288,9 +288,9 @@ CONFIG_ENABLED=1
 if ! printf '%s' "$config_body" | jq -e '
   .enabled == true and
   .source == "custom" and
-  .api_base == env.DRIVE9_E2E_IMAGE_EXTRACT_API_BASE and
-  .model == env.DRIVE9_E2E_IMAGE_EXTRACT_MODEL and
-  (.api_key | type == "string" and contains("*") and . != env.DRIVE9_E2E_IMAGE_EXTRACT_API_KEY)
+  .api_base == env.AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_BASE and
+  .model == env.AGENT_DRIVE_E2E_IMAGE_EXTRACT_MODEL and
+  (.api_key | type == "string" and contains("*") and . != env.AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_KEY)
 ' >/dev/null; then
   die "extract config PUT response did not return the expected masked custom config"
 fi
@@ -302,9 +302,9 @@ get_body="$(json_body "$get_response")"
 if ! printf '%s' "$get_body" | jq -e '
   .enabled == true and
   .source == "custom" and
-  .api_base == env.DRIVE9_E2E_IMAGE_EXTRACT_API_BASE and
-  .model == env.DRIVE9_E2E_IMAGE_EXTRACT_MODEL and
-  (.api_key | type == "string" and contains("*") and . != env.DRIVE9_E2E_IMAGE_EXTRACT_API_KEY)
+  .api_base == env.AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_BASE and
+  .model == env.AGENT_DRIVE_E2E_IMAGE_EXTRACT_MODEL and
+  (.api_key | type == "string" and contains("*") and . != env.AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_KEY)
 ' >/dev/null; then
   die "extract config GET did not return the expected masked custom config"
 fi

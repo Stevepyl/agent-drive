@@ -5,7 +5,7 @@ on:
   workflow_call:
     inputs:
       group:
-        description: "Module group to run (community, juicefs, drive9, git, custom, or all)"
+        description: "Module group to run (community, juicefs, agent-drive, git, custom, or all)"
         required: false
         default: "community"
         type: string
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       group:
-        description: "Module group to run (community, juicefs, drive9, git, custom, or all)"
+        description: "Module group to run (community, juicefs, agent-drive, git, custom, or all)"
         required: false
         default: "all"
         type: string
@@ -39,11 +39,11 @@ env:
   BLACKBOX_GROUP: ${{ inputs.group || 'all' }}
   BLACKBOX_RUNS: ${{ inputs.runs || '1' }}
   TIDB_VERSION: v8.5.5
-  DRIVE9_TENANT_PROVIDER: local
-  DRIVE9_LOCAL_DSN: root@tcp(127.0.0.1:4000)/drive9_local?parseTime=true
-  DRIVE9_META_DSN: root@tcp(127.0.0.1:4000)/drive9_local?parseTime=true
-  DRIVE9_LOCAL_MYSQL_DSN: root@tcp(127.0.0.1:4000)/drive9_local?parseTime=true
-  DRIVE9_LOCAL_EMBEDDING_MODE: app
+  AGENT_DRIVE_TENANT_PROVIDER: local
+  AGENT_DRIVE_LOCAL_DSN: root@tcp(127.0.0.1:4000)/agent_drive_local?parseTime=true
+  AGENT_DRIVE_META_DSN: root@tcp(127.0.0.1:4000)/agent_drive_local?parseTime=true
+  AGENT_DRIVE_LOCAL_MYSQL_DSN: root@tcp(127.0.0.1:4000)/agent_drive_local?parseTime=true
+  AGENT_DRIVE_LOCAL_EMBEDDING_MODE: app
 
 jobs:
   blackbox:
@@ -104,7 +104,7 @@ jobs:
           for _ in {1..60}; do
             if curl -sf http://127.0.0.1:10080/status > /tmp/tidb-status.json \
               && mysql --protocol=tcp -h 127.0.0.1 -P 4000 -u root \
-                -e "CREATE DATABASE IF NOT EXISTS drive9_local;" > /tmp/tidb-sql-ready.log 2>&1; then
+                -e "CREATE DATABASE IF NOT EXISTS agent_drive_local;" > /tmp/tidb-sql-ready.log 2>&1; then
               cat /tmp/tidb-status.json
               exit 0
             fi
@@ -118,11 +118,11 @@ jobs:
       # GO_TAGS, and the juicefs dependency needs `nogspt` for a CGO-free
       # build (github.com/erikdubbelboer/gspt has no files without CGO), so
       # the untagged form fails before the benchmarks start.
-      - name: Build drive9 CLI
+      - name: Build agent-drive CLI
         run: make build-cli
 
-      - name: Build drive9-server
-        if: ${{ env.DRIVE9_SERVER_BIN == '' }}
+      - name: Build agent-drive-server
+        if: ${{ env.AGENT_DRIVE_SERVER_BIN == '' }}
         run: make build-server
 
       - name: Cache blackbox dependencies
@@ -145,27 +145,27 @@ jobs:
           # second-based session under blackbox/work/<session>/).
           BLACKBOX_WORK_DIR: blackbox/work/shared
         run: |
-          SERVER_BIN="${DRIVE9_SERVER_BIN:-./bin/drive9-server}"
+          SERVER_BIN="${AGENT_DRIVE_SERVER_BIN:-./bin/agent-drive-server}"
           if [ "$BLACKBOX_GROUP" = "all" ]; then
             python3 blackbox/run.py --all \
-              --server-mode local --bin ./bin/drive9 --local-server "$SERVER_BIN" --deps-only
+              --server-mode local --bin ./bin/agent-drive --local-server "$SERVER_BIN" --deps-only
           else
             python3 blackbox/run.py --group "$BLACKBOX_GROUP" \
-              --server-mode local --bin ./bin/drive9 --local-server "$SERVER_BIN" --deps-only
+              --server-mode local --bin ./bin/agent-drive --local-server "$SERVER_BIN" --deps-only
           fi
 
       - name: Run blackbox
         env:
           BLACKBOX_WORK_DIR: blackbox/work/shared
         run: |
-          SERVER_BIN="${DRIVE9_SERVER_BIN:-./bin/drive9-server}"
+          SERVER_BIN="${AGENT_DRIVE_SERVER_BIN:-./bin/agent-drive-server}"
           if [ "$BLACKBOX_GROUP" = "all" ]; then
             python3 blackbox/run.py --all \
-              --server-mode local --bin ./bin/drive9 --local-server "$SERVER_BIN" \
+              --server-mode local --bin ./bin/agent-drive --local-server "$SERVER_BIN" \
               --runs "$BLACKBOX_RUNS" --strict-prereqs
           else
             python3 blackbox/run.py --group "$BLACKBOX_GROUP" \
-              --server-mode local --bin ./bin/drive9 --local-server "$SERVER_BIN" \
+              --server-mode local --bin ./bin/agent-drive --local-server "$SERVER_BIN" \
               --runs "$BLACKBOX_RUNS" --strict-prereqs
           fi
 

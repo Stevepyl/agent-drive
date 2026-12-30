@@ -10,7 +10,7 @@ from suites.git._deps import ensure_git_source
 
 
 class GitOfficialPerf(BaseModule):
-    description = "Run selected upstream Git t/perf tests with scratch data on Drive9 FUSE."
+    description = "Run selected upstream Git t/perf tests with scratch data on Agent Drive FUSE."
     labels = ("performance", "git", "community")
     timeout = 7200
 

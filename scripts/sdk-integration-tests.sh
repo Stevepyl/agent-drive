@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 #
-# sdk-integration-tests.sh — one-click cross-SDK integration suite for drive9.
+# sdk-integration-tests.sh — one-click cross-SDK integration suite for agent-drive.
 #
-# Expects TiDB on DRIVE9_LOCAL_DSN (default 127.0.0.1:4000), starts drive9-server
+# Expects TiDB on AGENT_DRIVE_LOCAL_DSN (default 127.0.0.1:4000), starts agent-drive-server
 # (provider=local, embedding mode app) against it,
 # points the Go, TypeScript, Rust, and Python SDKs at the
-# live server via DRIVE9_SERVER/DRIVE9_API_KEY, runs each SDK's integration
+# live server via AGENT_DRIVE_SERVER/AGENT_DRIVE_API_KEY, runs each SDK's integration
 # suite, prints a summary, and tears everything down on exit.
 #
 # Each SDK constructs its client via the default-client constructor
 # (Client.default / Client.defaultClient / Client::default_client), which reads
-# DRIVE9_SERVER + DRIVE9_API_KEY first and ~/.drive9/config second — so the
+# AGENT_DRIVE_SERVER + AGENT_DRIVE_API_KEY first and ~/.agent-drive/config second — so the
 # real config-resolution path is exercised end to end.
 #
 # Usage:
@@ -19,9 +19,9 @@
 #   bash scripts/sdk-integration-tests.sh --only go,ts
 #   bash scripts/sdk-integration-tests.sh --keep-server        # leave server up for debugging
 #   bash scripts/sdk-integration-tests.sh --port 19009         # override listen port
-#   bash scripts/sdk-integration-tests.sh --no-build           # reuse bin/drive9-server
-#   DRIVE9_SERVER_BIN=/path/to/drive9-server bash scripts/sdk-integration-tests.sh --no-build
-#   DRIVE9_S3_BACKEND=s3|mock|auto bash scripts/sdk-integration-tests.sh
+#   bash scripts/sdk-integration-tests.sh --no-build           # reuse bin/agent-drive-server
+#   AGENT_DRIVE_SERVER_BIN=/path/to/agent-drive-server bash scripts/sdk-integration-tests.sh --no-build
+#   AGENT_DRIVE_S3_BACKEND=s3|mock|auto bash scripts/sdk-integration-tests.sh
 #
 # Exit code is non-zero if any enabled SDK suite fails.
 #
@@ -36,13 +36,13 @@ cd "$ROOT"
 # ---------------------------------------------------------------------------
 # Defaults
 # ---------------------------------------------------------------------------
-LISTEN_PORT="${DRIVE9_SDK_INTG_PORT:-19009}"
+LISTEN_PORT="${AGENT_DRIVE_SDK_INTG_PORT:-19009}"
 LISTEN_ADDR="127.0.0.1:${LISTEN_PORT}"
-DEFAULT_LOCAL_DSN="root@tcp(127.0.0.1:4000)/drive9_local?parseTime=true"
+DEFAULT_LOCAL_DSN="root@tcp(127.0.0.1:4000)/agent_drive_local?parseTime=true"
 API_KEY=""
 KEEP_SERVER=0
 DO_BUILD=1
-SERVER_BIN="${DRIVE9_SERVER_BIN:-$ROOT/bin/drive9-server}"
+SERVER_BIN="${AGENT_DRIVE_SERVER_BIN:-$ROOT/bin/agent-drive-server}"
 ONLY=""
 ALL_SDKS="go ts rs py"
 
@@ -81,7 +81,7 @@ fi
 # ---------------------------------------------------------------------------
 SERVER_PID=""
 S3_DIR=""
-WORK_DIR="$(mktemp -d -t drive9-sdk-intg-XXXXXX)"
+WORK_DIR="$(mktemp -d -t agent-drive-sdk-intg-XXXXXX)"
 cleanup_done=0
 
 cleanup() {
@@ -222,19 +222,19 @@ probe_toolchains() {
 # Bootstrap: TiDB, server build, server start
 # ---------------------------------------------------------------------------
 bootstrap_db() {
-  : "${DRIVE9_LOCAL_DSN:=$DEFAULT_LOCAL_DSN}"
-  export DRIVE9_LOCAL_DSN
-  log "waiting for TiDB at $DRIVE9_LOCAL_DSN"
-  if ! wait_for_tidb "$DRIVE9_LOCAL_DSN" 90; then
-    echo "TiDB is not reachable; start playground on 127.0.0.1:4000 or set DRIVE9_LOCAL_DSN" >&2
+  : "${AGENT_DRIVE_LOCAL_DSN:=$DEFAULT_LOCAL_DSN}"
+  export AGENT_DRIVE_LOCAL_DSN
+  log "waiting for TiDB at $AGENT_DRIVE_LOCAL_DSN"
+  if ! wait_for_tidb "$AGENT_DRIVE_LOCAL_DSN" 90; then
+    echo "TiDB is not reachable; start playground on 127.0.0.1:4000 or set AGENT_DRIVE_LOCAL_DSN" >&2
     exit 1
   fi
   local host port db
-  host="$(python3 -c 'import re,sys; m=re.search(r"@tcp\(([^:]+):(\d+)\)/([^?]*)", sys.argv[1]); print(m.group(1) if m else "")' "$DRIVE9_LOCAL_DSN")"
-  port="$(python3 -c 'import re,sys; m=re.search(r"@tcp\(([^:]+):(\d+)\)/([^?]*)", sys.argv[1]); print(m.group(2) if m else "")' "$DRIVE9_LOCAL_DSN")"
-  db="$(python3 -c 'import re,sys; m=re.search(r"@tcp\(([^:]+):(\d+)\)/([^?]*)", sys.argv[1]); print(m.group(3) if m else "drive9_local")' "$DRIVE9_LOCAL_DSN")"
+  host="$(python3 -c 'import re,sys; m=re.search(r"@tcp\(([^:]+):(\d+)\)/([^?]*)", sys.argv[1]); print(m.group(1) if m else "")' "$AGENT_DRIVE_LOCAL_DSN")"
+  port="$(python3 -c 'import re,sys; m=re.search(r"@tcp\(([^:]+):(\d+)\)/([^?]*)", sys.argv[1]); print(m.group(2) if m else "")' "$AGENT_DRIVE_LOCAL_DSN")"
+  db="$(python3 -c 'import re,sys; m=re.search(r"@tcp\(([^:]+):(\d+)\)/([^?]*)", sys.argv[1]); print(m.group(3) if m else "agent_drive_local")' "$AGENT_DRIVE_LOCAL_DSN")"
   if ! have mysql; then
-    echo "mysql client is required to CREATE DATABASE \`$db\` (install mysql or start TiDB with drive9_local already created)" >&2
+    echo "mysql client is required to CREATE DATABASE \`$db\` (install mysql or start TiDB with agent_drive_local already created)" >&2
     exit 1
   fi
   mysql --protocol=tcp -h "$host" -P "$port" -u root -e "CREATE DATABASE IF NOT EXISTS \`$db\`;" >/dev/null
@@ -242,43 +242,43 @@ bootstrap_db() {
 }
 
 build_server() {
-  if [ -n "${DRIVE9_SERVER_BIN:-}" ]; then
+  if [ -n "${AGENT_DRIVE_SERVER_BIN:-}" ]; then
     if [ ! -x "$SERVER_BIN" ]; then
-      echo "DRIVE9_SERVER_BIN is not executable: $SERVER_BIN" >&2
+      echo "AGENT_DRIVE_SERVER_BIN is not executable: $SERVER_BIN" >&2
       exit 1
     fi
-    log "using DRIVE9_SERVER_BIN=$SERVER_BIN"
+    log "using AGENT_DRIVE_SERVER_BIN=$SERVER_BIN"
     return
   fi
   if [ "$DO_BUILD" -eq 0 ] && [ -x "$SERVER_BIN" ]; then
     log "reusing existing $SERVER_BIN (--no-build)"
     return
   fi
-  log "building drive9-server"
+  log "building agent-drive-server"
   make build-server
-  SERVER_BIN="$ROOT/bin/drive9-server"
+  SERVER_BIN="$ROOT/bin/agent-drive-server"
 }
 
 start_server() {
-  log "starting drive9-server on $LISTEN_ADDR"
+  log "starting agent-drive-server on $LISTEN_ADDR"
 
   # Compose the env explicitly so the run is hermetic.
-  export DRIVE9_LISTEN_ADDR="$LISTEN_ADDR"
-  export DRIVE9_PUBLIC_URL="http://$LISTEN_ADDR"
-  export DRIVE9_TENANT_PROVIDER="${DRIVE9_TENANT_PROVIDER:-local}"
-  export DRIVE9_LOCAL_DSN="${DRIVE9_LOCAL_DSN:-$DEFAULT_LOCAL_DSN}"
-  export DRIVE9_META_DSN="${DRIVE9_META_DSN:-$DRIVE9_LOCAL_DSN}"
-  export DRIVE9_LOCAL_MYSQL_DSN="${DRIVE9_LOCAL_MYSQL_DSN:-$DRIVE9_LOCAL_DSN}"
-  export DRIVE9_LOCAL_EMBEDDING_MODE="${DRIVE9_LOCAL_EMBEDDING_MODE:-app}"
-  if [ -z "${DRIVE9_S3_BUCKET:-}" ]; then
-    : "${DRIVE9_S3_DIR:=$WORK_DIR/s3}"
-    export DRIVE9_S3_DIR
+  export AGENT_DRIVE_LISTEN_ADDR="$LISTEN_ADDR"
+  export AGENT_DRIVE_PUBLIC_URL="http://$LISTEN_ADDR"
+  export AGENT_DRIVE_TENANT_PROVIDER="${AGENT_DRIVE_TENANT_PROVIDER:-local}"
+  export AGENT_DRIVE_LOCAL_DSN="${AGENT_DRIVE_LOCAL_DSN:-$DEFAULT_LOCAL_DSN}"
+  export AGENT_DRIVE_META_DSN="${AGENT_DRIVE_META_DSN:-$AGENT_DRIVE_LOCAL_DSN}"
+  export AGENT_DRIVE_LOCAL_MYSQL_DSN="${AGENT_DRIVE_LOCAL_MYSQL_DSN:-$AGENT_DRIVE_LOCAL_DSN}"
+  export AGENT_DRIVE_LOCAL_EMBEDDING_MODE="${AGENT_DRIVE_LOCAL_EMBEDDING_MODE:-app}"
+  if [ -z "${AGENT_DRIVE_S3_BUCKET:-}" ]; then
+    : "${AGENT_DRIVE_S3_DIR:=$WORK_DIR/s3}"
+    export AGENT_DRIVE_S3_DIR
   fi
   local s3_env
   s3_env="$(bash "$ROOT/scripts/local-object-store.sh" apply)"
   eval "$s3_env"
-  if [ -n "${DRIVE9_S3_DIR:-}" ]; then
-    S3_DIR="$DRIVE9_S3_DIR"
+  if [ -n "${AGENT_DRIVE_S3_DIR:-}" ]; then
+    S3_DIR="$AGENT_DRIVE_S3_DIR"
   else
     S3_DIR=""
   fi
@@ -296,17 +296,17 @@ start_server() {
   echo "server is healthy"
 
   API_KEY="$(provision_owner_key "http://$LISTEN_ADDR")"
-  export DRIVE9_API_KEY="$API_KEY"
+  export AGENT_DRIVE_API_KEY="$API_KEY"
   echo "provisioned owner API key"
 }
 
 # ---------------------------------------------------------------------------
-# Per-SDK runners. Each exports DRIVE9_SERVER/DRIVE9_API_KEY and invokes the
+# Per-SDK runners. Each exports AGENT_DRIVE_SERVER/AGENT_DRIVE_API_KEY and invokes the
 # SDK's own test command, scoped to the integration suite.
 # Result vars: RESULT_<sdk> = pass|fail
 # ---------------------------------------------------------------------------
-export DRIVE9_SERVER="http://$LISTEN_ADDR"
-export DRIVE9_INTEGRATION=1   # TS gate; harmless elsewhere
+export AGENT_DRIVE_SERVER="http://$LISTEN_ADDR"
+export AGENT_DRIVE_INTEGRATION=1   # TS gate; harmless elsewhere
 
 RESULT_GO=""; RESULT_TS=""; RESULT_RS=""; RESULT_PY=""
 
@@ -321,7 +321,7 @@ run_go() {
 
 run_ts() {
   log "TypeScript SDK integration suite"
-  local pkgdir="$ROOT/clients/drive9-js"
+  local pkgdir="$ROOT/clients/agent-drive-js"
   if have pnpm; then
     (cd "$pkgdir" && pnpm install --frozen-lockfile >/dev/null 2>&1 || pnpm install >/dev/null 2>&1 || true)
   else
@@ -336,7 +336,7 @@ run_ts() {
 
 run_rs() {
   log "Rust SDK integration suite"
-  local dir="$ROOT/clients/drive9-rs"
+  local dir="$ROOT/clients/agent-drive-rs"
   if (cd "$dir" && cargo test --test integration -- --ignored --test-threads=1 2>&1); then
     RESULT_RS=pass
   else
@@ -346,7 +346,7 @@ run_rs() {
 
 run_py() {
   log "Python SDK integration suite"
-  local dir="$ROOT/clients/drive9-py"
+  local dir="$ROOT/clients/agent-drive-py"
   if (cd "$dir" && uv run --extra dev pytest -v tests/test_integration.py 2>&1); then
     RESULT_PY=pass
   else
@@ -392,7 +392,7 @@ echo "================================================================"
 
 if [ "$KEEP_SERVER" -eq 1 ]; then
   echo "--keep-server: leaving server (pid $SERVER_PID) running"
-  echo "  DRIVE9_SERVER=$DRIVE9_SERVER  DRIVE9_API_KEY=$DRIVE9_API_KEY"
+  echo "  AGENT_DRIVE_SERVER=$AGENT_DRIVE_SERVER  AGENT_DRIVE_API_KEY=$AGENT_DRIVE_API_KEY"
   echo "  server logs: $WORK_DIR/server.log"
   # Detach cleanup so the trap does not kill them.
   cleanup_done=1

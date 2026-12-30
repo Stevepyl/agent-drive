@@ -1,7 +1,7 @@
 line-length = 120
 
 # The Python SDK is published with requires-python >= 3.9.
-per-file-target-version = { "clients/drive9-py/**" = "py39" }
+per-file-target-version = { "clients/agent-drive-py/**" = "py39" }
 
 [lint]
 extend-select = ["I", "B", "UP"]

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# drive9 POSIX permission smoke test.
+# agent-drive POSIX permission smoke test.
 #
 # Coverage:
 #  1) API mkdir with default mode (0o755)
@@ -8,18 +8,18 @@
 #  4) API chmod on file and directory
 #  5) API chmod 404 on missing path
 #  6) API list returns mode/hasMode
-#  7) CLI drive9 fs chmod on file and directory
+#  7) CLI agent-drive fs chmod on file and directory
 #  8) FUSE shell chmod on file and directory
 #  9) FUSE mkdir -m on directory
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 CLI_MAX_RETRIES="${CLI_MAX_RETRIES:-8}"
 CLI_RETRY_SLEEP_S="${CLI_RETRY_SLEEP_S:-2}"
@@ -89,13 +89,13 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   detect_release_target || return 1
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" | tr -d '[:space:]')
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" | tr -d '[:space:]')
   fi
   if [ -z "$target_version" ]; then
     echo "failed to resolve release version from $CLI_RELEASE_BASE_URL/version" >&2
     return 1
   fi
-  curl -fsSL "$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
+  curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
   chmod +x "$CLI_BIN"
   local actual_version
   actual_version="$($CLI_BIN --version 2>/dev/null | awk '{print $2}')"
@@ -103,7 +103,7 @@ download_official_cli() {
     echo "downloaded version mismatch: expected=$CLI_RELEASE_VERSION actual=$actual_version" >&2
     return 1
   fi
-  echo "downloaded official drive9 $actual_version for $CLI_RELEASE_OS/$CLI_RELEASE_ARCH" >&2
+  echo "downloaded official agent-drive $actual_version for $CLI_RELEASE_OS/$CLI_RELEASE_ARCH" >&2
 }
 
 prepare_cli_binary() {
@@ -158,7 +158,7 @@ curl_body_code() {
 http_code() { printf '%s' "$1" | awk -F'__HTTP__' 'NF>1{print $2}' | tr -d '\n'; }
 json_body() { printf '%s' "$1" | sed '/__HTTP__/d'; }
 
-# Extract X-Dat9-Mode from a HEAD response. Returns empty if not present or not 200.
+# Extract X-Agent-Drive-Mode from a HEAD response. Returns empty if not present or not 200.
 head_mode() {
   local path="$1" auth="$2"
   path="${path#/}"
@@ -168,7 +168,7 @@ head_mode() {
   if [ "$code" != "200" ]; then
     return 1
   fi
-  printf '%s' "$out" | grep -i '^x-dat9-mode:' | head -1 | cut -d: -f2- | sed 's/^[[:space:]]*//' | tr -d '\r\n'
+  printf '%s' "$out" | grep -i '^x-agent-drive-mode:' | head -1 | cut -d: -f2- | sed 's/^[[:space:]]*//' | tr -d '\r\n'
 }
 
 # Returns "<hasMode> <mode>" for a named entry from ?list
@@ -180,16 +180,16 @@ list_entry_mode() {
   printf '%s' "$body" | jq -r --arg name "$name" '.entries[] | select(.name == $name) | "\(.hasMode) \(.mode)"'
 }
 
-drive9() {
-  DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" "$CLI_BIN" "$@"
+agent-drive() {
+  AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" "$CLI_BIN" "$@"
 }
 
-drive9_retry() {
+agent_drive_retry() {
   local attempt=1
   local out rc
   while :; do
     set +e
-    out=$(drive9 "$@" 2>&1)
+    out=$(agent-drive "$@" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -250,9 +250,9 @@ start_mount() {
   # Force FUSE mode for POSIX permission tests; WebDAV does not propagate
   # chmod/mkdir -m mode bits.
   if [ "$mmode" = "ro" ]; then
-    drive9 mount --mode=fuse --read-only ${FUSE_PROFILE:+--profile} ${FUSE_PROFILE:+"$FUSE_PROFILE"} "$MOUNT_POINT" >/dev/null 2>&1 &
+    agent-drive mount --mode=fuse --read-only ${FUSE_PROFILE:+--profile} ${FUSE_PROFILE:+"$FUSE_PROFILE"} "$MOUNT_POINT" >/dev/null 2>&1 &
   else
-    drive9 mount --mode=fuse ${FUSE_PROFILE:+--profile} ${FUSE_PROFILE:+"$FUSE_PROFILE"} "$MOUNT_POINT" >/dev/null 2>&1 &
+    agent-drive mount --mode=fuse ${FUSE_PROFILE:+--profile} ${FUSE_PROFILE:+"$FUSE_PROFILE"} "$MOUNT_POINT" >/dev/null 2>&1 &
   fi
   MOUNT_PID="$!"
   wait_mount_state mounted
@@ -261,7 +261,7 @@ start_mount() {
 stop_mount() {
   set +e
   if is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
   fi
   if [ -n "${MOUNT_PID:-}" ] && kill -0 "$MOUNT_PID" >/dev/null 2>&1; then
@@ -272,7 +272,7 @@ stop_mount() {
   set -e
 }
 
-echo "=== drive9 POSIX permission smoke test ==="
+echo "=== agent-drive POSIX permission smoke test ==="
 echo "BASE=$BASE"
 echo "CLI_SOURCE=$CLI_SOURCE"
 
@@ -284,7 +284,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# [1] Provision tenant (or reuse DRIVE9_API_KEY)
+# [1] Provision tenant (or reuse AGENT_DRIVE_API_KEY)
 # ---------------------------------------------------------------------------
 echo "[1] provision tenant"
 if [ -z "$API_KEY" ]; then
@@ -296,7 +296,7 @@ if [ -z "$API_KEY" ]; then
   API_KEY=$(printf '%s' "$body" | jq -r '.api_key // empty')
   check_cmd "provision returns api_key" test -n "$API_KEY"
 else
-  echo "SKIP provision (DRIVE9_API_KEY set)"
+  echo "SKIP provision (AGENT_DRIVE_API_KEY set)"
 fi
 
 # ---------------------------------------------------------------------------
@@ -394,23 +394,23 @@ check_eq "list: file mode after chmod=384" "$list_mode" "384"
 # ---------------------------------------------------------------------------
 echo "[4] CLI POSIX permission tests"
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
 CLI_PERM_FILE="/cli-perm-${TS}.txt"
 CLI_PERM_DIR="/cli-perm-${TS}"
 
 # Create file and dir via CLI
-drive9_retry fs mkdir "$CLI_PERM_DIR" >/dev/null
-printf "cli-perm-%s" "$TS" > "/tmp/drive9-perm-${TS}.txt"
-drive9_retry fs cp "/tmp/drive9-perm-${TS}.txt" ":$CLI_PERM_FILE" >/dev/null
+agent_drive_retry fs mkdir "$CLI_PERM_DIR" >/dev/null
+printf "cli-perm-%s" "$TS" > "/tmp/agent-drive-perm-${TS}.txt"
+agent_drive_retry fs cp "/tmp/agent-drive-perm-${TS}.txt" ":$CLI_PERM_FILE" >/dev/null
 
 # 4.1 CLI chmod file
-drive9_retry fs chmod 600 "$CLI_PERM_FILE" >/dev/null
+agent_drive_retry fs chmod 600 "$CLI_PERM_FILE" >/dev/null
 head_out=$(head_mode "$CLI_PERM_FILE" "$API_KEY")
 check_eq "CLI chmod file: remote mode=0o600" "$head_out" "384"
 
 # 4.2 CLI chmod directory
-drive9_retry fs chmod 700 "$CLI_PERM_DIR" >/dev/null
+agent_drive_retry fs chmod 700 "$CLI_PERM_DIR" >/dev/null
 head_out=$(head_mode "$CLI_PERM_DIR" "$API_KEY")
 check_eq "CLI chmod dir: remote mode=0o700" "$head_out" "448"
 
@@ -435,8 +435,8 @@ else
     fi
   fi
   if [ "${FUSE_SKIP:-0}" != "1" ]; then
-    MOUNT_POINT="$FUSE_MOUNT_ROOT/drive9-perm-smoke-${TS}"
-    MOUNT_LOG="$FUSE_MOUNT_ROOT/drive9-perm-smoke-${TS}.log"
+    MOUNT_POINT="$FUSE_MOUNT_ROOT/agent-drive-perm-smoke-${TS}"
+    MOUNT_LOG="$FUSE_MOUNT_ROOT/agent-drive-perm-smoke-${TS}.log"
     mkdir -p "$MOUNT_POINT"
     # Resolve symlinks (macOS /tmp is a symlink to /private/tmp)
     MOUNT_POINT=$(cd "$MOUNT_POINT" && pwd -P)
@@ -512,7 +512,7 @@ fi
 # [6] Cleanup
 # ---------------------------------------------------------------------------
 echo "[6] cleanup"
-rm -f "/tmp/drive9-perm-${TS}.txt"
+rm -f "/tmp/agent-drive-perm-${TS}.txt"
 rm -f "$CLI_BIN"
 
 resp=$(curl_body_code DELETE "$BASE/v1/fs/$PERM_ROOT?recursive" "$API_KEY")

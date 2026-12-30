@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# drive9 FUSE smoke test against a live deployment.
+# agent-drive FUSE smoke test against a live deployment.
 # shellcheck disable=SC2317,SC2016
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-20}"
@@ -16,7 +16,7 @@ LARGE_FILE_VISIBILITY_TIMEOUT_S="${LARGE_FILE_VISIBILITY_TIMEOUT_S:-30}"
 LARGE_FILE_VISIBILITY_INTERVAL_S="${LARGE_FILE_VISIBILITY_INTERVAL_S:-1}"
 FUSE_MOUNT_ROOT="${FUSE_MOUNT_ROOT:-/tmp}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 CLI_MAX_RETRIES="${CLI_MAX_RETRIES:-8}"
 CLI_RETRY_SLEEP_S="${CLI_RETRY_SLEEP_S:-2}"
@@ -95,13 +95,13 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   detect_release_target || return 1
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" | tr -d '[:space:]')
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" | tr -d '[:space:]')
   fi
   if [ -z "$target_version" ]; then
     echo "failed to resolve release version from $CLI_RELEASE_BASE_URL/version" >&2
     return 1
   fi
-  curl -fsSL "$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
+  curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
   chmod +x "$CLI_BIN"
   local actual_version
   actual_version="$($CLI_BIN --version 2>/dev/null | awk '{print $2}')"
@@ -109,7 +109,7 @@ download_official_cli() {
     echo "downloaded version mismatch: expected=$CLI_RELEASE_VERSION actual=$actual_version" >&2
     return 1
   fi
-  echo "downloaded official drive9 $actual_version for $CLI_RELEASE_OS/$CLI_RELEASE_ARCH" >&2
+  echo "downloaded official agent-drive $actual_version for $CLI_RELEASE_OS/$CLI_RELEASE_ARCH" >&2
 }
 
 prepare_cli_binary() {
@@ -207,7 +207,7 @@ stat_field() {
   local path="$1"
   local field="$2"
   local out
-  out=$(drive9_retry fs stat "$path")
+  out=$(agent_drive_retry fs stat "$path")
   python3 - "$out" "$field" <<'PY'
 import sys
 text, field = sys.argv[1], sys.argv[2].lower()
@@ -236,7 +236,7 @@ PY
 
   while :; do
     set +e
-    out=$(drive9 fs stat "$path" 2>&1)
+    out=$(agent-drive fs stat "$path" 2>&1)
     rc=$?
     set -e
 
@@ -327,7 +327,7 @@ PY
   while :; do
     rm -f "$local_path"
     set +e
-    out=$(drive9 fs cp ":$remote_path" "$local_path" 2>&1)
+    out=$(agent-drive fs cp ":$remote_path" "$local_path" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ] && [ -f "$local_path" ]; then
@@ -427,7 +427,7 @@ wait_remote_ls_has_name() {
   local out rc
   while :; do
     set +e
-    out=$(drive9 fs ls "$parent" 2>&1)
+    out=$(agent-drive fs ls "$parent" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -460,7 +460,7 @@ wait_remote_ls_missing_name() {
   local out rc
   while :; do
     set +e
-    out=$(drive9 fs ls "$parent" 2>&1)
+    out=$(agent-drive fs ls "$parent" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -504,7 +504,7 @@ PY
 
   while :; do
     set +e
-    out=$(drive9 fs ls "$parent" 2>&1)
+    out=$(agent-drive fs ls "$parent" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -551,7 +551,7 @@ PY
 
   while :; do
     set +e
-    out=$(drive9 fs cat "$path" 2>&1)
+    out=$(agent-drive fs cat "$path" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -652,7 +652,7 @@ run_mount_drain_json() {
   local json_path="$1"
   local err_path="$2"
   set +e
-  drive9 mount drain --timeout 30s --json "$MOUNT_POINT" >"$json_path" 2>"$err_path"
+  agent-drive mount drain --timeout 30s --json "$MOUNT_POINT" >"$json_path" 2>"$err_path"
   local rc=$?
   set -e
   if [ "$rc" -ne 0 ] && [ -s "$err_path" ]; then
@@ -700,12 +700,12 @@ native_sync_f_available() {
 start_mount() {
   local mode="$1"
   {
-    echo "=== drive9 mount start mode=$mode time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive mount start mode=$mode time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
   } >>"$MOUNT_LOG"
   if [ "$mode" = "ro" ]; then
-    drive9 mount --mode=fuse --read-only ${FUSE_PROFILE:+--profile} ${FUSE_PROFILE:+"$FUSE_PROFILE"} "$MOUNT_POINT" >>"$MOUNT_LOG" 2>&1 &
+    agent-drive mount --mode=fuse --read-only ${FUSE_PROFILE:+--profile} ${FUSE_PROFILE:+"$FUSE_PROFILE"} "$MOUNT_POINT" >>"$MOUNT_LOG" 2>&1 &
   else
-    drive9 mount --mode=fuse ${FUSE_PROFILE:+--profile} ${FUSE_PROFILE:+"$FUSE_PROFILE"} "$MOUNT_POINT" >>"$MOUNT_LOG" 2>&1 &
+    agent-drive mount --mode=fuse ${FUSE_PROFILE:+--profile} ${FUSE_PROFILE:+"$FUSE_PROFILE"} "$MOUNT_POINT" >>"$MOUNT_LOG" 2>&1 &
   fi
   MOUNT_PID="$!"
 
@@ -722,7 +722,7 @@ start_mount() {
 stop_mount() {
   set +e
   if is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
   fi
   if [ -n "${MOUNT_PID:-}" ] && kill -0 "$MOUNT_PID" >/dev/null 2>&1; then
@@ -735,7 +735,7 @@ stop_mount() {
 
 unmount_mount() {
   if is_mounted "$MOUNT_POINT"; then
-    if ! drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"; then
+    if ! agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"; then
       return 1
     fi
   fi
@@ -753,7 +753,7 @@ unmount_mount() {
 
 dump_mount_log() {
   if [ -n "${MOUNT_LOG:-}" ] && [ -f "$MOUNT_LOG" ]; then
-    echo "=== drive9 mount log: $MOUNT_LOG ==="
+    echo "=== agent-drive mount log: $MOUNT_LOG ==="
     cat "$MOUNT_LOG"
   fi
 }
@@ -770,7 +770,7 @@ audit_mount_log() {
   return 0
 }
 
-echo "=== drive9 FUSE smoke test ==="
+echo "=== agent-drive FUSE smoke test ==="
 echo "BASE=$BASE"
 echo "CLI_SOURCE=$CLI_SOURCE"
 echo "FUSE_STRICT_PREREQS=$FUSE_STRICT_PREREQS"
@@ -809,9 +809,9 @@ if [ "$(uname -s)" = "Linux" ]; then
 fi
 
 echo "[1] provision tenant"
-if [ -n "$DRIVE9_API_KEY" ]; then
-  API_KEY="$DRIVE9_API_KEY"
-  check_eq "use provided DRIVE9_API_KEY" "true" "true"
+if [ -n "$AGENT_DRIVE_API_KEY" ]; then
+  API_KEY="$AGENT_DRIVE_API_KEY"
+  check_eq "use provided AGENT_DRIVE_API_KEY" "true" "true"
 else
   resp=$(curl_body_code POST "$BASE/v1/provision")
   code=$(http_code "$resp")
@@ -840,20 +840,20 @@ while :; do
 done
 check_eq "tenant becomes active" "$state" "active"
 
-echo "[3] prepare drive9 cli"
+echo "[3] prepare agent-drive cli"
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
-drive9() {
-  DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" "$CLI_BIN" "$@"
+agent-drive() {
+  AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" "$CLI_BIN" "$@"
 }
 
-drive9_retry() {
+agent_drive_retry() {
   local attempt=1
   local out rc
   while :; do
     set +e
-    out=$(drive9 "$@" 2>&1)
+    out=$(agent-drive "$@" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -874,15 +874,15 @@ echo "[3.1] mount compatibility precheck"
 TS="$(date +%s)"
 ROOT_REL="fuse-e2e-${TS}"
 ROOT_REMOTE="/${ROOT_REL}"
-ROOT_MOUNT="$FUSE_MOUNT_ROOT/drive9-fuse-smoke-${TS}"
+ROOT_MOUNT="$FUSE_MOUNT_ROOT/agent-drive-fuse-smoke-${TS}"
 MOUNT_POINT="$ROOT_MOUNT"
-MOUNT_LOG="$FUSE_MOUNT_ROOT/drive9-fuse-smoke-${TS}.log"
-SEED_LOCAL="$FUSE_MOUNT_ROOT/drive9-fuse-seed-${TS}.txt"
-LARGE_DOWNLOADED="$FUSE_MOUNT_ROOT/drive9-fuse-large-down-${TS}.bin"
-TIER_DOWNLOADED="$FUSE_MOUNT_ROOT/drive9-fuse-tier-down-${TS}.bin"
+MOUNT_LOG="$FUSE_MOUNT_ROOT/agent-drive-fuse-smoke-${TS}.log"
+SEED_LOCAL="$FUSE_MOUNT_ROOT/agent-drive-fuse-seed-${TS}.txt"
+LARGE_DOWNLOADED="$FUSE_MOUNT_ROOT/agent-drive-fuse-large-down-${TS}.bin"
+TIER_DOWNLOADED="$FUSE_MOUNT_ROOT/agent-drive-fuse-tier-down-${TS}.bin"
 
 set +e
-ls_out=$(drive9 fs ls / 2>&1)
+ls_out=$(agent-drive fs ls / 2>&1)
 ls_rc=$?
 set -e
 if [ "$ls_rc" -eq 0 ]; then
@@ -964,12 +964,12 @@ DRAIN_SYNC_AFTER_MOUNT="$MOUNT_POINT/$DRAIN_SYNC_AFTER_REL"
 DRAIN_SYNC_OPEN_REL="${DRAIN_DIR_REL}/syncfs-open.txt"
 DRAIN_SYNC_OPEN_REMOTE="/${DRAIN_SYNC_OPEN_REL}"
 DRAIN_SYNC_OPEN_MOUNT="$MOUNT_POINT/$DRAIN_SYNC_OPEN_REL"
-DRAIN_CLI_JSON="$FUSE_MOUNT_ROOT/drive9-fuse-drain-cli-${TS}.json"
-DRAIN_CLI_ERR="$FUSE_MOUNT_ROOT/drive9-fuse-drain-cli-${TS}.err"
-DRAIN_CLI_READY="$FUSE_MOUNT_ROOT/drive9-fuse-drain-cli-ready-${TS}"
-DRAIN_CLI_DONE="$FUSE_MOUNT_ROOT/drive9-fuse-drain-cli-done-${TS}"
-DRAIN_SYNC_READY="$FUSE_MOUNT_ROOT/drive9-fuse-drain-syncfs-ready-${TS}"
-DRAIN_SYNC_DONE="$FUSE_MOUNT_ROOT/drive9-fuse-drain-syncfs-done-${TS}"
+DRAIN_CLI_JSON="$FUSE_MOUNT_ROOT/agent-drive-fuse-drain-cli-${TS}.json"
+DRAIN_CLI_ERR="$FUSE_MOUNT_ROOT/agent-drive-fuse-drain-cli-${TS}.err"
+DRAIN_CLI_READY="$FUSE_MOUNT_ROOT/agent-drive-fuse-drain-cli-ready-${TS}"
+DRAIN_CLI_DONE="$FUSE_MOUNT_ROOT/agent-drive-fuse-drain-cli-done-${TS}"
+DRAIN_SYNC_READY="$FUSE_MOUNT_ROOT/agent-drive-fuse-drain-syncfs-ready-${TS}"
+DRAIN_SYNC_DONE="$FUSE_MOUNT_ROOT/agent-drive-fuse-drain-syncfs-done-${TS}"
 
 mkdir -p "$MOUNT_POINT"
 : >"$MOUNT_LOG"
@@ -1009,8 +1009,8 @@ if is_mounted "$MOUNT_POINT"; then
     check_eq "mkdir -p nested directory via mount" "true" "true"
   else
     check_eq "mkdir -p nested directory via mount" "false" "true"
-    drive9_retry fs mkdir "$RW_ALPHA_REMOTE" >/dev/null 2>&1 || true
-    drive9_retry fs mkdir "$RW_ALPHA_REMOTE/beta" >/dev/null 2>&1 || true
+    agent_drive_retry fs mkdir "$RW_ALPHA_REMOTE" >/dev/null 2>&1 || true
+    agent_drive_retry fs mkdir "$RW_ALPHA_REMOTE/beta" >/dev/null 2>&1 || true
   fi
   check_cmd "nested directory visible in mount" wait_path_exists "$RW_BETA_MOUNT"
   check_cmd "nested directory visible in remote list" wait_remote_ls_has_name "$RW_ALPHA_REMOTE" "beta"
@@ -1176,7 +1176,7 @@ PY
   echo "[8] rename semantics"
   mv "$RW_TEXT_MOUNT" "$RW_TEXT_RENAMED_MOUNT"
   check_cmd_fail "old file path missing after rename" test -f "$RW_TEXT_MOUNT"
-  renamed_text=$(drive9_retry fs cat "$RW_TEXT_RENAMED_REMOTE")
+  renamed_text=$(agent_drive_retry fs cat "$RW_TEXT_RENAMED_REMOTE")
   check_eq "renamed file readable via remote" "$renamed_text" ""
 
   rename_dir_ready=false
@@ -1184,13 +1184,13 @@ PY
     if mv "$RW_ALPHA_MOUNT" "$RW_ALPHA_RENAMED_MOUNT"; then
       check_eq "rename directory via mount succeeds" "true" "true"
       check_cmd "renamed directory visible via remote list" wait_remote_ls_has_name "$ROOT_REMOTE" "alpha-renamed"
-      renamed_nested_text=$(drive9_retry fs cat "$RW_ALPHA_RENAMED_REMOTE/text-renamed.txt")
+      renamed_nested_text=$(agent_drive_retry fs cat "$RW_ALPHA_RENAMED_REMOTE/text-renamed.txt")
       check_eq "renamed directory keeps file content" "$renamed_nested_text" ""
       rename_dir_ready=true
     else
       check_eq "rename directory via mount succeeds" "false" "true"
       for _ in $(seq 1 "$CLI_MAX_RETRIES"); do
-        drive9_retry fs mv "$RW_ALPHA_REMOTE" "$RW_ALPHA_RENAMED_REMOTE" >/dev/null 2>&1 || true
+        agent_drive_retry fs mv "$RW_ALPHA_REMOTE" "$RW_ALPHA_RENAMED_REMOTE" >/dev/null 2>&1 || true
         if wait_remote_ls_has_name "$ROOT_REMOTE" "alpha-renamed"; then
           break
         fi
@@ -1204,7 +1204,7 @@ PY
       fi
     fi
   else
-    drive9_retry fs mv "$RW_ALPHA_REMOTE" "$RW_ALPHA_RENAMED_REMOTE" >/dev/null 2>&1 || true
+    agent_drive_retry fs mv "$RW_ALPHA_REMOTE" "$RW_ALPHA_RENAMED_REMOTE" >/dev/null 2>&1 || true
     if wait_remote_ls_has_name "$ROOT_REMOTE" "alpha-renamed"; then
       echo "SKIP remote fallback restored alpha-renamed after mount path disappeared (tracked in issue #248)"
       if wait_path_exists "$RW_ALPHA_RENAMED_MOUNT"; then
@@ -1279,7 +1279,7 @@ PY
 
   echo "[9] cross-channel consistency"
   if [ "$rename_dir_ready" = "true" ]; then
-    drive9_retry fs cp "$SEED_LOCAL" ":$CLI_TO_MOUNT_REMOTE" >/dev/null
+    agent_drive_retry fs cp "$SEED_LOCAL" ":$CLI_TO_MOUNT_REMOTE" >/dev/null
     if wait_path_exists "$CLI_TO_MOUNT_MOUNT"; then
       check_eq "cli write appears in mount" "true" "true"
     else
@@ -1308,17 +1308,17 @@ PY
   if [ "$drain_dir_ready" = "true" ]; then
     cli_drain_content="cli-drain-open-${TS}"
     if start_open_handle_writer "$DRAIN_CLI_OPEN_MOUNT" "$cli_drain_content" "$DRAIN_CLI_READY" "$DRAIN_CLI_DONE"; then
-      check_eq "open handle writer ready for drive9 mount drain" "true" "true"
-      check_cmd "drive9 mount drain --json succeeds" run_mount_drain_json "$DRAIN_CLI_JSON" "$DRAIN_CLI_ERR"
-      check_cmd "drive9 mount drain JSON reports idle queues" validate_mount_drain_json "$DRAIN_CLI_JSON"
+      check_eq "open handle writer ready for agent-drive mount drain" "true" "true"
+      check_cmd "agent-drive mount drain --json succeeds" run_mount_drain_json "$DRAIN_CLI_JSON" "$DRAIN_CLI_ERR"
+      check_cmd "agent-drive mount drain JSON reports idle queues" validate_mount_drain_json "$DRAIN_CLI_JSON"
       if cli_drain_remote=$(wait_remote_cat_eq "$DRAIN_CLI_OPEN_REMOTE" "$cli_drain_content"); then
         :
       else
         cli_drain_remote=""
       fi
-      check_eq "drive9 mount drain flushes open handle to remote" "$cli_drain_remote" "$cli_drain_content"
+      check_eq "agent-drive mount drain flushes open handle to remote" "$cli_drain_remote" "$cli_drain_content"
     else
-      check_eq "open handle writer ready for drive9 mount drain" "false" "true"
+      check_eq "open handle writer ready for agent-drive mount drain" "false" "true"
     fi
     finish_open_handle_writers
 
@@ -1329,7 +1329,7 @@ PY
     else
       drain_after_remote=""
     fi
-    check_eq "mount remains writable after drive9 mount drain" "$drain_after_local" "after-cli-drain-${TS}"
+    check_eq "mount remains writable after agent-drive mount drain" "$drain_after_local" "after-cli-drain-${TS}"
     check_eq "post-drain write visible remotely" "$drain_after_remote" "after-cli-drain-${TS}"
 
     native_syncfs_supported=false
@@ -1341,7 +1341,7 @@ PY
         syncfs_content="syncfs-open-${TS}"
         if start_open_handle_writer "$DRAIN_SYNC_OPEN_MOUNT" "$syncfs_content" "$DRAIN_SYNC_READY" "$DRAIN_SYNC_DONE"; then
           check_eq "open handle writer ready for native sync -f" "true" "true"
-          syncfs_before=$(drive9_retry fs cat "$DRAIN_SYNC_OPEN_REMOTE" 2>/dev/null || true)
+          syncfs_before=$(agent_drive_retry fs cat "$DRAIN_SYNC_OPEN_REMOTE" 2>/dev/null || true)
           check_eq "native sync -f open handle starts remote-invisible" "$syncfs_before" ""
           check_cmd "native sync -f drains mounted filesystem" sync -f "$MOUNT_POINT"
           if syncfs_remote=$(wait_remote_cat_eq "$DRAIN_SYNC_OPEN_REMOTE" "$syncfs_content"); then
@@ -1355,7 +1355,7 @@ PY
           check_eq "open handle writer ready for native sync -f" "false" "true"
         fi
         check_cmd "native sync -f drains mounted filesystem" sync -f "$MOUNT_POINT"
-        echo "INFO native sync -f is supported; open-handle remote visibility is covered by drive9 mount drain"
+        echo "INFO native sync -f is supported; open-handle remote visibility is covered by agent-drive mount drain"
       else
         check_cmd "native sync -f returns success without observed FUSE_SYNCFS dispatch" sync -f "$MOUNT_POINT"
         echo "SKIP native sync -f open-handle flush: this mount has not observed FUSE_SYNCFS dispatch"
@@ -1376,7 +1376,7 @@ PY
     dd if=/dev/zero of="$LARGE_MOUNT" bs=1M count=8 status=none
     large_size=$(wait_remote_stat_field_eq "$LARGE_REMOTE" "size" "8388608" "$LARGE_FILE_VISIBILITY_TIMEOUT_S" "$LARGE_FILE_VISIBILITY_INTERVAL_S")
     check_eq "8MB mounted file size matches remote stat" "$large_size" "8388608"
-    drive9_retry fs cp ":$LARGE_REMOTE" "$LARGE_DOWNLOADED" >/dev/null
+    agent_drive_retry fs cp ":$LARGE_REMOTE" "$LARGE_DOWNLOADED" >/dev/null
     check_cmd "downloaded large file exists" test -f "$LARGE_DOWNLOADED"
     large_src_hash=$(sha256_file "$LARGE_MOUNT")
     large_dst_hash=$(sha256_file "$LARGE_DOWNLOADED")
@@ -1501,7 +1501,7 @@ PY
       if wait_path_exists "$DURABLE_MOUNT"; then
         check_eq "durable file visible after remount" "true" "true"
         durable_mounted=$(cat "$DURABLE_MOUNT")
-        durable_remote=$(drive9_retry fs cat "$DURABLE_REMOTE")
+        durable_remote=$(agent_drive_retry fs cat "$DURABLE_REMOTE")
         check_eq "durable file content survives remount" "$durable_mounted" "durable-${TS}"
         check_eq "durable file remote content survives umount" "$durable_remote" "durable-${TS}"
       else
@@ -1522,7 +1522,7 @@ PY
   stop_mount
   check_cmd "rw mount unmounted" wait_mount_state unmounted
 
-  drive9_retry fs cp "$SEED_LOCAL" ":$RO_SEED_REMOTE" >/dev/null
+  agent_drive_retry fs cp "$SEED_LOCAL" ":$RO_SEED_REMOTE" >/dev/null
   if start_mount ro; then
     check_eq "read-only mount point is mounted" "true" "true"
   else
@@ -1551,7 +1551,7 @@ PY
   fi
   else
     echo "SKIP remaining mounted checks because rw mount is unavailable after tier transition remount"
-    drive9_retry fs rm -r "$ROOT_REMOTE" >/dev/null 2>&1 || true
+    agent_drive_retry fs rm -r "$ROOT_REMOTE" >/dev/null 2>&1 || true
     stop_mount
   fi
   # End of the writable-alpha branch opened after the nested mkdir checks.

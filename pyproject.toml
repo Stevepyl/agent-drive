@@ -1,7 +1,7 @@
 [project]
-name = "drive9-dev"
+name = "agent-drive-dev"
 version = "0.0.0"
-description = "drive9 repository scripts, blackbox harness and e2e helpers"
+description = "agent-drive repository scripts, blackbox harness and e2e helpers"
 requires-python = ">=3.12"
 dependencies = []
 

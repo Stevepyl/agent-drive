@@ -1,6 +1,6 @@
-# Drive9 FUSE Benchmark Harness
+# Agent Drive FUSE Benchmark Harness
 
-This directory contains the P0 benchmark harness for Drive9 FUSE optimization
+This directory contains the P0 benchmark harness for Agent Drive FUSE optimization
 work. It is intentionally a dependency-free Python script so it can run on live
 benchmark hosts without provisioning a Python environment.
 
@@ -19,30 +19,30 @@ stale reads, crash recovery, and GC safety.
 
 ## Quick Start
 
-Run a hot-cache benchmark against one mounted Drive9 path:
+Run a hot-cache benchmark against one mounted Agent Drive path:
 
 ```bash
-python3 tools/bench/drive9_fuse_bench.py \
-  --target drive9=/mnt/drive9 \
+python3 tools/bench/agent_drive_fuse_bench.py \
+  --target agent-drive=/mnt/agent-drive \
   --environment local \
   --cache-state hot \
   --runs 5 \
-  --out /tmp/drive9-bench-hot.json \
-  --summary-out /tmp/drive9-bench-hot.md
+  --out /tmp/agent-drive-bench-hot.json \
+  --summary-out /tmp/agent-drive-bench-hot.md
 ```
 
 Run a comparable cold-cache report. If the host can drop OS caches, pass an
 explicit command:
 
 ```bash
-python3 tools/bench/drive9_fuse_bench.py \
-  --target drive9=/mnt/drive9 \
+python3 tools/bench/agent_drive_fuse_bench.py \
+  --target agent-drive=/mnt/agent-drive \
   --environment local \
   --cache-state cold \
   --drop-caches-command 'sync; echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null' \
   --runs 5 \
-  --out /tmp/drive9-bench-cold.json \
-  --summary-out /tmp/drive9-bench-cold.md
+  --out /tmp/agent-drive-bench-cold.json \
+  --summary-out /tmp/agent-drive-bench-cold.md
 ```
 
 Without `--drop-caches-command`, cold runs still use fresh per-run paths, but
@@ -51,21 +51,21 @@ cold-cache result unless the drop command actually succeeded.
 
 ## Server-over-network Runs
 
-Run the script on the client host where the Drive9 FUSE mount lives. Use
+Run the script on the client host where the Agent Drive FUSE mount lives. Use
 metadata flags to make the topology explicit in the JSON report:
 
 ```bash
-python3 tools/bench/drive9_fuse_bench.py \
-  --target drive9=/mnt/drive9 \
+python3 tools/bench/agent_drive_fuse_bench.py \
+  --target agent-drive=/mnt/agent-drive \
   --environment lan \
-  --server-url https://drive9.example.com \
+  --server-url https://agent-drive.example.com \
   --client-host client-a \
   --server-host server-b \
   --network-note 'same AZ, separate hosts' \
   --cache-state hot \
   --runs 5 \
-  --out /tmp/drive9-bench-lan-hot.json \
-  --summary-out /tmp/drive9-bench-lan-hot.md
+  --out /tmp/agent-drive-bench-lan-hot.json \
+  --summary-out /tmp/agent-drive-bench-lan-hot.md
 ```
 
 The harness does not create a server. It measures the mounted filesystem path
@@ -113,8 +113,8 @@ The JSON report keeps these stable top-level fields:
 
 ```json
 {
-  "schema_version": "drive9-bench/v1",
-  "version": "<drive9 git sha>",
+  "schema_version": "agent-drive-bench/v1",
+  "version": "<agent-drive git sha>",
   "host": "<client hostname>",
   "timestamp": "<UTC ISO8601>",
   "mount_params": {

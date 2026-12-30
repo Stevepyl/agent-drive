@@ -5,7 +5,7 @@
 
 set -u
 
-required_env=(DRIVE9_BASE DRIVE9_API_KEY)
+required_env=(AGENT_DRIVE_BASE AGENT_DRIVE_API_KEY)
 missing_env=()
 for name in "${required_env[@]}"; do
 	if [[ -z "${!name:-}" ]]; then
@@ -17,8 +17,8 @@ if ((${#missing_env[@]} > 0)); then
 	exit 0
 fi
 
-if [[ "${DRIVE9_E2E_S3_EXPRESS_ENABLED:-}" != 1 ]]; then
-	printf 'SKIP: S3 Express append-log smoke requires DRIVE9_E2E_S3_EXPRESS_ENABLED=1\n'
+if [[ "${AGENT_DRIVE_E2E_S3_EXPRESS_ENABLED:-}" != 1 ]]; then
+	printf 'SKIP: S3 Express append-log smoke requires AGENT_DRIVE_E2E_S3_EXPRESS_ENABLED=1\n'
 	exit 0
 fi
 
@@ -30,9 +30,9 @@ require_command() {
 	fi
 }
 
-base="${DRIVE9_BASE%/}"
-api_key="$DRIVE9_API_KEY"
-run_root="$(mktemp -d "${TMPDIR:-/tmp}/drive9-s3-express.XXXXXX")"
+base="${AGENT_DRIVE_BASE%/}"
+api_key="$AGENT_DRIVE_API_KEY"
+run_root="$(mktemp -d "${TMPDIR:-/tmp}/agent-drive-s3-express.XXXXXX")"
 path="/s3-express-e2e-$RANDOM-$RANDOM-wal"
 parts_path="${path}-parts"
 response="$run_root/response.json"
@@ -54,8 +54,8 @@ append_status() {
 	curl --silent --show-error --output "$response" --write-out '%{http_code}' \
 		-X POST "$base/v1/fs$target?append-log" \
 		-H "Authorization: Bearer $api_key" \
-		-H "X-Dat9-Expected-Revision: $revision" \
-		-H "X-Dat9-Expected-Size: $size" \
+		-H "X-Agent-Drive-Expected-Revision: $revision" \
+		-H "X-Agent-Drive-Expected-Size: $size" \
 		-H "Content-Length: ${#data}" \
 		--data-binary "$data"
 }
@@ -143,7 +143,7 @@ fi
 
 status="$(curl --silent --show-error --output "$response" --write-out '%{http_code}' \
 	-X PUT "$base/v1/fs$path" -H "Authorization: Bearer $api_key" \
-	-H "X-Dat9-Expected-Revision: $revision" --data-binary 'reset')" || exit 1
+	-H "X-Agent-Drive-Expected-Revision: $revision" --data-binary 'reset')" || exit 1
 if [[ "$status" != 200 ]]; then
 	printf 'FAIL: append-log full-body PUT status=%s response=%s\n' \
 		"$status" "$(<"$response")" >&2
@@ -195,7 +195,7 @@ if [[ "$status" != 200 ]]; then
 	printf 'FAIL: append-log rebase HEAD status=%s\n' "$status" >&2
 	exit 1
 fi
-parts_revision="$(header_value x-dat9-revision)"
+parts_revision="$(header_value x-agent-drive-revision)"
 parts_size="$(header_value content-length)"
 append_success 'p' "$parts_revision" "$parts_size" "$parts_path" || exit 1
 

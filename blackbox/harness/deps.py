@@ -82,7 +82,7 @@ class DependencyManager:
     def ensure_git_clone(self, name: str, url: str, ref: str) -> Path:
         self._ensure_tools_root()
         dest = self.tools_root / name / ref
-        marker = dest / ".drive9-blackbox-ready"
+        marker = dest / ".agent-drive-blackbox-ready"
         if marker.exists():
             progress(f"dependency cached: {name}@{ref} -> {dest}")
             return dest
@@ -102,7 +102,7 @@ class DependencyManager:
         return dest
 
 
-class Drive9DependencyManager(DependencyManager):
+class AgentDriveDependencyManager(DependencyManager):
     """Shared dependency helpers used across all suite modules.
 
     Suite-specific fetchers (ensure_pjdfstest, ensure_ltp, etc.) live in each

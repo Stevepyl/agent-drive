@@ -22,20 +22,20 @@ remote_ref() {
   printf ':%s' "$1"
 }
 
-download_drive9_cli() {
+download_agent_drive_cli() {
   local bin os arch
   bin="$(mktemp)"
   case "$(uname -s)" in
     Linux) os=linux ;;
     Darwin) os=darwin ;;
-    *) die "unsupported OS for drive9 CLI download: $(uname -s)" ;;
+    *) die "unsupported OS for agent-drive CLI download: $(uname -s)" ;;
   esac
   case "$(uname -m)" in
     x86_64|amd64) arch=amd64 ;;
     aarch64|arm64) arch=arm64 ;;
-    *) die "unsupported architecture for drive9 CLI download: $(uname -m)" ;;
+    *) die "unsupported architecture for agent-drive CLI download: $(uname -m)" ;;
   esac
-  curl -fsSL "https://drive9.ai/releases/drive9-${os}-${arch}" -o "$bin"
+  curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL or provide the CLI binary}/agent-drive-${os}-${arch}" -o "$bin"
   chmod +x "$bin"
   printf '%s' "$bin"
 }
@@ -48,7 +48,7 @@ ensure_remote_dir() {
   for component in "${components[@]}"; do
     [ -n "$component" ] || continue
     current="${current}/${component}"
-    "$DRIVE9_CLI_BIN" fs mkdir "$(remote_ref "$current")" >/dev/null 2>&1 || true
+    "$AGENT_DRIVE_CLI_BIN" fs mkdir "$(remote_ref "$current")" >/dev/null 2>&1 || true
   done
 }
 
@@ -56,23 +56,23 @@ upload_file() {
   local local_path="$1"
   local remote_path="$2"
   info "upload ${remote_path}"
-  "$DRIVE9_CLI_BIN" fs cp "$local_path" "$(remote_ref "$remote_path")"
+  "$AGENT_DRIVE_CLI_BIN" fs cp "$local_path" "$(remote_ref "$remote_path")"
 }
 
-SOURCE_DIR="${DRIVE9_PERF_SOURCE_DIR:-${FUSE_PERF_ARTIFACT_DIR:-}}"
-ARCHIVE_ROOT="${DRIVE9_PERF_ARCHIVE_ROOT:-/benchmarks/fuse-performance}"
+SOURCE_DIR="${AGENT_DRIVE_PERF_SOURCE_DIR:-${FUSE_PERF_ARTIFACT_DIR:-}}"
+ARCHIVE_ROOT="${AGENT_DRIVE_PERF_ARCHIVE_ROOT:-/benchmarks/fuse-performance}"
 ARCHIVE_ROOT="${ARCHIVE_ROOT%/}"
-DRY_RUN="${DRIVE9_PERF_ARCHIVE_DRY_RUN:-0}"
-ALLOW_EMPTY="${DRIVE9_PERF_ARCHIVE_ALLOW_EMPTY:-0}"
-REPOSITORY="${DRIVE9_PERF_REPOSITORY:-${GITHUB_REPOSITORY:-Stevepyl/agent-drive}}"
-BRANCH="${DRIVE9_PERF_BRANCH:-${GITHUB_REF_NAME:-unknown}}"
-SHA="${DRIVE9_PERF_SHA:-${GITHUB_SHA:-unknown}}"
-RUN_ID="${DRIVE9_PERF_RUN_ID:-${GITHUB_RUN_ID:-manual}}"
-RUN_ATTEMPT="${DRIVE9_PERF_RUN_ATTEMPT:-${GITHUB_RUN_ATTEMPT:-1}}"
-WORKFLOW="${DRIVE9_PERF_WORKFLOW:-${GITHUB_WORKFLOW:-local-e2e}}"
-EVENT_NAME="${DRIVE9_PERF_EVENT_NAME:-${GITHUB_EVENT_NAME:-manual}}"
+DRY_RUN="${AGENT_DRIVE_PERF_ARCHIVE_DRY_RUN:-0}"
+ALLOW_EMPTY="${AGENT_DRIVE_PERF_ARCHIVE_ALLOW_EMPTY:-0}"
+REPOSITORY="${AGENT_DRIVE_PERF_REPOSITORY:-${GITHUB_REPOSITORY:-Stevepyl/agent-drive}}"
+BRANCH="${AGENT_DRIVE_PERF_BRANCH:-${GITHUB_REF_NAME:-unknown}}"
+SHA="${AGENT_DRIVE_PERF_SHA:-${GITHUB_SHA:-unknown}}"
+RUN_ID="${AGENT_DRIVE_PERF_RUN_ID:-${GITHUB_RUN_ID:-manual}}"
+RUN_ATTEMPT="${AGENT_DRIVE_PERF_RUN_ATTEMPT:-${GITHUB_RUN_ATTEMPT:-1}}"
+WORKFLOW="${AGENT_DRIVE_PERF_WORKFLOW:-${GITHUB_WORKFLOW:-local-e2e}}"
+EVENT_NAME="${AGENT_DRIVE_PERF_EVENT_NAME:-${GITHUB_EVENT_NAME:-manual}}"
 
-[ -n "$SOURCE_DIR" ] || die "DRIVE9_PERF_SOURCE_DIR or FUSE_PERF_ARTIFACT_DIR is required"
+[ -n "$SOURCE_DIR" ] || die "AGENT_DRIVE_PERF_SOURCE_DIR or FUSE_PERF_ARTIFACT_DIR is required"
 if [ ! -d "$SOURCE_DIR" ]; then
   if [ "$ALLOW_EMPTY" = "1" ]; then
     info "skip archive; performance artifact directory does not exist: $SOURCE_DIR"
@@ -126,14 +126,14 @@ for path in sorted(p for p in source.rglob("*") if p.is_file()):
     })
 
 doc = {
-    "schema": "drive9-fuse-performance-archive/v1",
-    "repository": os.environ.get("DRIVE9_PERF_REPOSITORY") or os.environ.get("GITHUB_REPOSITORY") or "Stevepyl/agent-drive",
-    "branch": os.environ.get("DRIVE9_PERF_BRANCH") or os.environ.get("GITHUB_REF_NAME") or "unknown",
-    "commit_sha": os.environ.get("DRIVE9_PERF_SHA") or os.environ.get("GITHUB_SHA") or "unknown",
-    "run_id": os.environ.get("DRIVE9_PERF_RUN_ID") or os.environ.get("GITHUB_RUN_ID") or "manual",
-    "run_attempt": os.environ.get("DRIVE9_PERF_RUN_ATTEMPT") or os.environ.get("GITHUB_RUN_ATTEMPT") or "1",
-    "workflow": os.environ.get("DRIVE9_PERF_WORKFLOW") or os.environ.get("GITHUB_WORKFLOW") or "local-e2e",
-    "event_name": os.environ.get("DRIVE9_PERF_EVENT_NAME") or os.environ.get("GITHUB_EVENT_NAME") or "manual",
+    "schema": "agent-drive-fuse-performance-archive/v1",
+    "repository": os.environ.get("AGENT_DRIVE_PERF_REPOSITORY") or os.environ.get("GITHUB_REPOSITORY") or "Stevepyl/agent-drive",
+    "branch": os.environ.get("AGENT_DRIVE_PERF_BRANCH") or os.environ.get("GITHUB_REF_NAME") or "unknown",
+    "commit_sha": os.environ.get("AGENT_DRIVE_PERF_SHA") or os.environ.get("GITHUB_SHA") or "unknown",
+    "run_id": os.environ.get("AGENT_DRIVE_PERF_RUN_ID") or os.environ.get("GITHUB_RUN_ID") or "manual",
+    "run_attempt": os.environ.get("AGENT_DRIVE_PERF_RUN_ATTEMPT") or os.environ.get("GITHUB_RUN_ATTEMPT") or "1",
+    "workflow": os.environ.get("AGENT_DRIVE_PERF_WORKFLOW") or os.environ.get("GITHUB_WORKFLOW") or "local-e2e",
+    "event_name": os.environ.get("AGENT_DRIVE_PERF_EVENT_NAME") or os.environ.get("GITHUB_EVENT_NAME") or "manual",
     "archived_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "archive_path": archive_path,
     "branch_latest_path": branch_latest_path,
@@ -150,15 +150,15 @@ if [ "$DRY_RUN" = "1" ]; then
   exit 0
 fi
 
-[ -n "${DRIVE9_SERVER:-}" ] || die "DRIVE9_SERVER is required"
-[ -n "${DRIVE9_API_KEY:-}" ] || die "DRIVE9_API_KEY is required"
+[ -n "${AGENT_DRIVE_SERVER:-}" ] || die "AGENT_DRIVE_SERVER is required"
+[ -n "${AGENT_DRIVE_API_KEY:-}" ] || die "AGENT_DRIVE_API_KEY is required"
 
-if [ -n "${DRIVE9_CLI_BIN:-}" ]; then
-  [ -x "$DRIVE9_CLI_BIN" ] || die "DRIVE9_CLI_BIN is not executable: $DRIVE9_CLI_BIN"
-elif command -v drive9 >/dev/null 2>&1; then
-  DRIVE9_CLI_BIN="$(command -v drive9)"
+if [ -n "${AGENT_DRIVE_CLI_BIN:-}" ]; then
+  [ -x "$AGENT_DRIVE_CLI_BIN" ] || die "AGENT_DRIVE_CLI_BIN is not executable: $AGENT_DRIVE_CLI_BIN"
+elif command -v agent-drive >/dev/null 2>&1; then
+  AGENT_DRIVE_CLI_BIN="$(command -v agent-drive)"
 else
-  DRIVE9_CLI_BIN="$(download_drive9_cli)"
+  AGENT_DRIVE_CLI_BIN="$(download_agent_drive_cli)"
 fi
 
 ensure_remote_dir "$remote_dir"

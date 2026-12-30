@@ -1,9 +1,9 @@
 # JuiceFS-Inspired Modules
 
-This directory holds the `juicefs.*` blackbox modules — Drive9-owned equivalent
+This directory holds the `juicefs.*` blackbox modules — Agent Drive-owned equivalent
 rewrites inspired by generic filesystem behaviors tested in the
 [JuiceFS](https://github.com/juicedata/juicefs) project. They are **not** vendored
-JuiceFS test code; they are independent implementations targeting Drive9 FUSE
+JuiceFS test code; they are independent implementations targeting Agent Drive FUSE
 semantics (cache visibility, random I/O verification, concurrent metadata
 stress, recursive remove).
 
@@ -29,7 +29,7 @@ python3 blackbox/run.py --group juicefs --label functional
 
 ## Notices / Third-party
 
-These modules are Drive9 test code. They are inspired by generic filesystem
+These modules are Agent Drive test code. They are inspired by generic filesystem
 behaviors tested in the JuiceFS project but contain no vendored JuiceFS source
 code. JuiceFS source: https://github.com/juicedata/juicefs (Apache-2.0).
 

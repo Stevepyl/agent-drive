@@ -8,7 +8,7 @@ from harness.module_base import BaseModule
 
 
 class JuiceFSCacheConsistency(BaseModule):
-    description = "JuiceFS-inspired two-mount cache visibility checks, rewritten for Drive9 FUSE."
+    description = "JuiceFS-inspired two-mount cache visibility checks, rewritten for Agent Drive FUSE."
     labels = ("compatibility", "cache", "juicefs", "functional")
     timeout = 1200
 

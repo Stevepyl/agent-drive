@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Manual-only S3 Express append-log FUSE validation. This requires a hosted
-# Drive9 server backed by a real Directory Bucket and is excluded from every
+# Agent Drive server backed by a real Directory Bucket and is excluded from every
 # local-e2e and smoke-all workflow.
 
 set -u
 
-base="${DRIVE9_BASE:-}"
-api_key="${DRIVE9_API_KEY:-}"
-enabled="${DRIVE9_E2E_S3_EXPRESS_ENABLED:-}"
-cli_bin="${DRIVE9_CLI_BIN:-drive9}"
+base="${AGENT_DRIVE_BASE:-}"
+api_key="${AGENT_DRIVE_API_KEY:-}"
+enabled="${AGENT_DRIVE_E2E_S3_EXPRESS_ENABLED:-}"
+cli_bin="${AGENT_DRIVE_CLI_BIN:-agent-drive}"
 mount_root="${FUSE_MOUNT_ROOT:-/tmp}"
 mount_timeout_s="${MOUNT_READY_TIMEOUT_S:-30}"
 mount_interval_s="${MOUNT_READY_INTERVAL_S:-1}"
@@ -49,7 +49,7 @@ set_stage() {
 }
 
 run_cli() {
-	HOME="$cli_home" XDG_CONFIG_HOME="$cli_home/xdg" DRIVE9_SERVER="$base" DRIVE9_API_KEY="$api_key" "$cli_bin" "$@"
+	HOME="$cli_home" XDG_CONFIG_HOME="$cli_home/xdg" AGENT_DRIVE_SERVER="$base" AGENT_DRIVE_API_KEY="$api_key" "$cli_bin" "$@"
 }
 
 is_mounted() {
@@ -133,14 +133,14 @@ start_mount() {
 }
 
 verify_status_capability() {
-	DRIVE9_E2E_STATUS_BASE="$base" DRIVE9_E2E_STATUS_KEY="$api_key" python3 - <<'PY'
+	AGENT_DRIVE_E2E_STATUS_BASE="$base" AGENT_DRIVE_E2E_STATUS_KEY="$api_key" python3 - <<'PY'
 import json
 import os
 import urllib.request
 
 request = urllib.request.Request(
-    os.environ["DRIVE9_E2E_STATUS_BASE"].rstrip("/") + "/v1/status",
-    headers={"Authorization": "Bearer " + os.environ["DRIVE9_E2E_STATUS_KEY"]},
+    os.environ["AGENT_DRIVE_E2E_STATUS_BASE"].rstrip("/") + "/v1/status",
+    headers={"Authorization": "Bearer " + os.environ["AGENT_DRIVE_E2E_STATUS_KEY"]},
 )
 try:
     with urllib.request.urlopen(request, timeout=30) as response:
@@ -374,7 +374,7 @@ PY
 }
 
 if [[ -z "$base" || -z "$api_key" || "$enabled" != 1 ]]; then
-	printf '%s\n' 'SKIP: requires DRIVE9_BASE, DRIVE9_API_KEY, and DRIVE9_E2E_S3_EXPRESS_ENABLED=1'
+	printf '%s\n' 'SKIP: requires AGENT_DRIVE_BASE, AGENT_DRIVE_API_KEY, and AGENT_DRIVE_E2E_S3_EXPRESS_ENABLED=1'
 	exit 0
 fi
 
@@ -418,7 +418,7 @@ if ! mkdir -p "$mount_root"; then
 	printf 'FAIL: create mount root %s\n' "$mount_root" >&2
 	exit 1
 fi
-if ! run_root="$(mktemp -d "$mount_root/drive9-append-log.XXXXXX")"; then
+if ! run_root="$(mktemp -d "$mount_root/agent-drive-append-log.XXXXXX")"; then
 	printf 'FAIL: create test artifact directory below %s\n' "$mount_root" >&2
 	exit 1
 fi

@@ -203,7 +203,7 @@ class BlackboxRunner:
         write_json(
             json_path,
             {
-                "schema": "drive9-blackbox-module-report/v1",
+                "schema": "agent-drive-blackbox-module-report/v1",
                 "module": module.id,
                 "status": record.status,
                 "seconds": record.seconds,
@@ -239,7 +239,7 @@ class BlackboxRunner:
         write_json(
             self.result_dir / "suite-report.json",
             {
-                "schema": "drive9-blackbox-suite-report/v1",
+                "schema": "agent-drive-blackbox-suite-report/v1",
                 "suite": "",
                 "session": self.session,
                 "timestamp": utc_ts(),
@@ -593,13 +593,15 @@ _parser: argparse.ArgumentParser | None = None
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     global _parser
-    parser = argparse.ArgumentParser(description="Run Drive9 blackbox modules.")
+    parser = argparse.ArgumentParser(description="Run Agent Drive blackbox modules.")
     selector = parser.add_mutually_exclusive_group(required=False)
     selector.add_argument("--all", action="store_true", help="Run every discovered module.")
     selector.add_argument(
         "--module", action="append", help="Run one module id or a comma-separated list. Can be repeated."
     )
-    selector.add_argument("--group", help="Run a directory group, e.g. community, juicefs, drive9, git, or custom.")
+    selector.add_argument(
+        "--group", help="Run a directory group, e.g. community, juicefs, agent-drive, git, or custom."
+    )
     parser.add_argument(
         "--label",
         action="append",
@@ -617,11 +619,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument("--runs", type=int, default=0, help="Performance run count. Defaults to BLACKBOX_RUNS or 1.")
     parser.add_argument("--server-mode", choices=["config", "local"], default=env_value("SERVER_MODE", "config", ""))
-    parser.add_argument("--bin", default="", help="Path to the drive9 CLI binary. Defaults to 'drive9' on PATH.")
+    parser.add_argument(
+        "--bin", default="", help="Path to the agent-drive CLI binary. Defaults to 'agent-drive' on PATH."
+    )
     parser.add_argument(
         "--local-server",
-        default=os.environ.get("DRIVE9_SERVER_BIN", ""),
-        help="Path to drive9-server binary (required for --server-mode local). Defaults to DRIVE9_SERVER_BIN.",
+        default=os.environ.get("AGENT_DRIVE_SERVER_BIN", ""),
+        help="Path to agent-drive-server binary (required for --server-mode local). Defaults to AGENT_DRIVE_SERVER_BIN.",
     )
     parser.add_argument(
         "--work-dir",

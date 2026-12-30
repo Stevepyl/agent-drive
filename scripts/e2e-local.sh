@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# e2e-local.sh — one-shot local e2e for drive9.
+# e2e-local.sh — one-shot local e2e for agent-drive.
 #
 # Starts TiDB if 127.0.0.1:4000 is down (docker/podman, pingcap/tidb unistore),
-# starts drive9-server with DRIVE9_TENANT_PROVIDER=local, then runs
+# starts agent-drive-server with AGENT_DRIVE_TENANT_PROVIDER=local, then runs
 # e2e/smoke-all.sh. Suites POST /v1/provision themselves (no local-dev-key).
 #
 # Usage:
@@ -13,12 +13,12 @@
 #   bash scripts/e2e-local.sh --no-build
 #   RUN_API_ONLY=1 bash scripts/e2e-local.sh
 #   RUN_FUSE_SMOKE=0 bash scripts/e2e-local.sh
-#   DRIVE9_SERVER_BIN=/path/to/drive9-server bash scripts/e2e-local.sh --no-build
+#   AGENT_DRIVE_SERVER_BIN=/path/to/agent-drive-server bash scripts/e2e-local.sh --no-build
 #   FUSE_PROFILE=coding-agent-extent make e2e-local
 #   FUSE_PROFILE=coding-agent-extent \
-#     DRIVE9_LOCAL_E2E_SMOKE_SCRIPT=e2e/fuse-sqlite-correctness.sh make e2e-local
-#   DRIVE9_S3_BACKEND=mock make e2e-local
-#   DRIVE9_S3_BACKEND=s3 make e2e-local
+#     AGENT_DRIVE_LOCAL_E2E_SMOKE_SCRIPT=e2e/fuse-sqlite-correctness.sh make e2e-local
+#   AGENT_DRIVE_S3_BACKEND=mock make e2e-local
+#   AGENT_DRIVE_S3_BACKEND=s3 make e2e-local
 #
 # Defaults:
 #   RUN_API_ONLY=0              full local smoke set (api/cli + pack + FUSE)
@@ -30,9 +30,9 @@
 #   RUN_TOKENS_SMOKE=0          /v1/tokens management smoke (set 1 to enable)
 #   RUN_SSE_SMOKE=0             /v1/events retention smoke (set 1 to enable)
 #   FUSE_PROFILE=               optional --profile for FUSE suites (e.g. coding-agent-extent)
-#   DRIVE9_S3_BACKEND=auto      try real object store, else local filesystem mock
+#   AGENT_DRIVE_S3_BACKEND=auto      try real object store, else local filesystem mock
 #                               s3 = require object store; mock = filesystem mock
-#                               skip bootstrap when DRIVE9_S3_BUCKET is already set
+#                               skip bootstrap when AGENT_DRIVE_S3_BUCKET is already set
 #
 # Compatible with macOS bash 3.2.
 
@@ -41,20 +41,20 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-LISTEN_ADDR="${DRIVE9_LISTEN_ADDR:-127.0.0.1:9009}"
-DEFAULT_DSN="root@tcp(127.0.0.1:4000)/drive9_local?parseTime=true"
-DB_IMAGE="${DRIVE9_LOCAL_E2E_DB_IMAGE:-pingcap/tidb:v8.5.6}"
-DB_CONTAINER_NAME="${DRIVE9_LOCAL_E2E_DB_CONTAINER:-drive9-e2e-tidb}"
-DB_NAME="${DRIVE9_LOCAL_E2E_DB_NAME:-drive9_local}"
-SERVER_BIN="${DRIVE9_SERVER_BIN:-$ROOT/bin/drive9-server}"
-SMOKE_SCRIPT="${DRIVE9_LOCAL_E2E_SMOKE_SCRIPT:-e2e/smoke-all.sh}"
+LISTEN_ADDR="${AGENT_DRIVE_LISTEN_ADDR:-127.0.0.1:9009}"
+DEFAULT_DSN="root@tcp(127.0.0.1:4000)/agent_drive_local?parseTime=true"
+DB_IMAGE="${AGENT_DRIVE_LOCAL_E2E_DB_IMAGE:-pingcap/tidb:v8.5.6}"
+DB_CONTAINER_NAME="${AGENT_DRIVE_LOCAL_E2E_DB_CONTAINER:-agent-drive-e2e-tidb}"
+DB_NAME="${AGENT_DRIVE_LOCAL_E2E_DB_NAME:-agent_drive_local}"
+SERVER_BIN="${AGENT_DRIVE_SERVER_BIN:-$ROOT/bin/agent-drive-server}"
+SMOKE_SCRIPT="${AGENT_DRIVE_LOCAL_E2E_SMOKE_SCRIPT:-e2e/smoke-all.sh}"
 KEEP_SERVER=0
 KEEP_DB=0
 DO_BUILD=1
 STARTED_DB=0
 SERVER_PID=""
 S3_DIR=""
-WORK_DIR="$(mktemp -d -t drive9-e2e-local-XXXXXX)"
+WORK_DIR="$(mktemp -d -t agent-drive-e2e-local-XXXXXX)"
 cleanup_done=0
 KEEP_WORK_DIR=0
 
@@ -161,12 +161,12 @@ dsn_port() {
 }
 
 pick_runtime() {
-  if [ -n "${DRIVE9_LOCAL_E2E_DB_RUNTIME:-}" ]; then
-    if ! have "$DRIVE9_LOCAL_E2E_DB_RUNTIME"; then
-      echo "DRIVE9_LOCAL_E2E_DB_RUNTIME=$DRIVE9_LOCAL_E2E_DB_RUNTIME is not available" >&2
+  if [ -n "${AGENT_DRIVE_LOCAL_E2E_DB_RUNTIME:-}" ]; then
+    if ! have "$AGENT_DRIVE_LOCAL_E2E_DB_RUNTIME"; then
+      echo "AGENT_DRIVE_LOCAL_E2E_DB_RUNTIME=$AGENT_DRIVE_LOCAL_E2E_DB_RUNTIME is not available" >&2
       exit 1
     fi
-    DB_RUNTIME="$DRIVE9_LOCAL_E2E_DB_RUNTIME"
+    DB_RUNTIME="$AGENT_DRIVE_LOCAL_E2E_DB_RUNTIME"
     return
   fi
   if have docker; then
@@ -205,13 +205,13 @@ create_database() {
 }
 
 ensure_tidb() {
-  : "${DRIVE9_LOCAL_DSN:=$DEFAULT_DSN}"
-  export DRIVE9_LOCAL_DSN
+  : "${AGENT_DRIVE_LOCAL_DSN:=$DEFAULT_DSN}"
+  export AGENT_DRIVE_LOCAL_DSN
   local host port
-  host="$(dsn_host "$DRIVE9_LOCAL_DSN")"
-  port="$(dsn_port "$DRIVE9_LOCAL_DSN")"
+  host="$(dsn_host "$AGENT_DRIVE_LOCAL_DSN")"
+  port="$(dsn_port "$AGENT_DRIVE_LOCAL_DSN")"
   if [ -z "$host" ] || [ -z "$port" ]; then
-    echo "cannot parse host/port from DRIVE9_LOCAL_DSN=$DRIVE9_LOCAL_DSN" >&2
+    echo "cannot parse host/port from AGENT_DRIVE_LOCAL_DSN=$AGENT_DRIVE_LOCAL_DSN" >&2
     exit 1
   fi
 
@@ -241,25 +241,25 @@ ensure_tidb() {
 }
 
 build_server() {
-  if [ -n "${DRIVE9_SERVER_BIN:-}" ]; then
+  if [ -n "${AGENT_DRIVE_SERVER_BIN:-}" ]; then
     if [ ! -x "$SERVER_BIN" ]; then
-      echo "DRIVE9_SERVER_BIN is not executable: $SERVER_BIN" >&2
+      echo "AGENT_DRIVE_SERVER_BIN is not executable: $SERVER_BIN" >&2
       exit 1
     fi
-    : "${DRIVE9_E2E_ALLOW_LEGACY_TOKEN_API:=0}"
-    export DRIVE9_E2E_ALLOW_LEGACY_TOKEN_API
-    log "using DRIVE9_SERVER_BIN=$SERVER_BIN"
+    : "${AGENT_DRIVE_E2E_ALLOW_LEGACY_TOKEN_API:=0}"
+    export AGENT_DRIVE_E2E_ALLOW_LEGACY_TOKEN_API
+    log "using AGENT_DRIVE_SERVER_BIN=$SERVER_BIN"
     return
   fi
-  : "${DRIVE9_E2E_ALLOW_LEGACY_TOKEN_API:=1}"
-  export DRIVE9_E2E_ALLOW_LEGACY_TOKEN_API
+  : "${AGENT_DRIVE_E2E_ALLOW_LEGACY_TOKEN_API:=1}"
+  export AGENT_DRIVE_E2E_ALLOW_LEGACY_TOKEN_API
   if [ "$DO_BUILD" -eq 0 ] && [ -x "$SERVER_BIN" ]; then
     log "reusing existing $SERVER_BIN (--no-build)"
     return
   fi
-  log "building drive9-server"
+  log "building agent-drive-server"
   make build-server
-  SERVER_BIN="$ROOT/bin/drive9-server"
+  SERVER_BIN="$ROOT/bin/agent-drive-server"
 }
 
 start_server() {
@@ -267,23 +267,23 @@ start_server() {
   listen_host="${LISTEN_ADDR%:*}"
   listen_port="${LISTEN_ADDR##*:}"
   if tcp_open "$listen_host" "$listen_port"; then
-    echo "$LISTEN_ADDR is already in use; stop that process or set DRIVE9_LISTEN_ADDR" >&2
+    echo "$LISTEN_ADDR is already in use; stop that process or set AGENT_DRIVE_LISTEN_ADDR" >&2
     exit 1
   fi
 
-  log "starting drive9-server on $LISTEN_ADDR"
-  export DRIVE9_LISTEN_ADDR="$LISTEN_ADDR"
-  export DRIVE9_PUBLIC_URL="${DRIVE9_PUBLIC_URL:-http://$LISTEN_ADDR}"
-  export DRIVE9_TENANT_PROVIDER="${DRIVE9_TENANT_PROVIDER:-local}"
+  log "starting agent-drive-server on $LISTEN_ADDR"
+  export AGENT_DRIVE_LISTEN_ADDR="$LISTEN_ADDR"
+  export AGENT_DRIVE_PUBLIC_URL="${AGENT_DRIVE_PUBLIC_URL:-http://$LISTEN_ADDR}"
+  export AGENT_DRIVE_TENANT_PROVIDER="${AGENT_DRIVE_TENANT_PROVIDER:-local}"
   # The Git suites clone a fixture repository created on this host; the server
   # rejects local repository URLs unless this opt-in is set.
-  export DRIVE9_GIT_ALLOW_LOCAL_REPOS="${DRIVE9_GIT_ALLOW_LOCAL_REPOS:-1}"
+  export AGENT_DRIVE_GIT_ALLOW_LOCAL_REPOS="${AGENT_DRIVE_GIT_ALLOW_LOCAL_REPOS:-1}"
   # A local object store has no STS, so the extent data plane needs the static-key
   # fallback; the server refuses it without this explicit opt-in.
-  export DRIVE9_EXTENT_ALLOW_STATIC_CREDENTIALS="${DRIVE9_EXTENT_ALLOW_STATIC_CREDENTIALS:-1}"
-  export DRIVE9_LOCAL_DSN="${DRIVE9_LOCAL_DSN:-$DEFAULT_DSN}"
-  export DRIVE9_META_DSN="${DRIVE9_META_DSN:-$DRIVE9_LOCAL_DSN}"
-  export DRIVE9_LOCAL_MYSQL_DSN="${DRIVE9_LOCAL_MYSQL_DSN:-$DRIVE9_LOCAL_DSN}"
+  export AGENT_DRIVE_EXTENT_ALLOW_STATIC_CREDENTIALS="${AGENT_DRIVE_EXTENT_ALLOW_STATIC_CREDENTIALS:-1}"
+  export AGENT_DRIVE_LOCAL_DSN="${AGENT_DRIVE_LOCAL_DSN:-$DEFAULT_DSN}"
+  export AGENT_DRIVE_META_DSN="${AGENT_DRIVE_META_DSN:-$AGENT_DRIVE_LOCAL_DSN}"
+  export AGENT_DRIVE_LOCAL_MYSQL_DSN="${AGENT_DRIVE_LOCAL_MYSQL_DSN:-$AGENT_DRIVE_LOCAL_DSN}"
   apply_s3_backend
 
   "$SERVER_BIN" >"$WORK_DIR/server.log" 2>&1 &
@@ -291,7 +291,7 @@ start_server() {
   echo "server pid: $SERVER_PID  (logs: $WORK_DIR/server.log)"
 
   if ! wait_http "http://$LISTEN_ADDR/healthz" 60; then
-    echo "drive9-server did not become healthy" >&2
+    echo "agent-drive-server did not become healthy" >&2
     tail -50 "$WORK_DIR/server.log" >&2 || true
     exit 1
   fi
@@ -299,23 +299,23 @@ start_server() {
 }
 
 apply_s3_backend() {
-  if [ -z "${DRIVE9_S3_BUCKET:-}" ]; then
-    : "${DRIVE9_S3_DIR:=$WORK_DIR/s3}"
-    export DRIVE9_S3_DIR
+  if [ -z "${AGENT_DRIVE_S3_BUCKET:-}" ]; then
+    : "${AGENT_DRIVE_S3_DIR:=$WORK_DIR/s3}"
+    export AGENT_DRIVE_S3_DIR
   fi
   local s3_env
   s3_env="$(bash "$ROOT/scripts/local-object-store.sh" apply)" || return 1
   eval "$s3_env"
-  if [ -n "${DRIVE9_S3_DIR:-}" ]; then
-    S3_DIR="$DRIVE9_S3_DIR"
+  if [ -n "${AGENT_DRIVE_S3_DIR:-}" ]; then
+    S3_DIR="$AGENT_DRIVE_S3_DIR"
   else
     S3_DIR=""
   fi
 }
 
 apply_smoke_defaults() {
-  export DRIVE9_BASE="http://$LISTEN_ADDR"
-  unset DRIVE9_API_KEY
+  export AGENT_DRIVE_BASE="http://$LISTEN_ADDR"
+  unset AGENT_DRIVE_API_KEY
   : "${RUN_SEMANTIC_CHECKS:=0}"
   : "${RUN_CLI_SEMANTIC_CHECKS:=0}"
   : "${RUN_API_ONLY:=0}"
@@ -332,7 +332,7 @@ build_server
 start_server
 apply_smoke_defaults
 
-log "running $SMOKE_SCRIPT (DRIVE9_BASE=$DRIVE9_BASE RUN_API_ONLY=$RUN_API_ONLY RUN_FUSE_SMOKE=$RUN_FUSE_SMOKE)"
+log "running $SMOKE_SCRIPT (AGENT_DRIVE_BASE=$AGENT_DRIVE_BASE RUN_API_ONLY=$RUN_API_ONLY RUN_FUSE_SMOKE=$RUN_FUSE_SMOKE)"
 SMOKE_RC=0
 bash "$SMOKE_SCRIPT" || SMOKE_RC=$?
 if [ "$SMOKE_RC" -ne 0 ]; then

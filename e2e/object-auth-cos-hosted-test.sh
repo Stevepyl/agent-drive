@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
 # Hosted COS --auth=server coverage: prefix isolation, fail-closed mint,
-# read-only STS, drive9↔COS copy, FUSE mount, and in-place STS refresh.
+# read-only STS, agent-drive↔COS copy, FUSE mount, and in-place STS refresh.
 #
 # Manual-only. Uses a dedicated Tencent test bucket only — never prod COS.
 # List isolation is checked with tccli against minted federation tokens.
 #
-#   export DRIVE9_BASE="http://k8s-drive9ti-drive9se-b6bbe5ba6e-cee81207452d1185.elb.ap-southeast-1.amazonaws.com"
-#   export DRIVE9_TIDBCLOUD_PUBLIC_KEY="..."
-#   export DRIVE9_TIDBCLOUD_PRIVATE_KEY="..."
-#   export DRIVE9_E2E_OBJECT_BUCKET="your-bucket-appid"
-#   export DRIVE9_E2E_OBJECT_ACCESS_KEY_ID="..."
-#   export DRIVE9_E2E_OBJECT_SECRET_ACCESS_KEY="..."
-#   export DRIVE9_E2E_OBJECT_REGION=ap-beijing
-#   export DRIVE9_E2E_OBJECT_ACCOUNT_ID=125xxxxxxxx
+#   export AGENT_DRIVE_BASE="https://agent-drive.example.com"
+#   export AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY="..."
+#   export AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY="..."
+#   export AGENT_DRIVE_E2E_OBJECT_BUCKET="your-bucket-appid"
+#   export AGENT_DRIVE_E2E_OBJECT_ACCESS_KEY_ID="..."
+#   export AGENT_DRIVE_E2E_OBJECT_SECRET_ACCESS_KEY="..."
+#   export AGENT_DRIVE_E2E_OBJECT_REGION=ap-beijing
+#   export AGENT_DRIVE_E2E_OBJECT_ACCOUNT_ID=125xxxxxxxx
 #   bash e2e/object-auth-cos-hosted-test.sh
 
 set -euo pipefail
 
 required_env=(
-  DRIVE9_BASE
-  DRIVE9_TIDBCLOUD_PUBLIC_KEY
-  DRIVE9_TIDBCLOUD_PRIVATE_KEY
-  DRIVE9_E2E_OBJECT_BUCKET
-  DRIVE9_E2E_OBJECT_ACCESS_KEY_ID
-  DRIVE9_E2E_OBJECT_SECRET_ACCESS_KEY
+  AGENT_DRIVE_BASE
+  AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY
+  AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY
+  AGENT_DRIVE_E2E_OBJECT_BUCKET
+  AGENT_DRIVE_E2E_OBJECT_ACCESS_KEY_ID
+  AGENT_DRIVE_E2E_OBJECT_SECRET_ACCESS_KEY
 )
 missing_env=()
 for name in "${required_env[@]}"; do
@@ -38,16 +38,16 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-BASE="${DRIVE9_BASE%/}"
-PUBLIC_KEY="$DRIVE9_TIDBCLOUD_PUBLIC_KEY"
-PRIVATE_KEY="$DRIVE9_TIDBCLOUD_PRIVATE_KEY"
-SCHEME="${DRIVE9_E2E_OBJECT_SCHEME:-cos}"
-BUCKET="$DRIVE9_E2E_OBJECT_BUCKET"
-REGION="${DRIVE9_E2E_OBJECT_REGION:-ap-beijing}"
-ACCOUNT_ID="${DRIVE9_E2E_OBJECT_ACCOUNT_ID:-}"
-ENDPOINT="${DRIVE9_E2E_OBJECT_ENDPOINT:-}"
-STS_ENDPOINT="${DRIVE9_E2E_OBJECT_STS_ENDPOINT:-}"
-PREFIX="${DRIVE9_E2E_OBJECT_PREFIX:-}"
+BASE="${AGENT_DRIVE_BASE%/}"
+PUBLIC_KEY="$AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY"
+PRIVATE_KEY="$AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY"
+SCHEME="${AGENT_DRIVE_E2E_OBJECT_SCHEME:-cos}"
+BUCKET="$AGENT_DRIVE_E2E_OBJECT_BUCKET"
+REGION="${AGENT_DRIVE_E2E_OBJECT_REGION:-ap-beijing}"
+ACCOUNT_ID="${AGENT_DRIVE_E2E_OBJECT_ACCOUNT_ID:-}"
+ENDPOINT="${AGENT_DRIVE_E2E_OBJECT_ENDPOINT:-}"
+STS_ENDPOINT="${AGENT_DRIVE_E2E_OBJECT_STS_ENDPOINT:-}"
+PREFIX="${AGENT_DRIVE_E2E_OBJECT_PREFIX:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-600}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
@@ -140,14 +140,14 @@ WORKDIR="$(mktemp -d)"
 TS="$(date +%s)"
 ADMIN_FLAGS=(--server "$BASE" --tidbcloud-public-key "$PUBLIC_KEY" --tidbcloud-private-key "$PRIVATE_KEY")
 
-drive9_as() {
+agent_drive_as() {
   local key="$1"
   shift
-  env DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$key" HOME="$CLI_HOME" "$CLI_BIN" "$@"
+  env AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$key" HOME="$CLI_HOME" "$CLI_BIN" "$@"
 }
 
-drive9_admin() {
-  env -u DRIVE9_SERVER -u DRIVE9_API_KEY HOME="$CLI_HOME" "$CLI_BIN" admin "$@"
+agent_drive_admin() {
+  env -u AGENT_DRIVE_SERVER -u AGENT_DRIVE_API_KEY HOME="$CLI_HOME" "$CLI_BIN" admin "$@"
 }
 
 uri_for() {
@@ -159,7 +159,7 @@ uri_for() {
   printf '%s%s' "$uri" "$ns"
 }
 
-# Raw object-store key/prefix for native SDK checks. Drive9 URIs already
+# Raw object-store key/prefix for native SDK checks. Agent Drive URIs already
 # include --prefix via uri_for; list/get/put against the cloud must too.
 native_prefix() {
   local ns="$1"
@@ -209,9 +209,9 @@ wait_active() {
 
 provision_tenant() {
   local out
-  out="$(drive9_admin tenant create "${ADMIN_FLAGS[@]}" --json 2>/dev/null || true)"
+  out="$(agent_drive_admin tenant create "${ADMIN_FLAGS[@]}" --json 2>/dev/null || true)"
   if [ -z "$out" ]; then
-    out="$(env -u DRIVE9_SERVER -u DRIVE9_API_KEY HOME="$CLI_HOME" "$CLI_BIN" create \
+    out="$(env -u AGENT_DRIVE_SERVER -u AGENT_DRIVE_API_KEY HOME="$CLI_HOME" "$CLI_BIN" create \
       --server "$BASE" \
       --tidbcloud-public-key "$PUBLIC_KEY" \
       --tidbcloud-private-key "$PRIVATE_KEY" \
@@ -293,7 +293,7 @@ wait_mounted() {
 
 unmount_if_needed() {
   if [ -n "${MOUNT_POINT:-}" ] && is_mounted "$MOUNT_POINT" 2>/dev/null; then
-    env DRIVE9_SERVER="$BASE" HOME="$CLI_HOME" "$CLI_BIN" umount "$MOUNT_POINT" >/dev/null 2>&1 || true
+    env AGENT_DRIVE_SERVER="$BASE" HOME="$CLI_HOME" "$CLI_BIN" umount "$MOUNT_POINT" >/dev/null 2>&1 || true
     umount "$MOUNT_POINT" >/dev/null 2>&1 || true
   fi
   if [ -n "${MOUNT_PID:-}" ]; then
@@ -312,22 +312,22 @@ cleanup() {
         ns="${NAMESPACES[$i]}"
         key="${API_KEYS[$i]:-}"
         if [ -n "$key" ] && [ -n "$ns" ]; then
-          drive9_as "$key" fs rm --auth=server -r "$(uri_for "$ns")/" >/dev/null 2>&1 || true
+          agent_drive_as "$key" fs rm --auth=server -r "$(uri_for "$ns")/" >/dev/null 2>&1 || true
         fi
       done
     fi
     if [ "${#TENANT_IDS[@]}" -gt 0 ]; then
       for tid in "${TENANT_IDS[@]}"; do
-        drive9_admin tenant object-namespace clear --tenant-id "$tid" "${ADMIN_FLAGS[@]}" >/dev/null 2>&1 || true
+        agent_drive_admin tenant object-namespace clear --tenant-id "$tid" "${ADMIN_FLAGS[@]}" >/dev/null 2>&1 || true
       done
     fi
     if [ -n "${BACKEND_ID:-}" ]; then
-      drive9_admin object-backend rm --id "$BACKEND_ID" "${ADMIN_FLAGS[@]}" >/dev/null 2>&1 || true
+      agent_drive_admin object-backend rm --id "$BACKEND_ID" "${ADMIN_FLAGS[@]}" >/dev/null 2>&1 || true
     fi
     if [ "${#TENANT_IDS[@]}" -gt 0 ]; then
       for i in "${!TENANT_IDS[@]}"; do
         if [ "${CREATED_FLAGS[$i]:-0}" = "1" ] && [ -n "${API_KEYS[$i]:-}" ]; then
-          env -u DRIVE9_SERVER HOME="$CLI_HOME" "$CLI_BIN" delete \
+          env -u AGENT_DRIVE_SERVER HOME="$CLI_HOME" "$CLI_BIN" delete \
             --server "$BASE" --api-key "${API_KEYS[$i]}" \
             --tidbcloud-public-key "$PUBLIC_KEY" --tidbcloud-private-key "$PRIVATE_KEY" -y \
             >/dev/null 2>&1 || true
@@ -343,7 +343,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== drive9 object-auth COS hosted coverage ==="
+echo "=== agent-drive object-auth COS hosted coverage ==="
 echo "BASE=$BASE SCHEME=$SCHEME BUCKET=$BUCKET REGION=$REGION"
 
 create_a="$(provision_tenant)"
@@ -374,24 +374,24 @@ CREATED_FLAGS+=(1)
 check_eq "tenant C active" "$(wait_active "$API_C" || true)" "active"
 
 add_args=(object-backend add --scheme "$SCHEME" --bucket "$BUCKET" --json "${ADMIN_FLAGS[@]}"
-  --access-key-id "$DRIVE9_E2E_OBJECT_ACCESS_KEY_ID"
-  --secret-access-key "$DRIVE9_E2E_OBJECT_SECRET_ACCESS_KEY"
+  --access-key-id "$AGENT_DRIVE_E2E_OBJECT_ACCESS_KEY_ID"
+  --secret-access-key "$AGENT_DRIVE_E2E_OBJECT_SECRET_ACCESS_KEY"
   --region "$REGION" --name "cos-cov-${TS}" --credential-kind static)
 if [ -n "$ACCOUNT_ID" ]; then add_args+=(--account-id "$ACCOUNT_ID"); fi
 if [ -n "$ENDPOINT" ]; then add_args+=(--endpoint "$ENDPOINT"); fi
 if [ -n "$STS_ENDPOINT" ]; then add_args+=(--sts-endpoint "$STS_ENDPOINT"); fi
 if [ -n "$PREFIX" ]; then add_args+=(--prefix "$PREFIX"); fi
-add_out="$(drive9_admin "${add_args[@]}")"
+add_out="$(agent_drive_admin "${add_args[@]}")"
 BACKEND_ID="$(printf '%s' "$add_out" | jq -r '.id // empty')"
 check_cmd "object-backend add" test -n "$BACKEND_ID"
 
 NS_A="cust"
 NS_B="cust-evil"
-drive9_admin tenant object-namespace set --tenant-id "$TID_A" --namespace-id "$NS_A" "${ADMIN_FLAGS[@]}" >/dev/null
-drive9_admin tenant object-namespace set --tenant-id "$TID_B" --namespace-id "$NS_B" "${ADMIN_FLAGS[@]}" >/dev/null
+agent_drive_admin tenant object-namespace set --tenant-id "$TID_A" --namespace-id "$NS_A" "${ADMIN_FLAGS[@]}" >/dev/null
+agent_drive_admin tenant object-namespace set --tenant-id "$TID_B" --namespace-id "$NS_B" "${ADMIN_FLAGS[@]}" >/dev/null
 NAMESPACES+=("$NS_A" "$NS_B" "")
-ns_a_got="$(drive9_admin tenant object-namespace get --tenant-id "$TID_A" --json "${ADMIN_FLAGS[@]}" | jq -r '.namespace_id')"
-ns_b_got="$(drive9_admin tenant object-namespace get --tenant-id "$TID_B" --json "${ADMIN_FLAGS[@]}" | jq -r '.namespace_id')"
+ns_a_got="$(agent_drive_admin tenant object-namespace get --tenant-id "$TID_A" --json "${ADMIN_FLAGS[@]}" | jq -r '.namespace_id')"
+ns_b_got="$(agent_drive_admin tenant object-namespace get --tenant-id "$TID_B" --json "${ADMIN_FLAGS[@]}" | jq -r '.namespace_id')"
 check_eq "namespace A is cust" "$ns_a_got" "$NS_A"
 check_eq "namespace B is cust-evil" "$ns_b_got" "$NS_B"
 
@@ -404,7 +404,7 @@ printf 'bravo-%s\n' "$TS" >"$FILE_B"
 
 echo "--- fail-closed / admin gate ---"
 check_cmd_fail "tenant C without namespace cannot ls" \
-  drive9_as "$API_C" fs ls --auth=server "${URI_A}/"
+  agent_drive_as "$API_C" fs ls --auth=server "${URI_A}/"
 tenant_admin_code=$(curl -sS -o "$WORKDIR/tenant-admin.json" -w "%{http_code}" --max-time 30 \
   -X POST "$BASE/v1/admin/object-backends" \
   -H "Authorization: Bearer $API_A" \
@@ -414,24 +414,24 @@ check_cmd "tenant API key cannot register object-backend" \
   bash -c 'test "$1" != "200" && test "$1" != "201"' _ "$tenant_admin_code"
 
 echo "--- CLI isolation ---"
-drive9_as "$API_A" fs cp --auth=server "$FILE_A" "${URI_A}/hello.txt" --force >/dev/null
-drive9_as "$API_B" fs cp --auth=server "$FILE_B" "${URI_B}/other.txt" --force >/dev/null
-ls_a="$(drive9_as "$API_A" fs ls --auth=server "${URI_A}/")"
-ls_b="$(drive9_as "$API_B" fs ls --auth=server "${URI_B}/")"
+agent_drive_as "$API_A" fs cp --auth=server "$FILE_A" "${URI_A}/hello.txt" --force >/dev/null
+agent_drive_as "$API_B" fs cp --auth=server "$FILE_B" "${URI_B}/other.txt" --force >/dev/null
+ls_a="$(agent_drive_as "$API_A" fs ls --auth=server "${URI_A}/")"
+ls_b="$(agent_drive_as "$API_B" fs ls --auth=server "${URI_B}/")"
 check_cmd "A ls sees hello.txt" contains "$ls_a" "hello.txt"
 check_cmd "A ls does not see other.txt" bash -c '! printf %s "$1" | grep -Fq other.txt' _ "$ls_a"
 check_cmd "B ls sees other.txt" contains "$ls_b" "other.txt"
 check_cmd "B ls does not see hello.txt" bash -c '! printf %s "$1" | grep -Fq hello.txt' _ "$ls_b"
-cat_a="$(drive9_as "$API_A" fs cat --auth=server "${URI_A}/hello.txt")"
+cat_a="$(agent_drive_as "$API_A" fs cat --auth=server "${URI_A}/hello.txt")"
 check_cmd "A cat own object" contains "$cat_a" "alpha-"
 check_cmd_fail "A cannot cat B object" \
-  drive9_as "$API_A" fs cat --auth=server "${URI_B}/other.txt"
+  agent_drive_as "$API_A" fs cat --auth=server "${URI_B}/other.txt"
 check_cmd_fail "B cannot cat A object" \
-  drive9_as "$API_B" fs cat --auth=server "${URI_A}/hello.txt"
+  agent_drive_as "$API_B" fs cat --auth=server "${URI_A}/hello.txt"
 check_cmd_fail "A cannot write B prefix" \
-  drive9_as "$API_A" fs cp --auth=server "$FILE_A" "${URI_B}/pwn.txt" --force
+  agent_drive_as "$API_A" fs cp --auth=server "$FILE_A" "${URI_B}/pwn.txt" --force
 check_cmd_fail "A cannot list B prefix" \
-  drive9_as "$API_A" fs ls --auth=server "${URI_B}/"
+  agent_drive_as "$API_A" fs ls --auth=server "${URI_B}/"
 
 echo "--- STS ListBucket isolation ---"
 mint_a="$(mktemp "$WORKDIR/mint-a.XXXXXX")"
@@ -480,23 +480,23 @@ if grep -Eqi 'AccessDenied|Access Denied' "$ro_put" "$ro_put.err"; then
 fi
 check_cmd "read-only session cannot PutObject" test "$ro_rc" -ne 0
 
-echo "--- drive9 <-> COS copy ---"
-drive9_as "$API_A" fs mkdir --auth=server :/s3-xfer/ >/dev/null || true
-drive9_as "$API_A" fs cp --auth=server "${URI_A}/hello.txt" :/s3-xfer/from-s3.txt --force >/dev/null
-d9_got="$(drive9_as "$API_A" fs cat --auth=server :/s3-xfer/from-s3.txt)"
-check_cmd "COS -> drive9 copy" contains "$d9_got" "alpha-"
-drive9_as "$API_A" fs cp --auth=server :/s3-xfer/from-s3.txt "${URI_A}/roundtrip.txt" --force >/dev/null
-rt_got="$(drive9_as "$API_A" fs cat --auth=server "${URI_A}/roundtrip.txt")"
-check_cmd "drive9 -> COS copy" contains "$rt_got" "alpha-"
+echo "--- agent-drive <-> COS copy ---"
+agent_drive_as "$API_A" fs mkdir --auth=server :/s3-xfer/ >/dev/null || true
+agent_drive_as "$API_A" fs cp --auth=server "${URI_A}/hello.txt" :/s3-xfer/from-s3.txt --force >/dev/null
+agent_drive_got="$(agent_drive_as "$API_A" fs cat --auth=server :/s3-xfer/from-s3.txt)"
+check_cmd "COS -> agent-drive copy" contains "$agent_drive_got" "alpha-"
+agent_drive_as "$API_A" fs cp --auth=server :/s3-xfer/from-s3.txt "${URI_A}/roundtrip.txt" --force >/dev/null
+rt_got="$(agent_drive_as "$API_A" fs cat --auth=server "${URI_A}/roundtrip.txt")"
+check_cmd "agent-drive -> COS copy" contains "$rt_got" "alpha-"
 
 echo "--- FUSE mount ---"
 MOUNT_POINT="${WORKDIR}/mnt"
 CACHE_DIR="${WORKDIR}/obj-cache"
 mkdir -p "$MOUNT_POINT" "$CACHE_DIR"
 MOUNT_LOG="${WORKDIR}/mount.log"
-env DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_A" HOME="$CLI_HOME" \
-  DRIVE9_OBJECT_SESSION_REFRESH_MIN_LEAD=59m50s \
-  DRIVE9_OBJECT_SESSION_REFRESH_MAX_LEAD=59m50s \
+env AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_A" HOME="$CLI_HOME" \
+  AGENT_DRIVE_OBJECT_SESSION_REFRESH_MIN_LEAD=59m50s \
+  AGENT_DRIVE_OBJECT_SESSION_REFRESH_MAX_LEAD=59m50s \
   "$CLI_BIN" mount --mode=fuse --foreground --no-supervise --profile=none --auth=server \
   --cache-dir "$CACHE_DIR" "${URI_A}/" "$MOUNT_POINT" >"$MOUNT_LOG" 2>&1 &
 MOUNT_PID=$!
@@ -520,14 +520,14 @@ if wait_mounted "$MOUNT_POINT"; then
   ls_mnt="$(ls "$MOUNT_POINT")"
   check_cmd "POSIX ls sees hello.txt" contains "$ls_mnt" "hello.txt"
   check_cmd "POSIX ls sees mounted.txt" contains "$ls_mnt" "mounted.txt"
-  remote_mnt="$(drive9_as "$API_A" fs cat --auth=server "${URI_A}/mounted.txt" || true)"
+  remote_mnt="$(agent_drive_as "$API_A" fs cat --auth=server "${URI_A}/mounted.txt" || true)"
   deadline=$(($(date +%s) + WRITEBACK_TIMEOUT_S))
   while ! contains "$remote_mnt" "mount-via-fuse"; do
     if [ "$(date +%s)" -ge "$deadline" ]; then
       break
     fi
     sleep 0.5
-    remote_mnt="$(drive9_as "$API_A" fs cat --auth=server "${URI_A}/mounted.txt" || true)"
+    remote_mnt="$(agent_drive_as "$API_A" fs cat --auth=server "${URI_A}/mounted.txt" || true)"
   done
   check_cmd "mount write visible via fs cat" contains "$remote_mnt" "mount-via-fuse"
 
@@ -578,14 +578,14 @@ print(ak)' || true)"
     sleep 0.4
   done
   check_eq "POSIX IO works after refresh" "$after_ok" "1"
-  remote_after="$(drive9_as "$API_A" fs cat --auth=server "${URI_A}/after-refresh.txt" || true)"
+  remote_after="$(agent_drive_as "$API_A" fs cat --auth=server "${URI_A}/after-refresh.txt" || true)"
   deadline=$(($(date +%s) + WRITEBACK_TIMEOUT_S))
   while ! contains "$remote_after" "after-refresh"; do
     if [ "$(date +%s)" -ge "$deadline" ]; then
       break
     fi
     sleep 0.5
-    remote_after="$(drive9_as "$API_A" fs cat --auth=server "${URI_A}/after-refresh.txt" || true)"
+    remote_after="$(agent_drive_as "$API_A" fs cat --auth=server "${URI_A}/after-refresh.txt" || true)"
   done
   check_cmd "post-refresh write visible via server mint" contains "$remote_after" "after-refresh"
 else

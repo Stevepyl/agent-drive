@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# drive9 layer filesystem smoke test against a live deployment.
+# agent-drive layer filesystem smoke test against a live deployment.
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 REQUEST_MAX_RETRIES="${REQUEST_MAX_RETRIES:-8}"
 REQUEST_RETRY_SLEEP_S="${REQUEST_RETRY_SLEEP_S:-2}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 CLI_MAX_RETRIES="${CLI_MAX_RETRIES:-8}"
 CLI_RETRY_SLEEP_S="${CLI_RETRY_SLEEP_S:-2}"
-CLI_HOME="${DRIVE9_E2E_CLI_HOME:-$(mktemp -d)}"
+CLI_HOME="${AGENT_DRIVE_E2E_CLI_HOME:-$(mktemp -d)}"
 RUN_LAYER_FUSE_SMOKE="${RUN_LAYER_FUSE_SMOKE:-0}"
 LAYER_FUSE_STRICT_PREREQS="${LAYER_FUSE_STRICT_PREREQS:-$RUN_LAYER_FUSE_SMOKE}"
 FUSE_MOUNT_ROOT="${FUSE_MOUNT_ROOT:-/tmp}"
@@ -232,7 +232,7 @@ wait_mount_log_ready() {
   local log_file="$1"
   local deadline=$(( $(date +%s) + MOUNT_READY_TIMEOUT_S ))
   while :; do
-    if [ -f "$log_file" ] && grep -q "drive9: mounted on " "$log_file"; then
+    if [ -f "$log_file" ] && grep -q "agent-drive: mounted on " "$log_file"; then
       return 0
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
@@ -244,7 +244,7 @@ wait_mount_log_ready() {
 
 dump_mount_log() {
   if [ -n "${MOUNT_LOG:-}" ] && [ -f "$MOUNT_LOG" ]; then
-    echo "=== drive9 layer mount log: $MOUNT_LOG ==="
+    echo "=== agent-drive layer mount log: $MOUNT_LOG ==="
     cat "$MOUNT_LOG"
   fi
 }
@@ -252,7 +252,7 @@ dump_mount_log() {
 stop_mount() {
   set +e
   if [ -n "${MOUNT_POINT:-}" ] && is_mounted_path "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
     if is_mounted_path "$MOUNT_POINT"; then
       force_unmount "$MOUNT_POINT"
@@ -318,13 +318,13 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   detect_release_target || return 1
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" | tr -d '[:space:]')
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" | tr -d '[:space:]')
   fi
   if [ -z "$target_version" ]; then
     echo "failed to resolve release version from $CLI_RELEASE_BASE_URL/version" >&2
     return 1
   fi
-  curl -fsSL "$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
+  curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
   chmod +x "$CLI_BIN"
 }
 
@@ -346,16 +346,16 @@ prepare_cli_binary() {
   esac
 }
 
-drive9() {
-  env -u DRIVE9_VAULT_TOKEN HOME="$CLI_HOME" DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" "$CLI_BIN" "$@"
+agent-drive() {
+  env -u AGENT_DRIVE_VAULT_TOKEN HOME="$CLI_HOME" AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" "$CLI_BIN" "$@"
 }
 
-drive9_retry() {
+agent_drive_retry() {
   local attempt=1
   local out rc
   while :; do
     set +e
-    out=$(drive9 "$@" 2>&1)
+    out=$(agent-drive "$@" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -363,7 +363,7 @@ drive9_retry() {
       return 0
     fi
     if [ "$attempt" -lt "$CLI_MAX_RETRIES" ] && [[ "$out" == *"Too Many Requests"* || "$out" == *"HTTP 429"* || "$out" == *"not found"* ]]; then
-      echo "retry $attempt/$CLI_MAX_RETRIES for drive9 $*" >&2
+      echo "retry $attempt/$CLI_MAX_RETRIES for agent-drive $*" >&2
       attempt=$((attempt + 1))
       sleep "$CLI_RETRY_SLEEP_S"
       continue
@@ -385,7 +385,7 @@ start_layer_mount() {
   MOUNT_LOG="$mount_log"
   mkdir -p "$MOUNT_POINT" "$local_root"
   {
-    echo "=== drive9 layer mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive layer mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
     echo "layer_ref=$layer_ref"
     echo "checkpoint_ref=$checkpoint_ref"
     echo "remote_root=$remote_root"
@@ -403,7 +403,7 @@ start_layer_mount() {
     args+=(--checkpoint "$checkpoint_ref")
   fi
   args+=(":$remote_root" "$MOUNT_POINT")
-  drive9 "${args[@]}" >>"$MOUNT_LOG" 2>&1 &
+  agent-drive "${args[@]}" >>"$MOUNT_LOG" 2>&1 &
   MOUNT_PID="$!"
   if ! wait_mount_state mounted || ! wait_mount_log_ready "$MOUNT_LOG"; then
     echo "FAIL layer mount did not become ready: $MOUNT_POINT" >&2
@@ -421,7 +421,7 @@ expect_layer_mount_fail() {
   local mount_log="$6"
   mkdir -p "$mount_point" "$local_root"
   {
-    echo "=== drive9 layer mount expected failure time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive layer mount expected failure time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
     echo "layer_ref=$layer_ref"
     echo "checkpoint_ref=$checkpoint_ref"
     echo "remote_root=$remote_root"
@@ -431,12 +431,12 @@ expect_layer_mount_fail() {
 
   local args=(mount --foreground --mode=fuse --profile="${FUSE_PROFILE:-coding-agent}" --local-root "$local_root" --durability=write-sync --flush-debounce=0 --layer "$layer_ref" --checkpoint "$checkpoint_ref" ":$remote_root" "$mount_point")
   set +e
-  drive9 "${args[@]}" >>"$mount_log" 2>&1 &
+  agent-drive "${args[@]}" >>"$mount_log" 2>&1 &
   local pid="$!"
   local deadline=$(( $(date +%s) + MOUNT_READY_TIMEOUT_S ))
   while kill -0 "$pid" >/dev/null 2>&1; do
     if is_mounted_path "$mount_point"; then
-      drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$mount_point" >/dev/null 2>&1
+      agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$mount_point" >/dev/null 2>&1
       wait "$pid" >/dev/null 2>&1
       set -e
       echo "layer mount unexpectedly succeeded for mismatched checkpoint" >&2
@@ -459,7 +459,7 @@ expect_layer_mount_fail() {
     return 1
   fi
   if is_mounted_path "$mount_point"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$mount_point" >/dev/null 2>&1
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$mount_point" >/dev/null 2>&1
     echo "layer mount left a mounted path after checkpoint mismatch" >&2
     return 1
   fi
@@ -476,7 +476,7 @@ unmount_layer_mount() {
 		return 0
 	fi
 	if is_mounted_path "$MOUNT_POINT"; then
-		drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" || cli_status=$?
+		agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" || cli_status=$?
 	fi
 	wait_mount_state unmounted || return 1
 	if [[ -n "${MOUNT_PID:-}" ]]; then
@@ -521,7 +521,7 @@ wait_layer_diff_count() {
   local out rc got
   while :; do
     set +e
-    out=$(drive9 fs layer diff --json "$layer_ref" 2>&1)
+    out=$(agent-drive fs layer diff --json "$layer_ref" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -551,7 +551,7 @@ wait_layer_diff_entries() {
   local out rc got ok i p op
   while :; do
     set +e
-    out=$(drive9 fs layer diff --json "$layer_ref" 2>&1)
+    out=$(agent-drive fs layer diff --json "$layer_ref" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -619,7 +619,7 @@ wait_layer_diff_file_mode() {
   local out rc got
   while :; do
     set +e
-    out=$(drive9 fs layer diff --json "$layer_ref" 2>&1)
+    out=$(agent-drive fs layer diff --json "$layer_ref" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -743,7 +743,7 @@ require_layer_fuse_prereqs() {
 
 trap stop_mount EXIT
 
-echo "=== drive9 layer filesystem smoke test ==="
+echo "=== agent-drive layer filesystem smoke test ==="
 echo "BASE=$BASE"
 echo "RUN_LAYER_FUSE_SMOKE=$RUN_LAYER_FUSE_SMOKE"
 
@@ -757,11 +757,11 @@ fi
 if [ -z "$API_KEY" ]; then
   provision_key
 else
-  echo "Using existing DRIVE9_API_KEY"
+  echo "Using existing AGENT_DRIVE_API_KEY"
 fi
 
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
 ts="$(date +%s)"
 root="/layer-smoke-${ts}"
@@ -779,11 +779,11 @@ rename_dst="${root}/rename-dst.txt"
 symlink_path="${root}/api-link"
 conflict_file="${root}/conflict.txt"
 rollback_file="${root}/rollback-only.txt"
-base_local="/tmp/drive9-layer-base-${ts}.txt"
-delete_local="/tmp/drive9-layer-delete-${ts}.txt"
-rename_local="/tmp/drive9-layer-rename-${ts}.txt"
-conflict_local="/tmp/drive9-layer-conflict-${ts}.txt"
-conflict_mutated_local="/tmp/drive9-layer-conflict-mutated-${ts}.txt"
+base_local="/tmp/agent-drive-layer-base-${ts}.txt"
+delete_local="/tmp/agent-drive-layer-delete-${ts}.txt"
+rename_local="/tmp/agent-drive-layer-rename-${ts}.txt"
+conflict_local="/tmp/agent-drive-layer-conflict-${ts}.txt"
+conflict_mutated_local="/tmp/agent-drive-layer-conflict-mutated-${ts}.txt"
 layer_name="layer-smoke-${ts}"
 rollback_name="layer-smoke-rollback-${ts}"
 conflict_name="layer-smoke-conflict-${ts}"
@@ -797,17 +797,17 @@ printf 'delete file before layer %s\n' "$ts" >"$delete_local"
 printf 'rename source before layer %s\n' "$ts" >"$rename_local"
 printf 'conflict base before layer %s\n' "$ts" >"$conflict_local"
 printf 'conflict base changed outside layer %s\n' "$ts" >"$conflict_mutated_local"
-drive9_retry fs mkdir "$root" >/dev/null
-drive9_retry fs mkdir "$delete_dir" >/dev/null
-drive9_retry fs mkdir "$empty_delete_dir" >/dev/null
-drive9_retry fs cp "$base_local" ":$base_file" >/dev/null
-drive9_retry fs cp "$delete_local" ":$delete_file" >/dev/null
-drive9_retry fs cp "$delete_local" ":$delete_dir_file" >/dev/null
-drive9_retry fs cp "$rename_local" ":$rename_src" >/dev/null
-drive9_retry fs cp "$conflict_local" ":$conflict_file" >/dev/null
-check_eq "base file visible before layer" "$(drive9_retry fs cat "$base_file")" "$(cat "$base_local")"
+agent_drive_retry fs mkdir "$root" >/dev/null
+agent_drive_retry fs mkdir "$delete_dir" >/dev/null
+agent_drive_retry fs mkdir "$empty_delete_dir" >/dev/null
+agent_drive_retry fs cp "$base_local" ":$base_file" >/dev/null
+agent_drive_retry fs cp "$delete_local" ":$delete_file" >/dev/null
+agent_drive_retry fs cp "$delete_local" ":$delete_dir_file" >/dev/null
+agent_drive_retry fs cp "$rename_local" ":$rename_src" >/dev/null
+agent_drive_retry fs cp "$conflict_local" ":$conflict_file" >/dev/null
+check_eq "base file visible before layer" "$(agent_drive_retry fs cat "$base_file")" "$(cat "$base_local")"
 
-layer_json=$(drive9_retry fs layer create \
+layer_json=$(agent_drive_retry fs layer create \
   --name "$layer_name" \
   --tag suite=layer-smoke \
   --tag "run=$ts" \
@@ -817,25 +817,25 @@ layer_json=$(drive9_retry fs layer create \
 layer_id=$(printf '%s' "$layer_json" | jq -r '.layer_id // empty')
 check_cmd "layer create returns id" test -n "$layer_id"
 
-status_by_name=$(drive9_retry fs layer status --json "$layer_name")
+status_by_name=$(agent_drive_retry fs layer status --json "$layer_name")
 check_eq "layer status by name resolves id" "$(printf '%s' "$status_by_name" | jq -r '.layer_id')" "$layer_id"
 
-status_by_tag_value=$(drive9_retry fs layer status --json "tag:run=$ts")
+status_by_tag_value=$(agent_drive_retry fs layer status --json "tag:run=$ts")
 check_eq "layer status by tag value resolves id" "$(printf '%s' "$status_by_tag_value" | jq -r '.layer_id')" "$layer_id"
 
-status_by_tag_key=$(drive9_retry fs layer status --json "tag:$unique_tag")
+status_by_tag_key=$(agent_drive_retry fs layer status --json "tag:$unique_tag")
 check_eq "layer status by tag key resolves id" "$(printf '%s' "$status_by_tag_key" | jq -r '.layer_id')" "$layer_id"
 
 put_layer_entry "$layer_name" "$base_file" "upsert" "file" "base edited in layer ${ts}"
 put_layer_entry "tag:$unique_tag" "$new_file" "upsert" "file" "new file from layer ${ts}"
 
-diff_json=$(drive9_retry fs layer diff --json "tag:run=$ts")
+diff_json=$(agent_drive_retry fs layer diff --json "tag:run=$ts")
 diff_count=$(printf '%s' "$diff_json" | jq '.entries | length')
 check_eq "layer diff shows two entries" "$diff_count" "2"
 check_eq "base entry content_text present in diff" "$(printf '%s' "$diff_json" | jq -r --arg p "$base_file" '.entries[] | select(.path==$p) | .content_text')" "base edited in layer ${ts}"
-check_eq "layer list resolves named layer" "$(drive9_retry fs layer list --json | jq -r --arg id "$layer_id" '[.layers[] | select(.layer_id==$id)] | length')" "1"
+check_eq "layer list resolves named layer" "$(agent_drive_retry fs layer list --json | jq -r --arg id "$layer_id" '[.layers[] | select(.layer_id==$id)] | length')" "1"
 
-checkpoint_json=$(drive9_retry fs layer checkpoint --id "$ckpt_id" --label before-extra --json "$layer_name")
+checkpoint_json=$(agent_drive_retry fs layer checkpoint --id "$ckpt_id" --label before-extra --json "$layer_name")
 check_eq "checkpoint uses requested id" "$(printf '%s' "$checkpoint_json" | jq -r '.checkpoint_id')" "$ckpt_id"
 check_eq "checkpoint durable seq captures first two entries" "$(printf '%s' "$checkpoint_json" | jq -r '.durable_seq')" "2"
 
@@ -855,13 +855,13 @@ put_layer_entry "$layer_name" "$symlink_path" "symlink" "symlink" "base.txt" 414
 put_layer_entry "$layer_name" "$rename_src" "upsert" "file" "rename source edited in layer ${ts}"
 put_layer_entry "$layer_name" "$rename_src" "rename" "file" "$rename_dst"
 put_layer_entry_expect_code "entry outside base root is rejected" "400" "$layer_name" "/outside-layer-${ts}/owned.txt" "upsert" "file" "owned"
-diff_after_extra=$(drive9_retry fs layer diff --json "$layer_id")
+diff_after_extra=$(agent_drive_retry fs layer diff --json "$layer_id")
 check_eq "layer diff shows full API entry set after checkpoint" "$(printf '%s' "$diff_after_extra" | jq '.entries | length')" "9"
 diff_at_checkpoint=$(curl_body_code GET "$BASE/v1/layers/$(url_escape "$layer_id")/diff?max_seq=2" "$API_KEY")
 check_eq "layer diff max_seq returns 200" "$(http_code "$diff_at_checkpoint")" "200"
 check_eq "layer diff max_seq excludes post-checkpoint entries" "$(json_body "$diff_at_checkpoint" | jq '.entries | length')" "2"
 
-rollback_json=$(drive9_retry fs layer create \
+rollback_json=$(agent_drive_retry fs layer create \
   --name "$rollback_name" \
   --tag "rollback_run=$ts" \
   --json \
@@ -869,12 +869,12 @@ rollback_json=$(drive9_retry fs layer create \
 rollback_id=$(printf '%s' "$rollback_json" | jq -r '.layer_id // empty')
 check_cmd "rollback layer create returns id" test -n "$rollback_id"
 put_layer_entry "$rollback_name" "$rollback_file" "upsert" "file" "rollback only ${ts}"
-check_eq "rollback command returns ok" "$(drive9_retry fs layer rollback "tag:rollback_run=$ts")" "ok"
-rollback_status=$(drive9_retry fs layer status --json "$rollback_name")
+check_eq "rollback command returns ok" "$(agent_drive_retry fs layer rollback "tag:rollback_run=$ts")" "ok"
+rollback_status=$(agent_drive_retry fs layer status --json "$rollback_name")
 check_eq "rollback layer state is abandoned" "$(printf '%s' "$rollback_status" | jq -r '.state')" "abandoned"
-check_cmd_fail "abandoned layer file is not visible in base" drive9 fs cat "$rollback_file"
+check_cmd_fail "abandoned layer file is not visible in base" agent-drive fs cat "$rollback_file"
 
-conflict_json=$(drive9_retry fs layer create \
+conflict_json=$(agent_drive_retry fs layer create \
   --name "$conflict_name" \
   --tag "conflict_run=$ts" \
   --json \
@@ -882,15 +882,15 @@ conflict_json=$(drive9_retry fs layer create \
 conflict_id=$(printf '%s' "$conflict_json" | jq -r '.layer_id // empty')
 check_cmd "conflict layer create returns id" test -n "$conflict_id"
 put_layer_entry "$conflict_name" "$conflict_file" "upsert" "file" "conflict layer edit ${ts}"
-drive9_retry fs cp "$conflict_mutated_local" ":$conflict_file" >/dev/null
+agent_drive_retry fs cp "$conflict_mutated_local" ":$conflict_file" >/dev/null
 conflict_commit_resp=$(curl_body_code POST "$BASE/v1/layers/$(url_escape "tag:conflict_run=$ts")/commit" "$API_KEY" "{}")
 check_eq "conflicting commit returns 409" "$(http_code "$conflict_commit_resp")" "409"
 check_eq "conflicting commit reports base revision changed" "$(json_body "$conflict_commit_resp" | jq -r '.conflicts[0].reason')" "base revision changed"
-conflict_status=$(drive9_retry fs layer status --json "$conflict_id")
+conflict_status=$(agent_drive_retry fs layer status --json "$conflict_id")
 check_eq "conflicting layer state is conflicted" "$(printf '%s' "$conflict_status" | jq -r '.state')" "conflicted"
-check_eq "conflicting commit preserves mutated base" "$(drive9_retry fs cat "$conflict_file")" "$(cat "$conflict_mutated_local")"
+check_eq "conflicting commit preserves mutated base" "$(agent_drive_retry fs cat "$conflict_file")" "$(cat "$conflict_mutated_local")"
 
-dir_conflict_json=$(drive9_retry fs layer create \
+dir_conflict_json=$(agent_drive_retry fs layer create \
   --name "$dir_conflict_name" \
   --tag "dir_conflict_run=$ts" \
   --json \
@@ -901,37 +901,37 @@ put_layer_entry "$dir_conflict_name" "${delete_dir}/" "whiteout" "dir"
 dir_conflict_commit_resp=$(curl_body_code POST "$BASE/v1/layers/$(url_escape "tag:dir_conflict_run=$ts")/commit" "$API_KEY" "{}")
 check_eq "non-empty directory whiteout returns 409" "$(http_code "$dir_conflict_commit_resp")" "409"
 check_eq "non-empty directory whiteout reports reason" "$(json_body "$dir_conflict_commit_resp" | jq -r '.conflicts[0].reason')" "directory whiteout requires empty directory"
-check_eq "non-empty directory whiteout preserves child" "$(drive9_retry fs cat "$delete_dir_file")" "$(cat "$delete_local")"
+check_eq "non-empty directory whiteout preserves child" "$(agent_drive_retry fs cat "$delete_dir_file")" "$(cat "$delete_local")"
 
-commit_out=$(drive9_retry fs layer commit "tag:$unique_tag")
+commit_out=$(agent_drive_retry fs layer commit "tag:$unique_tag")
 case "$commit_out" in
   committed\ layer="$layer_id"\ applied=*) commit_status="ok" ;;
   *) commit_status="$commit_out" ;;
 esac
 check_eq "commit by tag key succeeds" "$commit_status" "ok"
 
-committed_status=$(drive9_retry fs layer status --json "$layer_id")
+committed_status=$(agent_drive_retry fs layer status --json "$layer_id")
 check_eq "committed layer state is committed" "$(printf '%s' "$committed_status" | jq -r '.state')" "committed"
-check_eq "base file updated after commit" "$(drive9_retry fs cat "$base_file")" "base edited in layer ${ts}"
-check_eq "new file visible after commit" "$(drive9_retry fs cat "$new_file")" "new file from layer ${ts}"
-check_eq "extra file visible after commit" "$(drive9_retry fs cat "$extra_file")" "extra after checkpoint ${ts}"
-check_eq "nested mkdir/upsert visible after commit" "$(drive9_retry fs cat "$api_dir_file")" "nested after checkpoint ${ts}"
-check_cmd_fail "whiteout file removed after commit" drive9 fs cat "$delete_file"
-check_cmd_fail "whiteout empty directory removed after commit" drive9 fs stat "$empty_delete_dir"
-check_cmd_fail "rename source removed after commit" drive9 fs cat "$rename_src"
-check_eq "rename target uses layered upsert content after commit" "$(drive9_retry fs cat "$rename_dst")" "rename source edited in layer ${ts}"
+check_eq "base file updated after commit" "$(agent_drive_retry fs cat "$base_file")" "base edited in layer ${ts}"
+check_eq "new file visible after commit" "$(agent_drive_retry fs cat "$new_file")" "new file from layer ${ts}"
+check_eq "extra file visible after commit" "$(agent_drive_retry fs cat "$extra_file")" "extra after checkpoint ${ts}"
+check_eq "nested mkdir/upsert visible after commit" "$(agent_drive_retry fs cat "$api_dir_file")" "nested after checkpoint ${ts}"
+check_cmd_fail "whiteout file removed after commit" agent-drive fs cat "$delete_file"
+check_cmd_fail "whiteout empty directory removed after commit" agent-drive fs stat "$empty_delete_dir"
+check_cmd_fail "rename source removed after commit" agent-drive fs cat "$rename_src"
+check_eq "rename target uses layered upsert content after commit" "$(agent_drive_retry fs cat "$rename_dst")" "rename source edited in layer ${ts}"
 
 echo "[cli-layer] explicit --layer write/search/large-file coverage"
-cli_layer_json=$(drive9_retry fs layer create \
+cli_layer_json=$(agent_drive_retry fs layer create \
   --name "$cli_layer_name" \
   --tag "cli_layer_run=$ts" \
   --json \
   ":$root")
 cli_layer_id=$(printf '%s' "$cli_layer_json" | jq -r '.layer_id // empty')
 check_cmd "CLI layer create returns id" test -n "$cli_layer_id"
-cli_small_local="/tmp/drive9-layer-cli-small-${ts}.txt"
-cli_large_local="/tmp/drive9-layer-cli-large-${ts}.bin"
-cli_large_download="/tmp/drive9-layer-cli-large-downloaded-${ts}.bin"
+cli_small_local="/tmp/agent-drive-layer-cli-small-${ts}.txt"
+cli_large_local="/tmp/agent-drive-layer-cli-large-${ts}.bin"
+cli_large_download="/tmp/agent-drive-layer-cli-large-downloaded-${ts}.bin"
 cli_small_remote="${root}/cli-layer-small.txt"
 cli_large_remote="${root}/cli-layer-large.bin"
 cli_dir_remote="${root}/cli-layer-dir"
@@ -942,29 +942,29 @@ import sys
 
 path = pathlib.Path(sys.argv[1])
 mb = int(sys.argv[2])
-seed = f"drive9 layer large {sys.argv[3]}\n".encode()
+seed = f"agent-drive layer large {sys.argv[3]}\n".encode()
 block = (seed * ((1024 * 1024 // len(seed)) + 1))[:1024 * 1024]
 with path.open("wb") as f:
     for _ in range(mb):
         f.write(block)
-    f.write(b"drive9-layer-large-tail\n")
+    f.write(b"agent-drive-layer-large-tail\n")
 PY
-drive9_retry fs cp --layer "$cli_layer_name" "$cli_small_local" ":$cli_small_remote" >/dev/null
-drive9_retry fs cp --layer "$cli_layer_name" "$cli_large_local" ":$cli_large_remote" >/dev/null
-drive9_retry fs mkdir --layer "$cli_layer_name" "$cli_dir_remote" >/dev/null
-check_cmd_fail "CLI --layer small file is not visible in base before commit" drive9 fs cat "$cli_small_remote"
-grep_layer_out=$(drive9_retry fs grep --layer "$cli_layer_name" "cli layer needle" "$root")
+agent_drive_retry fs cp --layer "$cli_layer_name" "$cli_small_local" ":$cli_small_remote" >/dev/null
+agent_drive_retry fs cp --layer "$cli_layer_name" "$cli_large_local" ":$cli_large_remote" >/dev/null
+agent_drive_retry fs mkdir --layer "$cli_layer_name" "$cli_dir_remote" >/dev/null
+check_cmd_fail "CLI --layer small file is not visible in base before commit" agent-drive fs cat "$cli_small_remote"
+grep_layer_out=$(agent_drive_retry fs grep --layer "$cli_layer_name" "cli layer needle" "$root")
 check_eq "CLI grep --layer sees overlay file" "$(printf '%s\n' "$grep_layer_out" | grep -F "$cli_small_remote" | wc -l | tr -d ' ')" "1"
-find_layer_out=$(drive9_retry fs find --layer "$cli_layer_name" "$root")
+find_layer_out=$(agent_drive_retry fs find --layer "$cli_layer_name" "$root")
 check_eq "CLI find --layer sees overlay file" "$(printf '%s\n' "$find_layer_out" | grep -F "$cli_small_remote" | wc -l | tr -d ' ')" "1"
-cli_commit_out=$(drive9_retry fs layer commit "tag:cli_layer_run=$ts")
+cli_commit_out=$(agent_drive_retry fs layer commit "tag:cli_layer_run=$ts")
 case "$cli_commit_out" in
   committed\ layer="$cli_layer_id"\ applied=3) cli_commit_status="ok" ;;
   *) cli_commit_status="$cli_commit_out" ;;
 esac
 check_eq "commit CLI --layer writes succeeds" "$cli_commit_status" "ok"
-check_eq "CLI --layer small file visible after commit" "$(drive9_retry fs cat "$cli_small_remote")" "$(cat "$cli_small_local")"
-drive9_retry fs cp ":$cli_large_remote" "$cli_large_download" >/dev/null
+check_eq "CLI --layer small file visible after commit" "$(agent_drive_retry fs cat "$cli_small_remote")" "$(cat "$cli_small_local")"
+agent_drive_retry fs cp ":$cli_large_remote" "$cli_large_download" >/dev/null
 check_eq "CLI --layer large file hash after commit" "$(sha256_file "$cli_large_download")" "$(sha256_file "$cli_large_local")"
 
 echo "[fork] CoW fork chain coverage"
@@ -975,9 +975,9 @@ fork_a="${fork_root}/parent-a.txt"
 fork_b="${fork_root}/parent-b.txt"
 fork_c="${fork_root}/child-c.txt"
 fork_mode="${fork_root}/mode.txt"
-drive9_retry fs mkdir "$fork_root" >/dev/null
+agent_drive_retry fs mkdir "$fork_root" >/dev/null
 
-fork_parent_json=$(drive9_retry fs layer create \
+fork_parent_json=$(agent_drive_retry fs layer create \
   --name "$fork_parent_name" \
   --tag "fork_parent_run=$ts" \
   --json \
@@ -989,7 +989,7 @@ put_layer_entry "$fork_parent_name" "$fork_a" "upsert" "file" "parent tip before
 put_layer_entry "$fork_parent_name" "$fork_mode" "upsert" "file" "mode body ${ts}"
 put_layer_entry "$fork_parent_name" "$fork_mode" "chmod" "file" "" 384
 
-fork_child_json=$(drive9_retry fs layer fork --name "$fork_child_name" --json "$fork_parent_name")
+fork_child_json=$(agent_drive_retry fs layer fork --name "$fork_child_name" --json "$fork_parent_name")
 fork_child_id=$(printf '%s' "$fork_child_json" | jq -r '.layer_id // empty')
 check_cmd "fork child create returns id" test -n "$fork_child_id"
 check_eq "fork child parent_layer_id" "$(printf '%s' "$fork_child_json" | jq -r '.parent_layer_id')" "$fork_parent_id"
@@ -1001,7 +1001,7 @@ check_eq "child GET folded upsert+chmod keeps body" "$(get_layer_entry_field "$f
 check_eq "child GET folded upsert+chmod keeps mode" "$(get_layer_entry_field "$fork_child_name" "$fork_mode" "mode")" "384"
 check_eq "child object GET returns folded body" "$(get_layer_object_text "$fork_child_name" "$fork_mode")" "mode body ${ts}"
 
-chain_json=$(drive9_retry fs layer chain --json "$fork_child_name")
+chain_json=$(agent_drive_retry fs layer chain --json "$fork_child_name")
 check_eq "child chain has two frames" "$(printf '%s' "$chain_json" | jq '.chain | length')" "2"
 check_eq "child chain root is parent" "$(printf '%s' "$chain_json" | jq -r '.chain[0].layer_id')" "$fork_parent_id"
 check_eq "child chain tip is child" "$(printf '%s' "$chain_json" | jq -r '.chain[1].layer_id')" "$fork_child_id"
@@ -1010,7 +1010,7 @@ put_layer_entry "$fork_parent_name" "$fork_b" "upsert" "file" "parent after fork
 check_eq "child does not see post-fork parent write" "$(get_layer_entry_field "$fork_child_name" "$fork_b" "content_text")" "HTTP_404"
 check_eq "parent still sees post-fork write" "$(get_layer_entry_field "$fork_parent_name" "$fork_b" "content_text")" "parent after fork ${ts}"
 
-find_child_out=$(drive9_retry fs find --layer "$fork_child_name" "$fork_root")
+find_child_out=$(agent_drive_retry fs find --layer "$fork_child_name" "$fork_root")
 check_eq "find --layer child sees pinned parent file" "$(printf '%s\n' "$find_child_out" | grep -F "$fork_a" | wc -l | tr -d ' ')" "1"
 check_eq "find --layer child hides post-fork parent file" "$(printf '%s\n' "$find_child_out" | grep -F "$fork_b" | wc -l | tr -d ' ')" "0"
 
@@ -1018,96 +1018,96 @@ put_layer_entry "$fork_child_name" "$fork_c" "upsert" "file" "child only ${ts}"
 # Commit the parent first so leftover parent-only writes land while the
 # child is still active (D6). Child flatten after that applies only the
 # child's extra path (plus any still-uncommitted pin view).
-parent_commit_out=$(drive9_retry fs layer commit "$fork_parent_name")
+parent_commit_out=$(agent_drive_retry fs layer commit "$fork_parent_name")
 case "$parent_commit_out" in
   committed\ layer="$fork_parent_id"\ applied=*) parent_commit_status="ok" ;;
   *) parent_commit_status="$parent_commit_out" ;;
 esac
 check_eq "parent commit succeeds while child is active" "$parent_commit_status" "ok"
-check_eq "parent tip file visible after parent commit" "$(drive9_retry fs cat "$fork_a")" "parent tip before fork ${ts}"
-check_eq "mode file body landed on main" "$(drive9_retry fs cat "$fork_mode")" "mode body ${ts}"
-check_eq "post-fork parent file visible after parent commit" "$(drive9_retry fs cat "$fork_b")" "parent after fork ${ts}"
+check_eq "parent tip file visible after parent commit" "$(agent_drive_retry fs cat "$fork_a")" "parent tip before fork ${ts}"
+check_eq "mode file body landed on main" "$(agent_drive_retry fs cat "$fork_mode")" "mode body ${ts}"
+check_eq "post-fork parent file visible after parent commit" "$(agent_drive_retry fs cat "$fork_b")" "parent after fork ${ts}"
 check_eq "child still sees pinned parent tip after parent commit" "$(get_layer_entry_field "$fork_child_name" "$fork_a" "content_text")" "parent tip before fork ${ts}"
 check_eq "child still hides nothing from its own write" "$(get_layer_entry_field "$fork_child_name" "$fork_c" "content_text")" "child only ${ts}"
 
-child_commit_out=$(drive9_retry fs layer commit "$fork_child_name")
+child_commit_out=$(agent_drive_retry fs layer commit "$fork_child_name")
 case "$child_commit_out" in
   committed\ layer="$fork_child_id"\ applied=*) child_commit_status="ok" ;;
   *) child_commit_status="$child_commit_out" ;;
 esac
 check_eq "child commit to main succeeds" "$child_commit_status" "ok"
-check_eq "child file visible on main after child commit" "$(drive9_retry fs cat "$fork_c")" "child only ${ts}"
+check_eq "child file visible on main after child commit" "$(agent_drive_retry fs cat "$fork_c")" "child only ${ts}"
 
 # Parent is committed, so further forks from it must fail (D13).
-check_cmd_fail "CLI fork from committed parent fails" drive9 fs layer fork --name "from-committed-${ts}" "$fork_parent_name"
-check_cmd_fail "CLI fork from earlier committed smoke layer fails" drive9 fs layer fork --name "from-smoke-committed-${ts}" "$layer_id"
+check_cmd_fail "CLI fork from committed parent fails" agent-drive fs layer fork --name "from-committed-${ts}" "$fork_parent_name"
+check_cmd_fail "CLI fork from earlier committed smoke layer fails" agent-drive fs layer fork --name "from-smoke-committed-${ts}" "$layer_id"
 
 # Fresh active parent+child for delete / rollback / depth / checkpoint pin.
 pin_root="/layer-fork-pin-${ts}"
 pin_parent_name="layer-fork-pin-parent-${ts}"
 pin_child_name="layer-fork-pin-child-${ts}"
 pin_file="${pin_root}/pinned.txt"
-drive9_retry fs mkdir "$pin_root" >/dev/null
-pin_parent_json=$(drive9_retry fs layer create --name "$pin_parent_name" --json ":$pin_root")
+agent_drive_retry fs mkdir "$pin_root" >/dev/null
+pin_parent_json=$(agent_drive_retry fs layer create --name "$pin_parent_name" --json ":$pin_root")
 pin_parent_id=$(printf '%s' "$pin_parent_json" | jq -r '.layer_id // empty')
 check_cmd "pin parent create returns id" test -n "$pin_parent_id"
 put_layer_entry "$pin_parent_name" "$pin_file" "upsert" "file" "pinned before rollback ${ts}"
-pin_ckpt_json=$(drive9_retry fs layer checkpoint --label pin-cp --json "$pin_parent_name")
+pin_ckpt_json=$(agent_drive_retry fs layer checkpoint --label pin-cp --json "$pin_parent_name")
 pin_ckpt_id=$(printf '%s' "$pin_ckpt_json" | jq -r '.checkpoint_id // empty')
 check_cmd "pin parent checkpoint id" test -n "$pin_ckpt_id"
 put_layer_entry "$pin_parent_name" "${pin_root}/after-cp.txt" "upsert" "file" "after checkpoint ${ts}"
 
-pin_cp_child_json=$(drive9_retry fs layer fork --name "layer-fork-at-cp-${ts}" --checkpoint "$pin_ckpt_id" --json "$pin_parent_name")
+pin_cp_child_json=$(agent_drive_retry fs layer fork --name "layer-fork-at-cp-${ts}" --checkpoint "$pin_ckpt_id" --json "$pin_parent_name")
 pin_cp_child_id=$(printf '%s' "$pin_cp_child_json" | jq -r '.layer_id // empty')
 check_cmd "checkpoint-pin child create returns id" test -n "$pin_cp_child_id"
 check_eq "checkpoint-pin child sees pinned file" "$(get_layer_entry_field "$pin_cp_child_id" "$pin_file" "content_text")" "pinned before rollback ${ts}"
 check_eq "checkpoint-pin child hides post-checkpoint parent write" "$(get_layer_entry_field "$pin_cp_child_id" "${pin_root}/after-cp.txt" "content_text")" "HTTP_404"
 
-pin_child_json=$(drive9_retry fs layer fork --name "$pin_child_name" --json "$pin_parent_name")
+pin_child_json=$(agent_drive_retry fs layer fork --name "$pin_child_name" --json "$pin_parent_name")
 pin_child_id=$(printf '%s' "$pin_child_json" | jq -r '.layer_id // empty')
 check_cmd "tip-pin child create returns id" test -n "$pin_child_id"
 
 delete_parent_resp=$(curl_body_code DELETE "$BASE/v1/layers/$(url_escape "$pin_parent_id")" "$API_KEY")
 check_eq "DELETE parent with active child is 409" "$(http_code "$delete_parent_resp")" "409"
 
-check_eq "rollback parent with child returns ok" "$(drive9_retry fs layer rollback "$pin_parent_name")" "ok"
+check_eq "rollback parent with child returns ok" "$(agent_drive_retry fs layer rollback "$pin_parent_name")" "ok"
 check_eq "child still reads pin after parent rollback" "$(get_layer_entry_field "$pin_child_id" "$pin_file" "content_text")" "pinned before rollback ${ts}"
 
 delete_abandoned_resp=$(curl_body_code DELETE "$BASE/v1/layers/$(url_escape "$pin_parent_id")" "$API_KEY")
 check_eq "DELETE abandoned parent with active child is 409" "$(http_code "$delete_abandoned_resp")" "409"
-check_eq "cascade delete abandoned parent returns ok" "$(drive9_retry fs layer delete --cascade "$pin_parent_name")" "ok"
-check_eq "cascaded child is abandoned" "$(drive9_retry fs layer status --json "$pin_child_id" | jq -r '.state')" "abandoned"
+check_eq "cascade delete abandoned parent returns ok" "$(agent_drive_retry fs layer delete --cascade "$pin_parent_name")" "ok"
+check_eq "cascaded child is abandoned" "$(agent_drive_retry fs layer status --json "$pin_child_id" | jq -r '.state')" "abandoned"
 
 # Transitive pin: root → mid → leaf; abandon mid; DELETE root 409.
 trans_root_name="layer-fork-trans-root-${ts}"
 trans_mid_name="layer-fork-trans-mid-${ts}"
 trans_leaf_name="layer-fork-trans-leaf-${ts}"
-trans_root_json=$(drive9_retry fs layer create --name "$trans_root_name" --json ":$pin_root")
+trans_root_json=$(agent_drive_retry fs layer create --name "$trans_root_name" --json ":$pin_root")
 trans_root_id=$(printf '%s' "$trans_root_json" | jq -r '.layer_id // empty')
-trans_mid_json=$(drive9_retry fs layer fork --name "$trans_mid_name" --json "$trans_root_name")
+trans_mid_json=$(agent_drive_retry fs layer fork --name "$trans_mid_name" --json "$trans_root_name")
 trans_mid_id=$(printf '%s' "$trans_mid_json" | jq -r '.layer_id // empty')
-trans_leaf_json=$(drive9_retry fs layer fork --name "$trans_leaf_name" --json "$trans_mid_name")
+trans_leaf_json=$(agent_drive_retry fs layer fork --name "$trans_leaf_name" --json "$trans_mid_name")
 trans_leaf_id=$(printf '%s' "$trans_leaf_json" | jq -r '.layer_id // empty')
 check_cmd "transitive root/mid/leaf created" test -n "$trans_root_id" -a -n "$trans_mid_id" -a -n "$trans_leaf_id"
-check_eq "rollback mid with leaf returns ok" "$(drive9_retry fs layer rollback "$trans_mid_name")" "ok"
+check_eq "rollback mid with leaf returns ok" "$(agent_drive_retry fs layer rollback "$trans_mid_name")" "ok"
 trans_del=$(curl_body_code DELETE "$BASE/v1/layers/$(url_escape "$trans_root_id")" "$API_KEY")
 check_eq "DELETE root with active grandchild is 409" "$(http_code "$trans_del")" "409"
-check_eq "cascade delete transitive root returns ok" "$(drive9_retry fs layer delete --cascade "$trans_root_name")" "ok"
+check_eq "cascade delete transitive root returns ok" "$(agent_drive_retry fs layer delete --cascade "$trans_root_name")" "ok"
 
 depth_cur="$trans_leaf_name"
 # trans leaf was abandoned by cascade; start a new depth chain.
-depth_root_json=$(drive9_retry fs layer create --name "layer-fork-depth-0-${ts}" --json ":$pin_root")
+depth_root_json=$(agent_drive_retry fs layer create --name "layer-fork-depth-0-${ts}" --json ":$pin_root")
 depth_cur=$(printf '%s' "$depth_root_json" | jq -r '.layer_id // empty')
 check_cmd "depth-0 root id" test -n "$depth_cur"
 depth_i=1
 while [ "$depth_i" -le 8 ]; do
-  depth_next_json=$(drive9_retry fs layer fork --name "layer-fork-depth-${depth_i}-${ts}" --json "$depth_cur")
+  depth_next_json=$(agent_drive_retry fs layer fork --name "layer-fork-depth-${depth_i}-${ts}" --json "$depth_cur")
   depth_next=$(printf '%s' "$depth_next_json" | jq -r '.layer_id // empty')
   check_cmd "fork depth ${depth_i} succeeds" test -n "$depth_next"
   depth_cur="$depth_next"
   depth_i=$((depth_i + 1))
 done
-check_cmd_fail "fork depth 9 is rejected" drive9 fs layer fork --name "layer-fork-depth-9-${ts}" "$depth_cur"
+check_cmd_fail "fork depth 9 is rejected" agent-drive fs layer fork --name "layer-fork-depth-9-${ts}" "$depth_cur"
 
 tenant_fork_resp=$(curl_body_code POST "$BASE/v1/fork" "$API_KEY" "{\"name\":\"layer-e2e-tenant-fork-${ts}\"}")
 tenant_fork_code=$(http_code "$tenant_fork_resp")
@@ -1212,7 +1212,7 @@ body=$(json_body "$resp")
 check_eq "GET HTTP checkpoint child after cascade returns 200" "$code" "200"
 check_eq "HTTP checkpoint child is abandoned" "$(printf '%s' "$body" | jq -r '.state // empty')" "abandoned"
 
-if [ -n "${DRIVE9_API_KEY:-}" ]; then
+if [ -n "${AGENT_DRIVE_API_KEY:-}" ]; then
   resp=$(curl_body_code DELETE "$BASE/v1/fs/${http_rel}?recursive=1" "$API_KEY")
   code=$(http_code "$resp")
   case "$code" in
@@ -1228,19 +1228,19 @@ if require_layer_fuse_prereqs; then
   fuse_other_layer_name="layer-fuse-other-${ts}"
   fuse_ckpt_id="ckpt_fuse_${ts}"
   fuse_other_ckpt_id="ckpt_fuse_other_${ts}"
-  fuse_base_local="/tmp/drive9-layer-fuse-base-${ts}.txt"
-  fuse_delete_local="/tmp/drive9-layer-fuse-delete-${ts}.txt"
-  fuse_move_local="/tmp/drive9-layer-fuse-move-${ts}.txt"
+  fuse_base_local="/tmp/agent-drive-layer-fuse-base-${ts}.txt"
+  fuse_delete_local="/tmp/agent-drive-layer-fuse-delete-${ts}.txt"
+  fuse_move_local="/tmp/agent-drive-layer-fuse-move-${ts}.txt"
   printf 'fuse base before layer %s\n' "$ts" >"$fuse_base_local"
   printf 'fuse delete before layer %s\n' "$ts" >"$fuse_delete_local"
   printf 'fuse move before layer %s\n' "$ts" >"$fuse_move_local"
 
-  drive9_retry fs mkdir "$fuse_root" >/dev/null
-  drive9_retry fs cp "$fuse_base_local" ":${fuse_root}/base.txt" >/dev/null
-  drive9_retry fs cp "$fuse_delete_local" ":${fuse_root}/delete.txt" >/dev/null
-  drive9_retry fs cp "$fuse_move_local" ":${fuse_root}/move.txt" >/dev/null
+  agent_drive_retry fs mkdir "$fuse_root" >/dev/null
+  agent_drive_retry fs cp "$fuse_base_local" ":${fuse_root}/base.txt" >/dev/null
+  agent_drive_retry fs cp "$fuse_delete_local" ":${fuse_root}/delete.txt" >/dev/null
+  agent_drive_retry fs cp "$fuse_move_local" ":${fuse_root}/move.txt" >/dev/null
 
-  fuse_layer_json=$(drive9_retry fs layer create \
+  fuse_layer_json=$(agent_drive_retry fs layer create \
     --name "$fuse_layer_name" \
     --tag "fuse_run=$ts" \
     --durability restore-safe \
@@ -1248,7 +1248,7 @@ if require_layer_fuse_prereqs; then
     ":$fuse_root")
   fuse_layer_id=$(printf '%s' "$fuse_layer_json" | jq -r '.layer_id // empty')
   check_cmd "fuse layer create returns id" test -n "$fuse_layer_id"
-  fuse_other_layer_json=$(drive9_retry fs layer create \
+  fuse_other_layer_json=$(agent_drive_retry fs layer create \
     --name "$fuse_other_layer_name" \
     --tag "fuse_other_run=$ts" \
     --durability restore-safe \
@@ -1256,12 +1256,12 @@ if require_layer_fuse_prereqs; then
     ":$fuse_root")
   fuse_other_layer_id=$(printf '%s' "$fuse_other_layer_json" | jq -r '.layer_id // empty')
   check_cmd "fuse other layer create returns id" test -n "$fuse_other_layer_id"
-  fuse_other_checkpoint_json=$(drive9_retry fs layer checkpoint --id "$fuse_other_ckpt_id" --label fuse-other --json "$fuse_other_layer_name")
+  fuse_other_checkpoint_json=$(agent_drive_retry fs layer checkpoint --id "$fuse_other_ckpt_id" --label fuse-other --json "$fuse_other_layer_name")
   check_eq "fuse other checkpoint resolves other layer id" "$(printf '%s' "$fuse_other_checkpoint_json" | jq -r '.layer_id')" "$fuse_other_layer_id"
 
-  mount_a="${FUSE_MOUNT_ROOT%/}/drive9-layer-a-${ts}"
-  local_a="/tmp/drive9-layer-local-a-${ts}"
-  log_a="/tmp/drive9-layer-a-${ts}.log"
+  mount_a="${FUSE_MOUNT_ROOT%/}/agent-drive-layer-a-${ts}"
+  local_a="/tmp/agent-drive-layer-local-a-${ts}"
+  log_a="/tmp/agent-drive-layer-a-${ts}.log"
   start_layer_mount "tag:fuse_run=$ts" "" "$fuse_root" "$mount_a" "$local_a" "$log_a"
   check_eq "layer mount reads base before edit" "$(cat "$mount_a/base.txt")" "$(cat "$fuse_base_local")"
   printf 'fuse base edited in layer %s\n' "$ts" >"$mount_a/base.txt"
@@ -1284,7 +1284,7 @@ if require_layer_fuse_prereqs; then
     "${fuse_root}/moved.txt" "upsert" \
     "${fuse_root}/link" "symlink")" "8"
   check_eq "layer diff captures FUSE chmod mode" "$(wait_layer_diff_file_mode "tag:fuse_run=$ts" "${fuse_root}/new.txt" "384")" "384"
-  fuse_checkpoint_json=$(drive9_retry fs layer checkpoint --id "$fuse_ckpt_id" --label fuse-before-after --json "$fuse_layer_name")
+  fuse_checkpoint_json=$(agent_drive_retry fs layer checkpoint --id "$fuse_ckpt_id" --label fuse-before-after --json "$fuse_layer_name")
   check_eq "fuse checkpoint resolves layer id" "$(printf '%s' "$fuse_checkpoint_json" | jq -r '.layer_id')" "$fuse_layer_id"
   printf 'fuse after checkpoint %s\n' "$ts" >"$mount_a/after.txt"
   check_eq "layer diff receives post-checkpoint FUSE write" "$(wait_layer_diff_entries "tag:fuse_run=$ts" "9" \
@@ -1309,7 +1309,7 @@ PY_FSYNC
   check_cmd "layer event refresh replaces clean cached content" wait_mounted_layer_file "$mount_a/external.txt" "external changed ${ts}"
   put_layer_entry "$fuse_layer_name" "${fuse_root}/external.txt" "whiteout" "file" ""
   check_cmd "layer event refresh removes clean cached file" wait_mounted_layer_file "$mount_a/external.txt" "absent"
-  DRIVE9_LAYER_TEST_KEY="$API_KEY" check_cmd \
+  AGENT_DRIVE_LAYER_TEST_KEY="$API_KEY" check_cmd \
     "open writable handle follows external update and deletion" \
     python3 - "$BASE" "$fuse_layer_id" "$fuse_root" "$mount_a" <<'PY_OPEN_REFRESH'
 import base64
@@ -1326,7 +1326,7 @@ signal.alarm(60)
 base, layer, remote_root, mount = sys.argv[1:]
 path = remote_root + "/open-refresh.txt"
 url = base + "/v1/layers/" + urllib.parse.quote(layer) + "/entries"
-headers = {"Authorization": "Bearer " + os.environ["DRIVE9_LAYER_TEST_KEY"],
+headers = {"Authorization": "Bearer " + os.environ["AGENT_DRIVE_LAYER_TEST_KEY"],
            "Content-Type": "application/json"}
 
 def mutate(op, data=b""):
@@ -1369,18 +1369,18 @@ finally:
         if error.errno != errno.ENOENT:
             raise
 PY_OPEN_REFRESH
-  check_cmd "drain layer before unmount" drive9 mount drain --timeout 10s "$mount_a"
+  check_cmd "drain layer before unmount" agent-drive mount drain --timeout 10s "$mount_a"
   check_cmd "unmount first layer mount" unmount_layer_mount
   check_cmd "first layer mount log clean" audit_mount_log "$log_a"
 
-  mount_mismatch="${FUSE_MOUNT_ROOT%/}/drive9-layer-mismatch-${ts}"
-  local_mismatch="/tmp/drive9-layer-local-mismatch-${ts}"
-  log_mismatch="/tmp/drive9-layer-mismatch-${ts}.log"
+  mount_mismatch="${FUSE_MOUNT_ROOT%/}/agent-drive-layer-mismatch-${ts}"
+  local_mismatch="/tmp/agent-drive-layer-local-mismatch-${ts}"
+  log_mismatch="/tmp/agent-drive-layer-mismatch-${ts}.log"
   check_cmd "layer mount rejects checkpoint from another layer" expect_layer_mount_fail "$fuse_layer_name" "$fuse_other_ckpt_id" "$fuse_root" "$mount_mismatch" "$local_mismatch" "$log_mismatch"
 
-  mount_b="${FUSE_MOUNT_ROOT%/}/drive9-layer-b-${ts}"
-  local_b="/tmp/drive9-layer-local-b-${ts}"
-  log_b="/tmp/drive9-layer-b-${ts}.log"
+  mount_b="${FUSE_MOUNT_ROOT%/}/agent-drive-layer-b-${ts}"
+  local_b="/tmp/agent-drive-layer-local-b-${ts}"
+  log_b="/tmp/agent-drive-layer-b-${ts}.log"
   start_layer_mount "$fuse_layer_name" "$fuse_ckpt_id" "$fuse_root" "$mount_b" "$local_b" "$log_b"
   check_eq "checkpoint restore keeps edited base" "$(cat "$mount_b/base.txt")" "fuse base edited in layer ${ts}"
   check_eq "checkpoint restore keeps new file" "$(cat "$mount_b/new.txt")" "fuse new file ${ts}"
@@ -1394,9 +1394,9 @@ PY_OPEN_REFRESH
   check_cmd "unmount checkpoint restore mount" unmount_layer_mount
   check_cmd "checkpoint restore mount log clean" audit_mount_log "$log_b"
 
-  mount_c="${FUSE_MOUNT_ROOT%/}/drive9-layer-c-${ts}"
-  local_c="/tmp/drive9-layer-local-c-${ts}"
-  log_c="/tmp/drive9-layer-c-${ts}.log"
+  mount_c="${FUSE_MOUNT_ROOT%/}/agent-drive-layer-c-${ts}"
+  local_c="/tmp/agent-drive-layer-local-c-${ts}"
+  log_c="/tmp/agent-drive-layer-c-${ts}.log"
   start_layer_mount "tag:fuse_run=$ts" "" "$fuse_root" "$mount_c" "$local_c" "$log_c"
   # Restoring a nonempty layer creates clean overlay metadata before any read.
   check_cmd "unmount nonempty restored layer without file IO" unmount_layer_mount
@@ -1483,11 +1483,11 @@ PY_STAGED_READ
     fuse_commit_status="ok"
   fi
   check_eq "commit FUSE layer after restore succeeds" "$fuse_commit_status" "ok"
-  check_eq "committed FUSE base visible" "$(drive9_retry fs cat "${fuse_root}/base.txt")" "fuse base edited in layer ${ts}"
-  check_eq "committed FUSE after file visible" "$(drive9_retry fs cat "${fuse_root}/after.txt")" "fuse after checkpoint ${ts}"
-  check_cmd_fail "committed FUSE whiteout visible in base" drive9 fs cat "${fuse_root}/delete.txt"
-  check_cmd_fail "committed FUSE rename source visible in base" drive9 fs cat "${fuse_root}/move.txt"
-  check_eq "committed FUSE rename target visible" "$(drive9_retry fs cat "${fuse_root}/moved.txt")" "$(cat "$fuse_move_local")"
+  check_eq "committed FUSE base visible" "$(agent_drive_retry fs cat "${fuse_root}/base.txt")" "fuse base edited in layer ${ts}"
+  check_eq "committed FUSE after file visible" "$(agent_drive_retry fs cat "${fuse_root}/after.txt")" "fuse after checkpoint ${ts}"
+  check_cmd_fail "committed FUSE whiteout visible in base" agent-drive fs cat "${fuse_root}/delete.txt"
+  check_cmd_fail "committed FUSE rename source visible in base" agent-drive fs cat "${fuse_root}/move.txt"
+  check_eq "committed FUSE rename target visible" "$(agent_drive_retry fs cat "${fuse_root}/moved.txt")" "$(cat "$fuse_move_local")"
 
   # ------------------------------------------------------------------
   # [fuse] layer rollback hot-refresh: a mounted layer should revert to
@@ -1495,12 +1495,12 @@ PY_STAGED_READ
   # ------------------------------------------------------------------
   rollback_fuse_root="/layer-rollback-fuse-${ts}"
   rollback_fuse_layer="layer-rollback-fuse-${ts}"
-  rollback_fuse_base_local="/tmp/drive9-layer-rollback-base-${ts}.txt"
+  rollback_fuse_base_local="/tmp/agent-drive-layer-rollback-base-${ts}.txt"
   printf 'rollback fuse base %s\n' "$ts" >"$rollback_fuse_base_local"
-  drive9_retry fs mkdir "$rollback_fuse_root" >/dev/null
-  drive9_retry fs cp "$rollback_fuse_base_local" ":${rollback_fuse_root}/base.txt" >/dev/null
+  agent_drive_retry fs mkdir "$rollback_fuse_root" >/dev/null
+  agent_drive_retry fs cp "$rollback_fuse_base_local" ":${rollback_fuse_root}/base.txt" >/dev/null
 
-  rollback_fuse_layer_json=$(drive9_retry fs layer create \
+  rollback_fuse_layer_json=$(agent_drive_retry fs layer create \
     --name "$rollback_fuse_layer" \
     --tag "rollback_fuse_run=$ts" \
     --durability restore-safe \
@@ -1509,9 +1509,9 @@ PY_STAGED_READ
   rollback_fuse_layer_id=$(printf '%s' "$rollback_fuse_layer_json" | jq -r '.layer_id // empty')
   check_cmd "rollback fuse layer create returns id" test -n "$rollback_fuse_layer_id"
 
-  mount_rb="${FUSE_MOUNT_ROOT%/}/drive9-layer-rollback-${ts}"
-  local_rb="/tmp/drive9-layer-local-rollback-${ts}"
-  log_rb="/tmp/drive9-layer-rollback-${ts}.log"
+  mount_rb="${FUSE_MOUNT_ROOT%/}/agent-drive-layer-rollback-${ts}"
+  local_rb="/tmp/agent-drive-layer-local-rollback-${ts}"
+  log_rb="/tmp/agent-drive-layer-rollback-${ts}.log"
   start_layer_mount "tag:rollback_fuse_run=$ts" "" "$rollback_fuse_root" "$mount_rb" "$local_rb" "$log_rb"
   check_eq "rollback fuse mount reads base before edit" "$(cat "$mount_rb/base.txt")" "$(cat "$rollback_fuse_base_local")"
 
@@ -1520,11 +1520,11 @@ PY_STAGED_READ
   check_eq "rollback fuse new file visible in layer mount" "$(cat "$mount_rb/new.txt")" "rollback fuse new file ${ts}"
   printf 'rollback fuse changed base %s\n' "$ts" >"$mount_rb/base.txt"
   check_eq "rollback fuse changed base visible in layer mount" "$(cat "$mount_rb/base.txt")" "rollback fuse changed base ${ts}"
-  check_cmd "drain layer writes before rollback" drive9 mount drain --timeout 10s "$mount_rb"
+  check_cmd "drain layer writes before rollback" agent-drive mount drain --timeout 10s "$mount_rb"
 
   # Roll back the layer from a separate CLI call (not through the mount).
-  check_eq "rollback fuse command returns ok" "$(drive9_retry fs layer rollback "tag:rollback_fuse_run=$ts")" "ok"
-  rollback_fuse_status=$(drive9_retry fs layer status --json "$rollback_fuse_layer")
+  check_eq "rollback fuse command returns ok" "$(agent_drive_retry fs layer rollback "tag:rollback_fuse_run=$ts")" "ok"
+  rollback_fuse_status=$(agent_drive_retry fs layer status --json "$rollback_fuse_layer")
   check_eq "rollback fuse layer state is abandoned" "$(printf '%s' "$rollback_fuse_status" | jq -r '.state')" "abandoned"
 
   # Without remounting, the layer overlay should clear within the watcher

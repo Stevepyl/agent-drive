@@ -8,14 +8,14 @@
 set -euo pipefail
 
 required_env=(
-  DRIVE9_BASE
-  DRIVE9_TIDBCLOUD_PUBLIC_KEY
-  DRIVE9_TIDBCLOUD_PRIVATE_KEY
-  DRIVE9_E2E_VIDEO_EXTRACT_API_BASE
-  DRIVE9_E2E_VIDEO_EXTRACT_API_KEY
-  DRIVE9_E2E_VIDEO_EXTRACT_MODEL
-  DRIVE9_E2E_VIDEO_FIXTURE_PATH
-  DRIVE9_E2E_VIDEO_EXPECTED_MARKER
+  AGENT_DRIVE_BASE
+  AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY
+  AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY
+  AGENT_DRIVE_E2E_VIDEO_EXTRACT_API_BASE
+  AGENT_DRIVE_E2E_VIDEO_EXTRACT_API_KEY
+  AGENT_DRIVE_E2E_VIDEO_EXTRACT_MODEL
+  AGENT_DRIVE_E2E_VIDEO_FIXTURE_PATH
+  AGENT_DRIVE_E2E_VIDEO_EXPECTED_MARKER
 )
 missing_env=()
 for name in "${required_env[@]}"; do
@@ -28,9 +28,9 @@ if [ "${#missing_env[@]}" -gt 0 ]; then
   exit 0
 fi
 
-BASE="${DRIVE9_BASE}"
+BASE="${AGENT_DRIVE_BASE}"
 BASE="${BASE%/}"
-VIDEO_FIXTURE="$DRIVE9_E2E_VIDEO_FIXTURE_PATH"
+VIDEO_FIXTURE="$AGENT_DRIVE_E2E_VIDEO_FIXTURE_PATH"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-600}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 VIDEO_EXTRACT_TIMEOUT_S="${VIDEO_EXTRACT_TIMEOUT_S:-600}"
@@ -42,7 +42,7 @@ CURL_MAX_TIME_S="${CURL_MAX_TIME_S:-180}"
 ROOT_PATH="video-extract-e2e"
 VIDEO_PATH="$ROOT_PATH/fixture.mp4"
 DISABLED_VIDEO_PATH="$ROOT_PATH/disabled.mp4"
-MARKER="$DRIVE9_E2E_VIDEO_EXPECTED_MARKER"
+MARKER="$AGENT_DRIVE_E2E_VIDEO_EXPECTED_MARKER"
 VIDEO_PROMPT="Describe the actual visible content across the supplied video frames in one concise English sentence. Do not invent details."
 
 TENANT_ID=""
@@ -55,9 +55,9 @@ die() {
   exit 1
 }
 
-[[ "$BASE" == https://* ]] || die "DRIVE9_BASE must use https:// for hosted video extract smoke"
+[[ "$BASE" == https://* ]] || die "AGENT_DRIVE_BASE must use https:// for hosted video extract smoke"
 shopt -s nocasematch
-[[ "$VIDEO_PROMPT" != *"$MARKER"* ]] || die "DRIVE9_E2E_VIDEO_EXPECTED_MARKER must not appear in the video prompt"
+[[ "$VIDEO_PROMPT" != *"$MARKER"* ]] || die "AGENT_DRIVE_E2E_VIDEO_EXPECTED_MARKER must not appear in the video prompt"
 shopt -u nocasematch
 
 for command in curl jq python3; do
@@ -81,8 +81,8 @@ curl_response() {
   case "$auth" in
     control-plane)
       args+=(
-        -H "X-TiDBCloud-Public-Key: $DRIVE9_TIDBCLOUD_PUBLIC_KEY"
-        -H "X-TiDBCloud-Private-Key: $DRIVE9_TIDBCLOUD_PRIVATE_KEY"
+        -H "X-TiDBCloud-Public-Key: $AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY"
+        -H "X-TiDBCloud-Private-Key: $AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY"
       )
       ;;
     owner)
@@ -171,7 +171,7 @@ with open(file_path, "rb") as data_file:
         lower_headers = {k.lower() for k in headers}
         if part.get("checksum_crc32c") and "x-amz-checksum-crc32c" not in lower_headers and "x-goog-hash" not in lower_headers:
             req.add_header("x-amz-checksum-crc32c", part["checksum_crc32c"])
-        elif part.get("checksum_sha256") and "x-amz-checksum-sha256" not in lower_headers and "x-goog-meta-drive9-sha256" not in lower_headers:
+        elif part.get("checksum_sha256") and "x-amz-checksum-sha256" not in lower_headers and "x-goog-meta-agent-drive-sha256" not in lower_headers:
             req.add_header("x-amz-checksum-sha256", part["checksum_sha256"])
         with urllib.request.urlopen(req, timeout=300) as resp:
             if getattr(resp, "status", 200) >= 300:
@@ -281,9 +281,9 @@ esac
 config_response="$(
   jq -nc --arg prompt "$VIDEO_PROMPT" '{
     enabled: true,
-    api_base: env.DRIVE9_E2E_VIDEO_EXTRACT_API_BASE,
-    api_key: env.DRIVE9_E2E_VIDEO_EXTRACT_API_KEY,
-    model: env.DRIVE9_E2E_VIDEO_EXTRACT_MODEL,
+    api_base: env.AGENT_DRIVE_E2E_VIDEO_EXTRACT_API_BASE,
+    api_key: env.AGENT_DRIVE_E2E_VIDEO_EXTRACT_API_KEY,
+    model: env.AGENT_DRIVE_E2E_VIDEO_EXTRACT_MODEL,
     protocol: "openai",
     prompt: $prompt
   }' |
@@ -295,9 +295,9 @@ config_body="$(json_body "$config_response")"
 CONFIG_ENABLED=1
 if ! printf '%s' "$config_body" | jq -e '
   .enabled == true and .source == "custom" and .protocol == "openai" and
-  .api_base == env.DRIVE9_E2E_VIDEO_EXTRACT_API_BASE and
-  .model == env.DRIVE9_E2E_VIDEO_EXTRACT_MODEL and
-  (.api_key | type == "string" and contains("*") and . != env.DRIVE9_E2E_VIDEO_EXTRACT_API_KEY)
+  .api_base == env.AGENT_DRIVE_E2E_VIDEO_EXTRACT_API_BASE and
+  .model == env.AGENT_DRIVE_E2E_VIDEO_EXTRACT_MODEL and
+  (.api_key | type == "string" and contains("*") and . != env.AGENT_DRIVE_E2E_VIDEO_EXTRACT_API_KEY)
 ' >/dev/null; then
   die "video extract config response did not return the expected masked custom config"
 fi

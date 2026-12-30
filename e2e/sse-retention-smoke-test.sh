@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# drive9 SSE event-retention smoke test against a live drive9-server deployment.
+# agent-drive SSE event-retention smoke test against a live agent-drive-server deployment.
 #
 # Tenant mode:
 #  - Fresh (default): POST /v1/provision a new tenant, then run the suite.
-#  - Existing (DRIVE9_API_KEY set): skip provision and reuse the tenant the
+#  - Existing (AGENT_DRIVE_API_KEY set): skip provision and reuse the tenant the
 #    key belongs to. The timestamped test tree is cleaned up in this mode.
 #
 # Coverage:
@@ -19,7 +19,7 @@
 #     so the tenant stays active and the old 1h behavior would have pruned the
 #     old cursor.
 #  5) Optional retention sweep check (SSE_SWEEP_TEST=1): with a short server
-#     retention (e.g. DRIVE9_FS_EVENTS_RETENTION=2m) and a dedicated-shape
+#     retention (e.g. AGENT_DRIVE_FS_EVENTS_RETENTION=2m) and a dedicated-shape
 #     /v1/sql endpoint, verify an old row is pruned, a cursor behind the
 #     retained window receives reset(seq_too_old), and a newer row still
 #     replays. Shared-schema /v1/sql returns 400, so this step is SKIPped.
@@ -27,8 +27,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-2}"
 REQUEST_MAX_RETRIES="${REQUEST_MAX_RETRIES:-8}"
@@ -268,13 +268,13 @@ sse_wait_count() {
 }
 
 if [ -n "$API_KEY" ]; then
-  TENANT_MODE="existing (DRIVE9_API_KEY)"
+  TENANT_MODE="existing (AGENT_DRIVE_API_KEY)"
 else
   TENANT_MODE="fresh provision"
 fi
 
 echo "========================================================"
-echo "  drive9 SSE retention smoke test"
+echo "  agent-drive SSE retention smoke test"
 echo "  Base URL : $BASE"
 echo "  Tenant   : $TENANT_MODE"
 echo "  Backlog  : $SSE_BACKLOG_COUNT events"
@@ -303,7 +303,7 @@ if [ -z "$API_KEY" ]; then
   check_cmd "provision response status is provisioning or active (got=$INIT_STATUS)" \
     bash -c 'case "$1" in provisioning|active) exit 0;; *) exit 1;; esac' _ "$INIT_STATUS"
 else
-  info "using existing DRIVE9_API_KEY (skip provision)"
+  info "using existing AGENT_DRIVE_API_KEY (skip provision)"
   skip_check "POST /v1/provision returns 202"
   skip_check "response contains tenant_id"
   skip_check "response contains api_key"
@@ -471,7 +471,7 @@ fi
 
 step "8" "Optional retention sweep check (SSE_SWEEP_TEST=$SSE_SWEEP_TEST)"
 if [ "$SSE_SWEEP_TEST" != "1" ]; then
-  info "skipped (set SSE_SWEEP_TEST=1 with a short DRIVE9_FS_EVENTS_RETENTION server to verify pruning)"
+  info "skipped (set SSE_SWEEP_TEST=1 with a short AGENT_DRIVE_FS_EVENTS_RETENTION server to verify pruning)"
   skip_check "retention sweep prunes old rows"
 else
   sql_probe='{"query":"SELECT 1 AS n"}'
@@ -499,7 +499,7 @@ else
     sleep "$SSE_SWEEP_WAIT_S"
 
     # Two deterministic triggers are in play:
-    #  - With a short DRIVE9_FS_EVENTS_LAZY_SWEEP_INTERVAL (local e2e/CI), the
+    #  - With a short AGENT_DRIVE_FS_EVENTS_LAZY_SWEEP_INTERVAL (local e2e/CI), the
     #    PUT below runs the write-path lazy sweep directly.
     #  - On hosted multi-tenant deployments (default 1h lazy interval), deleting
     #    a file enqueues file_gc work, which kicks the tenant worker and runs
@@ -572,7 +572,7 @@ else
 fi
 
 step "9" "Cleanup test tree"
-if [ -n "${DRIVE9_API_KEY:-}" ]; then
+if [ -n "${AGENT_DRIVE_API_KEY:-}" ]; then
   resp=$(curl_body_code DELETE "$BASE/v1/fs/$ROOT_DIR?recursive" "$API_KEY")
   check_eq "DELETE /v1/fs/$ROOT_DIR?recursive returns 200" "$(http_code "$resp")" "200"
 else

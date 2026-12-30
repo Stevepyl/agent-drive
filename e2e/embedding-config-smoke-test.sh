@@ -8,12 +8,12 @@
 set -euo pipefail
 
 required_env=(
-  DRIVE9_BASE
-  DRIVE9_TIDBCLOUD_PUBLIC_KEY
-  DRIVE9_TIDBCLOUD_PRIVATE_KEY
-  DRIVE9_E2E_EMBED_API_BASE
-  DRIVE9_E2E_EMBED_API_KEY
-  DRIVE9_E2E_EMBED_MODEL
+  AGENT_DRIVE_BASE
+  AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY
+  AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY
+  AGENT_DRIVE_E2E_EMBED_API_BASE
+  AGENT_DRIVE_E2E_EMBED_API_KEY
+  AGENT_DRIVE_E2E_EMBED_MODEL
 )
 missing_env=()
 for name in "${required_env[@]}"; do
@@ -26,7 +26,7 @@ if [ "${#missing_env[@]}" -gt 0 ]; then
   exit 0
 fi
 
-BASE="${DRIVE9_BASE%/}"
+BASE="${AGENT_DRIVE_BASE%/}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-600}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 EMBED_TIMEOUT_S="${EMBED_TIMEOUT_S:-180}"
@@ -34,7 +34,7 @@ EMBED_INTERVAL_S="${EMBED_INTERVAL_S:-3}"
 EMBED_CONFIG_PROPAGATION_WAIT_S="${EMBED_CONFIG_PROPAGATION_WAIT_S:-2}"
 CURL_CONNECT_TIMEOUT_S="${CURL_CONNECT_TIMEOUT_S:-10}"
 CURL_MAX_TIME_S="${CURL_MAX_TIME_S:-120}"
-UNREACHABLE_API_BASE="${DRIVE9_E2E_UNREACHABLE_API_BASE:-https://example.com:81/v1}"
+UNREACHABLE_API_BASE="${AGENT_DRIVE_E2E_UNREACHABLE_API_BASE:-https://example.com:81/v1}"
 
 ROOT_PATH="embedding-e2e"
 TARGET_PATH="$ROOT_PATH/target.txt"
@@ -53,7 +53,7 @@ die() {
   exit 1
 }
 
-[[ "$BASE" == https://* ]] || die "DRIVE9_BASE must use https:// for hosted embedding config smoke"
+[[ "$BASE" == https://* ]] || die "AGENT_DRIVE_BASE must use https:// for hosted embedding config smoke"
 
 for command in curl jq; do
   command -v "$command" >/dev/null || die "$command is required"
@@ -75,8 +75,8 @@ curl_response() {
   case "$auth" in
     control-plane)
       args+=(
-        -H "X-TiDBCloud-Public-Key: $DRIVE9_TIDBCLOUD_PUBLIC_KEY"
-        -H "X-TiDBCloud-Private-Key: $DRIVE9_TIDBCLOUD_PRIVATE_KEY"
+        -H "X-TiDBCloud-Public-Key: $AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY"
+        -H "X-TiDBCloud-Private-Key: $AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY"
       )
       ;;
     owner)
@@ -217,7 +217,7 @@ esac
 before_canonical="$(printf '%s' "$before_body" | jq -S -c .)" || die "initial embedding config GET returned invalid JSON"
 
 invalid_key_response="$(
-  jq -nc --arg api_base "$DRIVE9_E2E_EMBED_API_BASE" --arg model "$DRIVE9_E2E_EMBED_MODEL" '{enabled:true, api_base:$api_base, api_key:"drive9-e2e-invalid-provider-key", model:$model}' |
+  jq -nc --arg api_base "$AGENT_DRIVE_E2E_EMBED_API_BASE" --arg model "$AGENT_DRIVE_E2E_EMBED_MODEL" '{enabled:true, api_base:$api_base, api_key:"agent-drive-e2e-invalid-provider-key", model:$model}' |
     curl_response PUT "$config_url" control-plane -H 'Content-Type: application/json' --data-binary @-
 )" || die "invalid API key embedding config PUT request failed"
 invalid_key_code="$(http_code "$invalid_key_response")"
@@ -229,7 +229,7 @@ assert_config_unchanged "invalid API key"
 printf 'PASS: invalid embedding provider key was rejected without persistence\n'
 
 unreachable_response="$(
-  jq -nc --arg api_base "$UNREACHABLE_API_BASE" --arg api_key "$DRIVE9_E2E_EMBED_API_KEY" --arg model "$DRIVE9_E2E_EMBED_MODEL" '{enabled:true, api_base:$api_base, api_key:$api_key, model:$model}' |
+  jq -nc --arg api_base "$UNREACHABLE_API_BASE" --arg api_key "$AGENT_DRIVE_E2E_EMBED_API_KEY" --arg model "$AGENT_DRIVE_E2E_EMBED_MODEL" '{enabled:true, api_base:$api_base, api_key:$api_key, model:$model}' |
     curl_response PUT "$config_url" control-plane -H 'Content-Type: application/json' --data-binary @-
 )" || die "unreachable embedding provider config PUT request failed"
 unreachable_code="$(http_code "$unreachable_response")"
@@ -241,7 +241,7 @@ assert_config_unchanged "unreachable API base"
 printf 'PASS: unreachable embedding provider was rejected without persistence\n'
 
 config_response="$(
-  jq -nc '{enabled:true, api_base:env.DRIVE9_E2E_EMBED_API_BASE, api_key:env.DRIVE9_E2E_EMBED_API_KEY, model:env.DRIVE9_E2E_EMBED_MODEL}' |
+  jq -nc '{enabled:true, api_base:env.AGENT_DRIVE_E2E_EMBED_API_BASE, api_key:env.AGENT_DRIVE_E2E_EMBED_API_KEY, model:env.AGENT_DRIVE_E2E_EMBED_MODEL}' |
     curl_response PUT "$config_url" control-plane -H 'Content-Type: application/json' --data-binary @-
 )" || die "embedding config PUT request failed"
 config_code="$(http_code "$config_response")"
@@ -250,8 +250,8 @@ config_body="$(json_body "$config_response")"
 CONFIG_ENABLED=1
 if ! printf '%s' "$config_body" | jq -e '
   .enabled == true and .source == "custom" and (.generation | type == "number" and . > 0) and
-  .api_base == env.DRIVE9_E2E_EMBED_API_BASE and .model == env.DRIVE9_E2E_EMBED_MODEL and
-  (.api_key | type == "string" and contains("*") and . != env.DRIVE9_E2E_EMBED_API_KEY)
+  .api_base == env.AGENT_DRIVE_E2E_EMBED_API_BASE and .model == env.AGENT_DRIVE_E2E_EMBED_MODEL and
+  (.api_key | type == "string" and contains("*") and . != env.AGENT_DRIVE_E2E_EMBED_API_KEY)
 ' >/dev/null; then
   die "embedding config response did not return the expected masked custom config"
 fi

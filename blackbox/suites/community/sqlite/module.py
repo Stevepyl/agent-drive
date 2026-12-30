@@ -13,7 +13,7 @@ from harness.module_base import BaseModule, read_text
 from suites.community.sqlite.deps import SqliteTools, ensure_sqlite_tools
 
 # Official SQLite-as-filesystem probes. This is not JuiceFS-style sqlite-as-meta:
-# binaries live on the host, database files live on the Drive9 FUSE mount.
+# binaries live on the host, database files live on the Agent Drive FUSE mount.
 # Defaults are correctness-oriented (small, skip redundant fsync) rather than
 # a soak/performance run. Durability still goes through mptester --sync.
 DEFAULT_SPEEDTEST_JOURNALS = ("delete", "truncate", "persist")
@@ -181,7 +181,7 @@ def _libc() -> ctypes.CDLL:
 class CommunitySqlite(BaseModule):
     description = (
         "Run official SQLite speedtest1, mptester, threadtest3, and kvtest on a "
-        "Drive9 FUSE mount, plus a MAP_SHARED mmap probe of the main DB file."
+        "Agent Drive FUSE mount, plus a MAP_SHARED mmap probe of the main DB file."
     )
     labels = ("compatibility", "functional", "community")
     timeout = 1800
@@ -525,7 +525,7 @@ class CommunitySqlite(BaseModule):
         passed = sum(1 for item in results if item["ok"])
         failed = len(results) - passed
         report = {
-            "schema": "drive9-fuse-sqlite/v2",
+            "schema": "agent-drive-fuse-sqlite/v2",
             "total_cases": len(results),
             "passed_cases": passed,
             "failed_cases": failed,

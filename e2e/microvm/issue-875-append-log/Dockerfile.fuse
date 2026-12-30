@@ -4,13 +4,13 @@ RUN dnf install -y fuse3 fuse3-libs python3 strace util-linux-core && \
     dnf clean all && \
     mkdir -p /scratch/home /scratch/tmp
 
-COPY drive9-microvm-e2e-runner /usr/local/bin/drive9-microvm-e2e-runner
-COPY drive9 /usr/local/bin/drive9-transfer
+COPY agent-drive-microvm-e2e-runner /usr/local/bin/agent-drive-microvm-e2e-runner
+COPY agent-drive /usr/local/bin/agent-drive-transfer
 
-RUN chmod 0755 /usr/local/bin/drive9-microvm-e2e-runner \
-        /usr/local/bin/drive9-transfer && \
-    ln -s /usr/local/bin/drive9-transfer /usr/local/bin/drive9
+RUN chmod 0755 /usr/local/bin/agent-drive-microvm-e2e-runner \
+        /usr/local/bin/agent-drive-transfer && \
+    ln -s /usr/local/bin/agent-drive-transfer /usr/local/bin/agent-drive
 
 EXPOSE 8080
 
-ENTRYPOINT ["/usr/local/bin/drive9-microvm-e2e-runner"]
+ENTRYPOINT ["/usr/local/bin/agent-drive-microvm-e2e-runner"]

@@ -55,5 +55,5 @@ def ensure_pjdfstest(ctx: Context) -> tuple[Path, Path]:
         "ref": ref,
         "license": "BSD-2-Clause",
     }
-    write_json(root_dir / ".drive9-blackbox-dependency.json", metadata)
+    write_json(root_dir / ".agent-drive-blackbox-dependency.json", metadata)
     return root_dir / "tests", root_dir / "pjdfstest"

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from harness.core import Context, DependencyUnavailable, env_value, progress, write_json
 
-_FSX_STRLCPY_PATCH_MARKER = "DRIVE9_STRLCPY_PATCH"
+_FSX_STRLCPY_PATCH_MARKER = "AGENT_DRIVE_STRLCPY_PATCH"
 
 
 def ensure_dependencies(ctx: Context) -> None:
@@ -34,7 +34,7 @@ def ensure_fsx(ctx: Context) -> str:
         ctx.deps.run("secfs-test-fsx", ["make", "tools/bin/fsx"], cwd=root_dir, timeout=1200)
     if candidate.exists():
         write_json(
-            root_dir / ".drive9-blackbox-dependency.json",
+            root_dir / ".agent-drive-blackbox-dependency.json",
             {
                 "name": "secfs.test",
                 "source": "https://github.com/billziss-gh/secfs.test",
@@ -80,12 +80,12 @@ def _patch_fsx_for_glibc_strlcpy(root_dir: Path) -> None:
         progress(f"dependency patch: {fsx_c.relative_to(root_dir)} rename bundled strlcpy/strlcat")
         text = text.replace(
             "strlcpy(char *dst, const char *src, size_t maxlen)",
-            "drive9_unused_strlcpy(char *dst, const char *src, size_t maxlen)",
+            "agent_drive_unused_strlcpy(char *dst, const char *src, size_t maxlen)",
             1,
         )
         text = text.replace(
             "strlcat(char *dst, const char *src, size_t maxlen)",
-            "drive9_unused_strlcat(char *dst, const char *src, size_t maxlen)",
+            "agent_drive_unused_strlcat(char *dst, const char *src, size_t maxlen)",
             1,
         )
         text = f"/* {_FSX_STRLCPY_PATCH_MARKER} */\n" + text

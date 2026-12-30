@@ -9,7 +9,7 @@ from suites.community.pyxattr.deps import ensure_pyxattr
 
 
 class CommunityPyxattr(BaseModule):
-    description = "Run pyxattr-backed extended attribute checks on Drive9 FUSE."
+    description = "Run pyxattr-backed extended attribute checks on Agent Drive FUSE."
     labels = ("compatibility", "xattr", "community")
     timeout = 120
 
@@ -28,7 +28,7 @@ class CommunityPyxattr(BaseModule):
             script = (
                 "import os, sys\n"
                 "p = sys.argv[1]\n"
-                "name = 'user.drive9.blackbox'\n"
+                "name = 'user.agent-drive.blackbox'\n"
                 "bname = name.encode()\n"
                 "os.setxattr(p, bname, b'value')\n"
                 "assert os.getxattr(p, bname) == b'value'\n"

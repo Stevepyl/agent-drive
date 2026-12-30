@@ -3,12 +3,12 @@
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 CLI_MAX_RETRIES="${CLI_MAX_RETRIES:-8}"
 CLI_RETRY_SLEEP_S="${CLI_RETRY_SLEEP_S:-2}"
@@ -67,13 +67,13 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   detect_release_target || return 1
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" | tr -d '[:space:]')
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" | tr -d '[:space:]')
   fi
   if [ -z "$target_version" ]; then
     echo "failed to resolve release version from $CLI_RELEASE_BASE_URL/version" >&2
     return 1
   fi
-  curl -fsSL "$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
+  curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
   chmod +x "$CLI_BIN"
   local actual_version
   actual_version="$($CLI_BIN --version 2>/dev/null | awk '{print $2}')"
@@ -81,7 +81,7 @@ download_official_cli() {
     echo "downloaded version mismatch: expected=$CLI_RELEASE_VERSION actual=$actual_version" >&2
     return 1
   fi
-  echo "downloaded official drive9 $actual_version for $CLI_RELEASE_OS/$CLI_RELEASE_ARCH" >&2
+  echo "downloaded official agent-drive $actual_version for $CLI_RELEASE_OS/$CLI_RELEASE_ARCH" >&2
 }
 
 prepare_cli_binary() {
@@ -100,16 +100,16 @@ prepare_cli_binary() {
   esac
 }
 
-drive9() {
-  env DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" HOME="$CLI_ENV_HOME" "$CLI_BIN" "$@"
+agent-drive() {
+  env AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" HOME="$CLI_ENV_HOME" "$CLI_BIN" "$@"
 }
 
-drive9_retry() {
+agent_drive_retry() {
   local attempt=1
   local out rc
   while :; do
     set +e
-    out=$(drive9 "$@" 2>&1)
+    out=$(agent-drive "$@" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -117,7 +117,7 @@ drive9_retry() {
       return 0
     fi
     if [ "$attempt" -lt "$CLI_MAX_RETRIES" ] && [[ "$out" == *"Too Many Requests"* || "$out" == *"HTTP 429"* ]]; then
-      echo "retry $attempt/$CLI_MAX_RETRIES for drive9 $* (throttled)" >&2
+      echo "retry $attempt/$CLI_MAX_RETRIES for agent-drive $* (throttled)" >&2
       attempt=$((attempt + 1))
       sleep "$CLI_RETRY_SLEEP_S"
       continue
@@ -187,14 +187,14 @@ if remote_root == ".":
 label = posixpath.basename(remote_root.rstrip("/")) or "root"
 safe = "".join(ch if ch.isalnum() or ch in "-_." else "-" for ch in label).strip(".-") or "root"
 digest = hashlib.sha256((profile + "\0" + remote_root).encode()).digest()[:8].hex()
-print(f"/.drive9/packs/{safe}-{digest}.tar.gz")
+print(f"/.agent-drive/packs/{safe}-{digest}.tar.gz")
 PY
 }
 
 cleanup() {
   local rc=$?
   if [ -n "${PACK_REMOTE_ARCHIVE:-}" ] && [ -n "${CLI_BIN:-}" ] && [ -n "${API_KEY:-}" ]; then
-    drive9_retry fs rm "$PACK_REMOTE_ARCHIVE" >/dev/null 2>&1 || true
+    agent_drive_retry fs rm "$PACK_REMOTE_ARCHIVE" >/dev/null 2>&1 || true
   fi
   if [ "${PACK_SMOKE_KEEP_WORK:-0}" != "1" ] && [ -n "${WORK_ROOT:-}" ]; then
     rm -rf "$WORK_ROOT"
@@ -204,7 +204,7 @@ cleanup() {
   exit "$rc"
 }
 
-echo "=== drive9 pack-smoke-test ==="
+echo "=== agent-drive pack-smoke-test ==="
 echo "BASE=$BASE"
 echo "CLI_SOURCE=$CLI_SOURCE"
 
@@ -221,7 +221,7 @@ else
 fi
 
 echo "[1] provision tenant"
-if [ -z "$DRIVE9_API_KEY" ]; then
+if [ -z "$AGENT_DRIVE_API_KEY" ]; then
   pfile="$(mktemp)"
   pcode=$(curl -sS -o "$pfile" -w "%{http_code}" -X POST "$BASE/v1/provision")
   check_eq "POST /v1/provision returns 202" "$pcode" "202"
@@ -229,8 +229,8 @@ if [ -z "$DRIVE9_API_KEY" ]; then
   rm -f "$pfile"
   check_cmd "provision returns api_key" test -n "$API_KEY"
 else
-  API_KEY="$DRIVE9_API_KEY"
-  check_cmd "DRIVE9_API_KEY is set" test -n "$API_KEY"
+  API_KEY="$AGENT_DRIVE_API_KEY"
+  check_cmd "AGENT_DRIVE_API_KEY is set" test -n "$API_KEY"
 fi
 
 echo "[2] wait tenant active"
@@ -252,12 +252,12 @@ while :; do
 done
 check_eq "tenant becomes active" "$state" "active"
 
-echo "[3] prepare drive9 cli"
+echo "[3] prepare agent-drive cli"
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
 TS="$(date +%s)-$$"
-WORK_ROOT="$(mktemp -d "/tmp/drive9-pack-smoke-${TS}.XXXXXX")"
+WORK_ROOT="$(mktemp -d "/tmp/agent-drive-pack-smoke-${TS}.XXXXXX")"
 CLI_ENV_HOME="$WORK_ROOT/home"
 SRC_LOCAL_ROOT="$WORK_ROOT/source-local"
 RESTORE_LOCAL_ROOT="$WORK_ROOT/restore-local"
@@ -273,7 +273,7 @@ echo "remote_root=$REMOTE_ROOT"
 echo "pack_archive=$PACK_REMOTE_ARCHIVE"
 
 echo "[4] build stable local fixture repo"
-mkdir -p "$SRC_REPO/src" "$SRC_REPO/vendor/drive9-e2e-local-dep" "$SRC_LOCAL_ROOT/cache"
+mkdir -p "$SRC_REPO/src" "$SRC_REPO/vendor/agent-drive-e2e-local-dep" "$SRC_LOCAL_ROOT/cache"
 printf "outside-overlay-%s\n" "$TS" >"$SRC_LOCAL_ROOT/cache/not-packed.txt"
 
 cat >"$SRC_REPO/.gitignore" <<'EOF'
@@ -281,50 +281,50 @@ node_modules/
 EOF
 cat >"$SRC_REPO/package.json" <<'EOF'
 {
-  "name": "drive9-portable-e2e-app",
+  "name": "agent-drive-portable-e2e-app",
   "version": "1.0.0",
   "private": true,
   "scripts": {
     "verify": "node src/index.js"
   },
   "dependencies": {
-    "drive9-e2e-local-dep": "file:vendor/drive9-e2e-local-dep"
+    "agent-drive-e2e-local-dep": "file:vendor/agent-drive-e2e-local-dep"
   }
 }
 EOF
-cat >"$SRC_REPO/vendor/drive9-e2e-local-dep/package.json" <<'EOF'
+cat >"$SRC_REPO/vendor/agent-drive-e2e-local-dep/package.json" <<'EOF'
 {
-  "name": "drive9-e2e-local-dep",
+  "name": "agent-drive-e2e-local-dep",
   "version": "1.0.0",
   "main": "index.js"
 }
 EOF
-cat >"$SRC_REPO/vendor/drive9-e2e-local-dep/index.js" <<EOF
+cat >"$SRC_REPO/vendor/agent-drive-e2e-local-dep/index.js" <<EOF
 exports.answer = function answer() {
   return "dep-${TS}";
 };
 EOF
 cat >"$SRC_REPO/src/index.js" <<'EOF'
-const dep = require("drive9-e2e-local-dep");
+const dep = require("agent-drive-e2e-local-dep");
 console.log(`answer=${dep.answer()}`);
 EOF
 printf "obsolete before pack e2e\n" >"$SRC_REPO/src/obsolete.js"
 printf "# portable pack e2e\n\ninitial fixture\n" >"$SRC_REPO/README.md"
 
 npm --prefix "$SRC_REPO" install --ignore-scripts --no-audit --no-fund >/dev/null
-check_cmd "npm install creates node_modules" test -e "$SRC_REPO/node_modules/drive9-e2e-local-dep"
+check_cmd "npm install creates node_modules" test -e "$SRC_REPO/node_modules/agent-drive-e2e-local-dep"
 check_cmd "installed local package works" bash -c 'node "$1/src/index.js" >/dev/null' -- "$SRC_REPO"
 
 git -C "$SRC_REPO" init >/dev/null
 git -C "$SRC_REPO" checkout -b main >/dev/null 2>&1 || true
-git -C "$SRC_REPO" config user.name "drive9 e2e"
-git -C "$SRC_REPO" config user.email "drive9-e2e@example.invalid"
+git -C "$SRC_REPO" config user.name "agent-drive e2e"
+git -C "$SRC_REPO" config user.email "agent-drive-e2e@example.invalid"
 git -C "$SRC_REPO" add .gitignore package.json package-lock.json README.md src vendor
 git -C "$SRC_REPO" commit -m "initial fixture" >/dev/null
 git -C "$SRC_REPO" checkout -b feature/portable-e2e >/dev/null
 
 cat >"$SRC_REPO/src/index.js" <<EOF
-const dep = require("drive9-e2e-local-dep");
+const dep = require("agent-drive-e2e-local-dep");
 console.log("modified-${TS}:" + dep.answer());
 EOF
 git -C "$SRC_REPO" add src/index.js
@@ -348,9 +348,9 @@ check_cmd "fixture git status includes untracked notes" grep -q '^?? notes/$' "$
 check_eq "fixture branch is feature branch" "$(cat "$WORK_ROOT/source-branch.txt")" "feature/portable-e2e"
 
 echo "[5] pack portable profile"
-drive9_retry profile show "$PACK_PROFILE" >/dev/null
-drive9_retry pack --local-root "$SRC_LOCAL_ROOT" --remote-root "$REMOTE_ROOT" --profile "$PACK_PROFILE" >"$WORK_ROOT/pack.log"
-pack_archive_stat="$(drive9_retry fs stat "$PACK_REMOTE_ARCHIVE")"
+agent_drive_retry profile show "$PACK_PROFILE" >/dev/null
+agent_drive_retry pack --local-root "$SRC_LOCAL_ROOT" --remote-root "$REMOTE_ROOT" --profile "$PACK_PROFILE" >"$WORK_ROOT/pack.log"
+pack_archive_stat="$(agent_drive_retry fs stat "$PACK_REMOTE_ARCHIVE")"
 pack_archive_size=$(python3 - "$pack_archive_stat" <<'PY'
 import sys
 for line in sys.argv[1].splitlines():
@@ -362,7 +362,7 @@ PY
 check_cmd "portable pack archive has non-zero remote size" bash -c 'test "${1:-0}" -gt 0' -- "$pack_archive_size"
 
 echo "[6] unpack into fresh local root"
-drive9_retry unpack --local-root "$RESTORE_LOCAL_ROOT" --remote-root "$REMOTE_ROOT" --profile "$PACK_PROFILE" >"$WORK_ROOT/unpack.log"
+agent_drive_retry unpack --local-root "$RESTORE_LOCAL_ROOT" --remote-root "$REMOTE_ROOT" --profile "$PACK_PROFILE" >"$WORK_ROOT/unpack.log"
 write_tree_manifest "$RESTORE_LOCAL_ROOT/overlay" "$WORK_ROOT/restore-manifest.jsonl"
 
 check_cmd "unpack restores exact overlay manifest" diff -u "$WORK_ROOT/source-manifest.jsonl" "$WORK_ROOT/restore-manifest.jsonl"
@@ -375,7 +375,7 @@ git -C "$RESTORE_REPO" branch --show-current >"$WORK_ROOT/restore-branch.txt"
 check_cmd "restored git status matches source" diff -u "$WORK_ROOT/source-status.txt" "$WORK_ROOT/restore-status.txt"
 check_cmd "restored git HEAD matches source" diff -u "$WORK_ROOT/source-head.txt" "$WORK_ROOT/restore-head.txt"
 check_cmd "restored git branch matches source" diff -u "$WORK_ROOT/source-branch.txt" "$WORK_ROOT/restore-branch.txt"
-check_cmd "restored node_modules package exists" test -e "$RESTORE_REPO/node_modules/drive9-e2e-local-dep"
+check_cmd "restored node_modules package exists" test -e "$RESTORE_REPO/node_modules/agent-drive-e2e-local-dep"
 check_cmd "restored local package works" bash -c 'node "$1/src/index.js" >/dev/null' -- "$RESTORE_REPO"
 check_eq "restored README content matches" "$(cat "$RESTORE_REPO/README.md")" "$(cat "$SRC_REPO/README.md")"
 check_eq "restored untracked note matches" "$(cat "$RESTORE_REPO/notes/todo.txt")" "$(cat "$SRC_REPO/notes/todo.txt")"

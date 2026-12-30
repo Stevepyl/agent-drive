@@ -1,8 +1,8 @@
 # Community Modules
 
 This directory holds the `community.*` blackbox modules — open source filesystem
-test suites and tools run against a Drive9 FUSE mount. The generic harness lives
-under `blackbox/harness`; drive9-specific environment wiring (server/CLI/FUSE
+test suites and tools run against an Agent Drive FUSE mount. The generic harness lives
+under `blackbox/harness`; agent-drive-specific environment wiring (server/CLI/FUSE
 mount, dependency preparation) lives under `blackbox/env`.
 
 ## Modules
@@ -15,8 +15,8 @@ Each subdirectory is one auto-discovered module (`module.py`), optionally with a
 | `community.fio` | performance | fio sequential and random I/O workloads. |
 | `community.fsx` | functional | fsx randomized file operation stress. |
 | `community.lock` | compatibility | POSIX advisory lock checks. |
-| `community.ltp.fs` | compatibility | LTP filesystem scenario (`drive9-fs-smoke`). |
-| `community.ltp.syscalls` | compatibility | LTP filesystem-sensitive syscall subset (`drive9-syscalls-fs`). |
+| `community.ltp.fs` | compatibility | LTP filesystem scenario (`agent-drive-fs-smoke`). |
+| `community.ltp.syscalls` | compatibility | LTP filesystem-sensitive syscall subset (`agent-drive-syscalls-fs`). |
 | `community.mdtest` | performance | mdtest metadata create/stat/remove workload. |
 | `community.node_fs` | compatibility | Official Node.js core `parallel/test-fs-*` suite (pinned LTS) with test tmpdirs on the mount. |
 | `community.pjdfstest` | compatibility | pjdfstest POSIX pass rate. |
@@ -155,16 +155,16 @@ tokenisation bug that incidentally stripped it; we do not replicate that bug).
 host `/dev`, `/proc`, `/sys` (not the FUSE mount) and `read_all_dev` can hang
 forever reading `/dev/fuse`.
 
-`community.ltp.fs` runs `drive9-fs-smoke` (deny-list from `runtest/fs`) by
+`community.ltp.fs` runs `agent-drive-fs-smoke` (deny-list from `runtest/fs`) by
 default; set `LTP_FS_CASES` to switch to an explicit allow-list for debugging,
 or `LTP_FS_SCENARIO=fs` for the full upstream filesystem scenario when
 `LTP_ROOT` points to a full installation. Default timeout: 1800s
 (`LTP_FS_TIMEOUT_S`).
 
-`community.ltp.syscalls` runs `drive9-syscalls-fs` (deny-list from
+`community.ltp.syscalls` runs `agent-drive-syscalls-fs` (deny-list from
 `runtest/syscalls`, aligned with JuiceFS `rm_syscalls`) by default. The
 surviving tests are split into `LTP_SYSCALLS_SHARDS` (default 3) shard files
-(`drive9-syscalls-fs-0/1/2`), each run sequentially with its own 1800s timeout
+(`agent-drive-syscalls-fs-0/1/2`), each run sequentially with its own 1800s timeout
 (`LTP_SYSCALLS_TIMEOUT_S`). Set `LTP_SYSCALL_CASES` to switch to an
 allow-list (no deny, no sharding), or `LTP_SYSCALLS_SCENARIO=syscalls` for full
 syscall coverage against a full LTP install.
@@ -202,7 +202,7 @@ Default cases:
   verifies FUSE `CAP_DIRECT_IO_ALLOW_MMAP`.
 
 Binaries stay on the host; only the database files are created on the mount.
-This is separate from the in-house `drive9.sqlite` WAL+mmap remount module.
+This is separate from the in-house `agent-drive.sqlite` WAL+mmap remount module.
 
 `community.node_fs` clones the Node.js source at the tag pinned in its
 `config.json` (currently `v24.21.0`, the current LTS line) and runs the
@@ -217,7 +217,7 @@ they stop failing, so the compat matrix stays honest. Run serially by default
 (https://github.com/nodejs/node).
 
 Dependency metadata (name, source, license, ref) is embedded in each
-module's own `deps.py` and written as `.drive9-blackbox-dependency.json`
+module's own `deps.py` and written as `.agent-drive-blackbox-dependency.json`
 next to the cached dependency when a module prepares it.
 
 ## Platform Notes
@@ -239,7 +239,7 @@ Keep module IDs stable; CI reports and dashboards can depend on them.
 
 ## Notices / Third-party
 
-This blackbox framework is Drive9 test code. It integrates or can fetch several
+This blackbox framework is Agent Drive test code. It integrates or can fetch several
 open source filesystem test suites and tools at runtime. Those dependencies
 retain their own licenses and notices.
 

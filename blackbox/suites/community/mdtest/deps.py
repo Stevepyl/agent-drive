@@ -55,7 +55,7 @@ def ensure_mdtest(ctx: Context) -> str:
         candidate = next((path for path in candidates if path.exists() and os.access(path, os.X_OK)), None)
     if candidate is not None:
         write_json(
-            root_dir / ".drive9-blackbox-dependency.json",
+            root_dir / ".agent-drive-blackbox-dependency.json",
             {"name": "IOR/mdtest", "source": "https://github.com/hpc/ior", "ref": ref, "license": "GPL-2.0-only"},
         )
         return str(candidate)

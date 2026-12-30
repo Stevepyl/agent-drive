@@ -2,7 +2,7 @@
 
 This directory holds the `git.official.*` blackbox modules — they run the
 upstream [Git](https://github.com/git/git) project's own test suites with their
-trash/scratch directories on a Drive9 FUSE mount, validating that Drive9 is a
+trash/scratch directories on an Agent Drive FUSE mount, validating that Agent Drive is a
 compatible backend for real-world git workloads.
 
 ## Modules

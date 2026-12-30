@@ -19,32 +19,32 @@ require_cmd go
 require_cmd jq
 require_cmd sha256sum
 
-publisher="${DRIVE9_PUBLISHER:-drive9}"
-archive_root="${DRIVE9_ARCHIVE_ROOT:-/drive9}"
+publisher="${AGENT_DRIVE_PUBLISHER:-agent-drive}"
+archive_root="${AGENT_DRIVE_ARCHIVE_ROOT:-/agent-drive}"
 archive_root="${archive_root%/}"
 latest_index="${archive_root}/latest.json"
-cli_targets="${DRIVE9_ARCHIVE_CLI_TARGETS:-linux/amd64 linux/arm64 darwin/amd64 darwin/arm64}"
+cli_targets="${AGENT_DRIVE_ARCHIVE_CLI_TARGETS:-linux/amd64 linux/arm64 darwin/amd64 darwin/arm64}"
 legacy_agfs_module="github.com/c4pt0r/agfs/agfs-server"
-legacy_agfs_version="${DRIVE9_ARCHIVE_LEGACY_AGFS_VERSION:-v0.0.0-20260410081414-678f51854d2a}"
-work_root="${RUNNER_TEMP:-$(pwd)/.tmp}/drive9-agent-archive"
+legacy_agfs_version="${AGENT_DRIVE_ARCHIVE_LEGACY_AGFS_VERSION:-v0.0.0-20260410081414-678f51854d2a}"
+work_root="${RUNNER_TEMP:-$(pwd)/.tmp}/agent-drive-agent-archive"
 artifact_root="${work_root}/artifacts"
 worktree_root="${work_root}/worktrees"
 repository="${GITHUB_REPOSITORY:-Stevepyl/agent-drive}"
-branch="${DRIVE9_ARCHIVE_BRANCH:-main}"
+branch="${AGENT_DRIVE_ARCHIVE_BRANCH:-main}"
 remote_missing_status=42
 active_worktree=""
 
-if [ -z "${DRIVE9_SERVER:-}" ]; then
-  die "DRIVE9_SERVER is required"
+if [ -z "${AGENT_DRIVE_SERVER:-}" ]; then
+  die "AGENT_DRIVE_SERVER is required"
 fi
-if [ -z "${DRIVE9_API_KEY:-}" ]; then
-  die "DRIVE9_API_KEY is required"
+if [ -z "${AGENT_DRIVE_API_KEY:-}" ]; then
+  die "AGENT_DRIVE_API_KEY is required"
 fi
 if [ -z "$branch" ]; then
-  die "DRIVE9_ARCHIVE_BRANCH must not be empty"
+  die "AGENT_DRIVE_ARCHIVE_BRANCH must not be empty"
 fi
 if [ "${branch#-}" != "$branch" ] || ! git check-ref-format "refs/heads/${branch}" >/dev/null; then
-  die "invalid DRIVE9_ARCHIVE_BRANCH: ${branch}"
+  die "invalid AGENT_DRIVE_ARCHIVE_BRANCH: ${branch}"
 fi
 
 remote() {
@@ -122,7 +122,7 @@ validate_remote_commit_manifest() {
     def binary_entry:
       (.goos | target_component)
       and (.goarch | target_component)
-      and (.path == ("bin/drive9-" + .goos + "-" + .goarch + (if .goos == "windows" then ".exe" else "" end)));
+      and (.path == ("bin/agent-drive-" + .goos + "-" + .goarch + (if .goos == "windows" then ".exe" else "" end)));
 
     .commit_sha == $sha
     and .source_archive == "source.tar.gz"
@@ -148,7 +148,7 @@ binary_metadata() {
 
   while IFS= read -r rel; do
     local name os arch
-    name="${rel#bin/drive9-}"
+    name="${rel#bin/agent-drive-}"
     os="${name%%-*}"
     arch="${name#*-}"
     jq -n \
@@ -156,7 +156,7 @@ binary_metadata() {
       --arg goos "$os" \
       --arg goarch "$arch" \
       '{path: $path, goos: $goos, goarch: $goarch}' >>"$jsonl"
-  done < <(cd "$artifact_dir" && find bin -type f -name 'drive9-*' | sort)
+  done < <(cd "$artifact_dir" && find bin -type f -name 'agent-drive-*' | sort)
 
   jq -s '.' "$jsonl"
 }
@@ -196,7 +196,7 @@ prepare_agfs_dependency() {
   local parent target marker module_dir
   parent="$(dirname "$worktree")"
   target="${parent}/agfs/agfs-server"
-  marker="${target}/.drive9-agfs-version"
+  marker="${target}/.agent-drive-agfs-version"
   if ! grep -q '../agfs' "${worktree}/go.mod"; then
     return
   fi
@@ -240,7 +240,7 @@ build_artifacts() {
   mkdir -p "$artifact_dir" "$worktree_root"
 
   info "create source archive for ${sha}"
-  git archive --format=tar.gz --prefix="drive9-${sha}/" -o "${artifact_dir}/source.tar.gz" "$sha"
+  git archive --format=tar.gz --prefix="agent-drive-${sha}/" -o "${artifact_dir}/source.tar.gz" "$sha"
 
   info "create worktree for ${sha}"
   active_worktree="$worktree"
@@ -252,11 +252,11 @@ build_artifacts() {
   make -C "$worktree" build-cli-release DIST_DIR="$build_dist" VERSION="$short_sha" CLI_TARGETS="$cli_targets"
 
   mkdir -p "${artifact_dir}/bin"
-  cp "${build_dist}"/drive9-* "${artifact_dir}/bin/"
+  cp "${build_dist}"/agent-drive-* "${artifact_dir}/bin/"
 
   (
     cd "$artifact_dir"
-    sha256sum source.tar.gz bin/drive9-* >checksums.txt
+    sha256sum source.tar.gz bin/agent-drive-* >checksums.txt
   )
 
   write_commit_manifest "$sha" "$artifact_dir"
@@ -366,7 +366,7 @@ publish_commit() {
   remote_upload "${artifact_dir}/source.tar.gz" "${commit_path}/source.tar.gz"
   while IFS= read -r binary; do
     remote_upload "${artifact_dir}/${binary}" "${commit_path}/${binary}"
-  done < <(cd "$artifact_dir" && find bin -type f -name 'drive9-*' | sort)
+  done < <(cd "$artifact_dir" && find bin -type f -name 'agent-drive-*' | sort)
   remote_upload "${artifact_dir}/checksums.txt" "${commit_path}/checksums.txt"
   verify_remote_artifacts "$commit_path" "${artifact_dir}/checksums.txt"
   remote_upload "${artifact_dir}/manifest.json" "${commit_path}/manifest.json"

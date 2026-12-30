@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deterministic Drive9 FUSE correctness workload.
+# Deterministic Agent Drive FUSE correctness workload.
 #
 # This script builds a remote fixture tree through the CLI, mounts that tree
 # read-only through real FUSE, then verifies ordinary Unix read workloads
@@ -8,8 +8,8 @@
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-20}"
@@ -20,7 +20,7 @@ FUSE_UMOUNT_TIMEOUT="${FUSE_UMOUNT_TIMEOUT:-60s}"
 FUSE_CORRECTNESS_KEEP_ARTIFACTS="${FUSE_CORRECTNESS_KEEP_ARTIFACTS:-0}"
 FUSE_CORRECTNESS_LARGE_MB="${FUSE_CORRECTNESS_LARGE_MB:-9}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 REQUEST_MAX_RETRIES="${REQUEST_MAX_RETRIES:-8}"
 REQUEST_RETRY_SLEEP_S="${REQUEST_RETRY_SLEEP_S:-2}"
@@ -106,13 +106,13 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   local unversioned_url versioned_url download_url
   detect_release_target || return 1
-  unversioned_url="$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
+  unversioned_url="${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" 2>/dev/null | tr -d '[:space:]' || true)
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" 2>/dev/null | tr -d '[:space:]' || true)
   fi
   download_url="$unversioned_url"
   if [ -n "$target_version" ]; then
-    versioned_url="$CLI_RELEASE_BASE_URL/drive9-$target_version-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
+    versioned_url="${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$target_version-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
     if curl -fsI "$versioned_url" >/dev/null 2>&1; then
       download_url="$versioned_url"
     fi
@@ -125,7 +125,7 @@ download_official_cli() {
     echo "downloaded version mismatch: expected=$CLI_RELEASE_VERSION actual=$actual_version" >&2
     return 1
   fi
-  echo "downloaded official drive9 $actual_version for $CLI_RELEASE_OS/$CLI_RELEASE_ARCH" >&2
+  echo "downloaded official agent-drive $actual_version for $CLI_RELEASE_OS/$CLI_RELEASE_ARCH" >&2
 }
 
 prepare_cli_binary() {
@@ -174,10 +174,10 @@ wait_mount_state() {
 
 start_mount() {
   {
-    echo "=== drive9 correctness mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive correctness mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
     echo "remote_root=$ROOT_REMOTE"
   } >>"$MOUNT_LOG"
-  drive9 mount --mode=fuse --read-only ${FUSE_PROFILE:+--profile} ${FUSE_PROFILE:+"$FUSE_PROFILE"} ":$ROOT_REMOTE" "$MOUNT_POINT" >>"$MOUNT_LOG" 2>&1 &
+  agent-drive mount --mode=fuse --read-only ${FUSE_PROFILE:+--profile} ${FUSE_PROFILE:+"$FUSE_PROFILE"} ":$ROOT_REMOTE" "$MOUNT_POINT" >>"$MOUNT_LOG" 2>&1 &
   MOUNT_PID="$!"
 
   if wait_mount_state mounted; then
@@ -190,7 +190,7 @@ start_mount() {
 stop_mount() {
   set +e
   if [ -n "${MOUNT_POINT:-}" ] && is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
   fi
   if [ -n "${MOUNT_PID:-}" ] && kill -0 "$MOUNT_PID" >/dev/null 2>&1; then
@@ -320,21 +320,21 @@ create_fixture_tree() {
   : > "$FIXTURE_DIR/empty.txt"
   cat > "$FIXTURE_DIR/text/alpha.txt" <<EOF
 alpha line
-DRIVE9_NEEDLE_ALPHA common-read-correctness
+AGENT_DRIVE_NEEDLE_ALPHA common-read-correctness
 unicode 你好 café
 EOF
   cat > "$FIXTURE_DIR/text/space name.txt" <<EOF
 space path line
-DRIVE9_NEEDLE_SPACE common-read-correctness
+AGENT_DRIVE_NEEDLE_SPACE common-read-correctness
 EOF
   cat > "$FIXTURE_DIR/text/中文-文件.txt" <<EOF
 中文路径
-DRIVE9_NEEDLE_UNICODE
+AGENT_DRIVE_NEEDLE_UNICODE
 EOF
   cat > "$FIXTURE_DIR/nested/deep/story.md" <<EOF
 # Story
 
-This nested file carries DRIVE9_NEEDLE_NESTED and common-read-correctness.
+This nested file carries AGENT_DRIVE_NEEDLE_NESTED and common-read-correctness.
 EOF
   python3 - "$FIXTURE_DIR/binary/small.bin" "$FIXTURE_DIR/large/large-${FUSE_CORRECTNESS_LARGE_MB}mb.bin" "$FUSE_CORRECTNESS_LARGE_MB" <<'PY'
 import pathlib
@@ -342,13 +342,13 @@ import sys
 small = pathlib.Path(sys.argv[1])
 large = pathlib.Path(sys.argv[2])
 large_mb = int(sys.argv[3])
-small.write_bytes(bytes(range(256)) * 17 + b"\x00drive9-binary-tail\xff")
+small.write_bytes(bytes(range(256)) * 17 + b"\x00agent-drive-binary-tail\xff")
 chunk = bytearray((i * 31 + 7) % 256 for i in range(1024 * 1024))
 with large.open("wb") as f:
     for i in range(large_mb):
         chunk[0] = i % 256
         f.write(chunk)
-    f.write(b"drive9-large-tail")
+    f.write(b"agent-drive-large-tail")
 PY
 }
 
@@ -380,7 +380,7 @@ EOF
 
 upload_fixture_tree() {
   for dir in "" "text" "nested" "nested/deep" "binary" "large" "links" "empty-dir"; do
-    drive9_retry fs mkdir "$ROOT_REMOTE${dir:+/$dir}" >/dev/null
+    agent_drive_retry fs mkdir "$ROOT_REMOTE${dir:+/$dir}" >/dev/null
   done
 
   while IFS= read -r rel; do
@@ -389,11 +389,11 @@ upload_fixture_tree() {
         continue
         ;;
     esac
-    drive9_retry fs cp "$FIXTURE_DIR/$rel" ":$ROOT_REMOTE/$rel" >/dev/null
+    agent_drive_retry fs cp "$FIXTURE_DIR/$rel" ":$ROOT_REMOTE/$rel" >/dev/null
   done < "$EXPECTED_FILES"
 
-  drive9_retry fs symlink "../text/alpha.txt" ":$ROOT_REMOTE/links/alpha-link" >/dev/null
-  drive9_retry fs hardlink "$ROOT_REMOTE/text/alpha.txt" "$ROOT_REMOTE/links/alpha-hardlink.txt" >/dev/null
+  agent_drive_retry fs symlink "../text/alpha.txt" ":$ROOT_REMOTE/links/alpha-link" >/dev/null
+  agent_drive_retry fs hardlink "$ROOT_REMOTE/text/alpha.txt" "$ROOT_REMOTE/links/alpha-hardlink.txt" >/dev/null
 }
 
 assert_manifest_files() {
@@ -461,7 +461,7 @@ EOF
 
   actual="$RUN_ROOT/grep-space.txt"
   expected="$RUN_ROOT/grep-space-expected.txt"
-  grep_relative_matches "DRIVE9_NEEDLE_SPACE" "$MOUNT_POINT/text" > "$actual"
+  grep_relative_matches "AGENT_DRIVE_NEEDLE_SPACE" "$MOUNT_POINT/text" > "$actual"
   cat > "$expected" <<'EOF'
 text/space name.txt
 EOF
@@ -469,22 +469,22 @@ EOF
 
   actual="$RUN_ROOT/grep-unicode.txt"
   expected="$RUN_ROOT/grep-unicode-expected.txt"
-  grep_relative_matches "DRIVE9_NEEDLE_UNICODE" "$MOUNT_POINT/text" > "$actual"
+  grep_relative_matches "AGENT_DRIVE_NEEDLE_UNICODE" "$MOUNT_POINT/text" > "$actual"
   cat > "$expected" <<'EOF'
 text/中文-文件.txt
 EOF
   check_cmd "grep handles unicode filename" diff -u "$expected" "$actual"
 
-  check_cmd "grep through symlink follows target content" grep -q "DRIVE9_NEEDLE_ALPHA" "$MOUNT_POINT/links/alpha-link"
-  check_cmd "grep no-match exits non-zero" bash -c 'if grep -R -q -- "DRIVE9_NEEDLE_ABSENT" "$1"; then exit 1; fi' _ "$MOUNT_POINT"
+  check_cmd "grep through symlink follows target content" grep -q "AGENT_DRIVE_NEEDLE_ALPHA" "$MOUNT_POINT/links/alpha-link"
+  check_cmd "grep no-match exits non-zero" bash -c 'if grep -R -q -- "AGENT_DRIVE_NEEDLE_ABSENT" "$1"; then exit 1; fi' _ "$MOUNT_POINT"
 }
 
-drive9_retry() {
+agent_drive_retry() {
   local attempt=1
   local out rc
   while :; do
     set +e
-    out=$(drive9 "$@" 2>&1)
+    out=$(agent-drive "$@" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -501,7 +501,7 @@ drive9_retry() {
   done
 }
 
-echo "=== drive9 FUSE correctness workload ==="
+echo "=== agent-drive FUSE correctness workload ==="
 echo "BASE=$BASE"
 echo "CLI_SOURCE=$CLI_SOURCE"
 echo "FUSE_STRICT_PREREQS=$FUSE_STRICT_PREREQS"
@@ -532,9 +532,9 @@ if [ "$(uname -s)" = "Linux" ]; then
 fi
 
 echo "[1] provision tenant"
-if [ -n "$DRIVE9_API_KEY" ]; then
-  API_KEY="$DRIVE9_API_KEY"
-  check_eq "use provided DRIVE9_API_KEY" "true" "true"
+if [ -n "$AGENT_DRIVE_API_KEY" ]; then
+  API_KEY="$AGENT_DRIVE_API_KEY"
+  check_eq "use provided AGENT_DRIVE_API_KEY" "true" "true"
 else
   resp=$(curl_body_code POST "$BASE/v1/provision")
   code=$(http_code "$resp")
@@ -563,16 +563,16 @@ while :; do
 done
 check_eq "tenant becomes active" "$state" "active"
 
-echo "[3] prepare drive9 cli"
+echo "[3] prepare agent-drive cli"
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
-drive9() {
-  DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" "$CLI_BIN" "$@"
+agent-drive() {
+  AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" "$CLI_BIN" "$@"
 }
 
 TS="$(date +%s)"
-RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/drive9-fuse-correctness-${TS}.XXXXXX")"
+RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/agent-drive-fuse-correctness-${TS}.XXXXXX")"
 FIXTURE_DIR="$RUN_ROOT/fixture"
 MOUNT_POINT="$RUN_ROOT/mount"
 MOUNT_LOG="$RUN_ROOT/mount.log"
@@ -636,11 +636,11 @@ fi
 
 echo "[11] cleanup remote fixture"
 if is_mounted "$MOUNT_POINT"; then
-  check_cmd "unmount correctness mount" drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
+  check_cmd "unmount correctness mount" agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
   wait_mount_state unmounted || true
   MOUNT_PID=""
 fi
-drive9_retry fs rm -r "$ROOT_REMOTE" >/dev/null || true
+agent_drive_retry fs rm -r "$ROOT_REMOTE" >/dev/null || true
 
 echo "RESULT: $PASS/$TOTAL passed, $FAIL failed"
 exit "$FAIL"

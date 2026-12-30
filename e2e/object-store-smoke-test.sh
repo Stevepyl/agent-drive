@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Object-store CLI + mount smoke against a local object store (or an existing S3 URI).
 #
-# Does not need drive9-server. Starts object store via docker/podman unless
+# Does not need agent-drive-server. Starts object store via docker/podman unless
 # OBJECT_S3_URI is already set (then uses that URI and the process AWS env).
 #
 #   bash e2e/object-store-smoke-test.sh
@@ -13,19 +13,19 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 source "$REPO_ROOT/scripts/object-store-config.sh"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 OBJECT_STRICT_MOUNT="${OBJECT_STRICT_MOUNT:-0}"
 OBJECT_STRICT_CROSS="${OBJECT_STRICT_CROSS:-$OBJECT_STRICT_MOUNT}"
 OBJECT_CMD_TIMEOUT_S="${OBJECT_CMD_TIMEOUT_S:-120}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-2}"
-DRIVE9_OBJECT_STORE_IMAGE="${DRIVE9_OBJECT_STORE_IMAGE:-$OBJECT_STORE_DEFAULT_IMAGE}"
-DRIVE9_OBJECT_STORE_FALLBACK_IMAGE="${DRIVE9_OBJECT_STORE_FALLBACK_IMAGE-}"
-DRIVE9_OBJECT_STORE_PORT="${DRIVE9_OBJECT_STORE_PORT:-19000}"
-OBJECT_STORE_ACCESS_KEY="${DRIVE9_OBJECT_STORE_ACCESS_KEY:-drive9local}"
-OBJECT_STORE_SECRET_KEY="${DRIVE9_OBJECT_STORE_SECRET_KEY:-drive9local}"
-DRIVE9_OBJECT_STORE_BUCKET="${DRIVE9_OBJECT_STORE_BUCKET:-drive9-e2e}"
+AGENT_DRIVE_OBJECT_STORE_IMAGE="${AGENT_DRIVE_OBJECT_STORE_IMAGE:-$OBJECT_STORE_DEFAULT_IMAGE}"
+AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE="${AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE-}"
+AGENT_DRIVE_OBJECT_STORE_PORT="${AGENT_DRIVE_OBJECT_STORE_PORT:-19000}"
+OBJECT_STORE_ACCESS_KEY="${AGENT_DRIVE_OBJECT_STORE_ACCESS_KEY:-agent-drive-local}"
+OBJECT_STORE_SECRET_KEY="${AGENT_DRIVE_OBJECT_STORE_SECRET_KEY:-agent-drive-local}"
+AGENT_DRIVE_OBJECT_STORE_BUCKET="${AGENT_DRIVE_OBJECT_STORE_BUCKET:-agent-drive-e2e}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-30}"
 WRITEBACK_TIMEOUT_S="${WRITEBACK_TIMEOUT_S:-30}"
 
@@ -42,22 +42,22 @@ MOUNT_POINT=""
 CACHE_DIR=""
 WORKDIR=""
 
-OBJECT_STORE_IMAGE_CANDIDATES="$DRIVE9_OBJECT_STORE_IMAGE"
-if [ -n "$DRIVE9_OBJECT_STORE_FALLBACK_IMAGE" ] && [ "$DRIVE9_OBJECT_STORE_FALLBACK_IMAGE" != "$DRIVE9_OBJECT_STORE_IMAGE" ]; then
-  OBJECT_STORE_IMAGE_CANDIDATES="$OBJECT_STORE_IMAGE_CANDIDATES $DRIVE9_OBJECT_STORE_FALLBACK_IMAGE"
+OBJECT_STORE_IMAGE_CANDIDATES="$AGENT_DRIVE_OBJECT_STORE_IMAGE"
+if [ -n "$AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE" ] && [ "$AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE" != "$AGENT_DRIVE_OBJECT_STORE_IMAGE" ]; then
+  OBJECT_STORE_IMAGE_CANDIDATES="$OBJECT_STORE_IMAGE_CANDIDATES $AGENT_DRIVE_OBJECT_STORE_FALLBACK_IMAGE"
 fi
 # Seconds to wait for one candidate's health endpoint; overridable for
 # hermetic tests (a refused connection fails immediately; the deadline only
 # bounds a slow-answering candidate).
-DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S="${DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S:-40}"
+AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S="${AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S:-40}"
 # Per-probe bounds. Without them a server that accepts TCP but never answers
 # the health request would stall `curl` past any deadline: the overall
-# --max-time is what makes DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S effective.
-DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S="${DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S:-2}"
+# --max-time is what makes AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S effective.
+AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S="${AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S:-2}"
 # One-shot reuse checks answer "is an object store already there?" with a single
 # bounded probe — no retries — so a clean port costs nothing and a stalled
 # leftover server costs at most this many seconds.
-DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S="${DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S:-5}"
+AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S="${AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S:-5}"
 # curl treats --max-time 0 as "no limit", so every knob must be a positive
 # integer or the bounded-probe contract silently breaks. Invalid values fall
 # back to the defaults instead.
@@ -68,23 +68,23 @@ positive_int() {
   esac
 }
 while :; do
-  if positive_int "$DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S"; then
+  if positive_int "$AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S"; then
     :
   else
-    echo "warning: DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S='$DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S' is not a positive integer; using 40" >&2
-    DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S=40
+    echo "warning: AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S='$AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S' is not a positive integer; using 40" >&2
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S=40
   fi
-  if positive_int "$DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S"; then
+  if positive_int "$AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S"; then
     :
   else
-    echo "warning: DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S='$DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S' is not a positive integer; using 2" >&2
-    DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S=2
+    echo "warning: AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S='$AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S' is not a positive integer; using 2" >&2
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S=2
   fi
-  if positive_int "$DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S"; then
+  if positive_int "$AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S"; then
     :
   else
-    echo "warning: DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S='$DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S' is not a positive integer; using 5" >&2
-    DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S=5
+    echo "warning: AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S='$AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S' is not a positive integer; using 5" >&2
+    AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S=5
   fi
   break
 done
@@ -165,14 +165,14 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   detect_release_target || return 1
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" | tr -d '[:space:]')
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" | tr -d '[:space:]')
   fi
-  curl -fsSL "$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
+  curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
   chmod +x "$CLI_BIN"
 }
 
 prepare_cli_binary() {
-  CLI_BIN="$(mktemp "${TMPDIR:-/tmp}/drive9-obj-cli.XXXXXX")"
+  CLI_BIN="$(mktemp "${TMPDIR:-/tmp}/agent-drive-obj-cli.XXXXXX")"
   case "$CLI_SOURCE" in
     build)
       (cd "$REPO_ROOT" && make build-cli CLI_BIN="$CLI_BIN")
@@ -187,7 +187,7 @@ prepare_cli_binary() {
   esac
 }
 
-drive9() {
+agent-drive() {
   local bin_args=("$@")
   # Native object store uses process AWS env. Server mint is not configured in this
   # smoke, so fs/mount object URIs always take --auth=local.
@@ -226,16 +226,16 @@ pick_runtime() {
 }
 
 ensure_object_store_bin() {
-  if command -v "$DRIVE9_OBJECT_STORE_BINARY" >/dev/null 2>&1; then
-    OBJECT_STORE_BIN="$(command -v "$DRIVE9_OBJECT_STORE_BINARY")"
+  if command -v "$AGENT_DRIVE_OBJECT_STORE_BINARY" >/dev/null 2>&1; then
+    OBJECT_STORE_BIN="$(command -v "$AGENT_DRIVE_OBJECT_STORE_BINARY")"
     return 0
   fi
   OBJECT_STORE_BIN="$WORKDIR/object-store"
-  if [ -z "${DRIVE9_OBJECT_STORE_DOWNLOAD_URL:-}" ]; then
-    echo "no object-store binary; set DRIVE9_OBJECT_STORE_BINARY or DRIVE9_OBJECT_STORE_DOWNLOAD_URL"
+  if [ -z "${AGENT_DRIVE_OBJECT_STORE_DOWNLOAD_URL:-}" ]; then
+    echo "no object-store binary; set AGENT_DRIVE_OBJECT_STORE_BINARY or AGENT_DRIVE_OBJECT_STORE_DOWNLOAD_URL"
     return 1
   fi
-  curl -fsSL "$DRIVE9_OBJECT_STORE_DOWNLOAD_URL" -o "$OBJECT_STORE_BIN" || return 1
+  curl -fsSL "$AGENT_DRIVE_OBJECT_STORE_DOWNLOAD_URL" -o "$OBJECT_STORE_BIN" || return 1
   chmod +x "$OBJECT_STORE_BIN"
 }
 
@@ -245,7 +245,7 @@ start_object_store_bin() {
   mkdir -p "$data"
   RUSTFS_ACCESS_KEY="$OBJECT_STORE_ACCESS_KEY" RUSTFS_SECRET_KEY="$OBJECT_STORE_SECRET_KEY" \
   MINIO_ROOT_USER="$OBJECT_STORE_ACCESS_KEY" MINIO_ROOT_PASSWORD="$OBJECT_STORE_SECRET_KEY" \
-    "$OBJECT_STORE_BIN" server "$data" --address "127.0.0.1:${DRIVE9_OBJECT_STORE_PORT}" >"$WORKDIR/object-store.log" 2>&1 &
+    "$OBJECT_STORE_BIN" server "$data" --address "127.0.0.1:${AGENT_DRIVE_OBJECT_STORE_PORT}" >"$WORKDIR/object-store.log" 2>&1 &
   OBJECT_STORE_PID=$!
 }
 
@@ -254,7 +254,7 @@ start_object_store_bin() {
 # on a stalled server. Retry-until-deadline semantics belong to wait_health,
 # which is only for a process this script just started.
 probe_health() {
-  curl -sf --connect-timeout "$DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S" --max-time "$DRIVE9_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S" "$1" >/dev/null 2>&1
+  curl -sf --connect-timeout "$AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S" --max-time "$AGENT_DRIVE_OBJECT_STORE_HEALTH_PROBE_TIMEOUT_S" "$1" >/dev/null 2>&1
 }
 
 wait_health() {
@@ -262,14 +262,14 @@ wait_health() {
   # server that accepts TCP but stalls the HTTP response cannot hang past the
   # deadline (the probe's --max-time is the seconds the wait has left).
   local url="$1"
-  local deadline=$(($(date +%s) + DRIVE9_OBJECT_STORE_HEALTH_TIMEOUT_S))
+  local deadline=$(($(date +%s) + AGENT_DRIVE_OBJECT_STORE_HEALTH_TIMEOUT_S))
   local remaining
   while :; do
     remaining=$((deadline - $(date +%s)))
     if [ "$remaining" -le 0 ]; then
       return 1
     fi
-    if curl -sf --connect-timeout "$DRIVE9_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S" --max-time "$remaining" "$url" >/dev/null 2>&1; then
+    if curl -sf --connect-timeout "$AGENT_DRIVE_OBJECT_STORE_HEALTH_CONNECT_TIMEOUT_S" --max-time "$remaining" "$url" >/dev/null 2>&1; then
       return 0
     fi
     sleep 0.4
@@ -372,11 +372,11 @@ wait_obj_cat_eq() {
   local deadline=$(($(date +%s) + WRITEBACK_TIMEOUT_S))
   local got
   while :; do
-    if got=$(drive9 fs cat "$uri" 2>/dev/null) && [ "$got" = "$want" ]; then
+    if got=$(agent-drive fs cat "$uri" 2>/dev/null) && [ "$got" = "$want" ]; then
       return 0
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
-      echo "timeout waiting for $uri == $want (last=$(drive9 fs cat "$uri" 2>&1 || true))" >&2
+      echo "timeout waiting for $uri == $want (last=$(agent-drive fs cat "$uri" 2>&1 || true))" >&2
       return 1
     fi
     sleep 0.5
@@ -385,7 +385,7 @@ wait_obj_cat_eq() {
 
 cleanup() {
   if [ -n "${MOUNT_POINT:-}" ] && is_mounted "$MOUNT_POINT" 2>/dev/null; then
-    drive9 umount "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount "$MOUNT_POINT" >/dev/null 2>&1 || true
     if command -v fusermount3 >/dev/null 2>&1; then
       fusermount3 -u "$MOUNT_POINT" >/dev/null 2>&1 || true
     elif command -v fusermount >/dev/null 2>&1; then
@@ -408,7 +408,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== drive9 object-store smoke ==="
+echo "=== agent-drive object-store smoke ==="
 
 check_cmd "python3 is available" bash -c 'command -v python3 >/dev/null'
 check_cmd "curl is available" bash -c 'command -v curl >/dev/null'
@@ -418,7 +418,7 @@ fi
 check_cmd "build CLI" prepare_cli_binary
 check_cmd "CLI binary executable" test -x "$CLI_BIN"
 
-WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/drive9-obj-e2e.XXXXXX")"
+WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/agent-drive-obj-e2e.XXXXXX")"
 CACHE_DIR="$WORKDIR/cache"
 mkdir -p "$CACHE_DIR"
 TS="$(date +%s)"
@@ -449,11 +449,11 @@ else
   export AWS_REGION="${AWS_REGION:-us-east-1}"
   export AWS_DEFAULT_REGION="$AWS_REGION"
 
-  if probe_health "http://127.0.0.1:${DRIVE9_OBJECT_STORE_PORT}${DRIVE9_OBJECT_STORE_HEALTH_PATH}"; then
-    echo "reusing object store on :$DRIVE9_OBJECT_STORE_PORT"
+  if probe_health "http://127.0.0.1:${AGENT_DRIVE_OBJECT_STORE_PORT}${AGENT_DRIVE_OBJECT_STORE_HEALTH_PATH}"; then
+    echo "reusing object store on :$AGENT_DRIVE_OBJECT_STORE_PORT"
   elif pick_runtime; then
-    echo "starting object store with $RUNTIME on :$DRIVE9_OBJECT_STORE_PORT"
-    OBJECT_STORE_CID="drive9-e2e-object-store-$$"
+    echo "starting object store with $RUNTIME on :$AGENT_DRIVE_OBJECT_STORE_PORT"
+    OBJECT_STORE_CID="agent-drive-e2e-object-store-$$"
     # A candidate is accepted only when its container actually turns healthy:
     # `run -d` succeeding says nothing about the server inside (entrypoint or
     # platform mismatches exit right after start). An unhealthy candidate is
@@ -467,7 +467,7 @@ else
         if [ "$("$RUNTIME" inspect -f '{{.State.Running}}' "$OBJECT_STORE_CID" 2>/dev/null)" != "true" ]; then
           "$RUNTIME" start "$OBJECT_STORE_CID" >/dev/null 2>&1 || true
         fi
-        if wait_health "http://127.0.0.1:${DRIVE9_OBJECT_STORE_PORT}${DRIVE9_OBJECT_STORE_HEALTH_PATH}"; then
+        if wait_health "http://127.0.0.1:${AGENT_DRIVE_OBJECT_STORE_PORT}${AGENT_DRIVE_OBJECT_STORE_HEALTH_PATH}"; then
           container_started=1
           break
         fi
@@ -477,13 +477,13 @@ else
         continue
       fi
       if "$RUNTIME" run -d --name "$OBJECT_STORE_CID" \
-        -p "127.0.0.1:${DRIVE9_OBJECT_STORE_PORT}:9000" \
+        -p "127.0.0.1:${AGENT_DRIVE_OBJECT_STORE_PORT}:9000" \
         -e "RUSTFS_ACCESS_KEY=${OBJECT_STORE_ACCESS_KEY}" \
         -e "RUSTFS_SECRET_KEY=${OBJECT_STORE_SECRET_KEY}" \
         -e "MINIO_ROOT_USER=${OBJECT_STORE_ACCESS_KEY}" \
         -e "MINIO_ROOT_PASSWORD=${OBJECT_STORE_SECRET_KEY}" \
         "$image" server /data >/dev/null 2>&1 \
-        && wait_health "http://127.0.0.1:${DRIVE9_OBJECT_STORE_PORT}${DRIVE9_OBJECT_STORE_HEALTH_PATH}"; then
+        && wait_health "http://127.0.0.1:${AGENT_DRIVE_OBJECT_STORE_PORT}${AGENT_DRIVE_OBJECT_STORE_HEALTH_PATH}"; then
         container_started=1
         break
       fi
@@ -499,14 +499,14 @@ else
       fi
     fi
   else
-    echo "no docker/podman; starting object store binary on 127.0.0.1:${DRIVE9_OBJECT_STORE_PORT}"
+    echo "no docker/podman; starting object store binary on 127.0.0.1:${AGENT_DRIVE_OBJECT_STORE_PORT}"
     if ! start_object_store_bin; then
       echo "FAIL need docker, podman, or an object-store binary (or set OBJECT_S3_URI)"
       exit 1
     fi
   fi
-  check_cmd "object store health" wait_health "http://127.0.0.1:${DRIVE9_OBJECT_STORE_PORT}${DRIVE9_OBJECT_STORE_HEALTH_PATH}"
-  check_cmd "create object store bucket $DRIVE9_OBJECT_STORE_BUCKET" create_bucket "127.0.0.1:${DRIVE9_OBJECT_STORE_PORT}" "$DRIVE9_OBJECT_STORE_BUCKET"
+  check_cmd "object store health" wait_health "http://127.0.0.1:${AGENT_DRIVE_OBJECT_STORE_PORT}${AGENT_DRIVE_OBJECT_STORE_HEALTH_PATH}"
+  check_cmd "create object store bucket $AGENT_DRIVE_OBJECT_STORE_BUCKET" create_bucket "127.0.0.1:${AGENT_DRIVE_OBJECT_STORE_PORT}" "$AGENT_DRIVE_OBJECT_STORE_BUCKET"
 
   if [ "${OBJECT_BOOTSTRAP_ONLY:-0}" = "1" ]; then
     # Hermetic hook for scripts/test-object-store-bootstrap.sh: with a fake runtime
@@ -516,8 +516,8 @@ else
     exit 0
   fi
 
-  OBJ_BASE="s3://${DRIVE9_OBJECT_STORE_BUCKET}/${PREFIX}"
-  OBJ_QUERY="?region=${AWS_REGION}&endpoint=$(urlencode "http://127.0.0.1:${DRIVE9_OBJECT_STORE_PORT}")&forcePathStyle=true"
+  OBJ_BASE="s3://${AGENT_DRIVE_OBJECT_STORE_BUCKET}/${PREFIX}"
+  OBJ_QUERY="?region=${AWS_REGION}&endpoint=$(urlencode "http://127.0.0.1:${AGENT_DRIVE_OBJECT_STORE_PORT}")&forcePathStyle=true"
 fi
 
 echo "OBJ_BASE=$OBJ_BASE"
@@ -525,7 +525,7 @@ echo "OBJ_QUERY=$OBJ_QUERY"
 
 # --- path classification ---
 set +e
-ls_err=$(drive9 fs ls "s3:///" 2>&1)
+ls_err=$(agent-drive fs ls "s3:///" 2>&1)
 ls_rc=$?
 set -e
 check_eq "empty bucket URI is rejected" "$ls_rc" "1"
@@ -537,26 +537,26 @@ TOTAL=$((TOTAL + 1))
 
 # --- write / list / stat / cat ---
 printf 'hello-object' >"$WORKDIR/hello.txt"
-check_cmd "fs mkdir prefix" drive9 fs mkdir "$(obj "")"
-check_cmd "fs cp local → object" drive9 fs cp "$WORKDIR/hello.txt" "$(obj hello.txt)"
-ls_out=$(drive9 fs ls "$(obj "")")
+check_cmd "fs mkdir prefix" agent-drive fs mkdir "$(obj "")"
+check_cmd "fs cp local → object" agent-drive fs cp "$WORKDIR/hello.txt" "$(obj hello.txt)"
+ls_out=$(agent-drive fs ls "$(obj "")")
 check_cmd "fs ls shows hello.txt" contains "$ls_out" "hello.txt"
-stat_out=$(drive9 fs stat "$(obj hello.txt)")
+stat_out=$(agent-drive fs stat "$(obj hello.txt)")
 check_cmd "fs stat kind=file" contains "$stat_out" "file"
-cat_out=$(drive9 fs cat "$(obj hello.txt)")
+cat_out=$(agent-drive fs cat "$(obj hello.txt)")
 check_eq "fs cat hello.txt" "$cat_out" "hello-object"
-range_out=$(drive9 fs cat --offset 0 --length 5 "$(obj hello.txt)")
+range_out=$(agent-drive fs cat --offset 0 --length 5 "$(obj hello.txt)")
 check_eq "fs cat --offset/--length" "$range_out" "hello"
 
 # --- download / same-bucket copy / mv ---
-check_cmd "fs cp object → local" drive9 fs cp "$(obj hello.txt)" "$WORKDIR/hello.down"
+check_cmd "fs cp object → local" agent-drive fs cp "$(obj hello.txt)" "$WORKDIR/hello.down"
 check_eq "downloaded content" "$(cat "$WORKDIR/hello.down")" "hello-object"
-check_cmd "fs cp same-bucket" drive9 fs cp "$(obj hello.txt)" "$(obj hello.copy)"
-check_eq "copied object cat" "$(drive9 fs cat "$(obj hello.copy)")" "hello-object"
-check_cmd "fs mv same-bucket" drive9 fs mv "$(obj hello.copy)" "$(obj hello.moved)"
-check_eq "moved object cat" "$(drive9 fs cat "$(obj hello.moved)")" "hello-object"
+check_cmd "fs cp same-bucket" agent-drive fs cp "$(obj hello.txt)" "$(obj hello.copy)"
+check_eq "copied object cat" "$(agent-drive fs cat "$(obj hello.copy)")" "hello-object"
+check_cmd "fs mv same-bucket" agent-drive fs mv "$(obj hello.copy)" "$(obj hello.moved)"
+check_eq "moved object cat" "$(agent-drive fs cat "$(obj hello.moved)")" "hello-object"
 set +e
-drive9 fs stat "$(obj hello.copy)" >/dev/null 2>&1
+agent-drive fs stat "$(obj hello.copy)" >/dev/null 2>&1
 mv_src_rc=$?
 set -e
 check_eq "mv source gone" "$mv_src_rc" "1"
@@ -565,29 +565,29 @@ check_eq "mv source gone" "$mv_src_rc" "1"
 mkdir -p "$WORKDIR/tree/sub"
 printf 'leaf-a' >"$WORKDIR/tree/a.txt"
 printf 'leaf-b' >"$WORKDIR/tree/sub/b.txt"
-check_cmd "fs cp -r tree" drive9 fs cp -r "$WORKDIR/tree" "$(obj tree)"
-tree_ls=$(drive9 fs ls "$(obj tree)")
+check_cmd "fs cp -r tree" agent-drive fs cp -r "$WORKDIR/tree" "$(obj tree)"
+tree_ls=$(agent-drive fs ls "$(obj tree)")
 check_cmd "fs ls tree has a.txt" contains "$tree_ls" "a.txt"
-check_eq "recursive cat sub/b.txt" "$(drive9 fs cat "$(obj tree/sub/b.txt)")" "leaf-b"
+check_eq "recursive cat sub/b.txt" "$(agent-drive fs cat "$(obj tree/sub/b.txt)")" "leaf-b"
 
 # --- stdin / stdout ---
-printf 'from-stdin' | drive9 fs cp - "$(obj stdin.txt)"
-check_eq "cp stdin → object" "$(drive9 fs cat "$(obj stdin.txt)")" "from-stdin"
-stdout_out=$(drive9 fs cp "$(obj stdin.txt)" -)
+printf 'from-stdin' | agent-drive fs cp - "$(obj stdin.txt)"
+check_eq "cp stdin → object" "$(agent-drive fs cat "$(obj stdin.txt)")" "from-stdin"
+stdout_out=$(agent-drive fs cp "$(obj stdin.txt)" -)
 check_eq "cp object → stdout" "$stdout_out" "from-stdin"
 
 # --- rejected object ops ---
-check_cmd_fail "chmod rejected on object URI" drive9 fs chmod 644 "$(obj hello.txt)"
-check_cmd_fail "find rejected on object URI" drive9 fs find "$(obj "")"
-check_cmd_fail "grep rejected on object URI" drive9 fs grep hello "$(obj "")"
-check_cmd_fail "symlink rejected on object URI" drive9 fs symlink "$(obj hello.txt)" "$(obj link)"
-check_cmd_fail "hardlink rejected on object URI" drive9 fs hardlink "$(obj hello.txt)" "$(obj hard)"
-check_cmd_fail "cross-scheme mv rejected" drive9 fs mv "$(obj hello.txt)" "$WORKDIR/local-mv.txt"
-check_cmd_fail "s3:// never becomes a local file named s3" test -e "s3://${DRIVE9_OBJECT_STORE_BUCKET:-bucket}/${PREFIX}/hello.txt"
+check_cmd_fail "chmod rejected on object URI" agent-drive fs chmod 644 "$(obj hello.txt)"
+check_cmd_fail "find rejected on object URI" agent-drive fs find "$(obj "")"
+check_cmd_fail "grep rejected on object URI" agent-drive fs grep hello "$(obj "")"
+check_cmd_fail "symlink rejected on object URI" agent-drive fs symlink "$(obj hello.txt)" "$(obj link)"
+check_cmd_fail "hardlink rejected on object URI" agent-drive fs hardlink "$(obj hello.txt)" "$(obj hard)"
+check_cmd_fail "cross-scheme mv rejected" agent-drive fs mv "$(obj hello.txt)" "$WORKDIR/local-mv.txt"
+check_cmd_fail "s3:// never becomes a local file named s3" test -e "s3://${AGENT_DRIVE_OBJECT_STORE_BUCKET:-bucket}/${PREFIX}/hello.txt"
 
 # --- rm ---
-check_cmd "fs rm file" drive9 fs rm "$(obj hello.moved)"
-check_cmd "fs rm -r tree" drive9 fs rm -r "$(obj tree)"
+check_cmd "fs rm file" agent-drive fs rm "$(obj hello.moved)"
+check_cmd "fs rm -r tree" agent-drive fs rm -r "$(obj tree)"
 
 # --- mount ---
 run_mount=1
@@ -619,7 +619,7 @@ else
   mkdir -p "$MOUNT_POINT"
   MOUNT_ARGS=(--mode=fuse --cache-dir "$CACHE_DIR")
   echo "mounting $(obj "") -> $MOUNT_POINT"
-  check_cmd "drive9 mount object URI" drive9 mount "${MOUNT_ARGS[@]}" "$(obj "")" "$MOUNT_POINT"
+  check_cmd "agent-drive mount object URI" agent-drive mount "${MOUNT_ARGS[@]}" "$(obj "")" "$MOUNT_POINT"
   if ! wait_mounted "$MOUNT_POINT"; then
     echo "FAIL wait for object mount"
     FAIL=$((FAIL + 1))
@@ -642,11 +642,11 @@ else
     mv "$MOUNT_POINT/from-mount.txt" "$MOUNT_POINT/from-mount.renamed.txt"
     check_cmd "mount rename visible via fs" wait_obj_cat_eq "$(obj from-mount.renamed.txt)" "via-fuse"
 
-    check_cmd "mount status" drive9 mount status "$MOUNT_POINT"
-    check_cmd "mount health" drive9 mount health "$MOUNT_POINT"
-    check_cmd_fail "mount drain rejected on object mount" drive9 mount drain "$MOUNT_POINT"
+    check_cmd "mount status" agent-drive mount status "$MOUNT_POINT"
+    check_cmd "mount health" agent-drive mount health "$MOUNT_POINT"
+    check_cmd_fail "mount drain rejected on object mount" agent-drive mount drain "$MOUNT_POINT"
 
-    check_cmd "umount object mount" drive9 umount --timeout 60s "$MOUNT_POINT"
+    check_cmd "umount object mount" agent-drive umount --timeout 60s "$MOUNT_POINT"
     if is_mounted "$MOUNT_POINT"; then
       echo "FAIL unmounted"
       FAIL=$((FAIL + 1))
@@ -656,7 +656,7 @@ else
     fi
     TOTAL=$((TOTAL + 1))
 
-    check_cmd "remount object URI" drive9 mount "${MOUNT_ARGS[@]}" "$(obj "")" "$MOUNT_POINT"
+    check_cmd "remount object URI" agent-drive mount "${MOUNT_ARGS[@]}" "$(obj "")" "$MOUNT_POINT"
     if wait_mounted "$MOUNT_POINT"; then
       check_eq "remount still has hello.txt" "$(cat "$MOUNT_POINT/hello.txt")" "hello-object"
       check_eq "remount still has renamed write" "$(cat "$MOUNT_POINT/from-mount.renamed.txt")" "via-fuse"
@@ -665,21 +665,21 @@ else
       FAIL=$((FAIL + 1))
       TOTAL=$((TOTAL + 1))
     fi
-    drive9 umount --timeout 60s "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount --timeout 60s "$MOUNT_POINT" >/dev/null 2>&1 || true
   fi
 fi
 
-# --- drive9 ↔ object (required in CI when DRIVE9_BASE is up) ---
-run_drive9_object_cross() {
-  local base="${DRIVE9_BASE:-}"
-  local key="${DRIVE9_API_KEY:-}"
+# --- agent-drive ↔ object (required in CI when AGENT_DRIVE_BASE is up) ---
+run_agent_drive_object_cross() {
+  local base="${AGENT_DRIVE_BASE:-}"
+  local key="${AGENT_DRIVE_API_KEY:-}"
   if [ -z "$base" ]; then
     if [ "$OBJECT_STRICT_CROSS" = "1" ]; then
-      echo "FAIL drive9 ↔ object (DRIVE9_BASE is required when OBJECT_STRICT_CROSS=1)"
+      echo "FAIL agent-drive ↔ object (AGENT_DRIVE_BASE is required when OBJECT_STRICT_CROSS=1)"
       FAIL=$((FAIL + 1))
       TOTAL=$((TOTAL + 1))
     else
-      skip_check "drive9 ↔ object (set DRIVE9_BASE)"
+      skip_check "agent-drive ↔ object (set AGENT_DRIVE_BASE)"
     fi
     return
   fi
@@ -690,11 +690,11 @@ run_drive9_object_cross() {
     pcode=$(curl -sS -o "$pfile" -w "%{http_code}" -X POST "$base/v1/provision" || true)
     if [ "$pcode" != "202" ] && [ "$pcode" != "200" ]; then
       if [ "$OBJECT_STRICT_CROSS" = "1" ]; then
-        echo "FAIL provision for drive9 ↔ object (HTTP $pcode)"
+        echo "FAIL provision for agent-drive ↔ object (HTTP $pcode)"
         FAIL=$((FAIL + 1))
         TOTAL=$((TOTAL + 1))
       else
-        skip_check "drive9 ↔ object (provision HTTP $pcode)"
+        skip_check "agent-drive ↔ object (provision HTTP $pcode)"
       fi
       rm -f "$pfile"
       return
@@ -704,11 +704,11 @@ run_drive9_object_cross() {
   fi
   if [ -z "$key" ]; then
     if [ "$OBJECT_STRICT_CROSS" = "1" ]; then
-      echo "FAIL drive9 ↔ object (empty api_key)"
+      echo "FAIL agent-drive ↔ object (empty api_key)"
       FAIL=$((FAIL + 1))
       TOTAL=$((TOTAL + 1))
     else
-      skip_check "drive9 ↔ object (empty api_key)"
+      skip_check "agent-drive ↔ object (empty api_key)"
     fi
     return
   fi
@@ -732,34 +732,34 @@ run_drive9_object_cross() {
   done
   if [ "$state" != "active" ]; then
     if [ "$OBJECT_STRICT_CROSS" = "1" ]; then
-      echo "FAIL drive9 ↔ object (tenant status=$state, want active)"
+      echo "FAIL agent-drive ↔ object (tenant status=$state, want active)"
       FAIL=$((FAIL + 1))
       TOTAL=$((TOTAL + 1))
     else
-      skip_check "drive9 ↔ object (tenant status=$state)"
+      skip_check "agent-drive ↔ object (tenant status=$state)"
     fi
     return
   fi
-  echo "[cross] drive9 ↔ object copy via $base"
-  export DRIVE9_SERVER="$base"
-  export DRIVE9_API_KEY="$key"
-  printf 'from-drive9' >"$WORKDIR/d9.txt"
+  echo "[cross] agent-drive ↔ object copy via $base"
+  export AGENT_DRIVE_SERVER="$base"
+  export AGENT_DRIVE_API_KEY="$key"
+  printf 'from-agent-drive' >"$WORKDIR/agent-drive.txt"
   local remote=":/obj-e2e-${TS}.txt"
-  if ! drive9 fs cp "$WORKDIR/d9.txt" "$remote"; then
-    echo "FAIL fs cp local → drive9 for cross-backend"
+  if ! agent-drive fs cp "$WORKDIR/agent-drive.txt" "$remote"; then
+    echo "FAIL fs cp local → agent-drive for cross-backend"
     FAIL=$((FAIL + 1))
     TOTAL=$((TOTAL + 1))
     return
   fi
-  check_cmd "fs cp drive9 → object" drive9 fs cp "$remote" "$(obj from-drive9.txt)"
-  check_eq "drive9-sourced object" "$(drive9 fs cat "$(obj from-drive9.txt)")" "from-drive9"
-  check_cmd "fs cp object → drive9" drive9 fs cp "$(obj hello.txt)" ":/obj-e2e-${TS}-from-s3.txt"
-  check_eq "object-sourced drive9 file" "$(drive9 fs cat ":/obj-e2e-${TS}-from-s3.txt")" "hello-object"
-  drive9 fs rm "$remote" >/dev/null 2>&1 || true
-  drive9 fs rm ":/obj-e2e-${TS}-from-s3.txt" >/dev/null 2>&1 || true
+  check_cmd "fs cp agent-drive → object" agent-drive fs cp "$remote" "$(obj from-agent-drive.txt)"
+  check_eq "agent-drive-sourced object" "$(agent-drive fs cat "$(obj from-agent-drive.txt)")" "from-agent-drive"
+  check_cmd "fs cp object → agent-drive" agent-drive fs cp "$(obj hello.txt)" ":/obj-e2e-${TS}-from-s3.txt"
+  check_eq "object-sourced agent-drive file" "$(agent-drive fs cat ":/obj-e2e-${TS}-from-s3.txt")" "hello-object"
+  agent-drive fs rm "$remote" >/dev/null 2>&1 || true
+  agent-drive fs rm ":/obj-e2e-${TS}-from-s3.txt" >/dev/null 2>&1 || true
 }
 
-run_drive9_object_cross
+run_agent_drive_object_cross
 
 echo
 echo "RESULT: $PASS passed, $FAIL failed, $SKIP skipped, $TOTAL total"

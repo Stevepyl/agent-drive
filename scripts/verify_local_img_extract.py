@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Verify local durable img_extract_text flows against drive9-server (provider=local).
+"""Verify local durable img_extract_text flows against agent-drive-server (provider=local).
 
 This script exercises two end-to-end paths:
 
@@ -189,7 +189,7 @@ class Verifier:
             payload=payload,
             headers={
                 "Content-Length": str(len(payload)),
-                "X-Dat9-Part-Checksums": ",".join(checksums),
+                "X-Agent-Drive-Part-Checksums": ",".join(checksums),
             },
         )
         if status == 202:
@@ -278,7 +278,7 @@ def print_result(result: VerificationResult) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help="drive9-server base URL")
+    parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help="agent-drive-server base URL")
     parser.add_argument(
         "--timeout-seconds",
         type=float,

@@ -135,11 +135,11 @@ def _unquote_shell(raw: str) -> str:
 def apply_s3_backend(env: dict[str, str], *, mock_dir: Path) -> dict[str, str]:
     """Resolve local S3 via scripts/local-object-store.sh (object store by default, mock fallback)."""
     out = dict(env)
-    if out.get("DRIVE9_S3_BUCKET", "").strip():
-        progress(f"setup: using existing DRIVE9_S3_BUCKET={out['DRIVE9_S3_BUCKET']}")
+    if out.get("AGENT_DRIVE_S3_BUCKET", "").strip():
+        progress(f"setup: using existing AGENT_DRIVE_S3_BUCKET={out['AGENT_DRIVE_S3_BUCKET']}")
         return out
-    if not out.get("DRIVE9_S3_DIR", "").strip():
-        out["DRIVE9_S3_DIR"] = str(mock_dir)
+    if not out.get("AGENT_DRIVE_S3_DIR", "").strip():
+        out["AGENT_DRIVE_S3_DIR"] = str(mock_dir)
     script = REPO_ROOT / "scripts" / "local-object-store.sh"
     result = subprocess.run(
         ["bash", str(script), "apply"],
@@ -173,7 +173,7 @@ def apply_s3_backend(env: dict[str, str], *, mock_dir: Path) -> dict[str, str]:
     return out
 
 
-class Drive9FuseTargetProvider:
+class AgentDriveFuseTargetProvider:
     def __init__(self, args: Any, result_dir: Path, recorder: Any, *, suite: str, session: str) -> None:
         self.args = args
         self.suite = suite
@@ -189,13 +189,13 @@ class Drive9FuseTargetProvider:
         if args.bin:
             self.cli = Path(args.bin).expanduser().resolve()
         else:
-            found = shutil.which("drive9")
+            found = shutil.which("agent-drive")
             self.cli = Path(found).resolve() if found else None
         # Server binary for --server-mode local: --local-server is required.
         self.server_bin = Path(args.local_server).expanduser().resolve() if args.local_server else None
         self.server_url = ""
         self.api_key = ""
-        self.local_api_key = os.environ.get("DRIVE9_LOCAL_API_KEY", "")
+        self.local_api_key = os.environ.get("AGENT_DRIVE_LOCAL_API_KEY", "")
         self.server_proc: subprocess.Popen[bytes] | None = None
         self.db_container = ""
         self.db_runtime = ""
@@ -208,18 +208,18 @@ class Drive9FuseTargetProvider:
         env = dict(os.environ)
         if not self.config_mode:
             # In local mode, isolate HOME and inject explicit credentials so
-            # the CLI does not pick up the user's ~/.drive9/config.
+            # the CLI does not pick up the user's ~/.agent-drive/config.
             env["HOME"] = str(self.env_home)
             if self.server_url:
-                env["DRIVE9_SERVER"] = self.server_url
+                env["AGENT_DRIVE_SERVER"] = self.server_url
             if self.api_key:
-                env["DRIVE9_API_KEY"] = self.api_key
+                env["AGENT_DRIVE_API_KEY"] = self.api_key
         # In config mode, inherit the real HOME so the CLI reads
-        # ~/.drive9/config for server URL and API key on its own.
-        env.setdefault("GIT_AUTHOR_NAME", "Drive9 Blackbox")
-        env.setdefault("GIT_AUTHOR_EMAIL", "blackbox@drive9.local")
-        env.setdefault("GIT_COMMITTER_NAME", "Drive9 Blackbox")
-        env.setdefault("GIT_COMMITTER_EMAIL", "blackbox@drive9.local")
+        # ~/.agent-drive/config for server URL and API key on its own.
+        env.setdefault("GIT_AUTHOR_NAME", "Agent Drive Blackbox")
+        env.setdefault("GIT_AUTHOR_EMAIL", "blackbox@agent-drive.local")
+        env.setdefault("GIT_COMMITTER_NAME", "Agent Drive Blackbox")
+        env.setdefault("GIT_COMMITTER_EMAIL", "blackbox@agent-drive.local")
         env.setdefault("GIT_TERMINAL_PROMPT", "0")
         env.setdefault("GIT_CONFIG_COUNT", "1")
         env.setdefault("GIT_CONFIG_KEY_0", "safe.directory")
@@ -324,14 +324,14 @@ class Drive9FuseTargetProvider:
             proc.wait(timeout=5)
 
     def verify_cli(self) -> None:
-        """Verify the drive9 CLI binary exists. Never builds it."""
+        """Verify the agent-drive CLI binary exists. Never builds it."""
         if self.cli is None or not self.cli.exists():
             hint = f" (from --bin {self.cli})" if self.cli else "; build it first or pass --bin <path>"
-            raise BlackboxError(f"drive9 CLI not found on PATH{hint}")
-        progress(f"setup: using drive9 CLI {self.cli}")
+            raise BlackboxError(f"agent-drive CLI not found on PATH{hint}")
+        progress(f"setup: using agent-drive CLI {self.cli}")
 
     def detect_runtime(self) -> str:
-        runtime = os.environ.get("DRIVE9_LOCAL_E2E_DB_RUNTIME", "")
+        runtime = os.environ.get("AGENT_DRIVE_LOCAL_E2E_DB_RUNTIME", "")
         if runtime:
             if shutil.which(runtime):
                 return runtime
@@ -348,7 +348,7 @@ class Drive9FuseTargetProvider:
         match = re.search(r"@tcp\(([^:]+):(\d+)\)/([^?]*)", dsn)
         if not match:
             raise BlackboxError(f"cannot parse host/port from DSN: {dsn}")
-        return match.group(1), int(match.group(2)), match.group(3) or "drive9_local"
+        return match.group(1), int(match.group(2)), match.group(3) or "agent_drive_local"
 
     def wait_for_tidb(self, host: str, port: int, timeout: float = 90) -> None:
         deadline = time.monotonic() + timeout
@@ -387,23 +387,23 @@ class Drive9FuseTargetProvider:
             raise BlackboxError(f"CREATE DATABASE `{db_name}` failed: {err or result.returncode}")
 
     def start_tidb_if_needed(self) -> str:
-        dsn = os.environ.get("DRIVE9_LOCAL_DSN", "").strip()
+        dsn = os.environ.get("AGENT_DRIVE_LOCAL_DSN", "").strip()
         if dsn:
-            progress("setup: using DRIVE9_LOCAL_DSN for local datastore")
+            progress("setup: using AGENT_DRIVE_LOCAL_DSN for local datastore")
             host, port, _ = self.parse_tcp_dsn(dsn)
             self.wait_for_tidb(host, port)
             self.ensure_database(dsn)
             return dsn
-        default = "root@tcp(127.0.0.1:4000)/drive9_local?parseTime=true"
+        default = "root@tcp(127.0.0.1:4000)/agent_drive_local?parseTime=true"
         if mysql_tcp_handshake_ready("127.0.0.1", 4000):
             progress("setup: using local TiDB at 127.0.0.1:4000")
             self.ensure_database(default)
             return default
         runtime = self.detect_runtime()
         self.db_runtime = runtime
-        image = os.environ.get("DRIVE9_LOCAL_E2E_DB_IMAGE", "pingcap/tidb:v8.5.6")
-        db_name = os.environ.get("DRIVE9_LOCAL_E2E_DB_NAME", "drive9_local")
-        self.db_container = f"drive9-blackbox-{int(time.time())}-{os.getpid()}"
+        image = os.environ.get("AGENT_DRIVE_LOCAL_E2E_DB_IMAGE", "pingcap/tidb:v8.5.6")
+        db_name = os.environ.get("AGENT_DRIVE_LOCAL_E2E_DB_NAME", "agent_drive_local")
+        self.db_container = f"agent-drive-blackbox-{int(time.time())}-{os.getpid()}"
         progress(f"setup: starting TiDB container {self.db_container} with {runtime} image={image}")
         result = self.run_cmd(
             "tidb-container-run",
@@ -447,35 +447,35 @@ class Drive9FuseTargetProvider:
     def start_server(self) -> None:
         mode = self.args.server_mode
         if mode == "config":
-            progress("setup: using drive9 credentials from ~/.drive9/config")
+            progress("setup: using agent-drive credentials from ~/.agent-drive/config")
             return
         if mode != "local":
             raise BlackboxError(f"unknown server mode: {mode}")
         if self.server_bin is None or not self.server_bin.exists():
             raise BlackboxError("--local-server <path> is required for --server-mode local")
-        progress(f"setup: using drive9-server {self.server_bin}")
+        progress(f"setup: using agent-drive-server {self.server_bin}")
         dsn = self.start_tidb_if_needed()
         listen_addr = f"127.0.0.1:{pick_port()}"
         self.server_url = f"http://{listen_addr}"
         self.api_key = self.local_api_key
-        log = self.logs_dir / "drive9-server.log"
-        progress(f"setup: starting drive9-server at {self.server_url}")
+        log = self.logs_dir / "agent-drive-server.log"
+        progress(f"setup: starting agent-drive-server at {self.server_url}")
         env = dict(os.environ)
         env.update(
             {
-                "DRIVE9_LISTEN_ADDR": listen_addr,
-                "DRIVE9_PUBLIC_URL": self.server_url,
-                "DRIVE9_TENANT_PROVIDER": os.environ.get("DRIVE9_TENANT_PROVIDER", "local"),
-                "DRIVE9_LOCAL_DSN": dsn,
-                "DRIVE9_META_DSN": os.environ.get("DRIVE9_META_DSN", dsn),
-                "DRIVE9_LOCAL_MYSQL_DSN": os.environ.get("DRIVE9_LOCAL_MYSQL_DSN", dsn),
-                "DRIVE9_LOCAL_EMBEDDING_MODE": os.environ.get("DRIVE9_LOCAL_EMBEDDING_MODE", "app"),
-                "DRIVE9_LOG_LEVEL": os.environ.get("DRIVE9_LOG_LEVEL", "warn"),
+                "AGENT_DRIVE_LISTEN_ADDR": listen_addr,
+                "AGENT_DRIVE_PUBLIC_URL": self.server_url,
+                "AGENT_DRIVE_TENANT_PROVIDER": os.environ.get("AGENT_DRIVE_TENANT_PROVIDER", "local"),
+                "AGENT_DRIVE_LOCAL_DSN": dsn,
+                "AGENT_DRIVE_META_DSN": os.environ.get("AGENT_DRIVE_META_DSN", dsn),
+                "AGENT_DRIVE_LOCAL_MYSQL_DSN": os.environ.get("AGENT_DRIVE_LOCAL_MYSQL_DSN", dsn),
+                "AGENT_DRIVE_LOCAL_EMBEDDING_MODE": os.environ.get("AGENT_DRIVE_LOCAL_EMBEDDING_MODE", "app"),
+                "AGENT_DRIVE_LOG_LEVEL": os.environ.get("AGENT_DRIVE_LOG_LEVEL", "warn"),
             }
         )
         env = apply_s3_backend(env, mock_dir=self.tmp_dir / "s3")
         with log.open("ab") as handle:
-            handle.write(f"# {utc_ts()} starting drive9-server at {self.server_url}\n".encode())
+            handle.write(f"# {utc_ts()} starting agent-drive-server at {self.server_url}\n".encode())
             self.server_proc = subprocess.Popen(
                 [str(self.server_bin)],
                 cwd=str(REPO_ROOT),
@@ -485,12 +485,12 @@ class Drive9FuseTargetProvider:
                 start_new_session=True,
             )
         deadline = time.monotonic() + 120
-        progress(f"setup: waiting for drive9-server healthz at {self.server_url}/healthz")
+        progress(f"setup: waiting for agent-drive-server healthz at {self.server_url}/healthz")
         next_wait_log = time.monotonic() + 10
         while time.monotonic() < deadline:
             if self.server_proc.poll() is not None:
                 tail = log_tail(log)
-                detail = f"drive9-server exited early; see {log}"
+                detail = f"agent-drive-server exited early; see {log}"
                 if tail:
                     detail += f"\nlast log lines:\n{tail}"
                 raise BlackboxError(detail)
@@ -500,15 +500,15 @@ class Drive9FuseTargetProvider:
                 code, parsed = 0, None
             if code == 200:
                 self.recorder.event({"type": "server", "mode": "local", "url": self.server_url, "health": parsed})
-                progress(f"setup: drive9-server healthy at {self.server_url}")
+                progress(f"setup: agent-drive-server healthy at {self.server_url}")
                 self.provision_owner_key()
                 return
             if time.monotonic() >= next_wait_log:
-                progress(f"setup: still waiting for drive9-server healthz at {self.server_url}")
+                progress(f"setup: still waiting for agent-drive-server healthz at {self.server_url}")
                 next_wait_log = time.monotonic() + 10
             time.sleep(1)
         tail = log_tail(log)
-        detail = f"timed out waiting for drive9-server; see {log}"
+        detail = f"timed out waiting for agent-drive-server; see {log}"
         if tail:
             detail += f"\nlast log lines:\n{tail}"
         raise BlackboxError(detail)
@@ -541,22 +541,22 @@ class Drive9FuseTargetProvider:
             time.sleep(1)
         raise BlackboxError(f"tenant not active after provision; last status HTTP {status_code} body={status_body!r}")
 
-    def drive9(
+    def agent_drive(
         self, name: str, args: list[str], *, timeout: int = 120, ok_codes: tuple[int, ...] = (0,)
     ) -> CommandResult:
         return self.run_cmd(name, [str(self.cli), *args], timeout=timeout, env=self.base_env(), ok_codes=ok_codes)
 
-    def drive9_capture(self, args: list[str], *, timeout: int = 120) -> str:
+    def agent_drive_capture(self, args: list[str], *, timeout: int = 120) -> str:
         return self.capture([str(self.cli), *args], timeout=timeout, env=self.base_env())
 
     def mkdir_remote(self, remote: str) -> None:
         name = "mkdir-" + remote.strip("/").replace("/", "-")
-        result = self.drive9(name, ["fs", "mkdir", f":{remote}"], timeout=120)
+        result = self.agent_drive(name, ["fs", "mkdir", f":{remote}"], timeout=120)
         if not result.ok:
             raise BlackboxError(f"remote mkdir failed for {remote}; see {result.stderr}")
 
     def write_profile(self, name: str, body: str) -> Path:
-        path = self.env_home / ".drive9" / "profiles" / name
+        path = self.env_home / ".agent-drive" / "profiles" / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body.strip() + "\n", encoding="utf-8")
         return path
@@ -692,10 +692,10 @@ class Drive9FuseTargetProvider:
             for path in pack_paths or []:
                 args.extend(["--pack-path", path])
             args.append(str(handle.mountpoint))
-            result = self.drive9(f"umount-{handle.mountpoint.name}", args, timeout=120, ok_codes=(0, 1))
+            result = self.agent_drive(f"umount-{handle.mountpoint.name}", args, timeout=120, ok_codes=(0, 1))
             exit_code = result.code
             if result.code != 0 and (pack_paths or pack_archives):
-                raise BlackboxError(f"drive9 umount with pack arguments failed; see {result.stderr}")
+                raise BlackboxError(f"agent-drive umount with pack arguments failed; see {result.stderr}")
         post_umount_wait_s = float(os.environ.get("FUSE_POST_UMOUNT_WAIT_S", "20"))
         deadline = time.monotonic() + max(0.0, post_umount_wait_s)
         next_wait_log = time.monotonic() + 10
@@ -742,9 +742,9 @@ class Drive9FuseTargetProvider:
                 self.unmount(handle, force=True, no_auto_pack=True)
         self.mounts.clear()
         if self.server_proc is not None:
-            progress("cleanup: stopping drive9-server")
+            progress("cleanup: stopping agent-drive-server")
             self.kill_process_group(self.server_proc)
-        if self.db_container and self.db_runtime and os.environ.get("DRIVE9_LOCAL_E2E_KEEP_DB", "0") != "1":
+        if self.db_container and self.db_runtime and os.environ.get("AGENT_DRIVE_LOCAL_E2E_KEEP_DB", "0") != "1":
             progress(f"cleanup: removing TiDB container {self.db_container}")
             subprocess.run(
                 [self.db_runtime, "rm", "-f", self.db_container],
@@ -765,8 +765,8 @@ class Drive9FuseTargetProvider:
         ensure_empty(fixture)
         work.mkdir()
         self.capture(["git", "init"], cwd=work)
-        self.capture(["git", "config", "user.name", "Drive9 Blackbox"], cwd=work)
-        self.capture(["git", "config", "user.email", "blackbox@drive9.local"], cwd=work)
+        self.capture(["git", "config", "user.name", "Agent Drive Blackbox"], cwd=work)
+        self.capture(["git", "config", "user.email", "blackbox@agent-drive.local"], cwd=work)
         (work / "README.md").write_text("# fixture\n", encoding="utf-8")
         (work / "src").mkdir()
         (work / "src" / "app.py").write_text("print('fixture')\n", encoding="utf-8")

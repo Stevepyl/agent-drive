@@ -11,8 +11,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-SCHEMA = "drive9-fuse-performance-compare/v1"
-METRICS_SCHEMA = "drive9-fuse-performance/v1"
+SCHEMA = "agent-drive-fuse-performance-compare/v1"
+METRICS_SCHEMA = "agent-drive-fuse-performance/v1"
 HIGHER_IS_BETTER = ("mib_per_second", "files_per_second", "rows_per_second")
 REQUIRED_PARAMS = ("small_files", "small_bytes", "large_mb", "large_bytes", "read_passes", "sqlite_rows")
 REQUIRED_WORKLOAD_METRICS = {

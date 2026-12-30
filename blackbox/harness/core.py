@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-SCHEMA = "drive9-blackbox/v2"
+SCHEMA = "agent-drive-blackbox/v2"
 PACKAGE_DIR = Path(__file__).resolve().parent
 BLACKBOX_DIR = PACKAGE_DIR.parent
 SUITES_DIR = BLACKBOX_DIR / "suites"
@@ -293,7 +293,7 @@ class Recorder:
         write_json(
             self.result_dir / "results.json",
             {
-                "schema": "drive9-blackbox-results/v2",
+                "schema": "agent-drive-blackbox-results/v2",
                 "timestamp": utc_ts(),
                 "records": [record.__dict__ for record in self.records],
                 "summary": self.summary(),
@@ -304,7 +304,7 @@ class Recorder:
         write_json(
             self.result_dir / "metrics.json",
             {
-                "schema": "drive9-blackbox-metrics/v2",
+                "schema": "agent-drive-blackbox-metrics/v2",
                 "timestamp": utc_ts(),
                 "rows": self.metric_rows,
                 "summaries": self.metric_summaries,

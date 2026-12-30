@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# drive9 Git workspace smoke test against a live deployment.
+# agent-drive Git workspace smoke test against a live deployment.
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-20}"
@@ -13,7 +13,7 @@ FUSE_MOUNT_ROOT="${FUSE_MOUNT_ROOT:-/tmp}"
 FUSE_UMOUNT_TIMEOUT="${FUSE_UMOUNT_TIMEOUT:-60s}"
 FUSE_STRICT_PREREQS="${FUSE_STRICT_PREREQS:-0}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 CLI_MAX_RETRIES="${CLI_MAX_RETRIES:-8}"
 CLI_RETRY_SLEEP_S="${CLI_RETRY_SLEEP_S:-2}"
@@ -99,13 +99,13 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   detect_release_target || return 1
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" | tr -d '[:space:]')
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" | tr -d '[:space:]')
   fi
   if [ -z "$target_version" ]; then
     echo "failed to resolve release version from $CLI_RELEASE_BASE_URL/version" >&2
     return 1
   fi
-  curl -fsSL "$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
+  curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
   chmod +x "$CLI_BIN"
 }
 
@@ -231,7 +231,7 @@ wait_mount_log_ready() {
   local log_file="$1"
   local deadline=$(( $(date +%s) + MOUNT_READY_TIMEOUT_S ))
   while :; do
-    if [ -f "$log_file" ] && grep -q "drive9: mounted on " "$log_file"; then
+    if [ -f "$log_file" ] && grep -q "agent-drive: mounted on " "$log_file"; then
       return 0
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
@@ -261,7 +261,7 @@ start_mount() {
   MOUNT_LOG="$mount_log"
   mkdir -p "$MOUNT_POINT" "$local_root"
   {
-    echo "=== drive9 git workspace mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive git workspace mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
     echo "mount_point=$MOUNT_POINT"
     echo "local_root=$local_root"
   } >>"$MOUNT_LOG"
@@ -282,7 +282,7 @@ start_mount() {
     args+=(--allow-other)
   fi
   args+=( :/ "$MOUNT_POINT" )
-  drive9 "${args[@]}" >>"$MOUNT_LOG" 2>&1 &
+  agent-drive "${args[@]}" >>"$MOUNT_LOG" 2>&1 &
   MOUNT_PID="$!"
   wait_mount_state mounted
   wait_mount_log_ready "$MOUNT_LOG"
@@ -291,7 +291,7 @@ start_mount() {
 stop_mount() {
   set +e
   if [ -n "${MOUNT_POINT:-}" ] && is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
     if is_mounted "$MOUNT_POINT"; then
       force_unmount "$MOUNT_POINT"
@@ -309,7 +309,7 @@ stop_mount() {
 
 dump_mount_log() {
   if [ -n "${MOUNT_LOG:-}" ] && [ -f "$MOUNT_LOG" ]; then
-    echo "=== drive9 mount log: $MOUNT_LOG ==="
+    echo "=== agent-drive mount log: $MOUNT_LOG ==="
     cat "$MOUNT_LOG"
   fi
 }
@@ -327,14 +327,14 @@ audit_mount_log() {
   return 0
 }
 
-drive9() {
-  DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" "$CLI_BIN" "$@"
+agent-drive() {
+  AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" "$CLI_BIN" "$@"
 }
 
-drive9_with_timeout() {
+agent_drive_with_timeout() {
   local seconds="$1"
   shift
-  run_with_timeout "$seconds" env "DRIVE9_SERVER=$BASE" "DRIVE9_API_KEY=$API_KEY" "$CLI_BIN" "$@"
+  run_with_timeout "$seconds" env "AGENT_DRIVE_SERVER=$BASE" "AGENT_DRIVE_API_KEY=$API_KEY" "$CLI_BIN" "$@"
 }
 
 git_cmd() {
@@ -351,7 +351,7 @@ git_cmd() {
 clone_fast_blobless() {
   local repo_url="$1"
   local target="$2"
-  drive9_with_timeout "$GIT_WORKSPACE_CLONE_TIMEOUT_S" \
+  agent_drive_with_timeout "$GIT_WORKSPACE_CLONE_TIMEOUT_S" \
     git clone --fast --blobless "--hydrate=$GIT_WORKSPACE_HYDRATE" "$repo_url" "$target"
 }
 
@@ -360,14 +360,14 @@ fast_worktree_add() {
   local worktree="$2"
   local branch="$3"
   local commitish="$4"
-  drive9_with_timeout "$GIT_WORKSPACE_CLONE_TIMEOUT_S" \
+  agent_drive_with_timeout "$GIT_WORKSPACE_CLONE_TIMEOUT_S" \
     git worktree add --fast --blobless "--hydrate=$GIT_WORKSPACE_HYDRATE" -b "$branch" "$base_repo" "$worktree" "$commitish"
 }
 
 configure_git_identity() {
   local repo="$1"
-  git_cmd -C "$repo" config user.email "drive9-e2e@example.test" || return
-  git_cmd -C "$repo" config user.name "Drive9 E2E" || return
+  git_cmd -C "$repo" config user.email "agent-drive-e2e@example.test" || return
+  git_cmd -C "$repo" config user.name "Agent Drive E2E" || return
 }
 
 select_and_append_existing() {
@@ -404,7 +404,7 @@ if not selected:
     raise SystemExit("no editable tracked files selected")
 for i, rel in enumerate(selected):
     with open(os.path.join(repo, rel), "ab") as f:
-        f.write(("\n# drive9 git workspace e2e %s existing %04d\n" % (marker, i)).encode())
+        f.write(("\n# agent-drive git workspace e2e %s existing %04d\n" % (marker, i)).encode())
 with open(out_file, "w", encoding="utf-8") as f:
     for rel in selected:
         f.write(rel + "\n")
@@ -425,7 +425,7 @@ root = os.path.join(repo, "agent-bench", "generated")
 os.makedirs(root, exist_ok=True)
 for i in range(count):
     with open(os.path.join(root, "file-%04d.md" % i), "w", encoding="utf-8") as f:
-        f.write("# drive9 git workspace e2e\n\nmarker=%s\nindex=%04d\n" % (marker, i))
+        f.write("# agent-drive git workspace e2e\n\nmarker=%s\nindex=%04d\n" % (marker, i))
 print(count)
 PY
 }
@@ -488,7 +488,7 @@ run_agent_edit_add_commit() {
 
   check_cmd "$slug $scenario append tracked files" select_and_append_existing "$repo" "$GIT_WORKSPACE_EXISTING_FILES" "$marker" "$selected"
   check_cmd "$slug $scenario write new files" write_new_files "$repo" "$GIT_WORKSPACE_NEW_FILES" "$marker"
-  check_cmd "$slug $scenario git add commit" commit_all "$repo" "drive9 e2e $scenario"
+  check_cmd "$slug $scenario git add commit" commit_all "$repo" "agent-drive e2e $scenario"
   check_cmd "$slug $scenario ignored file stays untracked" git_cmd -C "$repo" check-ignore -q target/local-only/cache.txt
   check_cmd "$slug $scenario mount log audit" audit_mount_log "$log_file"
   stop_mount
@@ -519,7 +519,7 @@ run_agent_patch_apply() {
   git_cmd -C "$repo" checkout -- .
   check_cmd "$slug $scenario clean before git apply" assert_clean_status "$repo"
   check_cmd "$slug $scenario git apply" git_cmd -C "$repo" apply "$patch_file"
-  check_cmd "$slug $scenario git add commit" commit_all "$repo" "drive9 e2e $scenario"
+  check_cmd "$slug $scenario git add commit" commit_all "$repo" "agent-drive e2e $scenario"
   check_cmd "$slug $scenario mount log audit" audit_mount_log "$log_file"
   stop_mount
 }
@@ -580,14 +580,14 @@ run_fast_worktree() {
   local log_b="$case_root/mount-b.log"
   local base_repo="$mount_point/$slug-$scenario-base"
   local worktree="$mount_point/$slug-$scenario-linked"
-  local branch="drive9-e2e-${slug}-${scenario}-$(date +%s)"
+  local branch="agent-drive-e2e-${slug}-${scenario}-$(date +%s)"
   local selected_commit="$case_root/selected-commit.txt"
   local selected_staged="$case_root/selected-staged.txt"
   local status_before="$case_root/status-before.txt"
   local status_after="$case_root/status-after.txt"
   local cached_before="$case_root/cached-before.txt"
   local cached_after="$case_root/cached-after.txt"
-  local commit_subject="drive9 e2e $scenario committed $marker"
+  local commit_subject="agent-drive e2e $scenario committed $marker"
   local staged_rel
   mkdir -p "$case_root"
 
@@ -630,7 +630,7 @@ run_fast_worktree() {
   check_cmd "$slug $scenario cached diff restored" cmp -s "$cached_before" "$cached_after"
   check_cmd "$slug $scenario status restored" cmp -s "$status_before" "$status_after"
   check_cmd "$slug $scenario unstaged file restored" grep -q "$marker" "$worktree/agent-bench/worktree/unstaged.txt"
-  check_cmd "$slug $scenario fast worktree remove" drive9 git worktree remove --fast --force "$worktree"
+  check_cmd "$slug $scenario fast worktree remove" agent-drive git worktree remove --fast --force "$worktree"
   check_cmd "$slug $scenario linked worktree removed from git metadata" bash -c 'out=$(git -C "$1" worktree list --porcelain) && ! printf "%s\n" "$out" | grep -q "^worktree $2$"' _ "$base_repo" "$worktree"
   check_cmd "$slug $scenario second mount log audit" audit_mount_log "$log_b"
   stop_mount
@@ -670,7 +670,7 @@ on_exit() {
 }
 trap on_exit EXIT
 
-echo "=== drive9 Git workspace smoke test ==="
+echo "=== agent-drive Git workspace smoke test ==="
 echo "BASE=$BASE"
 echo "CLI_SOURCE=$CLI_SOURCE"
 echo "GIT_WORKSPACE_REPOS=$GIT_WORKSPACE_REPOS"
@@ -702,9 +702,9 @@ if [ "$(uname -s)" = "Linux" ]; then
 fi
 
 echo "[1] provision tenant"
-if [ -n "$DRIVE9_API_KEY" ]; then
-  API_KEY="$DRIVE9_API_KEY"
-  check_eq "use provided DRIVE9_API_KEY" "true" "true"
+if [ -n "$AGENT_DRIVE_API_KEY" ]; then
+  API_KEY="$AGENT_DRIVE_API_KEY"
+  check_eq "use provided AGENT_DRIVE_API_KEY" "true" "true"
 else
   resp=$(curl_body_code POST "$BASE/v1/provision")
   code=$(http_code "$resp")
@@ -733,11 +733,11 @@ while :; do
 done
 check_eq "tenant becomes active" "$state" "active"
 
-echo "[3] prepare drive9 cli"
+echo "[3] prepare agent-drive cli"
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
-RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/drive9-git-workspace-e2e.XXXXXX")"
+RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/agent-drive-git-workspace-e2e.XXXXXX")"
 RUN_ROOT="$(cd "$RUN_ROOT" && pwd -P)"
 echo "RUN_ROOT=$RUN_ROOT"
 

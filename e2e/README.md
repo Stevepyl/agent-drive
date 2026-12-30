@@ -1,11 +1,11 @@
-# drive9 E2E tests
+# agent-drive E2E tests
 
-Live end-to-end scripts for validating deployed `drive9-server` behavior,
-including local validation via `drive9-server` with `DRIVE9_TENANT_PROVIDER=local`.
+Live end-to-end scripts for validating deployed `agent-drive-server` behavior,
+including local validation via `agent-drive-server` with `AGENT_DRIVE_TENANT_PROVIDER=local`.
 
 ## Prerequisites
 
-- A running server endpoint (`DRIVE9_BASE`)
+- A running server endpoint (`AGENT_DRIVE_BASE`)
 - `jq` installed
 - Bash 4+
 
@@ -13,10 +13,10 @@ including local validation via `drive9-server` with `DRIVE9_TENANT_PROVIDER=loca
 
 | Script | What it validates |
 |--------|--------------------|
-| `api-smoke-test.sh` | Fresh provisioning, status polling, nested+batch file ops, hardlink/copy/rename/delete checks, grep/find checks, semantic text recall, image-associated recall, sql checks, large multipart upload+download; set `DRIVE9_API_KEY` to skip provision and reuse an existing tenant (cleans up its test tree in that mode) |
-| `cli-smoke-test.sh` | End-to-end CLI workflow including `fs symlink`, `fs hardlink`, default-slot `pack`/`unpack`, `fs grep`/`fs find`, semantic/image-associated recall checks, image `fs cp`+`fs find`, and large multipart `fs cp` upload/download; honors `DRIVE9_API_KEY` to skip provision and reuse an existing tenant |
-| `object-store-smoke-test.sh` | Local MinIO (docker/podman) or `OBJECT_S3_URI`: `fs mkdir/cp/ls/stat/cat/mv/rm`, stdin/stdout, rejected object ops, object FUSE mount writeback + remount, `mount status/health`, drain rejected. Does not need drive9-server. Set `OBJECT_STRICT_MOUNT=1` to fail if FUSE is missing |
-| `layer-fs-smoke-test.sh` | Layer filesystem API+CLI+FUSE workflow: create by name/tag, diff/checkpoint lookup, rollback, commit, scope rejection, conflict detection, mkdir/upsert/whiteout/rename/symlink/chmod entries, CoW fork (tip/checkpoint pin, chain read, child/parent commit, delete/cascade, depth cap), HTTP CoW (POST /v1/layers + fork/chain, child GET objects falling back to a main-tree PUT, HTTP commit, DELETE ?cascade=1), and checkpoint/full restore into fresh local roots. Point at any backend with `DRIVE9_BASE`; set `RUN_LAYER_FUSE_SMOKE=1` (and optionally `LAYER_FUSE_STRICT_PREREQS=1`) for FUSE restore coverage |
+| `api-smoke-test.sh` | Fresh provisioning, status polling, nested+batch file ops, hardlink/copy/rename/delete checks, grep/find checks, semantic text recall, image-associated recall, sql checks, large multipart upload+download; set `AGENT_DRIVE_API_KEY` to skip provision and reuse an existing tenant (cleans up its test tree in that mode) |
+| `cli-smoke-test.sh` | End-to-end CLI workflow including `fs symlink`, `fs hardlink`, default-slot `pack`/`unpack`, `fs grep`/`fs find`, semantic/image-associated recall checks, image `fs cp`+`fs find`, and large multipart `fs cp` upload/download; honors `AGENT_DRIVE_API_KEY` to skip provision and reuse an existing tenant |
+| `object-store-smoke-test.sh` | Local MinIO (docker/podman) or `OBJECT_S3_URI`: `fs mkdir/cp/ls/stat/cat/mv/rm`, stdin/stdout, rejected object ops, object FUSE mount writeback + remount, `mount status/health`, drain rejected. Does not need agent-drive-server. Set `OBJECT_STRICT_MOUNT=1` to fail if FUSE is missing |
+| `layer-fs-smoke-test.sh` | Layer filesystem API+CLI+FUSE workflow: create by name/tag, diff/checkpoint lookup, rollback, commit, scope rejection, conflict detection, mkdir/upsert/whiteout/rename/symlink/chmod entries, CoW fork (tip/checkpoint pin, chain read, child/parent commit, delete/cascade, depth cap), HTTP CoW (POST /v1/layers + fork/chain, child GET objects falling back to a main-tree PUT, HTTP commit, DELETE ?cascade=1), and checkpoint/full restore into fresh local roots. Point at any backend with `AGENT_DRIVE_BASE`; set `RUN_LAYER_FUSE_SMOKE=1` (and optionally `LAYER_FUSE_STRICT_PREREQS=1`) for FUSE restore coverage |
 | `pack-smoke-test.sh` | Portable profile pack/unpack over a deterministic local repo: offline npm `file:` install creates `node_modules`, Git staged/unstaged/untracked status changes are captured, pack writes the default hidden archive, fresh local-root unpack restores overlay files, symlinks, `.git`, `node_modules`, branch, HEAD, and `git status` |
 | `fuse-smoke-test.sh` | FUSE mount lifecycle, file/dir/symlink/hardlink/rename/stat semantics, cross-channel consistency, `mount drain`/native `sync -f` drain checks, mounted 10KiB→8MiB→10KiB tier-transition parity, read-only and error-path checks |
 | `fuse-correctness-workload.sh` | Real read-only FUSE workload over a manifest fixture: `find`, `grep`, `stat`, `cat`, `sha256`, symlink, hardlink, unicode/space paths, empty files, binary files, and 8MiB+ files |
@@ -28,28 +28,28 @@ including local validation via `drive9-server` with `DRIVE9_TENANT_PROVIDER=loca
 | `fuse-performance-baseline.sh` | Opt-in real writable FUSE baseline that records small-file, large-file, repeated large-read, and SQLite transaction/read metrics as JSON artifacts without hardcoded throughput thresholds; SQLite reads verify stored row payload bytes against row checksums |
 | `fuse-release-gate.sh` | Strict FUSE release gate with hard prereq failures, small-repo git clone/status/log, durable umount/remount, mount-log audit, manifest-based FUSE correctness workload, and SQLite rollback-journal correctness; set `RUN_FUSE_ALL_WORKLOADS=1` to add all optional release-gate workloads, `RUN_FUSE_SQLITE_CORRECTNESS=0` to skip SQLite temporarily, `RUN_FUSE_CONCURRENCY_STRESS=1` to add bounded concurrency stress, `RUN_FUSE_POSIX_FSX=1` to add the POSIX/fsx subset, and `RUN_FUSE_PERFORMANCE_BASELINE=1` to add performance metrics |
 | `git-feature-smoke-test.sh` | Broader Git feature smoke on a coding-agent FUSE mount: clone modes (fast/blobless), readiness, ops, merge/rebase/stash, remount restore |
-| `git-ops-smoke-test.sh` | Lightweight local Git gate using a local bare fixture: native clone, `drive9 git clone --fast`, and `drive9 git clone --fast --blobless` across `coding-agent` and `portable` profiles, followed by edit/add/commit/stash, remount into a fresh local root, and Git state/content verification |
-| `git-workspace-ondemand-smoke-test.sh` | On-demand git-workspace discovery (G0–G4/AC5): never-`--fast` mount asserts zero `ListGitWorkspaces` (perf `refresh=0`, incl. `.git` path activity), live `--fast` arms with bounded refresh + wall-clock armed idle, fresh LocalRoot remount via `/.drive9/git-workspaces/index.json`, second `--fast` forces list (`forced_refresh≥2`), cleanup + remount stays dormant |
+| `git-ops-smoke-test.sh` | Lightweight local Git gate using a local bare fixture: native clone, `agent-drive git clone --fast`, and `agent-drive git clone --fast --blobless` across `coding-agent` and `portable` profiles, followed by edit/add/commit/stash, remount into a fresh local root, and Git state/content verification |
+| `git-workspace-ondemand-smoke-test.sh` | On-demand git-workspace discovery (G0–G4/AC5): never-`--fast` mount asserts zero `ListGitWorkspaces` (perf `refresh=0`, incl. `.git` path activity), live `--fast` arms with bounded refresh + wall-clock armed idle, fresh LocalRoot remount via `/.agent-drive/git-workspaces/index.json`, second `--fast` forces list (`forced_refresh≥2`), cleanup + remount stays dormant |
 | `fuse-crash-recovery-test.sh` | FUSE crash-recovery gate: fsync'd small files plus a large mid-upload ShadowSpill survive `kill -9` of the mount daemon, recovered commits converge remotely, unlinked files do not resurrect, and the journal WAL compacts after a clean remount |
 | `fuse-supervision-test.sh` | FUSE supervision smoke: supervised mount ready + status/health; worker `kill -9` auto-heal; `umount` no-restart; remount after umount; `mount ensure` after whole-tree death; `--supervise-foreground` smoke; root/non-root `pseudoroot` projection and fast authorization failure when `/v1/tokens` is available (404 capability absence skips only the cross-repo pseudoroot block) |
 | `fuse-write-perf-budget-test.sh` | FUSE write-path perf budgets: fsync-heavy workload with deterministic op-count budgets (remote writes/stats/lists/mutations, commit retries/failures) plus an fsync latency ceiling, asserted from mount perf counters |
-| `fuse-patch-storage-class.sh` | PATCH-vs-storage-class mismatch (`patch_unsupported_target`) regression: seeds a db9-stored file above the restarted server's inline threshold, then partially overwrites it through a FUSE mount. Default `fixed` scenario asserts zero PATCH attempts, correct committed bytes, and storage heal to S3; `SCENARIO=repro`/`fallback` with `DRIVE9_SERVER_BIN`/`DRIVE9_CLI_BIN` overrides replay the pre-fix EINVAL loop and the old-server fallback locally |
+| `fuse-patch-storage-class.sh` | PATCH-vs-storage-class mismatch (`patch_unsupported_target`) regression: seeds a db9-stored file above the restarted server's inline threshold, then partially overwrites it through a FUSE mount. Default `fixed` scenario asserts zero PATCH attempts, correct committed bytes, and storage heal to S3; `SCENARIO=repro`/`fallback` with `AGENT_DRIVE_SERVER_BIN`/`AGENT_DRIVE_CLI_BIN` overrides replay the pre-fix EINVAL loop and the old-server fallback locally |
 | `git-workspace-smoke-test.sh` | Git workspace fast-blobless clone with coding-agent local overlay, batched tracked-file edits, ignored local-only paths, `git add`/`commit`, `git apply`, and remount restore |
 | `posix-permission-smoke-test.sh` | POSIX permission coverage: API mkdir/chmod mode propagation, CLI `fs chmod`, FUSE `chmod`/`mkdir -m` with remote and local stat parity |
 | `tokens-smoke-test.sh` | `/v1/tokens` management: dispatcher, scoped lifecycle/refresh, pseudoroot projected listing and hidden siblings, scoped gate, control-plane generate/list/status (needs `provider=local` mock IAM). Off in default `smoke-all.sh`; set `RUN_TOKENS_SMOKE=1` |
 | `sse-retention-smoke-test.sh` | SSE `/v1/events` initial sync, live `file_changed` delivery + cursor replay, >1000-event backlog drain; optional long-window replay and short-retention sweep (`SSE_SWEEP_TEST=1`). Off in default `smoke-all.sh`; set `RUN_SSE_SMOKE=1` |
-| `tasks-smoke-test.sh` | `fs tasks` wire contract for `GET /v1/fs/{path}?tasks`: `X-Dat9-Tasks: 1` marker, `{path, tasks[]}` field names, `tasks` always an array (never null), directory 400, and unknown-query-key rejection; every returned row must carry the numeric `usage` projection (`input_tokens`/`output_tokens`/`total_tokens`/`llm_calls`/`audio_duration_seconds`) and every `pending` row a string `pending_reason` — both checks SKIP rather than pass when the run returns no row able to exercise them. Cross-repo drift check while the handler lives in the server repository. Off in default `smoke-all.sh`; set `RUN_TASKS_SMOKE=1` |
+| `tasks-smoke-test.sh` | `fs tasks` wire contract for `GET /v1/fs/{path}?tasks`: `X-Agent-Drive-Tasks: 1` marker, `{path, tasks[]}` field names, `tasks` always an array (never null), directory 400, and unknown-query-key rejection; every returned row must carry the numeric `usage` projection (`input_tokens`/`output_tokens`/`total_tokens`/`llm_calls`/`audio_duration_seconds`) and every `pending` row a string `pending_reason` — both checks SKIP rather than pass when the run returns no row able to exercise them. Cross-repo drift check while the handler lives in the server repository. Off in default `smoke-all.sh`; set `RUN_TASKS_SMOKE=1` |
 | `image-extract-config-smoke-test.sh` | Opt-in hosted HTTPS test: require no process-default image provider, provision a disposable tenant, validate tenant image-extract config (reject invalid key / unreachable base, persist a masked custom config), upload an image, assert a generated attribute tag via stat/find, disable the config, and delete the tenant. Manual-only: needs control-plane keys and a billable vision provider |
 | `video-extract-config-smoke-test.sh` | Opt-in hosted HTTPS test: provision a disposable tenant, persist an OpenAI-protocol video config, upload a caller-provided MP4 with a fixture-visible expected marker, assert worker-generated semantic text, disable extraction, and verify a later upload stays unprocessed. Manual-only: needs control-plane keys, a billable vision provider, and an MP4 fixture |
 | `embedding-config-smoke-test.sh` | Opt-in hosted HTTPS test: require no process-default embedding provider, provision a disposable tenant, reject invalid/unreachable providers without persistence, persist a masked custom embedding config, upload target/distractor text, and assert semantic recall through the app-managed embedding worker. Manual-only: needs control-plane keys and a billable 1024-dimension embedding provider |
 | `object-auth-smoke-test.sh` | Manual `--auth=server` STS mint: admin object-backend add/get/update, tenant object-namespace, then `fs cp/ls/cat` against a real bucket without `--auth=local`, plus outside-namespace deny. Not wired into CI/local-e2e; skip-if-env-missing. Needs tidbcloud-native plus a dedicated test bucket |
 | `s3-express-append-log-smoke-test.sh` | Manual-only real Directory Bucket HTTP append-log coverage: create/append, conflict, bounded range/no redirect, 5GB rejection, full-body rewrite, and 10,000-part rebase+retry. Requires a server with S3 Express append-log enabled; intentionally excluded from local-e2e and smoke-all. |
 | `fuse-s3-express-append-log.sh` | Manual-only hosted FUSE SQLite WAL workload: configurable `synchronous=FULL` transactions, same-mount reopen, fresh remount, integrity/fingerprint checks, and append-log perf artifacts. Trusted MicroVM cases `issue-875-append-log-trace` and `issue-875-auto-reset-header-first` verify trace evidence and `32B generation PUT -> fresh local shadow -> first-frame tail append`; the 2,000-commit contrast case asserts second-checkpoint WAL reads stay local. They require a real S3 Express Directory Bucket and trusted dynamic-case transport, so are intentionally excluded from local-e2e and smoke-all. |
-| `object-auth-s3-hosted-test.sh` | Manual hosted S3 `--auth=server` coverage: two-tenant `cust` vs `cust-evil` isolation (CLI + STS ListBucket), fail-closed mint, tenant key cannot register backends, read-only vs write mint, drive9↔S3 copy, object FUSE mount, and in-place STS refresh with `DRIVE9_OBJECT_SESSION_REFRESH_*_LEAD`. Same credentials as `object-auth-smoke-test.sh` |
-| `object-auth-cos-hosted-test.sh` | Same 44-check hosted coverage as S3, against Tencent COS (`tccli`). Needs a dedicated test bucket + CAM user; never point at prod COS. Set `DRIVE9_E2E_OBJECT_REGION` and `DRIVE9_E2E_OBJECT_ACCOUNT_ID` (APPID) |
-| `object-auth-tos-hosted-test.sh` | Same hosted coverage against Volcengine TOS (`tosutil`). AssumeRole only: `DRIVE9_E2E_OBJECT_ROLE_ARN` is required, plus region |
+| `object-auth-s3-hosted-test.sh` | Manual hosted S3 `--auth=server` coverage: two-tenant `cust` vs `cust-evil` isolation (CLI + STS ListBucket), fail-closed mint, tenant key cannot register backends, read-only vs write mint, agent-drive↔S3 copy, object FUSE mount, and in-place STS refresh with `AGENT_DRIVE_OBJECT_SESSION_REFRESH_*_LEAD`. Same credentials as `object-auth-smoke-test.sh` |
+| `object-auth-cos-hosted-test.sh` | Same 44-check hosted coverage as S3, against Tencent COS (`tccli`). Needs a dedicated test bucket + CAM user; never point at prod COS. Set `AGENT_DRIVE_E2E_OBJECT_REGION` and `AGENT_DRIVE_E2E_OBJECT_ACCOUNT_ID` (APPID) |
+| `object-auth-tos-hosted-test.sh` | Same hosted coverage against Volcengine TOS (`tosutil`). AssumeRole only: `AGENT_DRIVE_E2E_OBJECT_ROLE_ARN` is required, plus region |
 | `native-smoke-test.sh` | TiDB Cloud Native tenant lifecycle: CLI provision with credentials, status poll, basic fs ops (mkdir/cp/cat/ls/rm), delete + verification, trap cleanup on failure |
-| `smoke-all.sh` | Local smoke runner: api, cli, object-store, layer-fs, fuse-release-gate, fuse-patch-storage-class, git-ops, git-workspace-ondemand, pack, fuse-crash-recovery, fuse-supervision, fuse-write-perf-budget. Re-exports `DRIVE9_API_KEY` for existing-tenant mode. `RUN_FUSE_SMOKE=0` skips FUSE-related suites; `RUN_API_ONLY=1` keeps only api + cli; `RUN_JOURNAL_SMOKE=1` / `RUN_POSIX_SMOKE=1` / `RUN_GIT_WORKSPACE_SMOKE=1` add optional suites; `RUN_TOKENS_SMOKE=1` / `RUN_SSE_SMOKE=1` add HTTP tokens and SSE retention; `RUN_TASKS_SMOKE=1` adds the `fs tasks` wire-contract smoke |
+| `smoke-all.sh` | Local smoke runner: api, cli, object-store, layer-fs, fuse-release-gate, fuse-patch-storage-class, git-ops, git-workspace-ondemand, pack, fuse-crash-recovery, fuse-supervision, fuse-write-perf-budget. Re-exports `AGENT_DRIVE_API_KEY` for existing-tenant mode. `RUN_FUSE_SMOKE=0` skips FUSE-related suites; `RUN_API_ONLY=1` keeps only api + cli; `RUN_JOURNAL_SMOKE=1` / `RUN_POSIX_SMOKE=1` / `RUN_GIT_WORKSPACE_SMOKE=1` add optional suites; `RUN_TOKENS_SMOKE=1` / `RUN_SSE_SMOKE=1` add HTTP tokens and SSE retention; `RUN_TASKS_SMOKE=1` adds the `fs tasks` wire-contract smoke |
 
 ## Script coverage
 
@@ -86,26 +86,13 @@ in place of the synthesized-from-outcome summary.
 
 ## Run
 
-Use `make e2e-local` by default. Set `DRIVE9_BASE` when testing a specific hosted deployment.
+Use `make e2e-local` by default. Set `AGENT_DRIVE_BASE` when testing a specific hosted deployment.
 
 ### Hosted endpoints
 
-#### Deployment endpoints
-
-```bash
-# Dev (HTTP only; never use for credential-bearing hosted config smokes)
-export DRIVE9_BASE="http://k8s-dat9-dat9serv-d5e02e7d07-1645488597.ap-southeast-1.elb.amazonaws.com"
-
-# Dev, tidbcloud-native (HTTP only; same restriction)
-export DRIVE9_BASE="http://k8s-drive9ti-drive9se-b6bbe5ba6e-cee81207452d1185.elb.ap-southeast-1.amazonaws.com"
-
-# Prod
-export DRIVE9_BASE="https://api.drive9.ai"
-```
-
-The hosted image/video extract-config and embedding-config smokes send
-control-plane and provider credentials, so they require an explicit HTTPS
-endpoint and reject both HTTP dev endpoints above.
+Set `AGENT_DRIVE_BASE` to your deployment's HTTPS endpoint. The hosted
+image, video and embedding configuration tests send control-plane and provider
+credentials. They reject HTTP endpoints.
 
 #### Run smoke scripts
 
@@ -113,24 +100,24 @@ endpoint and reject both HTTP dev endpoints above.
 bash e2e/api-smoke-test.sh
 
 # Reuse an existing tenant (skip provision)
-DRIVE9_API_KEY=drive9_xxx bash e2e/api-smoke-test.sh
+AGENT_DRIVE_API_KEY=agent_drive_xxx bash e2e/api-smoke-test.sh
 
 bash e2e/cli-smoke-test.sh
 
 # Layer filesystem API+CLI smoke. Set RUN_LAYER_FUSE_SMOKE=1 to also run
 # real FUSE layer checkpoint/full restore coverage. Against a remote/dev
-# backend, set DRIVE9_BASE and optionally LAYER_FUSE_STRICT_PREREQS=1.
+# backend, set AGENT_DRIVE_BASE and optionally LAYER_FUSE_STRICT_PREREQS=1.
 bash e2e/layer-fs-smoke-test.sh
-DRIVE9_BASE=https://your-dev RUN_LAYER_FUSE_SMOKE=1 LAYER_FUSE_STRICT_PREREQS=1 \
+AGENT_DRIVE_BASE=https://your-dev RUN_LAYER_FUSE_SMOKE=1 LAYER_FUSE_STRICT_PREREQS=1 \
   bash e2e/layer-fs-smoke-test.sh
 
-# Use official released drive9 CLI instead of local build
+# Use official released agent-drive CLI instead of local build
 CLI_SOURCE=official bash e2e/cli-smoke-test.sh
 
 # Portable profile pack/unpack over a stable local Git/npm fixture.
 bash e2e/pack-smoke-test.sh
 
-# Use official released drive9 CLI for portable profile pack/unpack.
+# Use official released agent-drive CLI for portable profile pack/unpack.
 CLI_SOURCE=official bash e2e/pack-smoke-test.sh
 
 bash e2e/fuse-smoke-test.sh
@@ -149,7 +136,7 @@ FUSE_PROFILE=coding-agent-extent bash e2e/fuse-sqlite-commit-sequence.sh
 # content_layout=extent rename + mixed-directory semantics under a partial
 # [extent] profile. Needs a server with the extent data plane (local provider
 # with the filesystem S3 mock, or MinIO/static keys). Manual-only.
-DRIVE9_BASE=http://127.0.0.1:9009 bash e2e/extent-rename-mixed-dir.sh
+AGENT_DRIVE_BASE=http://127.0.0.1:9009 bash e2e/extent-rename-mixed-dir.sh
 
 # Bounded concurrency stress on a real writable FUSE mount.
 bash e2e/fuse-concurrency-stress.sh
@@ -176,7 +163,7 @@ bash e2e/git-feature-smoke-test.sh
 # fixed-mode scripts keep that mode, while default-mode scripts still omit the
 # flag and inherit the CLI default. Every actual mount prints mount_argv=...
 # for requested/actual evidence matching.
-DRIVE9_E2E_DURABILITY=write-sync bash e2e/fuse-concurrency-stress.sh
+AGENT_DRIVE_E2E_DURABILITY=write-sync bash e2e/fuse-concurrency-stress.sh
 
 # Strict FUSE release gate
 bash e2e/fuse-release-gate.sh
@@ -197,12 +184,12 @@ RUN_FUSE_PERFORMANCE_BASELINE=1 bash e2e/fuse-release-gate.sh
 FUSE_PERF_ARTIFACT_DIR=e2e-artifacts/fuse-performance \
   RUN_FUSE_PERFORMANCE_BASELINE=1 bash e2e/fuse-release-gate.sh
 
-# Compare metrics against the latest Drive9-archived baseline.
-DRIVE9_SERVER=https://api.drive9.ai DRIVE9_API_KEY=drive9_xxx \
+# Compare metrics against the latest Agent Drive-archived baseline.
+AGENT_DRIVE_SERVER=http://127.0.0.1:9009 AGENT_DRIVE_API_KEY=agent_drive_xxx \
   FUSE_PERF_ARTIFACT_DIR=e2e-artifacts/fuse-performance \
   bash scripts/compare-fuse-performance-metrics.sh
 
-# Use official released drive9 CLI for FUSE smoke
+# Use official released agent-drive CLI for FUSE smoke
 CLI_SOURCE=official bash e2e/fuse-smoke-test.sh
 CLI_SOURCE=official bash e2e/fuse-correctness-workload.sh
 CLI_SOURCE=official bash e2e/fuse-sqlite-correctness.sh
@@ -215,39 +202,39 @@ CLI_SOURCE=official bash e2e/posix-permission-smoke-test.sh
 bash e2e/posix-permission-smoke-test.sh
 
 # TiDB Cloud Native tenant lifecycle smoke (requires credentials, manual-only).
-DRIVE9_TIDBCLOUD_PUBLIC_KEY=xxx DRIVE9_TIDBCLOUD_PRIVATE_KEY=xxx bash e2e/native-smoke-test.sh
+AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY=xxx AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY=xxx bash e2e/native-smoke-test.sh
 
 # Tenant image-extract config smoke (hosted control-plane + billable vision
 # provider). Skips before any HTTP call when a required variable is missing.
-# Must target a multi-tenant drive9-server; DRIVE9_TENANT_PROVIDER=local uses
+# Must target a multi-tenant agent-drive-server; AGENT_DRIVE_TENANT_PROVIDER=local uses
 # env-only image extract and cannot validate tenant config resolution.
-export DRIVE9_BASE="https://..."
-export DRIVE9_TIDBCLOUD_PUBLIC_KEY="..."
-export DRIVE9_TIDBCLOUD_PRIVATE_KEY="..."
-export DRIVE9_E2E_IMAGE_EXTRACT_API_BASE="https://..."
-export DRIVE9_E2E_IMAGE_EXTRACT_API_KEY="..."
-export DRIVE9_E2E_IMAGE_EXTRACT_MODEL="..."
+export AGENT_DRIVE_BASE="https://..."
+export AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY="..."
+export AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY="..."
+export AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_BASE="https://..."
+export AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_KEY="..."
+export AGENT_DRIVE_E2E_IMAGE_EXTRACT_MODEL="..."
 bash e2e/image-extract-config-smoke-test.sh
 
 # Tenant video-extract config + worker smoke. The fixture must be an MP4.
-export DRIVE9_BASE="https://..."
-export DRIVE9_TIDBCLOUD_PUBLIC_KEY="..."
-export DRIVE9_TIDBCLOUD_PRIVATE_KEY="..."
-export DRIVE9_E2E_VIDEO_EXTRACT_API_BASE="https://..."
-export DRIVE9_E2E_VIDEO_EXTRACT_API_KEY="..."
-export DRIVE9_E2E_VIDEO_EXTRACT_MODEL="..."
-export DRIVE9_E2E_VIDEO_FIXTURE_PATH="/path/to/fixture.mp4"
+export AGENT_DRIVE_BASE="https://..."
+export AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY="..."
+export AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY="..."
+export AGENT_DRIVE_E2E_VIDEO_EXTRACT_API_BASE="https://..."
+export AGENT_DRIVE_E2E_VIDEO_EXTRACT_API_KEY="..."
+export AGENT_DRIVE_E2E_VIDEO_EXTRACT_MODEL="..."
+export AGENT_DRIVE_E2E_VIDEO_FIXTURE_PATH="/path/to/fixture.mp4"
 # The fixture must visibly contain this marker; it is not included in the prompt.
-export DRIVE9_E2E_VIDEO_EXPECTED_MARKER="..."
+export AGENT_DRIVE_E2E_VIDEO_EXPECTED_MARKER="..."
 bash e2e/video-extract-config-smoke-test.sh
 
 # Tenant embedding-config + worker/query smoke. The model must return 1024 dimensions.
-export DRIVE9_BASE="https://..."
-export DRIVE9_TIDBCLOUD_PUBLIC_KEY="..."
-export DRIVE9_TIDBCLOUD_PRIVATE_KEY="..."
-export DRIVE9_E2E_EMBED_API_BASE="https://..."
-export DRIVE9_E2E_EMBED_API_KEY="..."
-export DRIVE9_E2E_EMBED_MODEL="..."
+export AGENT_DRIVE_BASE="https://..."
+export AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY="..."
+export AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY="..."
+export AGENT_DRIVE_E2E_EMBED_API_BASE="https://..."
+export AGENT_DRIVE_E2E_EMBED_API_KEY="..."
+export AGENT_DRIVE_E2E_EMBED_MODEL="..."
 bash e2e/embedding-config-smoke-test.sh
 
 bash e2e/smoke-all.sh
@@ -259,29 +246,29 @@ RUN_FUSE_SMOKE=0 bash e2e/smoke-all.sh
 #### Existing-tenant regression
 
 After a dev release, run `api-smoke-test.sh` and `cli-smoke-test.sh` twice:
-once against an existing tenant (set `DRIVE9_API_KEY`) and once against a fresh
-provision (unset `DRIVE9_API_KEY`). In existing-tenant mode both suites skip
+once against an existing tenant (set `AGENT_DRIVE_API_KEY`) and once against a fresh
+provision (unset `AGENT_DRIVE_API_KEY`). In existing-tenant mode both suites skip
 provision and reuse the tenant; `api-smoke-test.sh` also cleans up its
 timestamped test tree at the end, and the upload-limit boundary checks default
 to `0` because reserving `total_size` against an existing tenant's quota can
 spuriously fail with 507.
 
 ```bash
-# Export credentials from the current drive9 ctx tenant
+# Export credentials from the current agent-drive ctx tenant
 # (--reveal prints the full key; keep it out of logs/screenshots)
-eval "$(drive9 ctx show --json --reveal | jq -r '"export DRIVE9_BASE=\(.server)\nexport DRIVE9_API_KEY=\(.api_key)"')"
+eval "$(agent-drive ctx show --json --reveal | jq -r '"export AGENT_DRIVE_BASE=\(.server)\nexport AGENT_DRIVE_API_KEY=\(.api_key)"')"
 
 # Pass 1 — existing tenant
 bash e2e/api-smoke-test.sh
 bash e2e/cli-smoke-test.sh
 
 # Or run the whole smoke-all matrix in existing-tenant mode (re-exports
-# DRIVE9_API_KEY to every sub-suite). Set RUN_API_ONLY=1 for just the core
+# AGENT_DRIVE_API_KEY to every sub-suite). Set RUN_API_ONLY=1 for just the core
 # api + cli pair, RUN_FUSE_SMOKE=0 on hosts without real FUSE.
 RUN_API_ONLY=1 bash e2e/smoke-all.sh
 
 # Pass 2 — fresh tenant
-unset DRIVE9_API_KEY
+unset AGENT_DRIVE_API_KEY
 bash e2e/api-smoke-test.sh
 bash e2e/cli-smoke-test.sh
 ```
@@ -296,12 +283,12 @@ Useful knobs for existing-tenant runs:
 - `RUN_UPLOAD_LIMIT_BOUNDARY=1` / `RUN_CLI_UPLOAD_LIMIT_BOUNDARY=1` — force the
   upload-limit boundary checks back on in existing-tenant mode.
 
-#### Local `drive9-server` (`DRIVE9_TENANT_PROVIDER=local`) notes
+#### Local `agent-drive-server` (`AGENT_DRIVE_TENANT_PROVIDER=local`) notes
 
 - Prefer `POST /v1/provision` and the returned `api_key` (a JWT). Do not
   assume `local-dev-key` authenticates.
 - `api-smoke-test.sh`, `cli-smoke-test.sh`, and `fuse-smoke-test.sh` provision
-  unless `DRIVE9_API_KEY` is already set, then poll `/v1/status` until `active`.
+  unless `AGENT_DRIVE_API_KEY` is already set, then poll `/v1/status` until `active`.
 - If the final upload-limit boundary check unexpectedly returns `507` instead of
   `202`, inspect tenant `uploads` records before blaming the test itself.
   Stale `INITIATED` / `UPLOADING` multipart rows can consume reserved quota even
@@ -310,17 +297,17 @@ Useful knobs for existing-tenant runs:
 #### Local server binary
 
 `make e2e-local` (`scripts/e2e-local.sh`) starts TiDB if needed, then in-tree
-`drive9-server` with `DRIVE9_TENANT_PROVIDER=local`, then `e2e/smoke-all.sh`.
+`agent-drive-server` with `AGENT_DRIVE_TENANT_PROVIDER=local`, then `e2e/smoke-all.sh`.
 `make run-server-local` also defaults to `provider=local`. Blackbox
 `--server-mode local` uses `--local-server`, which defaults to
-`DRIVE9_SERVER_BIN`.
+`AGENT_DRIVE_SERVER_BIN`.
 
 To run FUSE suites with `coding-agent-extent` (all files `content_layout=extent`):
 
 ```bash
 FUSE_PROFILE=coding-agent-extent make e2e-local
 FUSE_PROFILE=coding-agent-extent \
-  DRIVE9_LOCAL_E2E_SMOKE_SCRIPT=e2e/fuse-sqlite-correctness.sh make e2e-local
+  AGENT_DRIVE_LOCAL_E2E_SMOKE_SCRIPT=e2e/fuse-sqlite-correctness.sh make e2e-local
 # full extent sweep (every optional workload + POSIX + the extent e2e):
 FUSE_PROFILE=coding-agent-extent RUN_FUSE_ALL_WORKLOADS=1 \
   RUN_FUSE_SQLITE_COMMIT_SEQUENCE=1 RUN_POSIX_SMOKE=1 RUN_EXTENT_E2E=1 make e2e-local
@@ -332,10 +319,10 @@ FUSE_PROFILE=coding-agent-extent RUN_FUSE_ALL_WORKLOADS=1 \
 
 - `api-smoke-test.sh` expects `POST /v1/provision` to return `tenant_id`, `api_key`, and `status`.
 - `image-extract-config-smoke-test.sh` always provisions a disposable tenant
-  with `DRIVE9_TIDBCLOUD_PUBLIC_KEY` / `DRIVE9_TIDBCLOUD_PRIVATE_KEY`. Provider
-  configuration requires an explicit HTTPS `DRIVE9_BASE` and
-  `DRIVE9_E2E_IMAGE_EXTRACT_API_BASE`,
-  `DRIVE9_E2E_IMAGE_EXTRACT_API_KEY`, and `DRIVE9_E2E_IMAGE_EXTRACT_MODEL`.
+  with `AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY` / `AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY`. Provider
+  configuration requires an explicit HTTPS `AGENT_DRIVE_BASE` and
+  `AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_BASE`,
+  `AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_KEY`, and `AGENT_DRIVE_E2E_IMAGE_EXTRACT_MODEL`.
   The config PUT performs a real validation request before storing the config,
   and the uploaded fixture causes a second provider request in the image
   worker. The custom prompt fixes the attribute key `e2e_marker`; its value is
@@ -352,18 +339,18 @@ FUSE_PROFILE=coding-agent-extent RUN_FUSE_ALL_WORKLOADS=1 \
   `CURL_CONNECT_TIMEOUT_S=10` and `CURL_MAX_TIME_S=120` by default. Before
   storing a valid provider config, the test verifies that an invalid API key
   and an unreachable API base are rejected without changing the tenant's
-  config. Override `DRIVE9_E2E_UNREACHABLE_API_BASE` only when the default
+  config. Override `AGENT_DRIVE_E2E_UNREACHABLE_API_BASE` only when the default
   public, closed-port endpoint is unsuitable.
 - `video-extract-config-smoke-test.sh` requires a caller-provided MP4 through
-  `DRIVE9_E2E_VIDEO_FIXTURE_PATH` and a visible fixture fact through
-  `DRIVE9_E2E_VIDEO_EXPECTED_MARKER`. It requires an explicit HTTPS
-  `DRIVE9_BASE` and initial `source=none`, rejects a marker already present in
+  `AGENT_DRIVE_E2E_VIDEO_FIXTURE_PATH` and a visible fixture fact through
+  `AGENT_DRIVE_E2E_VIDEO_EXPECTED_MARKER`. It requires an explicit HTTPS
+  `AGENT_DRIVE_BASE` and initial `source=none`, rejects a marker already present in
   its prompt, sets `protocol:openai`, validates masked config output, uploads by
   the multipart protocol, polls `semantic_text` for model-derived visual output
   containing that fixture fact, then disables the config and verifies that a
   subsequent upload remains empty.
 - `embedding-config-smoke-test.sh` requires an OpenAI-compatible model that
-  returns exactly 1024 dimensions, an explicit HTTPS `DRIVE9_BASE`, and an
+  returns exactly 1024 dimensions, an explicit HTTPS `AGENT_DRIVE_BASE`, and an
   initial `source=none` config so the smoke proves the persisted tenant config
   is used rather than a process default. It can configure shared or native
   `fts_only` tenants; database auto-embedding tenants are rejected explicitly.
@@ -381,7 +368,7 @@ FUSE_PROFILE=coding-agent-extent RUN_FUSE_ALL_WORKLOADS=1 \
 - Semantic text recall and image-associated recall in `cli-smoke-test.sh` are off by default; set `RUN_CLI_SEMANTIC_CHECKS=1` to enable them.
 - API `POST /v1/sql` checks are off by default; set `RUN_SQL_CHECKS=1` to enable them.
 - CLI tenant fork checks are off by default; set `RUN_CLI_FORK_CHECKS=1` to enable them.
-- Image fixture path is `DRIVE9_IMAGE_FIXTURE_PATH` (default `e2e/fixtures/cat03.jpg`) and uses the repo-local fixture.
+- Image fixture path is `AGENT_DRIVE_IMAGE_FIXTURE_PATH` (default `e2e/fixtures/cat03.jpg`) and uses the repo-local fixture.
 - Large-file scenario is enabled by default (`RUN_LARGE_FILE=1`) and runs a multipart upload using checksum-bound presigned parts.
 - You can tune size with `LARGE_FILE_MB` (default `100`).
 - CLI smoke large-file size can be tuned with `CLI_LARGE_FILE_MB` (default `100`).
@@ -396,8 +383,8 @@ FUSE_PROFILE=coding-agent-extent RUN_FUSE_ALL_WORKLOADS=1 \
 - FUSE concurrency workload knobs are `FUSE_CONCURRENCY_WORKERS`, `FUSE_CONCURRENCY_FILES_PER_WORKER`, `FUSE_CONCURRENCY_READER_WORKERS`, `FUSE_CONCURRENCY_PAYLOAD_KB`, `FUSE_CONCURRENCY_TIMEOUT_S`, and `FUSE_CONCURRENCY_KEEP_ARTIFACTS`.
 - FUSE POSIX/fsx workload knobs are `FUSE_POSIX_FSX_OPS`, `FUSE_POSIX_FSX_MAX_BYTES`, `FUSE_POSIX_FSX_SEED`, `FUSE_POSIX_FSX_TIMEOUT_S`, and `FUSE_POSIX_FSX_KEEP_ARTIFACTS`.
 - FUSE performance baseline knobs are `FUSE_PERF_SMALL_FILES`, `FUSE_PERF_SMALL_BYTES`, `FUSE_PERF_LARGE_MB`, `FUSE_PERF_READ_PASSES`, `FUSE_PERF_SQLITE_ROWS`, `FUSE_PERF_KEEP_ARTIFACTS`, `FUSE_PERF_ARTIFACT_DIR`, `FUSE_PERF_COMPARE_WARN_RATIO`, and `FUSE_PERF_COMPARE_FAIL_ON_REGRESSION`. The baseline records small-file, large-file, rollback-journal SQLite, WAL SQLite, and WAL checkpoint metrics; SQLite rows are read back as payload bytes and SHA-256 verified before metrics are accepted.
-- Layer filesystem knobs are `RUN_LAYER_FUSE_SMOKE`, `LAYER_FUSE_STRICT_PREREQS`, `LAYER_DIFF_TIMEOUT_S`, and `LAYER_DIFF_INTERVAL_S`. Point at any deployment with `DRIVE9_BASE`. `smoke-all.sh` defaults `RUN_LAYER_FUSE_SMOKE` from `RUN_FUSE_SMOKE`. FUSE mounts in these suites pass `--mode=fuse` (required on macOS, where `auto` is WebDAV).
-- When running `scripts/compare-fuse-performance-metrics.sh`, `FUSE_PERF_COMPARE_FAIL_ON_REGRESSION=1` makes any metric below `1 - FUSE_PERF_COMPARE_WARN_RATIO` fail the compare step after writing JSON/Markdown reports. Missing historical baselines, parameter mismatches, and legacy baselines missing newly added workloads still produce non-failing warnings; invalid current metrics, broken Drive9 compare configuration, malformed archived manifests, and structurally invalid baseline metrics fail closed.
+- Layer filesystem knobs are `RUN_LAYER_FUSE_SMOKE`, `LAYER_FUSE_STRICT_PREREQS`, `LAYER_DIFF_TIMEOUT_S`, and `LAYER_DIFF_INTERVAL_S`. Point at any deployment with `AGENT_DRIVE_BASE`. `smoke-all.sh` defaults `RUN_LAYER_FUSE_SMOKE` from `RUN_FUSE_SMOKE`. FUSE mounts in these suites pass `--mode=fuse` (required on macOS, where `auto` is WebDAV).
+- When running `scripts/compare-fuse-performance-metrics.sh`, `FUSE_PERF_COMPARE_FAIL_ON_REGRESSION=1` makes any metric below `1 - FUSE_PERF_COMPARE_WARN_RATIO` fail the compare step after writing JSON/Markdown reports. Missing historical baselines, parameter mismatches, and legacy baselines missing newly added workloads still produce non-failing warnings; invalid current metrics, broken Agent Drive compare configuration, malformed archived manifests, and structurally invalid baseline metrics fail closed.
 - `description-smoke-test.sh` remains a manual environment-specific run (Docker + Ollama or stub embedder). Full pjdfstest lives under `blackbox` (`community.pjdfstest`).
 - FUSE release-gate knobs are `FUSE_STRICT_PREREQS`, `RUN_FUSE_GIT_CLONE`, `FUSE_GIT_CLONE_URL`, `FUSE_GIT_CLONE_TIMEOUT_S`, `RUN_FUSE_UMOUNT_DURABLE`, `FUSE_UMOUNT_TIMEOUT`, `RUN_FUSE_LOG_AUDIT`, `RUN_FUSE_ALL_WORKLOADS`, `RUN_FUSE_SQLITE_CORRECTNESS`, `RUN_FUSE_SQLITE_COMMIT_SEQUENCE`, `RUN_FUSE_CONCURRENCY_STRESS`, `RUN_FUSE_POSIX_FSX`, `RUN_FUSE_PERFORMANCE_BASELINE`, and the FUSE correctness/SQLite/concurrency/POSIX/fsx/performance workload knobs. Set `RUN_FUSE_ALL_WORKLOADS=1` to default concurrency stress, POSIX/fsx, and performance baseline to enabled in one release-gate command; explicit per-workload env vars still take precedence.
 - `extent-rename-mixed-dir.sh` knobs are `EXTENT_E2E_PROFILE`, `EXTENT_E2E_PATTERNS`, `EXTENT_E2E_PAYLOAD_KB`, `EXTENT_E2E_DURABILITY`, `EXTENT_E2E_SQL_ORPHAN_CHECK`, and `EXTENT_E2E_KEEP_ARTIFACTS`. It is opt-in via `RUN_EXTENT_E2E=1` in `smoke-all.sh`.
@@ -405,9 +392,9 @@ FUSE_PROFILE=coding-agent-extent RUN_FUSE_ALL_WORKLOADS=1 \
 - Git workspace scenarios default to `agent_edit_add_commit,agent_patch_apply,sandbox_restore`; tune with `GIT_WORKSPACE_SCENARIOS`.
 - Git workspace file-count knobs are `GIT_WORKSPACE_EXISTING_FILES`, `GIT_WORKSPACE_NEW_FILES`, and `GIT_WORKSPACE_PATCH_FILES`.
 - Git workspace timeout knobs are `GIT_WORKSPACE_CLONE_TIMEOUT_S` and `GIT_WORKSPACE_GIT_TIMEOUT_S`.
-- Git workspace clone uses `drive9 git clone --fast --blobless --hydrate=${GIT_WORKSPACE_HYDRATE:-sync}` inside a `--profile=coding-agent` FUSE mount.
+- Git workspace clone uses `agent-drive git clone --fast --blobless --hydrate=${GIT_WORKSPACE_HYDRATE:-sync}` inside a `--profile=coding-agent` FUSE mount.
 - Git ops smoke uses `tools/git_fixture.py` to create a local bare remote, so it
-  is suitable for local `drive9-server` and does not depend on dev/prod tenant
+  is suitable for local `agent-drive-server` and does not depend on dev/prod tenant
   schema rollout. It runs the matrix from `GIT_OPS_PROFILES`
   (`coding-agent,portable`) and `GIT_OPS_CLONE_MODES`
   (`native,fast,blobless`).
@@ -418,9 +405,9 @@ FUSE_PROFILE=coding-agent-extent RUN_FUSE_ALL_WORKLOADS=1 \
   `GIT_OPS_CLONE_TIMEOUT_S`, `GIT_OPS_KEEP_ARTIFACTS`, and
   `GIT_OPS_TRACE_GIT`.
 - CLI source knobs are `CLI_SOURCE` (`build` or `official`), `CLI_RELEASE_BASE_URL`, and optional `CLI_RELEASE_VERSION`.
-- API upload-limit boundary check is enabled by default via `RUN_UPLOAD_LIMIT_BOUNDARY=1`. It defaults to `0` when `DRIVE9_API_KEY` is set (existing-tenant mode), because reserving `total_size` against an already-consumed quota can spuriously fail with 507.
+- API upload-limit boundary check is enabled by default via `RUN_UPLOAD_LIMIT_BOUNDARY=1`. It defaults to `0` when `AGENT_DRIVE_API_KEY` is set (existing-tenant mode), because reserving `total_size` against an already-consumed quota can spuriously fail with 507.
 - `UPLOAD_LIMIT_BYTES` controls the boundary value checked by API e2e (default `10737418240`).
-- CLI upload-limit boundary check is enabled by default via `RUN_CLI_UPLOAD_LIMIT_BOUNDARY=1`. It defaults to `0` when `DRIVE9_API_KEY` is set (existing-tenant mode), for the same reason as the API check.
+- CLI upload-limit boundary check is enabled by default via `RUN_CLI_UPLOAD_LIMIT_BOUNDARY=1`. It defaults to `0` when `AGENT_DRIVE_API_KEY` is set (existing-tenant mode), for the same reason as the API check.
 - `CLI_UPLOAD_LIMIT_BYTES` controls the boundary value checked by CLI e2e (default `10737418240`).
 - `fuse-smoke-test.sh` will `SKIP` when host prerequisites are missing (for example no `/dev/fuse`) unless `FUSE_STRICT_PREREQS=1`.
 - `fuse-release-gate.sh` is the strict FUSE release entry point and enables git clone/status/log, durable `umount --timeout` remount checks, mount-log audit, manifest read correctness, and SQLite rollback-journal correctness. Set `RUN_FUSE_ALL_WORKLOADS=1` to add concurrency stress, fsx-style POSIX coverage, and threshold-free performance metrics in one command. Set `RUN_FUSE_SQLITE_CORRECTNESS=0` to skip SQLite temporarily while diagnosing host-specific FUSE failures, `RUN_FUSE_CONCURRENCY_STRESS=1` to add bounded concurrency stress, `RUN_FUSE_POSIX_FSX=1` to add fsx-style POSIX coverage, or `RUN_FUSE_PERFORMANCE_BASELINE=1` to add threshold-free performance metrics.

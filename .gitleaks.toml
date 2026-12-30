@@ -4,7 +4,7 @@
 # that are demonstrably not credentials: a CLI test JWT fixture, documentation
 # placeholders, and the retired local-dev placeholder keys that remain in history.
 # The local provider no longer ships any key material — it generates a key pair
-# per installation (cmd/drive9-server/local_dev_keys.go).
+# per installation (cmd/agent-drive-server/local_dev_keys.go).
 #
 # Every expression is anchored with ^...$ so it matches a complete detected
 # secret; a longer credential that merely contains a fixture value is never
@@ -15,7 +15,7 @@
 #
 # Do not add real credentials here — rotate and remove them instead.
 
-title = "drive9 gitleaks config"
+title = "agent-drive gitleaks config"
 
 [extend]
 useDefault = true
@@ -45,7 +45,7 @@ description = "Non-secret placeholders and test fixtures"
 
 # Matched against the detected secret itself (gitleaks' default regexTarget).
 regexes = [
-    # cmd/drive9/cli/ctx_test.go: fake JWT used to assert masking/reveal.
+    # cmd/agent-drive/cli/ctx_test.go: fake JWT used to assert masking/reveal.
     "^eyJhbGciOiJIUzI1NiJ9\\.eyJncmFudF9pZCI6ImdydF8xIn0\\.signature$",
     # TiDB Cloud digest-auth placeholder pairs.
     # The scanner's match keeps the surrounding quotes, so they are optional here.

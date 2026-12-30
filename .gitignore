@@ -36,9 +36,8 @@ tmp/
 .codex-gocache/
 .codex-golangci-cache/
 .codex-gomodcache/
-/dat9
-/drive9
-/drive9-server
+/agent-drive
+/agent-drive-server
 .gstack/
 __pycache__/
 

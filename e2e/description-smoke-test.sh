@@ -2,7 +2,7 @@
 # description-smoke-test: file description feature smoke (self-contained stack).
 #
 # Starts TiDB + stub embedder (default) or Ollama, builds binaries, runs
-# drive9-server (provider=local), then checks description storage/embed/overwrite behavior.
+# agent-drive-server (provider=local), then checks description storage/embed/overwrite behavior.
 # Everything is cleaned up on exit.
 #
 # Prerequisites: Docker, Go, jq, mycli or mysql client.
@@ -29,7 +29,7 @@ STUB_PORT="${DESCRIPTION_STUB_PORT:-11435}"
 SERVER_PORT="${DESCRIPTION_SERVER_PORT:-9009}"
 SERVER_PID=""
 STUB_PID=""
-COMPOSE_PROJECT="drive9-desc-smoke"
+COMPOSE_PROJECT="agent-drive-desc-smoke"
 
 USE_LOCAL_OLLAMA="${USE_LOCAL_OLLAMA:-0}"
 USE_STUB_EMBEDDER="${USE_STUB_EMBEDDER:-1}"
@@ -81,7 +81,7 @@ cleanup() {
     docker rm -f "${COMPOSE_PROJECT}-ollama" 2>/dev/null || true
   fi
   if [ "$exit_code" -ne 0 ]; then
-    echo "failed (rc=$exit_code); server log: /tmp/drive9-server-desc-smoke.log" >&2
+    echo "failed (rc=$exit_code); server log: /tmp/agent-drive-server-desc-smoke.log" >&2
   fi
 }
 trap cleanup EXIT
@@ -116,10 +116,10 @@ wait_for_http() {
   info "$label ready (waited ${waited}s)"
 }
 
-echo "=== drive9 description-smoke-test ==="
+echo "=== agent-drive description-smoke-test ==="
 echo "USE_STUB_EMBEDDER=$USE_STUB_EMBEDDER USE_LOCAL_OLLAMA=$USE_LOCAL_OLLAMA"
 
-info "building drive9 binaries..."
+info "building agent-drive binaries..."
 cd "$PROJECT_ROOT"
 make build-cli build-server
 
@@ -135,9 +135,9 @@ sleep 2
 
 info "creating database..."
 if command -v mycli >/dev/null 2>&1; then
-  mycli --host 127.0.0.1 --port "$TIDB_PORT" -u root -e "CREATE DATABASE IF NOT EXISTS drive9_local;" 2>/dev/null
+  mycli --host 127.0.0.1 --port "$TIDB_PORT" -u root -e "CREATE DATABASE IF NOT EXISTS agent_drive_local;" 2>/dev/null
 elif command -v mysql >/dev/null 2>&1; then
-  mysql -h 127.0.0.1 -P "$TIDB_PORT" -u root -e "CREATE DATABASE IF NOT EXISTS drive9_local;" 2>/dev/null
+  mysql -h 127.0.0.1 -P "$TIDB_PORT" -u root -e "CREATE DATABASE IF NOT EXISTS agent_drive_local;" 2>/dev/null
 else
   echo "neither mycli nor mysql client found" >&2
   exit 1
@@ -172,56 +172,56 @@ else
   wait_for_http "http://127.0.0.1:${OLLAMA_PORT}" "Ollama API" 30
 fi
 
-info "starting drive9-server (provider=local)..."
-export DRIVE9_TENANT_PROVIDER="${DRIVE9_TENANT_PROVIDER:-local}"
-export DRIVE9_LOCAL_DSN="${DRIVE9_LOCAL_DSN:-root@tcp(127.0.0.1:${TIDB_PORT})/drive9_local?parseTime=true}"
-export DRIVE9_META_DSN="${DRIVE9_META_DSN:-$DRIVE9_LOCAL_DSN}"
-export DRIVE9_LOCAL_MYSQL_DSN="${DRIVE9_LOCAL_MYSQL_DSN:-$DRIVE9_LOCAL_DSN}"
-export DRIVE9_LOCAL_EMBEDDING_MODE=app
+info "starting agent-drive-server (provider=local)..."
+export AGENT_DRIVE_TENANT_PROVIDER="${AGENT_DRIVE_TENANT_PROVIDER:-local}"
+export AGENT_DRIVE_LOCAL_DSN="${AGENT_DRIVE_LOCAL_DSN:-root@tcp(127.0.0.1:${TIDB_PORT})/agent_drive_local?parseTime=true}"
+export AGENT_DRIVE_META_DSN="${AGENT_DRIVE_META_DSN:-$AGENT_DRIVE_LOCAL_DSN}"
+export AGENT_DRIVE_LOCAL_MYSQL_DSN="${AGENT_DRIVE_LOCAL_MYSQL_DSN:-$AGENT_DRIVE_LOCAL_DSN}"
+export AGENT_DRIVE_LOCAL_EMBEDDING_MODE=app
 
 if [ "$USE_STUB_EMBEDDER" = "1" ]; then
-  export DRIVE9_EMBED_API_BASE="${STUB_API_BASE}/v1"
-  export DRIVE9_EMBED_API_KEY=stub
-  export DRIVE9_EMBED_MODEL="stub-model"
-  export DRIVE9_EMBED_DIMENSIONS=1024
-  export DRIVE9_QUERY_EMBED_API_BASE="${STUB_API_BASE}/v1"
-  export DRIVE9_QUERY_EMBED_API_KEY=stub
-  export DRIVE9_QUERY_EMBED_MODEL="stub-model"
-  export DRIVE9_QUERY_EMBED_DIMENSIONS=1024
+  export AGENT_DRIVE_EMBED_API_BASE="${STUB_API_BASE}/v1"
+  export AGENT_DRIVE_EMBED_API_KEY=stub
+  export AGENT_DRIVE_EMBED_MODEL="stub-model"
+  export AGENT_DRIVE_EMBED_DIMENSIONS=1024
+  export AGENT_DRIVE_QUERY_EMBED_API_BASE="${STUB_API_BASE}/v1"
+  export AGENT_DRIVE_QUERY_EMBED_API_KEY=stub
+  export AGENT_DRIVE_QUERY_EMBED_MODEL="stub-model"
+  export AGENT_DRIVE_QUERY_EMBED_DIMENSIONS=1024
 else
-  export DRIVE9_EMBED_API_BASE="${OLLAMA_API_BASE}/v1"
-  export DRIVE9_EMBED_API_KEY=ollama
-  export DRIVE9_EMBED_MODEL="$OLLAMA_MODEL"
-  export DRIVE9_EMBED_DIMENSIONS="$EMBED_DIMS"
-  export DRIVE9_QUERY_EMBED_API_BASE="${OLLAMA_API_BASE}/v1"
-  export DRIVE9_QUERY_EMBED_API_KEY=ollama
-  export DRIVE9_QUERY_EMBED_MODEL="$OLLAMA_MODEL"
-  export DRIVE9_QUERY_EMBED_DIMENSIONS="$EMBED_DIMS"
+  export AGENT_DRIVE_EMBED_API_BASE="${OLLAMA_API_BASE}/v1"
+  export AGENT_DRIVE_EMBED_API_KEY=ollama
+  export AGENT_DRIVE_EMBED_MODEL="$OLLAMA_MODEL"
+  export AGENT_DRIVE_EMBED_DIMENSIONS="$EMBED_DIMS"
+  export AGENT_DRIVE_QUERY_EMBED_API_BASE="${OLLAMA_API_BASE}/v1"
+  export AGENT_DRIVE_QUERY_EMBED_API_KEY=ollama
+  export AGENT_DRIVE_QUERY_EMBED_MODEL="$OLLAMA_MODEL"
+  export AGENT_DRIVE_QUERY_EMBED_DIMENSIONS="$EMBED_DIMS"
 fi
 
-# The harness starts its own drive9-server; the metrics listener has a fixed
+# The harness starts its own agent-drive-server; the metrics listener has a fixed
 # default port that a concurrently running server may already hold, so keep it
 # off unless the caller asked for a specific address.
-export DRIVE9_METRICS_LISTEN="${DRIVE9_METRICS_LISTEN:-off}"
+export AGENT_DRIVE_METRICS_LISTEN="${AGENT_DRIVE_METRICS_LISTEN:-off}"
 
-export DRIVE9_SEMANTIC_WORKERS=1
-export DRIVE9_SEMANTIC_POLL_INTERVAL_MS=200
+export AGENT_DRIVE_SEMANTIC_WORKERS=1
+export AGENT_DRIVE_SEMANTIC_POLL_INTERVAL_MS=200
 
-"${PROJECT_ROOT}/bin/drive9-server" >/tmp/drive9-server-desc-smoke.log 2>&1 &
+"${PROJECT_ROOT}/bin/agent-drive-server" >/tmp/agent-drive-server-desc-smoke.log 2>&1 &
 SERVER_PID=$!
 
 waited=0
 while ! curl -sf "http://127.0.0.1:${SERVER_PORT}/healthz" >/dev/null 2>&1; do
   if [ "$waited" -ge "$POLL_TIMEOUT_S" ]; then
-    echo "timeout: drive9-server not ready within ${POLL_TIMEOUT_S}s" >&2
+    echo "timeout: agent-drive-server not ready within ${POLL_TIMEOUT_S}s" >&2
     exit 1
   fi
   sleep "$POLL_INTERVAL_S"
   waited=$((waited + POLL_INTERVAL_S))
 done
-info "drive9-server ready (waited ${waited}s)"
+info "agent-drive-server ready (waited ${waited}s)"
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:${SERVER_PORT}}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:${SERVER_PORT}}"
 PROVISION_JSON="$(curl -sS -X POST "${BASE}/v1/provision")"
 API_KEY="$(printf '%s' "$PROVISION_JSON" | jq -r '.api_key // empty')"
 TENANT_ID="$(printf '%s' "$PROVISION_JSON" | jq -r '.tenant_id // empty')"
@@ -229,7 +229,7 @@ if [ -z "$API_KEY" ] || [ -z "$TENANT_ID" ]; then
   echo "provision failed: $PROVISION_JSON" >&2
   exit 1
 fi
-TENANT_DB="drive9_$(printf '%s' "$TENANT_ID" | tr -d '-' | tr '[:upper:]' '[:lower:]')"
+TENANT_DB="agent_drive_$(printf '%s' "$TENANT_ID" | tr -d '-' | tr '[:upper:]' '[:lower:]')"
 waited=0
 while :; do
   state="$(curl -sS -H "Authorization: Bearer ${API_KEY}" "${BASE}/v1/status" | jq -r '.status // empty')"
@@ -244,7 +244,7 @@ while :; do
   waited=$((waited + POLL_INTERVAL_S))
 done
 
-CLI="${PROJECT_ROOT}/bin/drive9"
+CLI="${PROJECT_ROOT}/bin/agent-drive"
 DB_DSN="root@tcp(127.0.0.1:${TIDB_PORT})/${TENANT_DB}"
 
 if command -v mycli >/dev/null 2>&1; then

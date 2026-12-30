@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Verify local durable audio_extract_text flows against drive9-server (provider=local).
+"""Verify local durable audio_extract_text flows against agent-drive-server (provider=local).
 
 Exercises HTTP paths aligned with docs/impl/audio-extract-local-e2e-validation-impl.zh.md:
 
@@ -12,11 +12,11 @@ Exercises HTTP paths aligned with docs/impl/audio-extract-local-e2e-validation-i
   MVP closed set; server must have stub audio enabled for other scenarios)
 - Optional: `--expect-no-audio-tasks` for a server *without* audio runtime (upload  `.mp3` and assert no succeeded audio task)
 
-Requires TiDB auto-embedding + `DRIVE9_AUDIO_EXTRACT_ENABLED=true`.
+Requires TiDB auto-embedding + `AGENT_DRIVE_AUDIO_EXTRACT_ENABLED=true`.
 
-- **`--mode stub` (default)** — server must use `DRIVE9_AUDIO_EXTRACT_MODE=stub`. Uses a tiny
+- **`--mode stub` (default)** — server must use `AGENT_DRIVE_AUDIO_EXTRACT_MODE=stub`. Uses a tiny
   synthetic `.mp3`-like payload and asserts stub-shaped transcripts + grep on `transcript`.
-- **`--mode openai`** — server must use real ASR (`DRIVE9_AUDIO_EXTRACT_MODE=openai` + API config).
+- **`--mode openai`** — server must use real ASR (`AGENT_DRIVE_AUDIO_EXTRACT_MODE=openai` + API config).
   You must pass **`--audio-file`** with a real decodable audio file; transcripts are only
   asserted to be non-empty (no stub string match). Grep checks are skipped because wording
   is model-dependent.
@@ -268,7 +268,7 @@ class Verifier:
             payload=payload,
             headers={
                 "Content-Length": str(len(payload)),
-                "X-Dat9-Part-Checksums": ",".join(checksums),
+                "X-Agent-Drive-Part-Checksums": ",".join(checksums),
             },
         )
         if status == 202:
@@ -364,7 +364,7 @@ class Verifier:
             payload=payload,
             headers={
                 "Content-Length": str(len(payload)),
-                "X-Dat9-Part-Checksums": ",".join(checksums),
+                "X-Agent-Drive-Part-Checksums": ",".join(checksums),
             },
         )
         if st not in (200, 202):
@@ -424,7 +424,7 @@ def parse_args() -> argparse.Namespace:
         metavar="PATH",
         help="local audio file to upload when --mode=openai (must be decodable by your ASR)",
     )
-    p.add_argument("--base-url", default=DEFAULT_BASE_URL, help="drive9-server base URL")
+    p.add_argument("--base-url", default=DEFAULT_BASE_URL, help="agent-drive-server base URL")
     p.add_argument(
         "--timeout-seconds",
         type=float,
@@ -468,7 +468,7 @@ def parse_args() -> argparse.Namespace:
         "--expect-no-audio-tasks",
         action="store_true",
         help="only check runtime-off negative: PUT .mp3 then assert no audio_extract_text "
-        "(use a server started without DRIVE9_AUDIO_EXTRACT_ENABLED)",
+        "(use a server started without AGENT_DRIVE_AUDIO_EXTRACT_ENABLED)",
     )
     p.add_argument(
         "--settle-seconds",

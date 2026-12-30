@@ -25,19 +25,19 @@ fail_with_output() {
 common_env=(
   "PATH=$FAKE_BIN:$PATH"
   "CURL_CALLED_FILE=$CURL_CALLED_FILE"
-  DRIVE9_TIDBCLOUD_PUBLIC_KEY=dummy-public
-  DRIVE9_TIDBCLOUD_PRIVATE_KEY=dummy-private
-  DRIVE9_E2E_IMAGE_EXTRACT_API_BASE=https://provider.invalid/v1
-  DRIVE9_E2E_IMAGE_EXTRACT_API_KEY=dummy-image-key
-  DRIVE9_E2E_IMAGE_EXTRACT_MODEL=dummy-image-model
-  DRIVE9_E2E_VIDEO_EXTRACT_API_BASE=https://provider.invalid/v1
-  DRIVE9_E2E_VIDEO_EXTRACT_API_KEY=dummy-video-key
-  DRIVE9_E2E_VIDEO_EXTRACT_MODEL=dummy-video-model
-  DRIVE9_E2E_VIDEO_FIXTURE_PATH=/fixture-not-read-before-base-validation.mp4
-  DRIVE9_E2E_VIDEO_EXPECTED_MARKER=fixture-specific-marker
-  DRIVE9_E2E_EMBED_API_BASE=https://provider.invalid/v1
-  DRIVE9_E2E_EMBED_API_KEY=dummy-embed-key
-  DRIVE9_E2E_EMBED_MODEL=dummy-embed-model
+  AGENT_DRIVE_TIDBCLOUD_PUBLIC_KEY=dummy-public
+  AGENT_DRIVE_TIDBCLOUD_PRIVATE_KEY=dummy-private
+  AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_BASE=https://provider.invalid/v1
+  AGENT_DRIVE_E2E_IMAGE_EXTRACT_API_KEY=dummy-image-key
+  AGENT_DRIVE_E2E_IMAGE_EXTRACT_MODEL=dummy-image-model
+  AGENT_DRIVE_E2E_VIDEO_EXTRACT_API_BASE=https://provider.invalid/v1
+  AGENT_DRIVE_E2E_VIDEO_EXTRACT_API_KEY=dummy-video-key
+  AGENT_DRIVE_E2E_VIDEO_EXTRACT_MODEL=dummy-video-model
+  AGENT_DRIVE_E2E_VIDEO_FIXTURE_PATH=/fixture-not-read-before-base-validation.mp4
+  AGENT_DRIVE_E2E_VIDEO_EXPECTED_MARKER=fixture-specific-marker
+  AGENT_DRIVE_E2E_EMBED_API_BASE=https://provider.invalid/v1
+  AGENT_DRIVE_E2E_EMBED_API_KEY=dummy-embed-key
+  AGENT_DRIVE_E2E_EMBED_MODEL=dummy-embed-model
 )
 scripts=(
   e2e/image-extract-config-smoke-test.sh
@@ -46,40 +46,40 @@ scripts=(
 )
 http_bases=(
   http://127.0.0.1:9
-  http://k8s-dat9-dat9serv-d5e02e7d07-1645488597.ap-southeast-1.elb.amazonaws.com
+  http://agent-drive.example.com
 )
 
 for script in "${scripts[@]}"; do
   for base in "${http_bases[@]}"; do
     rm -f "$CURL_CALLED_FILE"
     output_file="$FAKE_BIN/output"
-    if env "${common_env[@]}" DRIVE9_BASE="$base" bash "$REPO_ROOT/$script" >"$output_file" 2>&1; then
-      fail_with_output "$output_file" "$script accepted insecure DRIVE9_BASE=$base"
+    if env "${common_env[@]}" AGENT_DRIVE_BASE="$base" bash "$REPO_ROOT/$script" >"$output_file" 2>&1; then
+      fail_with_output "$output_file" "$script accepted insecure AGENT_DRIVE_BASE=$base"
     fi
-    grep -q 'DRIVE9_BASE must use https://' "$output_file" || {
+    grep -q 'AGENT_DRIVE_BASE must use https://' "$output_file" || {
       fail_with_output "$output_file" "$script did not report the HTTPS requirement"
     }
     [ ! -e "$CURL_CALLED_FILE" ] || {
-      fail_with_output "$output_file" "$script called curl for insecure DRIVE9_BASE=$base"
+      fail_with_output "$output_file" "$script called curl for insecure AGENT_DRIVE_BASE=$base"
     }
   done
 
   rm -f "$CURL_CALLED_FILE"
   output_file="$FAKE_BIN/output"
-  if ! env -u DRIVE9_BASE "${common_env[@]}" bash "$REPO_ROOT/$script" >"$output_file" 2>&1; then
-    fail_with_output "$output_file" "$script did not skip successfully when DRIVE9_BASE was absent"
+  if ! env -u AGENT_DRIVE_BASE "${common_env[@]}" bash "$REPO_ROOT/$script" >"$output_file" 2>&1; then
+    fail_with_output "$output_file" "$script did not skip successfully when AGENT_DRIVE_BASE was absent"
   fi
   grep -q '^SKIP:' "$output_file" || {
-    fail_with_output "$output_file" "$script did not report SKIP when DRIVE9_BASE was absent"
+    fail_with_output "$output_file" "$script did not report SKIP when AGENT_DRIVE_BASE was absent"
   }
   [ ! -e "$CURL_CALLED_FILE" ] || {
-    fail_with_output "$output_file" "$script called curl when DRIVE9_BASE was absent"
+    fail_with_output "$output_file" "$script called curl when AGENT_DRIVE_BASE was absent"
   }
 done
 
 rm -f "$CURL_CALLED_FILE"
 output_file="$FAKE_BIN/output"
-if env "${common_env[@]}" DRIVE9_BASE=https://drive9.invalid DRIVE9_E2E_VIDEO_EXPECTED_MARKER=ViDeO \
+if env "${common_env[@]}" AGENT_DRIVE_BASE=https://agent-drive.invalid AGENT_DRIVE_E2E_VIDEO_EXPECTED_MARKER=ViDeO \
   bash "$REPO_ROOT/e2e/video-extract-config-smoke-test.sh" >"$output_file" 2>&1; then
   fail_with_output "$output_file" "video smoke accepted a marker present in its prompt"
 fi

@@ -9,7 +9,7 @@ from harness.module_base import BaseModule
 
 
 class JuiceFSRandomStress(BaseModule):
-    description = "JuiceFS-inspired concurrent create/read/rename/remove stress, rewritten for Drive9 FUSE."
+    description = "JuiceFS-inspired concurrent create/read/rename/remove stress, rewritten for Agent Drive FUSE."
     labels = ("stress", "juicefs", "functional")
     timeout = 1200
 

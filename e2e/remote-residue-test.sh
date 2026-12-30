@@ -31,7 +31,7 @@ report() {
   fi
 }
 
-# Mock drive9: each stat call consumes the next scripted outcome; once the
+# Mock agent-drive: each stat call consumes the next scripted outcome; once the
 # script is exhausted the first outcome ("exists") repeats. The call
 # counter lives in a state file because remote_root_not_found captures the
 # command output in a subshell, where in-memory counters would not survive.
@@ -45,9 +45,9 @@ mock_call_count() {
   cat "$MOCK_STATE" 2>/dev/null || echo 0
 }
 
-drive9() {
+agent-drive() {
   if [ "${1:-}" != "fs" ] || [ "${2:-}" != "stat" ]; then
-    echo "unexpected drive9 invocation: $*" >&2
+    echo "unexpected agent-drive invocation: $*" >&2
     return 99
   fi
   local idx outcome

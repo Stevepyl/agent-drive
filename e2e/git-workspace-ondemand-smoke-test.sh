@@ -16,14 +16,14 @@
 # reused tenant may already have other roots' entries; never require global 404).
 #
 # Usage:
-#   DRIVE9_BASE=http://127.0.0.1:9009 DRIVE9_API_KEY=<provisioned-jwt> \
+#   AGENT_DRIVE_BASE=http://127.0.0.1:9009 AGENT_DRIVE_API_KEY=<provisioned-jwt> \
 #     bash e2e/git-workspace-ondemand-smoke-test.sh
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-20}"
@@ -32,7 +32,7 @@ FUSE_MOUNT_ROOT="${FUSE_MOUNT_ROOT:-/tmp}"
 FUSE_UMOUNT_TIMEOUT="${FUSE_UMOUNT_TIMEOUT:-60s}"
 FUSE_STRICT_PREREQS="${FUSE_STRICT_PREREQS:-0}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 GIT_ONDEMAND_CLONE_TIMEOUT_S="${GIT_ONDEMAND_CLONE_TIMEOUT_S:-180}"
 GIT_ONDEMAND_GIT_TIMEOUT_S="${GIT_ONDEMAND_GIT_TIMEOUT_S:-120}"
@@ -140,13 +140,13 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   detect_release_target || return 1
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" | tr -d '[:space:]')
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" | tr -d '[:space:]')
   fi
   if [ -z "$target_version" ]; then
     echo "failed to resolve release version from $CLI_RELEASE_BASE_URL/version" >&2
     return 1
   fi
-  curl -fsSL "$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
+  curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
   chmod +x "$CLI_BIN"
 }
 
@@ -279,7 +279,7 @@ wait_mount_log_ready() {
   local log_file="$1"
   local deadline=$(( $(date +%s) + MOUNT_READY_TIMEOUT_S ))
   while :; do
-    if [ -f "$log_file" ] && grep -q "drive9: mounted on " "$log_file"; then
+    if [ -f "$log_file" ] && grep -q "agent-drive: mounted on " "$log_file"; then
       return 0
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
@@ -301,14 +301,14 @@ force_unmount() {
   esac
 }
 
-drive9() {
-  env DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" HOME="$CLI_HOME" "$CLI_BIN" "$@"
+agent-drive() {
+  env AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" HOME="$CLI_HOME" "$CLI_BIN" "$@"
 }
 
-drive9_with_timeout() {
+agent_drive_with_timeout() {
   local seconds="$1"
   shift
-  run_with_timeout "$seconds" env DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" HOME="$CLI_HOME" "$CLI_BIN" "$@"
+  run_with_timeout "$seconds" env AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" HOME="$CLI_HOME" "$CLI_BIN" "$@"
 }
 
 git_cmd() {
@@ -324,7 +324,7 @@ start_mount() {
   MOUNT_LOG="$mount_log"
   mkdir -p "$MOUNT_POINT" "$local_root"
   {
-    echo "=== drive9 git ondemand mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive git ondemand mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
     echo "remote_root=$remote_root"
     echo "mount_point=$MOUNT_POINT"
     echo "local_root=$local_root"
@@ -333,7 +333,7 @@ start_mount() {
   local perf_dir="${mount_log%.log}.perf"
   # --perf-dir enables fusePerfCounters (via PerfSamplesPath), which emits
   # git_workspace refresh= / forced_refresh= on shutdown.
-  drive9 mount --foreground --mode=fuse --profile "${FUSE_PROFILE:-coding-agent}" \
+  agent-drive mount --foreground --mode=fuse --profile "${FUSE_PROFILE:-coding-agent}" \
     --local-root "$local_root" \
     --durability=interactive \
     --no-auto-unpack \
@@ -362,7 +362,7 @@ start_mount() {
 stop_mount() {
   set +e
   if [ -n "${MOUNT_POINT:-}" ] && is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" --no-auto-pack "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" --no-auto-pack "$MOUNT_POINT" >/dev/null 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
     if is_mounted "$MOUNT_POINT"; then
       force_unmount "$MOUNT_POINT"
@@ -373,7 +373,7 @@ stop_mount() {
     # Wait for perf summary (printed late in OnUnmount after drain/checkpoint).
     local i
     for i in $(seq 1 40); do
-      if [ -n "${MOUNT_LOG:-}" ] && [ -f "$MOUNT_LOG" ] && grep -q "drive9: perf git_workspace refresh=" "$MOUNT_LOG"; then
+      if [ -n "${MOUNT_LOG:-}" ] && [ -f "$MOUNT_LOG" ] && grep -q "agent-drive: perf git_workspace refresh=" "$MOUNT_LOG"; then
         break
       fi
       if ! kill -0 "$MOUNT_PID" >/dev/null 2>&1; then
@@ -385,10 +385,10 @@ stop_mount() {
     wait "$MOUNT_PID" >/dev/null 2>&1 || true
   fi
   # Extra log-flush window if the process already exited without a visible line yet.
-  if [ -n "${MOUNT_LOG:-}" ] && [ -f "$MOUNT_LOG" ] && ! grep -q "drive9: perf git_workspace refresh=" "$MOUNT_LOG"; then
+  if [ -n "${MOUNT_LOG:-}" ] && [ -f "$MOUNT_LOG" ] && ! grep -q "agent-drive: perf git_workspace refresh=" "$MOUNT_LOG"; then
     local j
     for j in 1 2 3 4 5 6; do
-      if grep -q "drive9: perf git_workspace refresh=" "$MOUNT_LOG"; then
+      if grep -q "agent-drive: perf git_workspace refresh=" "$MOUNT_LOG"; then
         break
       fi
       sleep 0.5
@@ -402,7 +402,7 @@ stop_mount() {
 dump_mount_log() {
   local log_file="$1"
   if [ -f "$log_file" ]; then
-    echo "=== drive9 mount log: $log_file ==="
+    echo "=== agent-drive mount log: $log_file ==="
     cat "$log_file"
   fi
 }
@@ -429,7 +429,7 @@ log_path = sys.argv[1]
 refresh = forced = None
 with open(log_path, "r", errors="replace") as handle:
     for line in handle:
-        m = re.search(r"drive9: perf git_workspace refresh=(\d+) forced_refresh=(\d+)", line)
+        m = re.search(r"agent-drive: perf git_workspace refresh=(\d+) forced_refresh=(\d+)", line)
         if m:
             refresh, forced = int(m.group(1)), int(m.group(2))
 if refresh is None:
@@ -589,10 +589,10 @@ list_count_for_root() {
   '
 }
 
-# Stat index revision via ?stat=1 (prefer over HEAD; some .drive9 paths hang).
+# Stat index revision via ?stat=1 (prefer over HEAD; some .agent-drive paths hang).
 # Prints "code revision" (revision empty when missing/404).
 fetch_remote_index_stat_rev() {
-  local url="$BASE/v1/fs/.drive9/git-workspaces/index.json?stat=1"
+  local url="$BASE/v1/fs/.agent-drive/git-workspaces/index.json?stat=1"
   local body_file code rev
   body_file="$(mktemp)"
   code=$(curl -sS --max-time 15 -o "$body_file" -w "%{http_code}" \
@@ -608,13 +608,13 @@ fetch_remote_index_stat_rev() {
 
 # Rewrite remote index removing entries under remote_root.
 # API DELETE alone does not maintain the index; empty/filtered index is required
-# for AC5 remount → DORMANT (refresh=0). Uses X-Dat9-Expected-Revision CAS
+# for AC5 remount → DORMANT (refresh=0). Uses X-Agent-Drive-Expected-Revision CAS
 # (same contract as client.WriteCtxConditionalWithRevision); 409 → retry.
 # Fails hard if entries for this root remain after the last attempt.
 rewrite_index_without_root() {
   local remote_root="$1"
   local attempt code body new_body url put_code remaining rev stat_out
-  url="$BASE/v1/fs/.drive9/git-workspaces/index.json"
+  url="$BASE/v1/fs/.agent-drive/git-workspaces/index.json"
   for attempt in 1 2 3 4 5 6; do
     stat_out=$(fetch_remote_index_stat_rev)
     code=$(printf '%s' "$stat_out" | awk '{print $1}')
@@ -662,7 +662,7 @@ rewrite_index_without_root() {
       put_code=$(curl -sS --max-time 30 -o /dev/null -w "%{http_code}" -X PUT \
         -H "Authorization: Bearer $API_KEY" \
         -H "Content-Type: application/json" \
-        -H "X-Dat9-Expected-Revision: $rev" \
+        -H "X-Agent-Drive-Expected-Revision: $rev" \
         -d "$new_body" \
         "$url" || printf '000')
     else
@@ -744,7 +744,7 @@ wait_path_has_fixture_readme() {
   local path="$1"
   local i
   for i in $(seq 1 40); do
-    if [ -f "$path" ] && grep -q "Drive9 fixture" "$path" 2>/dev/null; then
+    if [ -f "$path" ] && grep -q "Agent Drive fixture" "$path" 2>/dev/null; then
       return 0
     fi
     # Poke the directory so on-demand git layer can arm/list if index is present.
@@ -778,8 +778,8 @@ prepare_fixture() {
 
 configure_git_identity() {
   local repo="$1"
-  git_cmd -C "$repo" config user.email "drive9-e2e@example.test" || return
-  git_cmd -C "$repo" config user.name "Drive9 E2E" || return
+  git_cmd -C "$repo" config user.email "agent-drive-e2e@example.test" || return
+  git_cmd -C "$repo" config user.name "Agent Drive E2E" || return
 }
 
 assert_repo_ready() {
@@ -792,7 +792,7 @@ assert_repo_ready() {
 
 assert_fixture_readme() {
   local repo="$1"
-  grep -q "Drive9 fixture" "$repo/README.md"
+  grep -q "Agent Drive fixture" "$repo/README.md"
 }
 
 # Generate FS activity that would previously have driven ~1 ListGitWorkspaces/s.
@@ -839,11 +839,11 @@ armed_idle_fs_activity() {
   done
 }
 
-# GET /.drive9/git-workspaces/index.json — 200 if present, 404 if missing.
+# GET /.agent-drive/git-workspaces/index.json — 200 if present, 404 if missing.
 # Prefer GET over HEAD: some deployments hang or omit status on HEAD for
-# missing/.drive9 paths. Always bound curl with --max-time.
+# missing/.agent-drive paths. Always bound curl with --max-time.
 stat_remote_index() {
-  local url="$BASE/v1/fs/.drive9/git-workspaces/index.json"
+  local url="$BASE/v1/fs/.agent-drive/git-workspaces/index.json"
   local code
   code=$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" -X GET \
     -H "Authorization: Bearer $API_KEY" "$url" || printf '000')
@@ -851,7 +851,7 @@ stat_remote_index() {
 }
 
 fetch_remote_index_body() {
-  local url="$BASE/v1/fs/.drive9/git-workspaces/index.json"
+  local url="$BASE/v1/fs/.agent-drive/git-workspaces/index.json"
   curl -sS --max-time 15 -H "Authorization: Bearer $API_KEY" "$url" || true
 }
 
@@ -878,7 +878,7 @@ cleanup() {
   # Existing-tenant CI accumulates timestamped remote trees; always
   # best-effort delete the suite RemoteRoot when API credentials are known.
   if [ -n "${API_KEY:-}" ] && [ -n "${REMOTE_ROOT:-}" ] && [ -n "${CLI_BIN:-}" ] && [ -x "${CLI_BIN:-}" ]; then
-    drive9 fs rm -r --force ":$REMOTE_ROOT" >/dev/null 2>&1 || \
+    agent-drive fs rm -r --force ":$REMOTE_ROOT" >/dev/null 2>&1 || \
       curl -sS --max-time 60 -o /dev/null -X DELETE \
         -H "Authorization: Bearer $API_KEY" \
         "$BASE/v1/fs${REMOTE_ROOT}?recursive=true" >/dev/null 2>&1 || true
@@ -899,7 +899,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== drive9 git-workspace on-demand discovery e2e ==="
+echo "=== agent-drive git-workspace on-demand discovery e2e ==="
 echo "BASE=$BASE"
 echo "CLI_SOURCE=$CLI_SOURCE"
 echo "DORMANT_ACTIVITY_LOOPS=$GIT_ONDEMAND_DORMANT_ACTIVITY_LOOPS"
@@ -915,13 +915,13 @@ if [ "$CLI_SOURCE" = "build" ]; then
 fi
 precheck_fuse
 
-RUN_ROOT="$(mktemp -d "${FUSE_MOUNT_ROOT}/drive9-git-ondemand.XXXXXX")"
+RUN_ROOT="$(mktemp -d "${FUSE_MOUNT_ROOT}/agent-drive-git-ondemand.XXXXXX")"
 CLI_HOME="$RUN_ROOT/home"
 mkdir -p "$CLI_HOME"
 
-if [ -n "$DRIVE9_API_KEY" ]; then
-  API_KEY="$DRIVE9_API_KEY"
-  echo "[1] use provided DRIVE9_API_KEY"
+if [ -n "$AGENT_DRIVE_API_KEY" ]; then
+  API_KEY="$AGENT_DRIVE_API_KEY"
+  echo "[1] use provided AGENT_DRIVE_API_KEY"
 else
   echo "[1] provision tenant"
   resp=$(curl_body_code POST "$BASE/v1/provision")
@@ -934,15 +934,15 @@ fi
 echo "[2] wait tenant active"
 check_cmd "tenant becomes active" wait_tenant_active
 
-echo "[3] prepare drive9 cli"
-check_cmd "prepare drive9 cli" prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+echo "[3] prepare agent-drive cli"
+check_cmd "prepare agent-drive cli" prepare_cli_binary
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
 echo "[4] prepare local git fixture"
 check_cmd "local git fixture ready" prepare_fixture
 
 REMOTE_ROOT="/git-ondemand-$(date -u '+%Y%m%dT%H%M%SZ')-$$"
-check_cmd "create remote root" drive9 fs mkdir ":$REMOTE_ROOT"
+check_cmd "create remote root" agent-drive fs mkdir ":$REMOTE_ROOT"
 
 # ---------------------------------------------------------------------------
 # Scenario A — G0: no workspace under this RemoteRoot → zero ListGitWorkspaces
@@ -972,7 +972,7 @@ log_b="$RUN_ROOT/mount-b.log"
 check_cmd "B mount starts" start_mount "$mount_b" "$local_b" "$log_b" "$REMOTE_ROOT"
 repo_b="$mount_b/repo-main"
 check_cmd "B clone --fast" \
-  drive9_with_timeout "$GIT_ONDEMAND_CLONE_TIMEOUT_S" git clone --fast --hydrate=off "$FIXTURE_URL" "$repo_b"
+  agent_drive_with_timeout "$GIT_ONDEMAND_CLONE_TIMEOUT_S" git clone --fast --hydrate=off "$FIXTURE_URL" "$repo_b"
 check_cmd "B repo ready after --fast" wait_repo_git_ready "$repo_b"
 check_cmd "B fixture README readable via git layer" wait_path_has_fixture_readme "$repo_b/README.md"
 # Next FS ops should keep using git layer without errors.
@@ -1034,7 +1034,7 @@ check_cmd "D mount starts" start_mount "$mount_d" "$local_d" "$log_d" "$REMOTE_R
 repo_d1="$mount_d/repo-d1"
 repo_d2="$mount_d/repo-d2"
 check_cmd "D first clone --fast" \
-  drive9_with_timeout "$GIT_ONDEMAND_CLONE_TIMEOUT_S" git clone --fast --hydrate=off "$FIXTURE_URL" "$repo_d1"
+  agent_drive_with_timeout "$GIT_ONDEMAND_CLONE_TIMEOUT_S" git clone --fast --hydrate=off "$FIXTURE_URL" "$repo_d1"
 check_cmd "D first repo ready" wait_repo_git_ready "$repo_d1"
 # Touch FS so first arm list is definitely done; then short ordinary idle (no .git).
 ls -la "$repo_d1" >/dev/null
@@ -1049,7 +1049,7 @@ else
 fi
 check_ge "D ListGitWorkspaces >=1 after first --fast" "$ws_after_first" "1"
 check_cmd "D second clone --fast (new root)" \
-  drive9_with_timeout "$GIT_ONDEMAND_CLONE_TIMEOUT_S" git clone --fast --hydrate=off "$FIXTURE_URL" "$repo_d2"
+  agent_drive_with_timeout "$GIT_ONDEMAND_CLONE_TIMEOUT_S" git clone --fast --hydrate=off "$FIXTURE_URL" "$repo_d2"
 check_cmd "D second repo ready" wait_repo_git_ready "$repo_d2"
 # Force path resolution after second arm marker so pendingForce actually fires.
 ls -la "$repo_d2" >/dev/null
@@ -1125,7 +1125,7 @@ stop_mount
 check_refresh_eq "F AC5 zero git_workspace refresh after cleanup remount" "$log_f" "0"
 
 echo
-echo "=== drive9 git-workspace on-demand e2e result ==="
+echo "=== agent-drive git-workspace on-demand e2e result ==="
 echo "TOTAL=$TOTAL PASS=$PASS FAIL=$FAIL"
 echo "artifacts=$RUN_ROOT"
 

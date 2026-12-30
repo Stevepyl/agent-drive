@@ -17,8 +17,8 @@ from typing import Any
 from harness.core import BlackboxError, Context, ModuleSkip, env_flag, env_value, progress, stable_bytes, write_json
 from harness.module_base import BaseModule, module_config
 
-# Durability label -> drive9 mount --durability value.
-# The customer document speaks of "writeback" and "write-sync"; drive9's
+# Durability label -> agent-drive mount --durability value.
+# The customer document speaks of "writeback" and "write-sync"; agent-drive's
 # durability flag uses "auto" (writeback write policy) and "write-sync".
 DURABILITY_WRITEBACK = "auto"
 DURABILITY_WRITE_SYNC = "write-sync"
@@ -39,7 +39,7 @@ class CustomCase2(BaseModule):
       + write-sync, across 100MB/1k, 1GB/10k, 10GB/100k scale tiers.
     - File-lock current-behavior probe.
     - Extra case: clone+build time of a vite+react+tailwind GitHub repo under
-      local disk, drive9 FUSE writeback, and drive9 FUSE write-sync, each
+      local disk, agent-drive FUSE writeback, and agent-drive FUSE write-sync, each
       crossed with coding-agent and none profiles.
     """
 
@@ -48,9 +48,9 @@ class CustomCase2(BaseModule):
         "multi-session shared workspace, read/write consistency, cache "
         "invalidation, write-sync small-file latency, 2MB routing, single-"
         "session TTL baselines, file-lock behavior, and a vite+react+tailwind "
-        "clone+build comparison across local disk / drive9 writeback / write-sync."
+        "clone+build comparison across local disk / agent-drive writeback / write-sync."
     )
-    labels = ("drive9", "custom", "case2", "performance", "fuse")
+    labels = ("agent-drive", "custom", "case2", "performance", "fuse")
     timeout = 7200
     report_profile = "customer"
     # Cached report markdown from the last run(), used by render_report().
@@ -1003,7 +1003,7 @@ class CustomCase2(BaseModule):
             "errors": corruption,
             "error_rate": corruption / max(1, count),
             "runs": 1,
-            "detail": "concurrent same-file writes are last-writer wins; Drive9 does not provide a distributed file lock; reads observe the latest committed content",
+            "detail": "concurrent same-file writes are last-writer wins; Agent Drive does not provide a distributed file lock; reads observe the latest committed content",
             **self.latency_summary([]),
         }
 
@@ -1065,7 +1065,7 @@ class CustomCase2(BaseModule):
             "mount_ms": mount_ms,
         }
         try:
-            manifest = handle.mountpoint / ".drive9-case2-dataset.json"
+            manifest = handle.mountpoint / ".agent-drive-case2-dataset.json"
             expected = {"scale": scale_id, "bytes": int(scale["bytes"]), "files": int(scale["files"])}
             if manifest.exists():
                 try:
@@ -2012,7 +2012,7 @@ class CustomCase2(BaseModule):
             "created_bytes": 0,
         }
         try:
-            manifest = handle.mountpoint / ".drive9-case2-single-dataset.json"
+            manifest = handle.mountpoint / ".agent-drive-case2-single-dataset.json"
             expected = {
                 "scale": scale_id,
                 "combo": combo_name,
@@ -2236,7 +2236,7 @@ class CustomCase2(BaseModule):
     def run_file_lock(
         self, ctx: Context, cfg: dict[str, Any], remote_base: str, raw_dir: Path, issues: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
-        """File lock: confirm current Drive9 behavior. We attempt POSIX flock
+        """File lock: confirm current Agent Drive behavior. We attempt POSIX flock
         on a file through two concurrent mounts and record whether locks are
         honored (cross-mount exclusion) or not. The case2 requirements state
         file lock is not a hard requirement — the report just needs to state
@@ -2315,7 +2315,7 @@ class CustomCase2(BaseModule):
                 "honored": bool(honored),
                 "detail": (
                     f"cross-mount POSIX flock {'is honored' if honored else 'is NOT honored'} "
-                    f"(excluded={excluded}/{attempts}); Drive9 FUSE does not provide a distributed file lock; "
+                    f"(excluded={excluded}/{attempts}); Agent Drive FUSE does not provide a distributed file lock; "
                     "local flock advisory locks may not propagate across separate mount instances"
                 ),
                 **self.latency_summary([]),
@@ -2329,7 +2329,7 @@ class CustomCase2(BaseModule):
         self, ctx: Context, cfg: dict[str, Any], remote_base: str, raw_dir: Path, issues: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
         """Extra case: compare clone+build time of a vite+react+tailwind repo
-        under {local disk, drive9 fuse writeback, drive9 fuse write-sync} x
+        under {local disk, agent-drive fuse writeback, agent-drive fuse write-sync} x
         {coding-agent, none} profiles."""
         rows: list[dict[str, Any]] = []
         repo = self.selected_extra_repo(ctx, cfg)
@@ -2769,7 +2769,7 @@ class CustomCase2(BaseModule):
             status_counts[str(row.get("status", ""))] = status_counts.get(str(row.get("status", "")), 0) + 1
         sections_present = {row.get("section") for row in rows}
         lines = [
-            "# Drive9 Case2 Shared-Storage Performance Report",
+            "# Agent Drive Case2 Shared-Storage Performance Report",
             "",
             f"- Session: `{ctx.session}`",
             f"- Result dir: `{ctx.result_dir}`",
@@ -2778,12 +2778,12 @@ class CustomCase2(BaseModule):
             "",
             "## Executive Summary",
             "",
-            "- Multi-session shared workspace: drive9 supports multiple agents mounting the same workspace; cross-mount visibility and concurrent distinct-file workloads are validated.",
+            "- Multi-session shared workspace: agent-drive supports multiple agents mounting the same workspace; cross-mount visibility and concurrent distinct-file workloads are validated.",
             "- 2MB small-file read/write: files below 2MB route through the TiDB/db9 path; latency deltas across the 2MB boundary confirm the routing split.",
             "- Write-sync: small-file write latency under write-sync durability is measured for files up to 2MB.",
             "- Cache invalidation: read cost after another session writes (dir list refresh, stat refresh, read refresh) is measured.",
             "- Single-session: infinite-TTL read + writeback and infinite-TTL read + write-sync baselines are recorded across scale tiers.",
-            "- Extra: a vite+react+tailwind repo clone+build is compared across local disk / drive9 writeback / drive9 write-sync x coding-agent / none profiles.",
+            "- Extra: a vite+react+tailwind repo clone+build is compared across local disk / agent-drive writeback / agent-drive write-sync x coding-agent / none profiles.",
             "",
             "## Requirement Coverage",
             "",
@@ -2961,10 +2961,10 @@ class CustomCase2(BaseModule):
                 "",
                 "- `multi_session_shared` mounts N agents on the same remote workspace with isolated cache dirs; it validates shared-read concurrency.",
                 "- `cross_visibility` uses separate writer/reader mounts and caches; visibility latency is the time until the reader observes the writer's new content.",
-                "- `concurrent_same_file` documents last-writer-wins behavior; Drive9 does not provide a distributed file lock (see `file_lock` section).",
+                "- `concurrent_same_file` documents last-writer-wins behavior; Agent Drive does not provide a distributed file lock (see `file_lock` section).",
                 "- `routing_2mb` measures latency across the 2MB boundary; `tier` labels infer the small (TiDB/db9) vs large (S3) path.",
                 "- `single_session` uses `--read-cache-ttl 0` for infinite-TTL read; writeback uses `--durability auto`, write-sync uses `--durability write-sync`.",
-                "- `extra_clone_build` repo is vite+react+tailwind (cruip/tailwind-dashboard-template); local disk is the native baseline, FUSE writeback/write-sync use the drive9 mount.",
+                "- `extra_clone_build` repo is vite+react+tailwind (cruip/tailwind-dashboard-template); local disk is the native baseline, FUSE writeback/write-sync use the agent-drive mount.",
                 "- Rows with `timeout` or `error` are product/test-environment findings and are intentionally kept in the report instead of aborting the module.",
                 "",
             ]
@@ -3112,7 +3112,7 @@ class CustomCase2(BaseModule):
             "df": ["df", "-h"],
             "node": ["bash", "-lc", "node --version 2>/dev/null || true"],
             "pnpm": ["bash", "-lc", "pnpm --version 2>/dev/null || true"],
-            "drive9_version": [str(ctx.target.cli), "--version"],
+            "agent_drive_version": [str(ctx.target.cli), "--version"],
         }
         out: dict[str, str] = {}
         for name, command in commands.items():
@@ -3129,7 +3129,7 @@ class CustomCase2(BaseModule):
                 out[name] = proc.stdout
             except Exception as exc:
                 out[name] = str(exc)
-        out["drive9_server_url"] = getattr(ctx.target, "server_url", "")
+        out["agent_drive_server_url"] = getattr(ctx.target, "server_url", "")
         write_json(artifact / "environment.json", out)
 
     @staticmethod

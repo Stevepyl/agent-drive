@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Opt-in Drive9 FUSE POSIX/fsx-style gate.
+# Opt-in Agent Drive FUSE POSIX/fsx-style gate.
 #
 # This is intentionally smaller than full pjdfstest/LTP, but it exercises the
 # same class of semantics that routinely catch FUSE bugs: deterministic random
@@ -8,8 +8,8 @@
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-20}"
@@ -20,10 +20,10 @@ FUSE_UMOUNT_TIMEOUT="${FUSE_UMOUNT_TIMEOUT:-60s}"
 FUSE_POSIX_FSX_KEEP_ARTIFACTS="${FUSE_POSIX_FSX_KEEP_ARTIFACTS:-0}"
 FUSE_POSIX_FSX_OPS="${FUSE_POSIX_FSX_OPS:-160}"
 FUSE_POSIX_FSX_MAX_BYTES="${FUSE_POSIX_FSX_MAX_BYTES:-262144}"
-FUSE_POSIX_FSX_SEED="${FUSE_POSIX_FSX_SEED:-drive9-posix-fsx-v1}"
+FUSE_POSIX_FSX_SEED="${FUSE_POSIX_FSX_SEED:-agent-drive-posix-fsx-v1}"
 FUSE_POSIX_FSX_TIMEOUT_S="${FUSE_POSIX_FSX_TIMEOUT_S:-120}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 REQUEST_MAX_RETRIES="${REQUEST_MAX_RETRIES:-8}"
 REQUEST_RETRY_SLEEP_S="${REQUEST_RETRY_SLEEP_S:-2}"
@@ -111,13 +111,13 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   local unversioned_url versioned_url download_url
   detect_release_target || return 1
-  unversioned_url="$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
+  unversioned_url="${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" 2>/dev/null | tr -d '[:space:]' || true)
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" 2>/dev/null | tr -d '[:space:]' || true)
   fi
   download_url="$unversioned_url"
   if [ -n "$target_version" ]; then
-    versioned_url="$CLI_RELEASE_BASE_URL/drive9-$target_version-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
+    versioned_url="${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$target_version-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
     if curl -fsI "$versioned_url" >/dev/null 2>&1; then
       download_url="$versioned_url"
     fi
@@ -165,10 +165,10 @@ wait_mount_state() {
 
 start_mount() {
   {
-    echo "=== drive9 posix/fsx mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive posix/fsx mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
     echo "root_remote=$ROOT_REMOTE"
   } >>"$MOUNT_LOG"
-  drive9 mount --mode=fuse ${FUSE_PROFILE:+--profile} ${FUSE_PROFILE:+"$FUSE_PROFILE"} "$MOUNT_POINT" >>"$MOUNT_LOG" 2>&1 &
+  agent-drive mount --mode=fuse ${FUSE_PROFILE:+--profile} ${FUSE_PROFILE:+"$FUSE_PROFILE"} "$MOUNT_POINT" >>"$MOUNT_LOG" 2>&1 &
   MOUNT_PID="$!"
   if wait_mount_state mounted; then
     return 0
@@ -180,7 +180,7 @@ start_mount() {
 stop_mount() {
   set +e
   if [ -n "${MOUNT_POINT:-}" ] && is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
   fi
   if [ -n "${MOUNT_PID:-}" ] && kill -0 "$MOUNT_PID" >/dev/null 2>&1; then
@@ -193,7 +193,7 @@ stop_mount() {
 
 unmount_mount() {
   if is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
   fi
   wait_mount_state unmounted
   if [ -n "${MOUNT_PID:-}" ]; then
@@ -240,12 +240,12 @@ curl_body_code() {
 http_code() { printf '%s' "$1" | awk -F'__HTTP__' 'NF>1{print $2}' | tr -d '\n'; }
 json_body() { printf '%s' "$1" | sed '/__HTTP__/d'; }
 
-drive9_retry() {
+agent_drive_retry() {
   local attempt=1
   local out rc
   while :; do
     set +e
-    out=$(drive9 "$@" 2>&1)
+    out=$(agent-drive "$@" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -571,7 +571,7 @@ PY
   fi
 }
 
-echo "=== drive9 FUSE POSIX/fsx gate ==="
+echo "=== agent-drive FUSE POSIX/fsx gate ==="
 echo "BASE=$BASE"
 echo "CLI_SOURCE=$CLI_SOURCE"
 echo "FUSE_STRICT_PREREQS=$FUSE_STRICT_PREREQS"
@@ -605,9 +605,9 @@ require_positive_int FUSE_POSIX_FSX_MAX_BYTES "$FUSE_POSIX_FSX_MAX_BYTES"
 require_positive_int FUSE_POSIX_FSX_TIMEOUT_S "$FUSE_POSIX_FSX_TIMEOUT_S"
 
 echo "[1] provision tenant"
-if [ -n "$DRIVE9_API_KEY" ]; then
-  API_KEY="$DRIVE9_API_KEY"
-  check_eq "use provided DRIVE9_API_KEY" "true" "true"
+if [ -n "$AGENT_DRIVE_API_KEY" ]; then
+  API_KEY="$AGENT_DRIVE_API_KEY"
+  check_eq "use provided AGENT_DRIVE_API_KEY" "true" "true"
 else
   resp=$(curl_body_code POST "$BASE/v1/provision")
   code=$(http_code "$resp")
@@ -636,16 +636,16 @@ while :; do
 done
 check_eq "tenant becomes active" "$state" "active"
 
-echo "[3] prepare drive9 cli"
+echo "[3] prepare agent-drive cli"
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
-drive9() {
-  DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" "$CLI_BIN" "$@"
+agent-drive() {
+  AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" "$CLI_BIN" "$@"
 }
 
 TS="$(date +%s)"
-RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/drive9-fuse-posix-fsx-${TS}.XXXXXX")"
+RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/agent-drive-fuse-posix-fsx-${TS}.XXXXXX")"
 RUN_ID="$(basename "$RUN_ROOT")"
 MOUNT_POINT="$RUN_ROOT/mount"
 MOUNT_LOG="$RUN_ROOT/mount.log"
@@ -682,7 +682,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "[4] create remote root"
-drive9_retry fs mkdir "$ROOT_REMOTE" >/dev/null
+agent_drive_retry fs mkdir "$ROOT_REMOTE" >/dev/null
 check_eq "remote POSIX/fsx root" "$ROOT_REMOTE" "$ROOT_REMOTE"
 
 echo "[5] mount writable namespace"
@@ -700,7 +700,7 @@ if is_mounted "$MOUNT_POINT"; then
   check_cmd "unmount POSIX/fsx mount" unmount_mount
   MOUNT_PID=""
   mkdir -p "$REMOTE_SNAPSHOT"
-  drive9_retry fs cp -r ":$WORK_REMOTE" "$REMOTE_SNAPSHOT" >/dev/null
+  agent_drive_retry fs cp -r ":$WORK_REMOTE" "$REMOTE_SNAPSHOT" >/dev/null
   if [ -d "$REMOTE_SNAPSHOT/work" ]; then
     REMOTE_WORK_SNAPSHOT="$REMOTE_SNAPSHOT/work"
   else
@@ -710,7 +710,7 @@ if is_mounted "$MOUNT_POINT"; then
 fi
 
 echo "[8] cleanup remote fixture"
-drive9_retry fs rm -r "$ROOT_REMOTE" >/dev/null || true
+agent_drive_retry fs rm -r "$ROOT_REMOTE" >/dev/null || true
 
 echo "RESULT: $PASS/$TOTAL passed, $FAIL failed"
 exit "$FAIL"

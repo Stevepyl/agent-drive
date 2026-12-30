@@ -37,7 +37,7 @@ def ensure_fio(ctx: Context) -> str:
         )
     if candidate.exists() and os.access(candidate, os.X_OK):
         write_json(
-            root_dir / ".drive9-blackbox-dependency.json",
+            root_dir / ".agent-drive-blackbox-dependency.json",
             {"name": "fio", "source": "https://github.com/axboe/fio", "ref": ref, "license": "GPL-2.0-only"},
         )
         return str(candidate)

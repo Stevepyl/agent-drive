@@ -16,7 +16,7 @@ from suites.community.ltp_fs.deps import (
 
 
 class CommunityLTPFS(BaseModule):
-    description = "Run Linux Test Project filesystem tests with their work directory on Drive9 FUSE."
+    description = "Run Linux Test Project filesystem tests with their work directory on Agent Drive FUSE."
     labels = ("compatibility", "linux", "community")
     timeout = 1800
 

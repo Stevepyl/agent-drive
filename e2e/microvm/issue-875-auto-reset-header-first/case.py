@@ -28,7 +28,7 @@ def write_result(path, *, product, harness, fixture, checks, cleanup, error=""):
 def redact_tail(data, credential):
     text = data.decode("utf-8", errors="replace")[-1000:]
     text = text.replace(credential, "REDACTED")
-    return re.sub(r"drive9_[A-Za-z0-9_-]+", "REDACTED", text)
+    return re.sub(r"agent_drive_[A-Za-z0-9_-]+", "REDACTED", text)
 
 
 def trace_events(work_root):
@@ -142,15 +142,15 @@ def workload_metrics(work_root):
 
 
 def main():
-    request = json.loads(Path(os.environ["DRIVE9_E2E_REQUEST"]).read_text(encoding="utf-8"))
-    result_path = os.environ["DRIVE9_E2E_RESULT"]
+    request = json.loads(Path(os.environ["AGENT_DRIVE_E2E_REQUEST"]).read_text(encoding="utf-8"))
+    result_path = os.environ["AGENT_DRIVE_E2E_RESULT"]
     fixture = request.get("fixture_prefix", "")
     target = request.get("target_url", "").rstrip("/")
     credential = request.get("credential", "")
     case_root = Path(__file__).resolve().parent
-    drive9 = Path("/usr/local/bin/drive9")
+    agent_drive = Path("/usr/local/bin/agent-drive")
     workload = case_root / "bundle" / "fuse-s3-express-append-log.sh"
-    if not fixture or not target or not credential or not drive9.is_file() or not workload.is_file():
+    if not fixture or not target or not credential or not agent_drive.is_file() or not workload.is_file():
         write_result(
             result_path,
             product="unknown",
@@ -171,11 +171,11 @@ def main():
     env = os.environ.copy()
     env.update(
         {
-            "DRIVE9_BASE": target,
-            "DRIVE9_SERVER": target,
-            "DRIVE9_API_KEY": credential,
-            "DRIVE9_E2E_S3_EXPRESS_ENABLED": "1",
-            "DRIVE9_CLI_BIN": str(drive9),
+            "AGENT_DRIVE_BASE": target,
+            "AGENT_DRIVE_SERVER": target,
+            "AGENT_DRIVE_API_KEY": credential,
+            "AGENT_DRIVE_E2E_S3_EXPRESS_ENABLED": "1",
+            "AGENT_DRIVE_CLI_BIN": str(agent_drive),
             "HOME": str(wrapper_home),
             "XDG_CONFIG_HOME": str(wrapper_home / "xdg"),
             "FUSE_MOUNT_ROOT": str(work_root),
@@ -254,7 +254,7 @@ def main():
         cleanup_success = False
         for _ in range(3):
             cleanup_process = subprocess.run(
-                [str(drive9), "fs", "rm", "-r", ":" + remote_root],
+                [str(agent_drive), "fs", "rm", "-r", ":" + remote_root],
                 env=env,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,

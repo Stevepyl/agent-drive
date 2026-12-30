@@ -69,8 +69,8 @@ def module_config(ctx: Context, module_id: str) -> dict[str, Any]:
     The module directory is resolved in priority order:
     1. The ``_module_dir`` attribute set by ``discover_modules`` on each
        module instance (authoritative — handles ids with more dotted
-       segments than directory nesting, e.g. ``drive9.workflow.foo``
-       living under ``suites/drive9/foo/``).
+       segments than directory nesting, e.g. ``agent-drive.workflow.foo``
+       living under ``suites/agent_drive/foo/``).
     2. The registry attached to ``ctx.config`` (populated by the runner).
     3. A legacy split on the first dot (``group.rest`` → ``suites/group/rest``),
        kept as a last-resort fallback.

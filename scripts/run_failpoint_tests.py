@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Run all drive9 failpoint tests.
+"""Run all agent-drive failpoint tests.
 
 This script rewrites the repository with ``failpoint-ctl enable .``, discovers
 tests declared in ``*_failpoint_test.go`` files, runs only those tests with the
@@ -38,7 +38,7 @@ def main() -> int:
 
     exit_code = 0
     try:
-        if not env.get("DRIVE9_TEST_TIDB_DSN") and command_exists("podman"):
+        if not env.get("AGENT_DRIVE_TEST_TIDB_DSN") and command_exists("podman"):
             env = load_podman_test_env(repo_root, env)
         run([*FAILPOINT_CTL, "enable", "."], cwd=repo_root, env=env)
         for pkg, tests in sorted(tests_by_pkg.items()):

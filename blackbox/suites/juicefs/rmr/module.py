@@ -8,7 +8,7 @@ from harness.module_base import BaseModule
 
 
 class JuiceFSRmr(BaseModule):
-    description = "JuiceFS-inspired recursive remove workload, rewritten for Drive9 FUSE."
+    description = "JuiceFS-inspired recursive remove workload, rewritten for Agent Drive FUSE."
     labels = ("metadata", "juicefs", "functional")
     timeout = 900
 

@@ -14,7 +14,7 @@ from suites.community.pjdfstest.deps import ensure_pjdfstest
 
 
 class CommunityPjdfstest(BaseModule):
-    description = "Run pjdfstest on a Drive9 FUSE mount and report POSIX pass rate."
+    description = "Run pjdfstest on an Agent Drive FUSE mount and report POSIX pass rate."
     labels = ("compatibility", "posix", "community")
     timeout = 1800
 
@@ -134,7 +134,7 @@ class CommunityPjdfstest(BaseModule):
             anomaly = "no_test_summary"
         passed_cases = max(total_cases - failed_cases, 0)
         report: dict[str, Any] = {
-            "schema": "drive9-fuse-pjdfstest/v2",
+            "schema": "agent-drive-fuse-pjdfstest/v2",
             "rc": rc,
             "log": log_path,
             "total_files": total_files,

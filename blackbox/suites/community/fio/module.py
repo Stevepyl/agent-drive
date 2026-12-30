@@ -13,7 +13,7 @@ from suites.community.fio.deps import ensure_fio
 
 
 class CommunityFio(BaseModule):
-    description = "Run fio sequential and random I/O workloads on Drive9 FUSE."
+    description = "Run fio sequential and random I/O workloads on Agent Drive FUSE."
     labels = ("performance", "community")
     timeout = 900
 

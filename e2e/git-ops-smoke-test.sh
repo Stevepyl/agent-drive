@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Lightweight Drive9 Git smoke test for local e2e.
+# Lightweight Agent Drive Git smoke test for local e2e.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-20}"
@@ -14,7 +14,7 @@ FUSE_MOUNT_ROOT="${FUSE_MOUNT_ROOT:-/tmp}"
 FUSE_UMOUNT_TIMEOUT="${FUSE_UMOUNT_TIMEOUT:-60s}"
 FUSE_STRICT_PREREQS="${FUSE_STRICT_PREREQS:-0}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 GIT_OPS_PROFILES="${GIT_OPS_PROFILES:-${FUSE_PROFILE:-coding-agent,portable}}"
 GIT_OPS_CLONE_MODES="${GIT_OPS_CLONE_MODES:-native,fast,blobless}"
@@ -133,13 +133,13 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   detect_release_target || return 1
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" | tr -d '[:space:]')
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" | tr -d '[:space:]')
   fi
   if [ -z "$target_version" ]; then
     echo "failed to resolve release version from $CLI_RELEASE_BASE_URL/version" >&2
     return 1
   fi
-  curl -fsSL "$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
+  curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH" -o "$CLI_BIN"
   chmod +x "$CLI_BIN"
 }
 
@@ -283,7 +283,7 @@ wait_mount_log_ready() {
   local log_file="$1"
   local deadline=$(( $(date +%s) + MOUNT_READY_TIMEOUT_S ))
   while :; do
-    if [ -f "$log_file" ] && grep -q "drive9: mounted on " "$log_file"; then
+    if [ -f "$log_file" ] && grep -q "agent-drive: mounted on " "$log_file"; then
       return 0
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
@@ -305,14 +305,14 @@ force_unmount() {
   esac
 }
 
-drive9() {
-  env DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" HOME="$CLI_HOME" "$CLI_BIN" "$@"
+agent-drive() {
+  env AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" HOME="$CLI_HOME" "$CLI_BIN" "$@"
 }
 
-drive9_with_timeout() {
+agent_drive_with_timeout() {
   local seconds="$1"
   shift
-  run_with_timeout "$seconds" env DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" HOME="$CLI_HOME" "$CLI_BIN" "$@"
+  run_with_timeout "$seconds" env AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" HOME="$CLI_HOME" "$CLI_BIN" "$@"
 }
 
 git_cmd() {
@@ -338,7 +338,7 @@ start_mount() {
   MOUNT_LOG="$mount_log"
   mkdir -p "$MOUNT_POINT" "$local_root"
   {
-    echo "=== drive9 git ops mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive git ops mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
     echo "profile=$profile"
     echo "remote_root=$remote_root"
     echo "mount_point=$MOUNT_POINT"
@@ -366,7 +366,7 @@ start_mount() {
     args+=(--unpack ":$unpack_archive")
   fi
   args+=( ":$remote_root" "$MOUNT_POINT" )
-  drive9 "${args[@]}" >>"$MOUNT_LOG" 2>&1 &
+  agent-drive "${args[@]}" >>"$MOUNT_LOG" 2>&1 &
   MOUNT_PID="$!"
   wait_mount_state mounted
   wait_mount_log_ready "$MOUNT_LOG"
@@ -389,7 +389,7 @@ stop_mount() {
       args+=(--pack-path "$pack_path")
     fi
     args+=("$MOUNT_POINT")
-    drive9 "${args[@]}" >/dev/null 2>&1 || true
+    agent-drive "${args[@]}" >/dev/null 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
     if is_mounted "$MOUNT_POINT"; then
       force_unmount "$MOUNT_POINT"
@@ -408,7 +408,7 @@ stop_mount() {
 dump_mount_log() {
   local log_file="$1"
   if [ -f "$log_file" ]; then
-    echo "=== drive9 mount log: $log_file ==="
+    echo "=== agent-drive mount log: $log_file ==="
     cat "$log_file"
   fi
 }
@@ -427,8 +427,8 @@ audit_mount_log() {
 }
 
 write_portable_profile() {
-  mkdir -p "$CLI_HOME/.drive9/profiles"
-  cat > "$CLI_HOME/.drive9/profiles/portable" <<'EOF'
+  mkdir -p "$CLI_HOME/.agent-drive/profiles"
+  cat > "$CLI_HOME/.agent-drive/profiles/portable" <<'EOF'
 [local]
 **/.git/**
 
@@ -478,10 +478,10 @@ def parse_duration(text):
 uptime = refresh = forced = None
 with open(log_path, "r", errors="replace") as handle:
     for line in handle:
-        m = re.search(r"drive9: FUSE perf summary uptime=(\S+)", line)
+        m = re.search(r"agent-drive: FUSE perf summary uptime=(\S+)", line)
         if m:
             uptime = parse_duration(m.group(1))
-        m = re.search(r"drive9: perf git_workspace refresh=(\d+) forced_refresh=(\d+)", line)
+        m = re.search(r"agent-drive: perf git_workspace refresh=(\d+) forced_refresh=(\d+)", line)
         if m:
             refresh, forced = int(m.group(1)), int(m.group(2))
 
@@ -531,8 +531,8 @@ check_directory_prefetch_metrics() {
 
 configure_git_identity() {
   local repo="$1"
-  git_cmd -C "$repo" config user.email "drive9-e2e@example.test" || return
-  git_cmd -C "$repo" config user.name "Drive9 E2E" || return
+  git_cmd -C "$repo" config user.email "agent-drive-e2e@example.test" || return
+  git_cmd -C "$repo" config user.name "Agent Drive E2E" || return
 }
 
 assert_repo_ready() {
@@ -563,7 +563,7 @@ exercise_directory_prefetch() {
 
 assert_fixture_reads() {
   local repo="$1"
-  grep -q "Drive9 fixture" "$repo/README.md" || return
+  grep -q "Agent Drive fixture" "$repo/README.md" || return
   grep -q "Fixture guide" "$repo/docs/guide.md" || return
   git_cmd -C "$repo" ls-files --error-unmatch README.md docs/guide.md src/app.py script.sh >/dev/null || return
   git_cmd -C "$repo" ls-files --stage script.sh | grep -q '^100755 ' || return
@@ -578,10 +578,10 @@ clone_repo() {
       git_cmd clone "$FIXTURE_URL" "$target"
       ;;
     fast)
-      drive9_with_timeout "$GIT_OPS_CLONE_TIMEOUT_S" git clone --fast "$FIXTURE_URL" "$target"
+      agent_drive_with_timeout "$GIT_OPS_CLONE_TIMEOUT_S" git clone --fast "$FIXTURE_URL" "$target"
       ;;
     blobless)
-      drive9_with_timeout "$GIT_OPS_CLONE_TIMEOUT_S" \
+      agent_drive_with_timeout "$GIT_OPS_CLONE_TIMEOUT_S" \
         git clone --fast --blobless "--hydrate=$GIT_OPS_HYDRATE" "$FIXTURE_URL" "$target"
       ;;
     *)
@@ -676,15 +676,15 @@ wait_repo_ops_ready() {
     # Bound each readiness attempt so a hung FUSE read cannot exceed the settle
     # window indefinitely (git_cmd is already timeout-wrapped; wrap FS greps too).
     if run_with_timeout 15 bash -c "
-      configure_git_identity() { git -C \"\$1\" config user.email drive9-e2e@example.test && git -C \"\$1\" config user.name 'Drive9 E2E'; }
+      configure_git_identity() { git -C \"\$1\" config user.email agent-drive-e2e@example.test && git -C \"\$1\" config user.name 'Agent Drive E2E'; }
       # Inline light probes; full helpers may not be exported to this subshell.
-      git -C \"$repo\" config user.email drive9-e2e@example.test >/dev/null 2>&1 || exit 1
-      git -C \"$repo\" config user.name 'Drive9 E2E' >/dev/null 2>&1 || exit 1
+      git -C \"$repo\" config user.email agent-drive-e2e@example.test >/dev/null 2>&1 || exit 1
+      git -C \"$repo\" config user.name 'Agent Drive E2E' >/dev/null 2>&1 || exit 1
       test -e \"$repo/.git\" || exit 1
       git -C \"$repo\" rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 1
       git -C \"$repo\" log --oneline -1 >/dev/null 2>&1 || exit 1
       git -C \"$repo\" status --porcelain=v1 --untracked-files=all >/dev/null 2>&1 || exit 1
-      grep -q 'Drive9 fixture' \"$repo/README.md\" || exit 1
+      grep -q 'Agent Drive fixture' \"$repo/README.md\" || exit 1
       grep -q 'Fixture guide' \"$repo/docs/guide.md\" || exit 1
       git -C \"$repo\" ls-files --error-unmatch README.md docs/guide.md src/app.py script.sh >/dev/null 2>&1 || exit 1
       git -C \"$repo\" ls-files --stage script.sh | grep -q '^100755 ' || exit 1
@@ -710,7 +710,7 @@ exercise_git_operations() {
   local repo="$1"
   local marker="$2"
   local state_dir="$3"
-  local branch="drive9-e2e-${marker//[^A-Za-z0-9._-]/-}"
+  local branch="agent-drive-e2e-${marker//[^A-Za-z0-9._-]/-}"
 
   wait_repo_ops_ready "$repo" || return
 
@@ -719,13 +719,13 @@ exercise_git_operations() {
   mkdir -p "$repo/generated"
   printf 'committed file %s\n' "$marker" > "$repo/generated/committed.txt"
   git_cmd -C "$repo" add docs/guide.md generated/committed.txt || return
-  git_cmd -C "$repo" commit --no-verify -m "drive9 e2e committed change $marker" >/dev/null || return
+  git_cmd -C "$repo" commit --no-verify -m "agent-drive e2e committed change $marker" >/dev/null || return
   assert_clean_status "$repo" || return
 
   printf '\nstashed tracked change %s\n' "$marker" >> "$repo/docs/guide.md"
   printf 'stashed untracked %s\n' "$marker" > "$repo/stash-untracked.txt"
-  git_cmd -C "$repo" stash push -u -m "drive9 e2e stash $marker" >/dev/null || return
-  git_cmd -C "$repo" stash list | grep -q "drive9 e2e stash $marker" || return
+  git_cmd -C "$repo" stash push -u -m "agent-drive e2e stash $marker" >/dev/null || return
+  git_cmd -C "$repo" stash list | grep -q "agent-drive e2e stash $marker" || return
   assert_clean_status "$repo" || return
 
   printf 'staged content %s\n' "$marker" > "$repo/staged.txt"
@@ -739,9 +739,9 @@ commit_after_restore() {
   local repo="$1"
   local marker="$2"
   git_cmd -C "$repo" add README.md untracked.txt || return
-  git_cmd -C "$repo" commit --no-verify -m "drive9 e2e post-restore commit $marker" >/dev/null || return
+  git_cmd -C "$repo" commit --no-verify -m "agent-drive e2e post-restore commit $marker" >/dev/null || return
   assert_clean_status "$repo" || return
-  git_cmd -C "$repo" log -1 --format=%s | grep -q "drive9 e2e post-restore commit $marker"
+  git_cmd -C "$repo" log -1 --format=%s | grep -q "agent-drive e2e post-restore commit $marker"
 }
 
 run_case() {
@@ -766,7 +766,7 @@ run_case() {
   mkdir -p "$case_root"
   echo
   echo "=== [profile=$profile clone=$mode] ==="
-  check_cmd "$slug create remote root" drive9 fs mkdir ":$remote_root"
+  check_cmd "$slug create remote root" agent-drive fs mkdir ":$remote_root"
 
   check_cmd "$slug first mount starts" start_mount "$profile" "$mount_a" "$local_root_a" "$log_a" "$remote_root" 1
   check_cmd "$slug clone" clone_repo "$mode" "$repo_a"
@@ -838,7 +838,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== drive9 Git operations smoke test ==="
+echo "=== agent-drive Git operations smoke test ==="
 echo "BASE=$BASE"
 echo "CLI_SOURCE=$CLI_SOURCE"
 echo "PROFILES=$GIT_OPS_PROFILES"
@@ -855,14 +855,14 @@ else
 fi
 precheck_fuse
 
-RUN_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/drive9-git-ops.XXXXXX")"
+RUN_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/agent-drive-git-ops.XXXXXX")"
 CLI_HOME="$RUN_ROOT/home"
 mkdir -p "$CLI_HOME"
 write_portable_profile
 
-if [ -n "$DRIVE9_API_KEY" ]; then
-  API_KEY="$DRIVE9_API_KEY"
-  echo "[1] use provided DRIVE9_API_KEY"
+if [ -n "$AGENT_DRIVE_API_KEY" ]; then
+  API_KEY="$AGENT_DRIVE_API_KEY"
+  echo "[1] use provided AGENT_DRIVE_API_KEY"
 else
   echo "[1] provision tenant"
   resp=$(curl_body_code POST "$BASE/v1/provision")
@@ -875,10 +875,10 @@ fi
 echo "[2] wait tenant active"
 check_cmd "tenant becomes active" wait_tenant_active
 
-echo "[3] prepare drive9 cli"
-check_cmd "prepare drive9 cli" prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
-check_cmd "portable profile loads" drive9 profile show portable
+echo "[3] prepare agent-drive cli"
+check_cmd "prepare agent-drive cli" prepare_cli_binary
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
+check_cmd "portable profile loads" agent-drive profile show portable
 
 echo "[4] prepare local git fixture"
 check_cmd "local git fixture ready" prepare_fixture
@@ -896,7 +896,7 @@ for profile in "${PROFILES[@]}"; do
 done
 
 echo
-echo "=== drive9 Git operations smoke result ==="
+echo "=== agent-drive Git operations smoke result ==="
 echo "TOTAL=$TOTAL PASS=$PASS FAIL=$FAIL SKIP=$SKIP"
 
 if [ "$FAIL" -ne 0 ]; then

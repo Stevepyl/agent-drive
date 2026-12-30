@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# drive9 FUSE mount supervision e2e (PR gate).
+# agent-drive FUSE mount supervision e2e (PR gate).
 #
 # Acceptance (kept light for PR gate; no hang-injection / no circuit storms):
 #   1) default supervised background mount becomes ready + status/health
 #   2) kill -9 of the *worker* is auto-healed (no permanent ENOTCONN)
-#   3) drive9 umount is intentional stop (no restart; supervisor exits)
+#   3) agent-drive umount is intentional stop (no restart; supervisor exits)
 #   4) remount after umount succeeds (stop token not sticky)
 #   5) mount ensure recovers after whole supervisor tree death + stale mount
 #   6) --supervise-foreground smoke (ready, IO, umount, process exits)
@@ -12,19 +12,19 @@
 # Local:
 #   make run-server-local
 #   make build-cli
-#   DRIVE9_BASE=http://127.0.0.1:9009 bash e2e/fuse-supervision-test.sh
+#   AGENT_DRIVE_BASE=http://127.0.0.1:9009 bash e2e/fuse-supervision-test.sh
 #
 # Orb Linux:
-#   orb run -m arch -p -w /path/to/drive9 bash e2e/fuse-supervision-test.sh
+#   orb run -m arch -p -w /path/to/agent-drive bash e2e/fuse-supervision-test.sh
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/durability-contract.sh"
-drive9_e2e_init_durability "close-sync"
+agent_drive_e2e_init_durability "close-sync"
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 # Leave headroom over CLI defaultMountBackgroundReadyTimeout (30s).
@@ -47,7 +47,7 @@ REQUEST_MAX_RETRIES="${REQUEST_MAX_RETRIES:-8}"
 REQUEST_RETRY_SLEEP_S="${REQUEST_RETRY_SLEEP_S:-2}"
 RUN_FOREGROUND_SMOKE="${RUN_FOREGROUND_SMOKE:-1}"
 RUN_ENSURE_SMOKE="${RUN_ENSURE_SMOKE:-1}"
-ALLOW_LEGACY_TOKEN_API="${DRIVE9_E2E_ALLOW_LEGACY_TOKEN_API:-0}"
+ALLOW_LEGACY_TOKEN_API="${AGENT_DRIVE_E2E_ALLOW_LEGACY_TOKEN_API:-0}"
 
 PASS=0
 FAIL=0
@@ -108,8 +108,8 @@ skip_or_fail() {
 }
 
 # with_timeout runs a command under coreutils timeout when available.
-# NOTE: `timeout` cannot see shell functions (e.g. drive9()). Pass absolute
-# binaries (CLI_BIN, mountpoint, bash) — never a bare "drive9" name.
+# NOTE: `timeout` cannot see shell functions (e.g. agent-drive()). Pass absolute
+# binaries (CLI_BIN, mountpoint, bash) — never a bare "agent-drive" name.
 with_timeout() {
   local secs="$1"
   shift
@@ -120,11 +120,11 @@ with_timeout() {
   fi
 }
 
-# drive9 under timeout: absolute CLI_BIN + the same env as the drive9() wrapper.
-with_timeout_drive9() {
+# agent-drive under timeout: absolute CLI_BIN + the same env as the agent-drive() wrapper.
+with_timeout_agent_drive() {
   local secs="$1"
   shift
-  with_timeout "$secs" env HOME="$CTX_HOME" DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" "$CLI_BIN" "$@"
+  with_timeout "$secs" env HOME="$CTX_HOME" AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" "$CLI_BIN" "$@"
 }
 
 is_mounted() {
@@ -264,7 +264,7 @@ PY
 }
 
 mount_status_json() {
-  drive9 mount status --json "$MOUNT_POINT" 2>/dev/null || true
+  agent-drive mount status --json "$MOUNT_POINT" 2>/dev/null || true
 }
 
 status_field() {
@@ -323,8 +323,8 @@ wait_healthy_io() {
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
       echo "wait_healthy_io timed out after ${MOUNT_READY_TIMEOUT_S}s (last_fail=$last_fail)" >&2
-      drive9 mount status --json "$MOUNT_POINT" >&2 || true
-      with_timeout_drive9 "$FUSE_PROBE_TIMEOUT_S" mount health "$MOUNT_POINT" >&2 || true
+      agent-drive mount status --json "$MOUNT_POINT" >&2 || true
+      with_timeout_agent_drive "$FUSE_PROBE_TIMEOUT_S" mount health "$MOUNT_POINT" >&2 || true
       return 1
     fi
     sleep "$MOUNT_READY_INTERVAL_S"
@@ -334,7 +334,7 @@ wait_healthy_io() {
 # status_reports_healthy uses mount status --json (local health only; no readdir).
 status_reports_healthy() {
   local json
-  json="$(with_timeout_drive9 20 mount status --json "$MOUNT_POINT" 2>/dev/null || true)"
+  json="$(with_timeout_agent_drive 20 mount status --json "$MOUNT_POINT" 2>/dev/null || true)"
   printf '%s' "$json" | jq -e '.healthy == true' >/dev/null 2>&1
 }
 
@@ -343,13 +343,13 @@ start_supervised_mount() {
   {
     echo "=== supervised-background start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
   } >>"$MOUNT_LOG"
-  local mount_args=(mount --mode=fuse "--durability=$DRIVE9_E2E_EFFECTIVE_DURABILITY")
+  local mount_args=(mount --mode=fuse "--durability=$AGENT_DRIVE_E2E_EFFECTIVE_DURABILITY")
   if [ -n "${FUSE_PROFILE:-}" ]; then
     mount_args+=(--profile "$FUSE_PROFILE")
   fi
   mount_args+=(":$ROOT_REMOTE" "$MOUNT_POINT")
-  drive9_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}" | tee -a "$MOUNT_LOG"
-  if ! drive9 "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1; then
+  agent_drive_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}" | tee -a "$MOUNT_LOG"
+  if ! agent-drive "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1; then
     cat "$MOUNT_LOG" >&2 || true
     return 1
   fi
@@ -358,7 +358,7 @@ start_supervised_mount() {
     return 1
   fi
   wait_healthy_io "ready" || {
-    drive9 mount status --json "$MOUNT_POINT" >&2 || true
+    agent-drive mount status --json "$MOUNT_POINT" >&2 || true
     cat "$MOUNT_LOG" >&2 || true
     return 1
   }
@@ -366,13 +366,13 @@ start_supervised_mount() {
 
 start_foreground_supervised_mount() {
   local mount_args=(mount --supervise-foreground --mode=fuse
-    "--durability=$DRIVE9_E2E_EFFECTIVE_DURABILITY")
+    "--durability=$AGENT_DRIVE_E2E_EFFECTIVE_DURABILITY")
   if [ -n "${FUSE_PROFILE:-}" ]; then
     mount_args+=(--profile "$FUSE_PROFILE")
   fi
   mount_args+=(":$ROOT_REMOTE" "$MOUNT_POINT")
-  drive9_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}" | tee -a "$MOUNT_LOG"
-  drive9 "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1 &
+  agent_drive_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}" | tee -a "$MOUNT_LOG"
+  agent-drive "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1 &
   FG_PID=$!
 }
 
@@ -391,7 +391,7 @@ wait_healed_after_worker_kill() {
     new_sup="$(supervisor_pid_from_status)"
     restarts="$(status_restarts)"
     if is_mounted "$MOUNT_POINT" \
-      && drive9 mount health "$MOUNT_POINT" >/dev/null 2>&1 \
+      && agent-drive mount health "$MOUNT_POINT" >/dev/null 2>&1 \
       && [ -n "$new_worker" ] && [ "$new_worker" != "$old_worker" ] \
       && pid_alive "$new_worker" \
       && [ -n "$new_sup" ] && pid_alive "$new_sup" \
@@ -403,7 +403,7 @@ wait_healed_after_worker_kill() {
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
       echo "heal timed out after ${HEAL_TIMEOUT_S}s" >&2
-      drive9 mount status --json "$MOUNT_POINT" >&2 || true
+      agent-drive mount status --json "$MOUNT_POINT" >&2 || true
       cat "$MOUNT_LOG" >&2 || true
       return 1
     fi
@@ -450,7 +450,7 @@ stop_mount() {
     FG_PID=""
   fi
   if [ -n "${MOUNT_POINT:-}" ] && is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
   fi
   force_unmount_stale 2>/dev/null || true
@@ -498,7 +498,7 @@ prepare_cli_binary() {
   make build-cli CLI_BIN="$CLI_BIN"
 }
 
-echo "=== drive9 FUSE supervision e2e ==="
+echo "=== agent-drive FUSE supervision e2e ==="
 echo "BASE=$BASE"
 echo "HEAL_TIMEOUT_S=$HEAL_TIMEOUT_S NO_RESTART_OBSERVE_S=$NO_RESTART_OBSERVE_S"
 echo "RUN_ENSURE_SMOKE=$RUN_ENSURE_SMOKE RUN_FOREGROUND_SMOKE=$RUN_FOREGROUND_SMOKE"
@@ -522,9 +522,9 @@ if [ "$(uname -s)" = "Linux" ]; then
 fi
 
 echo "[1] provision tenant"
-if [ -n "$DRIVE9_API_KEY" ]; then
-  API_KEY="$DRIVE9_API_KEY"
-  check_eq "use provided DRIVE9_API_KEY" "true" "true"
+if [ -n "$AGENT_DRIVE_API_KEY" ]; then
+  API_KEY="$AGENT_DRIVE_API_KEY"
+  check_eq "use provided AGENT_DRIVE_API_KEY" "true" "true"
 else
   resp=$(curl_body_code POST "$BASE/v1/provision")
   code=$(http_code "$resp")
@@ -553,40 +553,40 @@ while :; do
 done
 check_eq "tenant becomes active" "$state" "active"
 
-echo "[3] prepare drive9 cli"
+echo "[3] prepare agent-drive cli"
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
-drive9() {
-  HOME="$CTX_HOME" DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" "$CLI_BIN" "$@"
+agent-drive() {
+  HOME="$CTX_HOME" AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" "$CLI_BIN" "$@"
 }
 
-scoped_drive9() {
-	env -u DRIVE9_API_KEY HOME="$CTX_HOME" DRIVE9_SERVER="$BASE" \
+scoped_agent_drive() {
+	env -u AGENT_DRIVE_API_KEY HOME="$CTX_HOME" AGENT_DRIVE_SERVER="$BASE" \
 		"$CLI_BIN" "$@"
 }
 
-with_timeout_scoped_drive9() {
+with_timeout_scoped_agent_drive() {
 	local secs="$1"
 	shift
-	with_timeout "$secs" env -u DRIVE9_API_KEY HOME="$CTX_HOME" \
-		DRIVE9_SERVER="$BASE" "$CLI_BIN" "$@"
+	with_timeout "$secs" env -u AGENT_DRIVE_API_KEY HOME="$CTX_HOME" \
+		AGENT_DRIVE_SERVER="$BASE" "$CLI_BIN" "$@"
 }
 
 run_denied_scoped_mount() {
-	local mount_args=(mount --mode=fuse "--durability=$DRIVE9_E2E_EFFECTIVE_DURABILITY")
+	local mount_args=(mount --mode=fuse "--durability=$AGENT_DRIVE_E2E_EFFECTIVE_DURABILITY")
 	if [ -n "${FUSE_PROFILE:-}" ]; then
 		mount_args+=(--profile "$FUSE_PROFILE")
 	fi
 	mount_args+=(":/" "$MOUNT_POINT")
-	drive9_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}" | tee -a "$MOUNT_LOG"
-	with_timeout_scoped_drive9 10 "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1
+	agent_drive_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}" | tee -a "$MOUNT_LOG"
+	with_timeout_scoped_agent_drive 10 "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1
 }
 
 issue_scoped_context() {
 	local name="$1"
 	shift
-	if drive9 token issue "$name" --ttl 10m "$@" >/dev/null; then
+	if agent-drive token issue "$name" --ttl 10m "$@" >/dev/null; then
 		pseudoroot_contexts+=("$name")
 		return 0
 	fi
@@ -595,20 +595,20 @@ issue_scoped_context() {
 
 select_scoped_context() {
 	local name="$1"
-	drive9 ctx use "$name" >/dev/null
+	agent-drive ctx use "$name" >/dev/null
 }
 
 start_scoped_mount() {
 	local context_name="$1"
 	local remote_root="$2"
 	select_scoped_context "$context_name" || return 1
-	local mount_args=(mount --mode=fuse "--durability=$DRIVE9_E2E_EFFECTIVE_DURABILITY")
+	local mount_args=(mount --mode=fuse "--durability=$AGENT_DRIVE_E2E_EFFECTIVE_DURABILITY")
 	if [ -n "${FUSE_PROFILE:-}" ]; then
 		mount_args+=(--profile "$FUSE_PROFILE")
 	fi
 	mount_args+=(":$remote_root" "$MOUNT_POINT")
-	drive9_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}" | tee -a "$MOUNT_LOG"
-	if ! scoped_drive9 "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1; then
+	agent_drive_e2e_print_mount_argv "$CLI_BIN" "${mount_args[@]}" | tee -a "$MOUNT_LOG"
+	if ! scoped_agent_drive "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1; then
 		cat "$MOUNT_LOG" >&2 || true
 		return 1
 	fi
@@ -635,7 +635,7 @@ list_mount_names() {
 }
 
 TS="$(date +%s)"
-RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/drive9-fuse-supervise-${TS}.XXXXXX")"
+RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/agent-drive-fuse-supervise-${TS}.XXXXXX")"
 RUN_ID="$(basename "$RUN_ROOT")"
 MOUNT_POINT="$RUN_ROOT/mount"
 MOUNT_LOG="$RUN_ROOT/mount.log"
@@ -658,7 +658,7 @@ capture_supervisor_log() {
     cp "$announced" "$RUN_ROOT/supervisor-worker.log" 2>/dev/null || true
   fi
   # Also scoop common cache locations under CTX_HOME.
-  find "$CTX_HOME" -type f -path '*/drive9/mount-logs/*' 2>/dev/null \
+  find "$CTX_HOME" -type f -path '*/agent-drive/mount-logs/*' 2>/dev/null \
     | head -5 \
     | while read -r f; do
         cp "$f" "$RUN_ROOT/$(basename "$f")" 2>/dev/null || true
@@ -670,10 +670,10 @@ cleanup() {
   local rc=$?
   stop_mount
 	for context_name in ${pseudoroot_contexts[@]+"${pseudoroot_contexts[@]}"}; do
-		drive9 token revoke "$context_name" >/dev/null 2>&1 || true
+		agent-drive token revoke "$context_name" >/dev/null 2>&1 || true
 	done
 	for remote_root in ${pseudoroot_remote_roots[@]+"${pseudoroot_remote_roots[@]}"}; do
-		drive9 fs rm -r "$remote_root" >/dev/null 2>&1 || true
+		agent-drive fs rm -r "$remote_root" >/dev/null 2>&1 || true
 	done
   if [ "$rc" -ne 0 ] || [ "$FAIL" -ne 0 ]; then
     capture_supervisor_log
@@ -693,7 +693,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "[4] create remote root"
-check_cmd "create remote supervision root" drive9 fs mkdir "$ROOT_REMOTE"
+check_cmd "create remote supervision root" agent-drive fs mkdir "$ROOT_REMOTE"
 
 # ---------------------------------------------------------------------------
 # A. Default supervised background + worker kill-9 heal + umount contract
@@ -742,7 +742,7 @@ echo "INFO post-heal status: $STATUS_JSON"
 sleep 1
 check_cmd "post-heal IO works" wait_healthy_io "after-heal"
 check_cmd "post-heal close-sync cache invalidation IO" probe_cache_invalidation_io "after-heal"
-check_cmd "post-heal health ok" drive9 mount health "$MOUNT_POINT"
+check_cmd "post-heal health ok" agent-drive mount health "$MOUNT_POINT"
 
 HEALED_SUPERVISOR="$(supervisor_pid_from_status)"
 HEALED_WORKER="$(worker_pid_from_status)"
@@ -757,7 +757,7 @@ if [ -n "$POST_RESTARTS" ] && [ "$POST_RESTARTS" != "null" ]; then
 fi
 
 echo "[7] intentional umount — must not auto-restart"
-check_cmd "drive9 umount exits 0" drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
+check_cmd "agent-drive umount exits 0" agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
 check_cmd "mountpoint unmounted after umount" wait_mount_state unmounted
 
 sleep "$NO_RESTART_OBSERVE_S"
@@ -775,7 +775,7 @@ if [ -n "${HEALED_SUPERVISOR:-}" ]; then
   fi
 fi
 
-if drive9 mount health "$MOUNT_POINT" >/dev/null 2>&1; then
+if agent-drive mount health "$MOUNT_POINT" >/dev/null 2>&1; then
   check_eq "mount health fails when unmounted" "ok" "fail"
 else
   check_eq "mount health fails when unmounted" "fail" "fail"
@@ -815,7 +815,7 @@ if [ "$RUN_ENSURE_SMOKE" = "1" ]; then
   # Prefer "still mounted but unhealthy"; if the kernel already dropped the
   # mount, ensure still has to rebuild from stored state — that is also valid.
   if is_mounted "$MOUNT_POINT"; then
-    if drive9 mount health "$MOUNT_POINT" >/dev/null 2>&1; then
+    if agent-drive mount health "$MOUNT_POINT" >/dev/null 2>&1; then
       # Unexpected: tree killed but mount still healthy — still run ensure.
       echo "WARN mount still reports healthy after tree kill; continuing ensure"
     else
@@ -825,7 +825,7 @@ if [ "$RUN_ENSURE_SMOKE" = "1" ]; then
     echo "INFO mount already unmounted after tree kill; ensure must recreate"
   fi
 
-  if drive9 mount ensure "$MOUNT_POINT" >>"$MOUNT_LOG" 2>&1; then
+  if agent-drive mount ensure "$MOUNT_POINT" >>"$MOUNT_LOG" 2>&1; then
     check_eq "mount ensure command exits 0" "true" "true"
   else
     check_eq "mount ensure command exits 0" "false" "true"
@@ -839,15 +839,15 @@ if [ "$RUN_ENSURE_SMOKE" = "1" ]; then
     check_cmd "IO works after ensure" probe_mount_io "after-ensure"
   else
     check_eq "mount ensure restored healthy mount" "false" "true"
-    drive9 mount status --json "$MOUNT_POINT" >&2 || true
+    agent-drive mount status --json "$MOUNT_POINT" >&2 || true
     force_unmount_stale 2>/dev/null || true
     cat "$MOUNT_LOG" >&2 || true
   fi
 
   # ensure on already-healthy mount is a no-op success.
-  check_cmd "mount ensure is idempotent when healthy" drive9 mount ensure "$MOUNT_POINT"
+  check_cmd "mount ensure is idempotent when healthy" agent-drive mount ensure "$MOUNT_POINT"
 
-  check_cmd "umount after ensure" drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
+  check_cmd "umount after ensure" agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
   wait_mount_state unmounted || true
 else
   echo "[9] SKIP ensure smoke (RUN_ENSURE_SMOKE=0)"
@@ -873,7 +873,7 @@ if [ "$RUN_FOREGROUND_SMOKE" = "1" ]; then
     check_cmd "foreground status supervised" \
       bash -c 'printf "%s" "$1" | jq -e ".supervised == true" >/dev/null' _ "$FG_STATUS"
 
-    check_cmd "umount supervise-foreground" drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
+    check_cmd "umount supervise-foreground" agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
     check_cmd "foreground mount unmounted" wait_mount_state unmounted
 
     # Supervisor process should exit after umount (bounded wait).
@@ -937,7 +937,7 @@ for remote_dir in \
 	"$pseudo_base/secret" \
 	"$pseudo_other"; do
 	check_cmd "create pseudoroot fixture $remote_dir" \
-		drive9 fs mkdir "$remote_dir"
+		agent-drive fs mkdir "$remote_dir"
 done
 for remote_file in \
 	"$pseudo_base/project-a/a.txt" \
@@ -946,7 +946,7 @@ for remote_file in \
 	"$pseudo_base/secret/hidden.txt" \
 	"$pseudo_other/other.txt"; do
 	check_cmd "write pseudoroot fixture $remote_file" \
-		drive9 fs cp "$fixture_file" ":$remote_file"
+		agent-drive fs cp "$fixture_file" ":$remote_file"
 done
 
 root_context="${RUN_ID}-pseudoroot-root"
@@ -993,7 +993,7 @@ else
 fi
 check_cmd "projected denial reports permission" \
 	bash -c 'grep -qi "permission denied" <<<"$1"' _ "$denied_output"
-check_cmd "umount projected root" drive9 umount \
+check_cmd "umount projected root" agent-drive umount \
 	--timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
 check_cmd "projected root unmounted" wait_mount_state unmounted
 
@@ -1014,7 +1014,7 @@ else
 fi
 check_eq "projected non-root names" \
 	"$(list_mount_names "$MOUNT_POINT")" "project-b"
-if with_timeout_scoped_drive9 "$FUSE_PROBE_TIMEOUT_S" fs ls :/ \
+if with_timeout_scoped_agent_drive "$FUSE_PROBE_TIMEOUT_S" fs ls :/ \
 	>/dev/null 2>&1; then
 	check_eq "non-root pseudoroot does not authorize root" \
 		"authorized" "denied"
@@ -1022,7 +1022,7 @@ else
 	check_eq "non-root pseudoroot does not authorize root" \
 		"denied" "denied"
 fi
-check_cmd "umount projected non-root" drive9 umount \
+check_cmd "umount projected non-root" agent-drive umount \
 	--timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
 check_cmd "projected non-root unmounted" wait_mount_state unmounted
 
@@ -1081,7 +1081,7 @@ legacy_names="$(list_mount_names "$MOUNT_POINT")"
 check_cmd "legacy root list remains broad" \
 	bash -c '[[ ",$1," == *",$2,"* && ",$1," == *",$3,"* ]]' _ \
 	"$legacy_names" "$pseudo_base_name" "$ROOT_REL"
-check_cmd "umount legacy root list" drive9 umount \
+check_cmd "umount legacy root list" agent-drive umount \
 	--timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"
 check_cmd "legacy root list unmounted" wait_mount_state unmounted
 elif [[ "$token_management_code" == "404" ]]; then
@@ -1096,13 +1096,13 @@ else
 fi
 
 echo "[12] cleanup remote fixture"
-drive9 fs rm -r "$ROOT_REMOTE" >/dev/null 2>&1 || true
+agent-drive fs rm -r "$ROOT_REMOTE" >/dev/null 2>&1 || true
 for context_name in ${pseudoroot_contexts[@]+"${pseudoroot_contexts[@]}"}; do
-	drive9 token revoke "$context_name" >/dev/null 2>&1 || true
+	agent-drive token revoke "$context_name" >/dev/null 2>&1 || true
 done
 pseudoroot_contexts=()
 for remote_root in ${pseudoroot_remote_roots[@]+"${pseudoroot_remote_roots[@]}"}; do
-	drive9 fs rm -r "$remote_root" >/dev/null 2>&1 || true
+	agent-drive fs rm -r "$remote_root" >/dev/null 2>&1 || true
 done
 pseudoroot_remote_roots=()
 

@@ -68,12 +68,14 @@ def run_bash(harness: str, capture: Path) -> tuple[list[str], list[str]]:
 
 def init_lines(legacy: str, override: str | None) -> str:
     override_line = (
-        "unset DRIVE9_E2E_DURABILITY" if override is None else f"export DRIVE9_E2E_DURABILITY={shlex.quote(override)}"
+        "unset AGENT_DRIVE_E2E_DURABILITY"
+        if override is None
+        else f"export AGENT_DRIVE_E2E_DURABILITY={shlex.quote(override)}"
     )
     return f"""
 source {shlex.quote(str(E2E_DIR / "durability-contract.sh"))}
 {override_line}
-drive9_e2e_init_durability {shlex.quote(legacy)}
+agent_drive_e2e_init_durability {shlex.quote(legacy)}
 """
 
 
@@ -109,7 +111,7 @@ set -euo pipefail
 {init_lines(legacy, override)}
 CAPTURE_FILE={shlex.quote(str(capture))}
 MOUNT_LOG={shlex.quote(str(root / "mount.log"))}
-CLI_BIN=/opt/drive9
+CLI_BIN=/opt/agent-drive
 MOUNT_POINT={shlex.quote(str(root / "mount point"))}
 ROOT_REMOTE='root with space'
 CACHE_DIR={shlex.quote(str(root / "cache dir"))}
@@ -118,7 +120,7 @@ FUSE_PROFILE='coding agent'
 FUSE_SQLITE_MOUNT_DEBUG=0
 mkdir -p "$MOUNT_POINT" "$CACHE_DIR" "$RUN_ROOT"
 capture_args() {{ printf '%s\\0' "$@" >"$CAPTURE_FILE"; }}
-drive9() {{ capture_args "$@"; }}
+agent-drive() {{ capture_args "$@"; }}
 wait_mount_state() {{ return 0; }}
 pgrep() {{ printf '4242\\n'; }}
 {function}
@@ -183,7 +185,7 @@ for _ in {{1..100}}; do [ -s "$CAPTURE_FILE" ] && break; sleep 0.01; done
                 ]
             label = f"{path.name} override={override!r}"
             assert_mode(label, actual, expected)
-            assert_full_argv(label, rendered, actual, "/opt/drive9", expected_argv)
+            assert_full_argv(label, rendered, actual, "/opt/agent-drive", expected_argv)
 
 
 def supervision_suite() -> None:
@@ -213,15 +215,15 @@ set -euo pipefail
 {init_lines("close-sync", override)}
 CAPTURE_FILE={shlex.quote(str(capture))}
 MOUNT_LOG={shlex.quote(str(root / "mount.log"))}
-CLI_BIN=/opt/drive9
+CLI_BIN=/opt/agent-drive
 MOUNT_POINT={shlex.quote(str(root / "mount point"))}
 ROOT_REMOTE='root with space'
 FUSE_PROFILE='coding agent'
 mkdir -p "$MOUNT_POINT"
 capture_args() {{ printf '%s\\0' "$@" >"$CAPTURE_FILE"; }}
-drive9() {{ capture_args "$@"; }}
-scoped_drive9() {{ capture_args "$@"; }}
-with_timeout_scoped_drive9() {{ shift; capture_args "$@"; }}
+agent-drive() {{ capture_args "$@"; }}
+scoped_agent_drive() {{ capture_args "$@"; }}
+with_timeout_scoped_agent_drive() {{ shift; capture_args "$@"; }}
 select_scoped_context() {{ return 0; }}
 wait_mount_state() {{ return 0; }}
 wait_healthy_io() {{ return 0; }}
@@ -251,7 +253,7 @@ for _ in {{1..100}}; do [ -s "$CAPTURE_FILE" ] && break; sleep 0.01; done
                 )
                 label = f"supervision/{entrypoint} override={override!r}"
                 assert_mode(label, actual, expected)
-                assert_full_argv(label, rendered, actual, "/opt/drive9", expected_argv)
+                assert_full_argv(label, rendered, actual, "/opt/agent-drive", expected_argv)
 
 
 def git_suite() -> None:
@@ -263,7 +265,7 @@ def git_suite() -> None:
             with tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 capture = root / "captured.argv"
-                fake = root / "fake drive9"
+                fake = root / "fake agent-drive"
                 fake.write_text('#!/usr/bin/env bash\nprintf \'%s\\0\' "$@" >"$CAPTURE_FILE"\n')
                 fake.chmod(0o755)
                 harness = f"""

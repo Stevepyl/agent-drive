@@ -21,7 +21,7 @@ Preparation is local-only:
 ```bash
 e2e/microvm/issue-875-append-log/prepare-case.sh
 
-/Users/shenjun/.codex/skills/drive9-microvm-e2e/bin/drive9-microvm-e2e \
+/Users/shenjun/.codex/skills/agent-drive-microvm-e2e/bin/agent-drive-microvm-e2e \
   case-pack --source e2e/microvm/issue-875-append-log \
   --output /private/tmp/issue-875-append-log-case.zip
 ```

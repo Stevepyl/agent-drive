@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# drive9 journal API smoke test against a live deployment.
+# agent-drive journal API smoke test against a live deployment.
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 
@@ -118,13 +118,13 @@ provision_key() {
 	check_eq "tenant eventually becomes active" "$status" "active"
 }
 
-echo "=== drive9 journal smoke test ==="
+echo "=== agent-drive journal smoke test ==="
 echo "BASE=$BASE"
 
 if [[ -z "$API_KEY" ]]; then
 	provision_key
 else
-	echo "Using existing DRIVE9_API_KEY"
+	echo "Using existing AGENT_DRIVE_API_KEY"
 fi
 
 ts="$(date +%s)"

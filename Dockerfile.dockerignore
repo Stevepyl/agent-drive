@@ -3,10 +3,10 @@
 !go.mod
 !go.sum
 !cmd/
-!cmd/drive9-migration/
-!cmd/drive9-migration/**
-!cmd/drive9-server/
-!cmd/drive9-server/**
+!cmd/agent-drive-migration/
+!cmd/agent-drive-migration/**
+!cmd/agent-drive-server/
+!cmd/agent-drive-server/**
 !internal/
 !internal/**
 !pkg/

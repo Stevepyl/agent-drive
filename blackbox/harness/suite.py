@@ -74,7 +74,8 @@ def discover_modules() -> dict[str, Any]:
             module_py = module_dir / "module.py"
             if not module_py.exists():
                 continue
-            module_id = f"{group_dir.name}.{module_dir.name}"
+            group = group_dir.name.replace("_", "-")
+            module_id = f"{group}.{module_dir.name}"
             mod_name = f"suites.{group_dir.name}.{module_dir.name}.module"
             try:
                 mod = importlib.import_module(mod_name)

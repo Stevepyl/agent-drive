@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# drive9 fs task status endpoint smoke test (server HTTP only).
+# agent-drive fs task status endpoint smoke test (server HTTP only).
 #
-# Covers the data-plane wire contract behind `drive9 fs tasks`:
-#   - a successful response carries the X-Dat9-Tasks: 1 marker
+# Covers the data-plane wire contract behind `agent-drive fs tasks`:
+#   - a successful response carries the X-Agent-Drive-Tasks: 1 marker
 #   - the body is {path, tasks[]} with task_type/status and optional last_error
 #   - every returned task row carries the numeric usage projection
 #     (input_tokens/output_tokens/total_tokens/llm_calls/audio_duration_seconds)
@@ -22,21 +22,21 @@
 # Tenant mode:
 #   - Fresh (default): POST /v1/provision, then run the suite with the returned
 #     owner key.
-#   - Existing (DRIVE9_API_KEY set): reuse that owner key.
+#   - Existing (AGENT_DRIVE_API_KEY set): reuse that owner key.
 #
 # Opt-in (not part of the default smoke-all / local-e2e PR set; enable from an
 # integrator that points the server binary at a build with ?tasks):
 #   RUN_TASKS_SMOKE=1 bash e2e/smoke-all.sh
-#   export DRIVE9_BASE=http://127.0.0.1:9009
+#   export AGENT_DRIVE_BASE=http://127.0.0.1:9009
 #   bash e2e/tasks-smoke-test.sh
 #
-# DRIVE9_BASE may use http:// only for loopback; every other target must be
+# AGENT_DRIVE_BASE may use http:// only for loopback; every other target must be
 # https:// so the owner key is never sent in cleartext.
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-300}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 REQUEST_MAX_RETRIES="${REQUEST_MAX_RETRIES:-8}"
@@ -66,7 +66,7 @@ if [ "$base_scheme" != "https" ]; then
   case "$base_authority" in
     127.0.0.1|127.0.0.1:*|localhost|localhost:*|'[::1]'|'[::1]':*) ;;
     *)
-      echo "FATAL: DRIVE9_BASE must use https:// (http:// is allowed only for loopback) so the owner key is not sent in cleartext: $BASE" >&2
+      echo "FATAL: AGENT_DRIVE_BASE must use https:// (http:// is allowed only for loopback) so the owner key is not sent in cleartext: $BASE" >&2
       exit 2
       ;;
   esac
@@ -167,9 +167,9 @@ header_value() {
 }
 
 echo "========================================================"
-echo "  drive9 fs tasks smoke test"
+echo "  agent-drive fs tasks smoke test"
 echo "  Base URL : $BASE"
-echo "  Tenant   : $([ -n "$API_KEY" ] && echo "existing (DRIVE9_API_KEY)" || echo "fresh provision")"
+echo "  Tenant   : $([ -n "$API_KEY" ] && echo "existing (AGENT_DRIVE_API_KEY)" || echo "fresh provision")"
 echo "  Started  : $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo "========================================================"
 
@@ -182,7 +182,7 @@ if [ -z "$API_KEY" ]; then
   API_KEY=$(printf '%s' "$body" | jq -r '.api_key // empty')
   check_cmd "provision response contains api_key" test -n "$API_KEY"
 else
-  info "using existing DRIVE9_API_KEY (skip provision)"
+  info "using existing AGENT_DRIVE_API_KEY (skip provision)"
   skip_check "POST /v1/provision returns 202"
   skip_check "provision response contains api_key"
 fi
@@ -231,7 +231,7 @@ resp=$(http GET "$BASE/v1/fs/$FILE?tasks=1")
 code=$(http_code "$resp")
 body=$(json_body "$resp")
 check_eq "GET ?tasks returns 200" "$code" "200"
-check_eq "X-Dat9-Tasks marker" "$(header_value X-Dat9-Tasks)" "1"
+check_eq "X-Agent-Drive-Tasks marker" "$(header_value X-Agent-Drive-Tasks)" "1"
 check_cmd "body is valid JSON" bash -c 'printf "%s" "$1" | jq -e . >/dev/null' _ "$body"
 check_cmd "body.path is the requested file" bash -c '[ "$(printf "%s" "$1" | jq -r ".path")" = "$2" ]' _ "$body" "/$FILE"
 check_cmd "tasks is an array (never null)" bash -c 'printf "%s" "$1" | jq -e "(.tasks|type)==\"array\"" >/dev/null' _ "$body"

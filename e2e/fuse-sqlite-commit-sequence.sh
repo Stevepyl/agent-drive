@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sequential SQLite WAL commit correctness on a generic Drive9 FUSE mount.
+# Sequential SQLite WAL commit correctness on a generic Agent Drive FUSE mount.
 #
 # This is the non-S3-Express counterpart to fuse-s3-express-append-log.sh:
 # N independent COMMIT transactions with journal_mode=WAL and synchronous=FULL,
@@ -9,8 +9,8 @@
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-DRIVE9_API_KEY="${DRIVE9_API_KEY:-}"
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+AGENT_DRIVE_API_KEY="${AGENT_DRIVE_API_KEY:-}"
 POLL_TIMEOUT_S="${POLL_TIMEOUT_S:-120}"
 POLL_INTERVAL_S="${POLL_INTERVAL_S:-5}"
 MOUNT_READY_TIMEOUT_S="${MOUNT_READY_TIMEOUT_S:-20}"
@@ -25,7 +25,7 @@ FUSE_SQLITE_COMMIT_TIMEOUT_S="${FUSE_SQLITE_COMMIT_TIMEOUT_S:-600}"
 FUSE_SQLITE_COMMIT_DURABILITY="${FUSE_SQLITE_COMMIT_DURABILITY:-fsync}"
 FUSE_SQLITE_COMMIT_DEBUG="${FUSE_SQLITE_COMMIT_DEBUG:-0}"
 CLI_SOURCE="${CLI_SOURCE:-build}"
-CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-https://drive9.ai/releases}"
+CLI_RELEASE_BASE_URL="${CLI_RELEASE_BASE_URL:-}"
 CLI_RELEASE_VERSION="${CLI_RELEASE_VERSION:-}"
 REQUEST_MAX_RETRIES="${REQUEST_MAX_RETRIES:-8}"
 REQUEST_RETRY_SLEEP_S="${REQUEST_RETRY_SLEEP_S:-2}"
@@ -126,13 +126,13 @@ download_official_cli() {
   local target_version="$CLI_RELEASE_VERSION"
   local unversioned_url versioned_url download_url
   detect_release_target || return 1
-  unversioned_url="$CLI_RELEASE_BASE_URL/drive9-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
+  unversioned_url="${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
   if [ -z "$target_version" ]; then
-    target_version=$(curl -fsSL "$CLI_RELEASE_BASE_URL/version" 2>/dev/null | tr -d '[:space:]' || true)
+    target_version=$(curl -fsSL "${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/version" 2>/dev/null | tr -d '[:space:]' || true)
   fi
   download_url="$unversioned_url"
   if [ -n "$target_version" ]; then
-    versioned_url="$CLI_RELEASE_BASE_URL/drive9-$target_version-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
+    versioned_url="${CLI_RELEASE_BASE_URL:?set CLI_RELEASE_BASE_URL to download release binaries}/agent-drive-$target_version-$CLI_RELEASE_OS-$CLI_RELEASE_ARCH"
     if curl -fsI "$versioned_url" >/dev/null 2>&1; then
       download_url="$versioned_url"
     fi
@@ -191,12 +191,12 @@ start_mount() {
   fi
   mount_args+=(":$ROOT_REMOTE" "$MOUNT_POINT")
   {
-    echo "=== drive9 sqlite commit-sequence mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+    echo "=== agent-drive sqlite commit-sequence mount start time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
     echo "root_remote=$ROOT_REMOTE"
     echo "fuse_profile=${FUSE_PROFILE:-}"
     echo "mount_args=${mount_args[*]}"
   } >>"$MOUNT_LOG"
-  drive9 "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1 &
+  agent-drive "${mount_args[@]}" >>"$MOUNT_LOG" 2>&1 &
   MOUNT_PID="$!"
   if wait_mount_state mounted; then
     return 0
@@ -208,7 +208,7 @@ start_mount() {
 stop_mount() {
   set +e
   if [ -n "${MOUNT_POINT:-}" ] && is_mounted "$MOUNT_POINT"; then
-    drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
+    agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT" >/dev/null 2>&1 || true
     wait_mount_state unmounted >/dev/null 2>&1 || true
   fi
   if [ -n "${MOUNT_PID:-}" ] && kill -0 "$MOUNT_PID" >/dev/null 2>&1; then
@@ -221,7 +221,7 @@ stop_mount() {
 
 unmount_mount() {
   if is_mounted "$MOUNT_POINT"; then
-    if ! drive9 umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"; then
+    if ! agent-drive umount --timeout "$FUSE_UMOUNT_TIMEOUT" "$MOUNT_POINT"; then
       return 1
     fi
   fi
@@ -273,12 +273,12 @@ curl_body_code() {
 http_code() { printf '%s' "$1" | awk -F'__HTTP__' 'NF>1{print $2}' | tr -d '\n'; }
 json_body() { printf '%s' "$1" | sed '/__HTTP__/d'; }
 
-drive9_retry() {
+agent_drive_retry() {
   local attempt=1
   local out rc
   while :; do
     set +e
-    out=$(drive9 "$@" 2>&1)
+    out=$(agent-drive "$@" 2>&1)
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -408,8 +408,8 @@ if ! [[ "$FUSE_SQLITE_COMMIT_TIMEOUT_S" =~ ^[0-9]+$ ]]; then
   exit 1
 fi
 
-echo "=== drive9 FUSE SQLite commit sequence ==="
-echo "DRIVE9_BASE=$BASE"
+echo "=== agent-drive FUSE SQLite commit sequence ==="
+echo "AGENT_DRIVE_BASE=$BASE"
 echo "FUSE_PROFILE=${FUSE_PROFILE:-}"
 echo "FUSE_SQLITE_COMMITS=$FUSE_SQLITE_COMMITS"
 echo "FUSE_SQLITE_WAL_AUTOCHECKPOINT=$FUSE_SQLITE_WAL_AUTOCHECKPOINT"
@@ -436,9 +436,9 @@ if [ "$(uname -s)" = "Linux" ]; then
 fi
 
 echo "[1] provision tenant"
-if [ -n "$DRIVE9_API_KEY" ]; then
-  API_KEY="$DRIVE9_API_KEY"
-  check_eq "use provided DRIVE9_API_KEY" "true" "true"
+if [ -n "$AGENT_DRIVE_API_KEY" ]; then
+  API_KEY="$AGENT_DRIVE_API_KEY"
+  check_eq "use provided AGENT_DRIVE_API_KEY" "true" "true"
 else
   resp=$(curl_body_code POST "$BASE/v1/provision")
   code=$(http_code "$resp")
@@ -467,16 +467,16 @@ while :; do
 done
 check_eq "tenant becomes active" "$state" "active"
 
-echo "[3] prepare drive9 cli"
+echo "[3] prepare agent-drive cli"
 prepare_cli_binary
-check_cmd "drive9 binary ready" test -x "$CLI_BIN"
+check_cmd "agent-drive binary ready" test -x "$CLI_BIN"
 
-drive9() {
-  DRIVE9_SERVER="$BASE" DRIVE9_API_KEY="$API_KEY" "$CLI_BIN" "$@"
+agent-drive() {
+  AGENT_DRIVE_SERVER="$BASE" AGENT_DRIVE_API_KEY="$API_KEY" "$CLI_BIN" "$@"
 }
 
 TS="$(date +%s)"
-RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/drive9-fuse-sqlite-commits-${TS}.XXXXXX")"
+RUN_ROOT="$(mktemp -d "$FUSE_MOUNT_ROOT/agent-drive-fuse-sqlite-commits-${TS}.XXXXXX")"
 RUN_ID="$(basename "$RUN_ROOT")"
 MOUNT_POINT="$RUN_ROOT/mount"
 MOUNT_LOG="$RUN_ROOT/mount.log"
@@ -510,7 +510,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "[4] create remote root"
-drive9_retry fs mkdir "$ROOT_REMOTE" >/dev/null
+agent_drive_retry fs mkdir "$ROOT_REMOTE" >/dev/null
 check_eq "remote commit-sequence root" "$ROOT_REMOTE" "$ROOT_REMOTE"
 
 echo "[5] mount writable namespace"
@@ -549,7 +549,7 @@ if is_mounted "$MOUNT_POINT"; then
         check_eq "unmount after remount" "true" "true"
         MOUNT_PID=""
         mkdir -p "$REMOTE_SNAPSHOT"
-        drive9_retry fs cp -r ":$ROOT_REMOTE" "$REMOTE_SNAPSHOT" >/dev/null
+        agent_drive_retry fs cp -r ":$ROOT_REMOTE" "$REMOTE_SNAPSHOT" >/dev/null
         snapshot_db=""
         if [ -f "$REMOTE_SNAPSHOT/seq.db" ]; then
           snapshot_db="$REMOTE_SNAPSHOT/seq.db"

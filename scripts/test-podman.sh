@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Podman-backed testcontainers environment for dat9.
+# Podman-backed testcontainers environment for agent-drive.
 #
 # testcontainers-go normally talks to a Docker-compatible socket; we point it at
 # the active Podman socket via DOCKER_HOST.

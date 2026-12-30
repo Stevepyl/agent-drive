@@ -1,9 +1,9 @@
 variable "IMAGE" {
-  default = "drive9-server:latest"
+  default = "agent-drive-server:latest"
 }
 
 variable "MIGRATION_IMAGE" {
-  default = "ghcr.io/drive9-ai/drive9-migration:local"
+  default = "ghcr.io/stevepyl/agent-drive-migration:local"
 }
 
 variable "MIGRATION_PLATFORMS" {

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Run the local smoke suites against a live drive9-server.
+# Run the local smoke suites against a live agent-drive-server.
 #
 # Tenant mode:
 #  - Fresh (default): each suite provisions its own tenant.
-#  - Existing (DRIVE9_API_KEY set): suites that honor the key skip provision
+#  - Existing (AGENT_DRIVE_API_KEY set): suites that honor the key skip provision
 #    and reuse that tenant. The key is re-exported so run_case cannot drop it.
 #
 # Default suites:
@@ -20,7 +20,7 @@
 #    enable optional local suites.
 #  - RUN_TOKENS_SMOKE=1 / RUN_SSE_SMOKE=1 — HTTP tokens + SSE retention
 #    extras are off by default. Enable from an integrator
-#    that points DRIVE9_SERVER_BIN at a server with those surfaces.
+#    that points AGENT_DRIVE_SERVER_BIN at a server with those surfaces.
 #  - RUN_EXTENT_E2E=1 — content_layout=extent rename/mixed-directory suite;
 #    off by default because it needs a live extent data plane.
 #  - RUN_TASKS_SMOKE=1 — `fs tasks` (?tasks) wire-contract extra; off by
@@ -28,9 +28,9 @@
 
 set -euo pipefail
 
-BASE="${DRIVE9_BASE:-http://127.0.0.1:9009}"
-if [ -n "${DRIVE9_API_KEY:-}" ]; then
-  export DRIVE9_API_KEY
+BASE="${AGENT_DRIVE_BASE:-http://127.0.0.1:9009}"
+if [ -n "${AGENT_DRIVE_API_KEY:-}" ]; then
+  export AGENT_DRIVE_API_KEY
 fi
 RUN_API_ONLY="${RUN_API_ONLY:-0}"
 RUN_FUSE_SMOKE="${RUN_FUSE_SMOKE:-1}"
@@ -66,7 +66,7 @@ run_case() {
   echo
   echo "=== [$name] $script ==="
   set +e
-  DRIVE9_BASE="$BASE" bash "$script"
+  AGENT_DRIVE_BASE="$BASE" bash "$script"
   local rc=$?
   set -e
 
@@ -98,13 +98,13 @@ run_fuse_case() {
   fi
 }
 
-if [ -n "${DRIVE9_API_KEY:-}" ]; then
-  TENANT_MODE="existing (DRIVE9_API_KEY)"
+if [ -n "${AGENT_DRIVE_API_KEY:-}" ]; then
+  TENANT_MODE="existing (AGENT_DRIVE_API_KEY)"
 else
   TENANT_MODE="fresh provision"
 fi
 
-echo "=== drive9 smoke-all ==="
+echo "=== agent-drive smoke-all ==="
 echo "BASE=$BASE"
 echo "Tenant=$TENANT_MODE"
 echo "RUN_API_ONLY=$RUN_API_ONLY RUN_FUSE_SMOKE=$RUN_FUSE_SMOKE FUSE_PROFILE=${FUSE_PROFILE:-}"

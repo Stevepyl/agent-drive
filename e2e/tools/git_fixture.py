@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a local Git fixture remote for drive9 Git e2e smokes."""
+"""Generate a local Git fixture remote for agent-drive Git e2e smokes."""
 
 from __future__ import annotations
 
@@ -46,8 +46,8 @@ def init_repo(repo: Path) -> None:
     except RuntimeError:
         run(None, "init", str(repo))
         run(repo, "checkout", "-B", "main")
-    run(repo, "config", "user.email", "drive9-fixture@example.test")
-    run(repo, "config", "user.name", "Drive9 Fixture")
+    run(repo, "config", "user.email", "agent-drive-fixture@example.test")
+    run(repo, "config", "user.name", "Agent Drive Fixture")
     run(repo, "config", "core.filemode", "true")
 
 
@@ -59,10 +59,10 @@ def build_fixture(root: Path, tree_files: int = 0) -> dict[str, str]:
     root.mkdir(parents=True, exist_ok=True)
 
     init_repo(source)
-    write(source / "README.md", "# Drive9 fixture\n\nInitial body.\n")
-    write(source / "src" / "app.py", "def main():\n    return 'drive9'\n")
+    write(source / "README.md", "# Agent Drive fixture\n\nInitial body.\n")
+    write(source / "src" / "app.py", "def main():\n    return 'agent-drive'\n")
     write(source / "docs" / "guide.md", "# Guide\n\nFixture guide.\n")
-    write(source / "script.sh", "#!/usr/bin/env sh\nprintf 'drive9-fixture\\n'\n")
+    write(source / "script.sh", "#!/usr/bin/env sh\nprintf 'agent-drive-fixture\\n'\n")
     os.chmod(source / "script.sh", 0o755)
     write(source / "binary.bin", bytes(range(32)), "wb")
     write(source / ".gitignore", "ignored-build/\n*.tmp\nagent-bench/local-only/\ntarget/\n")
@@ -78,7 +78,7 @@ def build_fixture(root: Path, tree_files: int = 0) -> dict[str, str]:
 
     run(source, "checkout", "main")
     run(source, "checkout", "-B", "feature/conflict")
-    write(source / "README.md", "# Drive9 fixture\n\nConflict branch body.\n")
+    write(source / "README.md", "# Agent Drive fixture\n\nConflict branch body.\n")
     commit(source, "feature conflict change")
 
     run(source, "checkout", "main")
@@ -114,7 +114,7 @@ def is_relative_to(path: Path, base: Path) -> bool:
 
 def safe_delete_bases() -> list[Path]:
     bases = [Path(tempfile.gettempdir()), Path("/tmp"), Path("/private/tmp")]
-    env_base = os.environ.get("DRIVE9_GIT_FIXTURE_SAFE_DELETE_BASE")
+    env_base = os.environ.get("AGENT_DRIVE_GIT_FIXTURE_SAFE_DELETE_BASE")
     if env_base:
         bases.append(Path(env_base))
     resolved = []
@@ -138,7 +138,7 @@ def ensure_safe_to_delete(root: Path) -> None:
             return
     raise ValueError(
         f"{resolved} is outside the allowed temp roots; set "
-        "DRIVE9_GIT_FIXTURE_SAFE_DELETE_BASE to permit a dedicated fixture directory"
+        "AGENT_DRIVE_GIT_FIXTURE_SAFE_DELETE_BASE to permit a dedicated fixture directory"
     )
 
 
