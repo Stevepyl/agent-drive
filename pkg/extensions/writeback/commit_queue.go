@@ -1462,17 +1462,21 @@ func (cq *CommitQueue) discardEntry(entry *CommitEntry) {
 	if cq == nil || entry == nil {
 		return
 	}
+	cq.removeStagedImage(entry)
+	cq.removeFromQueue(entry)
+	if cq.OnDiscard != nil {
+		cq.OnDiscard(entry)
+	}
+	safeLogPrintf("commit queue: discarded superseded entry for %s (inode=%d seq=%d)", entry.Path, entry.Inode, entry.MutationSeq)
+}
+
+func (cq *CommitQueue) removeStagedImage(entry *CommitEntry) {
 	if cq.index != nil && entry.PendingIndexGen != 0 {
 		cq.index.RemoveIfGeneration(entry.Path, entry.PendingIndexGen)
 	}
 	if cq.shadows != nil && entry.ShadowGen != 0 {
 		cq.shadows.RemoveIfGeneration(entry.Path, entry.ShadowGen)
 	}
-	cq.removeFromQueue(entry)
-	if cq.OnDiscard != nil {
-		cq.OnDiscard(entry)
-	}
-	safeLogPrintf("commit queue: discarded superseded entry for %s (inode=%d seq=%d)", entry.Path, entry.Inode, entry.MutationSeq)
 }
 
 func (cq *CommitQueue) worker() {
@@ -2616,17 +2620,9 @@ func (cq *CommitQueue) onCommitSuccessWithOptions(entry *CommitEntry, expectedRe
 	// both until the layer is committed or rolled back: pendingIndex remains
 	// the local metadata source, and shadowStore remains the local data source
 	// for large files that are not admitted to readCache.
-	if cq.shadows != nil && cq.layerRefSnapshot() == "" {
-		if entry.ShadowGen != 0 {
-			cq.shadows.RemoveIfGeneration(entry.Path, entry.ShadowGen)
-		}
-	}
-	if cq.index != nil && cq.layerRefSnapshot() == "" {
-		if entry.PendingIndexGen != 0 {
-			cq.index.RemoveIfGeneration(entry.Path, entry.PendingIndexGen)
-		}
-	}
-	if cq.index != nil && cq.layerRefSnapshot() != "" {
+	if cq.layerRefSnapshot() == "" {
+		cq.removeStagedImage(entry)
+	} else if cq.index != nil {
 		if err := cq.index.MarkLayerCommittedIfGeneration(entry.Path, entry.PendingIndexGen, committedRev, entry.Mode, entry.HasMode, entry.LayerEntry); err != nil {
 			return err
 		}

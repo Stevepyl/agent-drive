@@ -59,6 +59,29 @@ func NewStagingWithQuota(dir string, freeRatio float64, sizeMB int64) (*Staging,
 	return &Staging{Shadow: shadow, Pending: pending, Journal: journal}, nil
 }
 
+// PinPendingShadow shares the path lock with pending entry removal so a
+// reader can pin the data before commit cleanup retires the shadow.
+// The caller releases a nonzero generation with Shadow.Unpin.
+func (s *Staging) PinPendingShadow(path string) (gen uint64, size int64, err error) {
+	lock := s.Pending.acquirePathLock(path)
+	defer s.Pending.releasePathLock(path, lock)
+
+	meta, ok := s.Pending.GetMeta(path)
+	if !ok || meta.Size <= 0 {
+		return 0, 0, nil
+	}
+	gen, ok = s.Shadow.PinIfExists(path)
+	if !ok {
+		return 0, 0, fmt.Errorf("ledger shadow for %s unavailable", path)
+	}
+	size = s.Shadow.SizeGen(gen)
+	if size != meta.Size {
+		s.Shadow.Unpin(gen)
+		return 0, 0, fmt.Errorf("ledger shadow %s: %d bytes, pending entry claims %d", path, size, meta.Size)
+	}
+	return gen, size, nil
+}
+
 // Recover replays the journal into the pending index. Call once at mount,
 // before any plugin stages.
 func (s *Staging) Recover() error {

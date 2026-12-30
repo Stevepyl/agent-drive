@@ -25,6 +25,7 @@ import (
 	"time"
 
 	gofuse "github.com/hanwen/go-fuse/v2/fuse"
+	"github.com/pingcap/failpoint"
 
 	"github.com/Stevepyl/agent-drive/pkg/client"
 	"github.com/Stevepyl/agent-drive/pkg/fs"
@@ -3726,6 +3727,10 @@ func (h *bufferingHandle) checkoutDropCleanBuffer() {
 	if h.inner == nil || h.unlinked || h.dirty || h.pendingImage != nil {
 		return
 	}
+	if h.ledgerShadowGen != 0 {
+		h.w.opts.Staging.Shadow.Unpin(h.ledgerShadowGen)
+		h.ledgerShadowGen = 0
+	}
 	h.buf = nil
 }
 
@@ -5572,18 +5577,21 @@ func (h *bufferingHandle) ensureBufferLocked(ctx context.Context) error {
 		// existing handles preload here too — their remote row may not
 		// exist yet (recovery window) or lags the ledger image, and the
 		// cache pair beneath the ledger entry is not theirs to read.
-		if meta, ok := h.w.opts.Staging.Pending.GetMeta(h.path); ok && meta != nil && meta.Size > 0 {
-			if meta.Size <= pendingServeMaterializeBytes {
+		pinGen, size, err := h.w.opts.Staging.PinPendingShadow(h.path)
+		if err != nil {
+			return err
+		}
+		if pinGen != 0 {
+			if size <= pendingServeMaterializeBytes {
 				// The ledger retains authority even when its shadow read
 				// fails or disagrees on length: falling through to the
 				// remote below would compose with the pre-ledger row, so a
 				// failed materialization is an error, not a fallback.
-				data, err := h.w.opts.Staging.Shadow.ReadAll(h.path)
-				if err != nil {
+				defer h.w.opts.Staging.Shadow.Unpin(pinGen)
+				failpoint.InjectCall("beforePendingShadowRead")
+				data := make([]byte, size)
+				if _, err := h.w.opts.Staging.Shadow.ReadAtGen(pinGen, 0, data); err != nil {
 					return fmt.Errorf("ledger shadow for %s: %w", h.path, err)
-				}
-				if int64(len(data)) != meta.Size {
-					return fmt.Errorf("ledger shadow %s: %d bytes, pending entry claims %d", h.path, len(data), meta.Size)
 				}
 				if _, werr := h.buf.Write(0, data); werr != nil {
 					return werr
@@ -5601,11 +5609,8 @@ func (h *bufferingHandle) ensureBufferLocked(ctx context.Context) error {
 			// acknowledged partial edit must keep reading the exact image
 			// it was opened over — the pin keeps the retired file's bytes
 			// readable until this buffer releases it.
-			if h.ledgerShadowGen == 0 {
-				h.ledgerShadowGen = h.w.opts.Staging.Shadow.Pin(h.path)
-			}
-			pinGen := h.ledgerShadowGen
-			lazySize := meta.Size
+			h.ledgerShadowGen = pinGen
+			lazySize := size
 			h.buf.SeedRemote(lazySize)
 			partSize := h.buf.PartSize()
 			h.buf.LoadPart = func(partNum int) ([]byte, error) {
