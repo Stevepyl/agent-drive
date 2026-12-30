@@ -131,7 +131,7 @@ test-race:
 # Do not run this concurrently with the normal test target because failpoint-ctl
 # rewrites the source tree while the tests are running.
 test-failpoint:
-	uv run scripts/run_failpoint_tests.py
+	GO_TAGS="$(GO_TAGS)" uv run scripts/run_failpoint_tests.py
 
 # Hermetic object store bootstrap regression (fake container runtime + real local
 # health probes); no docker/podman required.

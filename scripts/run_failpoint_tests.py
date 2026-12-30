@@ -31,6 +31,7 @@ def main() -> int:
         return check_failpoint_files(repo_root)
 
     env = os.environ.copy()
+    tags = ",".join(filter(None, ("failpoint", env.get("GO_TAGS"))))
     tests_by_pkg = collect_failpoint_tests(repo_root)
     if not tests_by_pkg:
         print("no *_failpoint_test.go files found", file=sys.stderr)
@@ -44,7 +45,7 @@ def main() -> int:
         for pkg, tests in sorted(tests_by_pkg.items()):
             pattern = f"^({'|'.join(sorted(tests))})$"
             run(
-                ["go", "test", "-v", "-tags", "failpoint", pkg, "-run", pattern],
+                ["go", "test", "-v", "-tags", tags, pkg, "-run", pattern],
                 cwd=repo_root,
                 env=env,
             )
